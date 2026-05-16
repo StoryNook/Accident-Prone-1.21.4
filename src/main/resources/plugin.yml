@@ -9,54 +9,114 @@ softdepend: [PlaceholderAPI, VentureChat, Citizens, Jobs, AdvancedJobs, BeautyQu
 commands:
   settings:
     description: "Open player settings for SNDP"
+    permission: accidentprone.settings
   pee:
-    desctription: "Allows the player to wet themselves"
+    description: "Allows the player to wet themselves"
+    permission: accidentprone.pee
   poop:
     description: "Allows the player to mess themselves"
+    permission: accidentprone.poop
   debug:
     description: "Used for debugging and testing. Admins & OP only"
+    permission: accidentprone.debug
   stats:
     description: "Shows the player's stats."
+    permission: accidentprone.stats
   check:
     description: "Shows Players Diaper Status"
+    permission: accidentprone.check
   caregiver:
     description: "Manage your caregivers."
     usage: "/caregiver <add/remove/list> [player]"
+    permission: accidentprone.caregiver
   lockincon:
     description: "Used to lock a player's incontinance level"
     usage: "/lockincon <bladder|bowel|both> <Number> [player]"
+    permission: accidentprone.lockincon
   unlockincon:
     description: "Used to unlock a player's incontinance level"
     usage: "/unlockincon <bladder|bowel|both> [player]"
+    permission: accidentprone.unlockincon
   minfill:
     description: "Used so players can set the min amount their stats need to be for a warning"
     usage: "/minfill <amount|help>"
+    permission: accidentprone.minfill
   nightvision:
     description: "Toggles NightVision"
+    permission: accidentprone.nightvision
   nv:
     description: "Toggles NightVision"
+    permission: accidentprone.nightvision
   change:
     description: "NPC's ability to change a player"
   hypno:
     description: "Used for members to select the hypno trigger word they want"
-  # laydown:
-  #   description: "Allows the player to laydown"
+    permission: accidentprone.hypno.select
   equiparmor:
     description: "Allows caregivers to equip littles with armor"
+    permission: accidentprone.equiparmor
   diaperreload:
     description: "Reloads the Diaper plugin configuration and data"
+    permission: accidentprone.reload
   welcomebook:
     description: "Gives the player a newly generated WelcomeBook"
+    permission: accidentprone.welcomebook
   nanny:
     description: "Nanny NPC management"
     usage: "/nanny <give|list|remove|info|settings|sethome|summon|reload>"
     permission: accidentprone.nanny.use
+
 permissions:
-  diaperplugin.reload:
-    description: "Reloads the Diaper plugin configuration and data"
-  diaperplugin.debug:
-    description: "Permission to set bladder, bowels, and underwearType."
-  diaperplugin.nightvision:
-    description: "Allows the player to apply a nightvision effect"
-    diaperplugin.selecthypno:
-    description: "Allows the player to select what trigger word they want"
+  accidentprone.settings:
+    description: "Open the settings GUI"
+    default: true
+  accidentprone.pee:
+    description: "Wet self / toilet relief"
+    default: true
+  accidentprone.poop:
+    description: "Mess self / toilet relief"
+    default: true
+  accidentprone.stats:
+    description: "View own stats"
+    default: true
+  accidentprone.check:
+    description: "Check another player (caregiver-gated within command)"
+    default: true
+  accidentprone.caregiver:
+    description: "Manage caregivers"
+    default: true
+  accidentprone.lockincon:
+    description: "Lock incontinence"
+    default: true
+  accidentprone.unlockincon:
+    description: "Unlock incontinence"
+    default: true
+  accidentprone.minfill:
+    description: "Set warning threshold"
+    default: true
+  accidentprone.equiparmor:
+    description: "Equip armor on a target as a caregiver"
+    default: true
+  accidentprone.welcomebook:
+    description: "Get a fresh welcome book"
+    default: true
+  accidentprone.nightvision:
+    description: "Toggle night vision"
+    default: op
+    children:
+      diaperplugin.nightvision: true
+  accidentprone.hypno.select:
+    description: "Select hypnosis trigger word on a held clock"
+    default: op
+    children:
+      diaperplugin.selecthypno: true
+  accidentprone.reload:
+    description: "Reload plugin config and data"
+    default: op
+    children:
+      diaperplugin.reload: true
+  accidentprone.debug:
+    description: "Admin debug command — set stats, spawn items, etc."
+    default: op
+    children:
+      diaperplugin.debug: true
