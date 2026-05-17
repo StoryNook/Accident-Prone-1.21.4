@@ -1,10 +1,12 @@
 package com.storynook.furniture.changingtable;
 
+import org.bukkit.Location;
 import org.bukkit.Material;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -132,6 +134,33 @@ public final class ChangingTableRegistry {
 
     public ChangingTable findById(UUID tableId) {
         return byId.get(tableId);
+    }
+
+    /**
+     * Find the nearest registered changing table within {@code radius} blocks of
+     * {@code origin} whose ward slot is currently empty. Returns null if none.
+     *
+     * <p>Used by the Nanny's CarryTask to pick a carry destination. Same world only.
+     */
+    public ChangingTable findNearestAvailable(Location origin, int radius) {
+        if (origin == null || origin.getWorld() == null) return null;
+        String worldName = origin.getWorld().getName();
+        double radiusSq = (double) radius * radius;
+        // Build the set of currently-occupied table ids once so the inner loop is cheap.
+        Set<UUID> occupied = new HashSet<>(wardToTable.values());
+        ChangingTable best = null;
+        double bestSq = Double.MAX_VALUE;
+        for (ChangingTable t : byId.values()) {
+            if (!worldName.equals(t.worldName())) continue;
+            if (occupied.contains(t.id())) continue;
+            double dx = t.anchorX() + 0.5 - origin.getX();
+            double dy = t.anchorY()       - origin.getY();
+            double dz = t.anchorZ() + 0.5 - origin.getZ();
+            double d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 > radiusSq) continue;
+            if (d2 < bestSq) { bestSq = d2; best = t; }
+        }
+        return best;
     }
 
     public ChangingTable findByBarrierBlock(String worldName, int x, int y, int z) {
