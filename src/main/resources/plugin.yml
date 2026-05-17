@@ -86,16 +86,16 @@ permissions:
     description: "Manage caregivers"
     default: true
   accidentprone.lockincon:
-    description: "Lock incontinence"
+    description: "Lock incontinence (caregiver-gated within command)"
     default: true
   accidentprone.unlockincon:
-    description: "Unlock incontinence"
+    description: "Unlock incontinence (caregiver-gated within command)"
     default: true
   accidentprone.minfill:
     description: "Set warning threshold"
     default: true
   accidentprone.equiparmor:
-    description: "Equip armor on a target as a caregiver"
+    description: "Equip armor on a target (caregiver-gated within command)"
     default: true
   accidentprone.welcomebook:
     description: "Get a fresh welcome book"
@@ -120,3 +120,6 @@ permissions:
     default: op
     children:
       diaperplugin.debug: true
+  accidentprone.nanny.use:
+    description: "Manage Nanny NPCs"
+    default: op
