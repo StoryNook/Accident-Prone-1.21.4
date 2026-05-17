@@ -152,6 +152,10 @@ public class UpdateStats {
               if (stats.getHydration() < 30) {
                 BladderAdjustedRate = 0.1 * activityMultiplier.getOrDefault(player.getUniqueId(), 1.0);
               }
+              if (stats.getHyperWetEnabled() && player.hasPermission("accidentprone.perk.hyperwet")) {
+                double mult = (Double) plugin.getGlobalConfig().getOrDefault("HyperWet_Multiplier", 3.0);
+                BladderAdjustedRate *= mult;
+              }
               stats.increaseBladder(BladderAdjustedRate);
               bladderfill.put(player.getUniqueId(), Math.round((BladderAdjustedRate * 100)) / 100.0);
               //If the Bowel fillrate is higher than the base, reduce lax effect
@@ -197,6 +201,10 @@ public class UpdateStats {
                     adjustedRate  = stats.getBowelFillRate() * activityMultiplier.getOrDefault(player.getUniqueId(), 1.0) * hungerImpact;
                 }
 
+                if (stats.getHyperMessEnabled() && player.hasPermission("accidentprone.perk.hypermess")) {
+                  double mult = (Double) plugin.getGlobalConfig().getOrDefault("HyperMess_Multiplier", 3.0);
+                  adjustedRate *= mult;
+                }
                 stats.increaseBowels(adjustedRate);
                 bowelfill.put(player.getUniqueId(), Math.round((adjustedRate * 100)) / 100.0);
               }

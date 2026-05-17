@@ -69,6 +69,14 @@ public class Laxative implements Listener{
         PlayerStats stats = plugin.getPlayerStats(player.getUniqueId());
         if (stats == null || !stats.getMessing()) return;
 
+        boolean intense = stats.getLaxativeIntenseEnabled()
+                && player.hasPermission("accidentprone.perk.laxative.intense");
+        if (intense) {
+            double mult = (Double) plugin.getGlobalConfig()
+                    .getOrDefault("Laxative_Intense_Duration_Multiplier", 2.0);
+            durationBoost = (int) Math.round(durationBoost * mult);
+        }
+
         if (stats.getLaxEffectDelay() == 0 && stats.getLaxEffectDuration() == 0) {
             int delay = (int) (Math.random() * (250 - 125 + 1)) + 125;
             stats.setLaxEffectDelay(delay);
@@ -80,7 +88,12 @@ public class Laxative implements Listener{
         if (stats.getLaxEffectDelay() == 0 && stats.getLaxEffectDuration() > 0) {
             double configBowelRate = plugin.getConfig().getDouble("Bowel_Fill_Rate", 0.14);
             if (stats.getBowelFillRate() > configBowelRate) {
-                stats.setBowelFillRate(stats.getBowelFillRate() * 1.35);
+                double rateMult = 1.35;
+                if (intense) {
+                    rateMult *= (Double) plugin.getGlobalConfig()
+                            .getOrDefault("Laxative_Intense_Rate_Multiplier", 2.0);
+                }
+                stats.setBowelFillRate(stats.getBowelFillRate() * rateMult);
             }
         }
     }
