@@ -65,6 +65,18 @@ commands:
     description: "Nanny NPC management"
     usage: "/nanny <give|list|remove|info|settings|sethome|summon|reload>"
     permission: accidentprone.nanny.use
+  hypermess:
+    description: "Toggle the hyper-messing perk"
+    usage: "/hypermess [on|off]"
+    permission: accidentprone.perk.hypermess
+  hyperwet:
+    description: "Toggle the hyper-wetting perk"
+    usage: "/hyperwet [on|off]"
+    permission: accidentprone.perk.hyperwet
+  intenselax:
+    description: "Toggle the intense-laxative perk"
+    usage: "/intenselax [on|off]"
+    permission: accidentprone.perk.laxative.intense
 
 permissions:
   accidentprone.settings:

@@ -794,7 +794,61 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
         if (command.getName().equalsIgnoreCase("nanny")) {
             return plugin.getNannyCommand().handle(sender, args);
         }
-        
+
+        if ((command.getName().equalsIgnoreCase("hypermess")
+                || command.getName().equalsIgnoreCase("hyperwet")
+                || command.getName().equalsIgnoreCase("intenselax"))
+                && sender instanceof Player p) {
+            String node;
+            java.util.function.Function<PlayerStats, Boolean> getter;
+            java.util.function.BiConsumer<PlayerStats, Boolean> setter;
+            String perkLabel;
+            switch (command.getName().toLowerCase()) {
+                case "hypermess":
+                    node = "accidentprone.perk.hypermess";
+                    getter = PlayerStats::getHyperMessEnabled;
+                    setter = PlayerStats::setHyperMessEnabled;
+                    perkLabel = "Hyper-mess";
+                    break;
+                case "hyperwet":
+                    node = "accidentprone.perk.hyperwet";
+                    getter = PlayerStats::getHyperWetEnabled;
+                    setter = PlayerStats::setHyperWetEnabled;
+                    perkLabel = "Hyper-wet";
+                    break;
+                default: // intenselax
+                    node = "accidentprone.perk.laxative.intense";
+                    getter = PlayerStats::getLaxativeIntenseEnabled;
+                    setter = PlayerStats::setLaxativeIntenseEnabled;
+                    perkLabel = "Intense-Laxative";
+            }
+            if (!p.hasPermission(node)) {
+                p.sendMessage(ChatColor.RED + "You don't have access to this perk.");
+                return true;
+            }
+            PlayerStats stats = plugin.getPlayerStats(p.getUniqueId());
+            if (stats == null) {
+                p.sendMessage(ChatColor.RED + "Stats not available.");
+                return true;
+            }
+            if (args.length == 0) {
+                p.sendMessage(perkLabel + " is currently "
+                        + (getter.apply(stats) ? ChatColor.GREEN + "ON" : ChatColor.RED + "OFF"));
+                return true;
+            }
+            String arg = args[0].toLowerCase();
+            if (arg.equals("on")) {
+                setter.accept(stats, true);
+                p.sendMessage(perkLabel + " " + ChatColor.GREEN + "ON");
+            } else if (arg.equals("off")) {
+                setter.accept(stats, false);
+                p.sendMessage(perkLabel + " " + ChatColor.RED + "OFF");
+            } else {
+                p.sendMessage("Usage: /" + command.getName() + " [on|off]");
+            }
+            return true;
+        }
+
         return false;
     }
 
