@@ -897,6 +897,21 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         int hypnoMaxTriggers = config.getInt("Secret_Menu.Hypno_Max_Triggers", 0);
         globalConfig.put("Hypno_Max_Triggers", hypnoMaxTriggers);
 
+        // Hypermess: catastrophic-fullness lockdown.
+        // - Hypermess_Threshold (int, default 0 = off): fullness value that
+        //   triggers the stuck state. Shipped default is 1000 in config.yml.
+        // - Hypermess_Change_Multiplier (double, default 3.0): how much
+        //   longer a change takes while stuck.
+        // - Hypermess (bool, derived): truthy mirror of the threshold for
+        //   welcomebook `requires:` (which only accepts Boolean values).
+        int hypermessThreshold = config.getInt("Secret_Menu.Hypermess_Threshold", 0);
+        globalConfig.put("Hypermess_Threshold", hypermessThreshold);
+
+        double hypermessMultiplier = config.getDouble("Secret_Menu.Hypermess_Change_Multiplier", 3.0);
+        globalConfig.put("Hypermess_Change_Multiplier", hypermessMultiplier);
+
+        globalConfig.put("Hypermess", hypermessThreshold > 0);
+
         // Load the Nanny block
         boolean nannyEnabled = config.getBoolean("Nanny.enabled", false);
         globalConfig.put("Nanny", nannyEnabled);
