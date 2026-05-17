@@ -919,6 +919,24 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Sycophancy_Dampen_Pct", config.getInt("Nanny.Behavior.Sycophancy_Dampen_Pct", 50));
         globalConfig.put("Nanny_Behavior_Good_Behavior_Day_Off_Threshold", config.getInt("Nanny.Behavior.Good_Behavior_Day_Off_Threshold", 20));
 
+        // --- Perks block ---
+        globalConfig.put("HyperMess_Multiplier",
+                config.getDouble("Perks.HyperMess_Multiplier", 3.0));
+        globalConfig.put("HyperWet_Multiplier",
+                config.getDouble("Perks.HyperWet_Multiplier", 3.0));
+        globalConfig.put("Laxative_Intense_Duration_Multiplier",
+                config.getDouble("Perks.Laxative_Intense_Duration_Multiplier", 2.0));
+        globalConfig.put("Laxative_Intense_Rate_Multiplier",
+                config.getDouble("Perks.Laxative_Intense_Rate_Multiplier", 2.0));
+        globalConfig.put("Pail_Bonus_Multiplier",
+                config.getDouble("Perks.Pail_Bonus_Multiplier", 2.0));
+        globalConfig.put("NannyHere_Cooldown_Seconds",
+                config.getLong("Perks.NannyHere_Cooldown_Seconds", 60L));
+        globalConfig.put("Backpack_Max_Rows",
+                config.getInt("Perks.Backpack.Max_Rows", 6));
+        globalConfig.put("Design_Gating_Enabled",
+                config.getBoolean("Perks.Design_Gating.Enabled", true));
+
         getLogger().info("Successfully loaded global config.");
 
     } catch (Exception e) {

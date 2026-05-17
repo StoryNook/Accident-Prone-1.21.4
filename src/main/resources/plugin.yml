@@ -123,3 +123,45 @@ permissions:
   accidentprone.nanny.use:
     description: "Manage Nanny NPCs"
     default: op
+  accidentprone.perk.pail.bonus:
+    description: "Placed pails yield extra diapers"
+    default: false
+  accidentprone.perk.hypermess:
+    description: "Allows toggling /hypermess for faster bowel fill"
+    default: false
+  accidentprone.perk.hyperwet:
+    description: "Allows toggling /hyperwet for faster bladder fill"
+    default: false
+  accidentprone.perk.laxative.intense:
+    description: "Allows toggling /intenselax for stronger laxative effect"
+    default: false
+  accidentprone.perk.nanny.summonself:
+    description: "Use /nannyhere to summon own Nanny"
+    default: true
+  accidentprone.perk.forceaccident:
+    description: "Use /forceaccident on a little"
+    default: false
+  accidentprone.perk.design.earlyaccess:
+    description: "Bypass design release-date gate"
+    default: false
+  accidentprone.perk.design.supporter:
+    description: "Bypass supporter-only design gate"
+    default: false
+  accidentprone.perk.backpack.t1:
+    description: "/backpack — 1 row (9 slots)"
+    default: false
+  accidentprone.perk.backpack.t2:
+    description: "/backpack — 2 rows"
+    default: false
+  accidentprone.perk.backpack.t3:
+    description: "/backpack — 3 rows"
+    default: false
+  accidentprone.perk.backpack.t4:
+    description: "/backpack — 4 rows"
+    default: false
+  accidentprone.perk.backpack.t5:
+    description: "/backpack — 5 rows"
+    default: false
+  accidentprone.perk.backpack.t6:
+    description: "/backpack — 6 rows (54 slots, Bukkit max)"
+    default: false

@@ -248,3 +248,41 @@ Secret_Menu:
 # Supports ${ENV_VAR} expansion. See docs/security/hardening.md.
 Crypto:
   Key_Path: ""
+
+# ---------------------------------------------------------------
+# Patreon-supporter perks. Each perk is gated by a permission node
+# declared in plugin.yml under `accidentprone.perk.*`. The values
+# here only apply when the player actually holds the perm (and, for
+# the hyper-rate perks, has the matching toggle command enabled).
+# ---------------------------------------------------------------
+Perks:
+  # Multiplier applied to bowel fill while the player has
+  # accidentprone.perk.hypermess AND has /hypermess on.
+  HyperMess_Multiplier: 3.0
+
+  # Multiplier applied to bladder fill while the player has
+  # accidentprone.perk.hyperwet AND has /hyperwet on.
+  HyperWet_Multiplier: 3.0
+
+  # Multipliers applied when the player drinks a Laxative and has
+  # accidentprone.perk.laxative.intense AND /intenselax on.
+  Laxative_Intense_Duration_Multiplier: 2.0
+  Laxative_Intense_Rate_Multiplier: 2.0
+
+  # When a player with accidentprone.perk.pail.bonus places a
+  # Diaper Pail, its initial diaper yield is multiplied by this.
+  Pail_Bonus_Multiplier: 2.0
+
+  # Cooldown (seconds) between uses of /nannyhere per player.
+  NannyHere_Cooldown_Seconds: 60
+
+  Backpack:
+    # Cap on how many rows /backpack can show, regardless of which
+    # accidentprone.perk.backpack.tN tiers the player holds.
+    Max_Rows: 6
+
+  Design_Gating:
+    # Master kill switch for design_availability.yml gating.
+    # When false, all designs are equippable by everyone (DesignGate
+    # short-circuits to true).
+    Enabled: true
