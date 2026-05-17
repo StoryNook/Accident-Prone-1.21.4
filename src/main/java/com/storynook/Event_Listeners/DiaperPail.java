@@ -309,8 +309,16 @@ public class DiaperPail implements Listener {
                 for (int i = 0; i < inventory.getSize(); i++) {
                     inventory.setItem(i, null);
                 }
-                // Add 9 new diaper items
-                for (int i = 0; i < 9; i++) {
+                int yield = 9;
+                if (event.getPlayer() instanceof Player closerForBonus
+                        && closerForBonus.hasPermission("accidentprone.perk.pail.bonus")
+                        && plugin != null) {
+                    double mult = (Double) plugin.getGlobalConfig()
+                            .getOrDefault("Pail_Bonus_Multiplier", 2.0);
+                    yield = Math.min(inventory.getSize(),
+                            (int) Math.round(9 * mult));
+                }
+                for (int i = 0; i < yield; i++) {
                     ItemStack diaper = underwear.Diaper();
                     if (diaper != null) {
                         inventory.setItem(i, diaper);
