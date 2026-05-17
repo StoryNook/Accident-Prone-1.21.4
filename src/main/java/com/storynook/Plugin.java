@@ -144,6 +144,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void markOnToilet(UUID id)  { playersOnToilet.add(id); }
   public void clearOnToilet(UUID id) { playersOnToilet.remove(id); }
 
+  private com.storynook.BackpackManager backpackManager;
+  public com.storynook.BackpackManager getBackpackManager() { return backpackManager; }
+
   public FileConfiguration getMessagesConfig() {
       return messagesConfig;
   }
@@ -345,8 +348,13 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     // itemManager.createLaxRecipe();
     CribPlacement placement = new CribPlacement(this);
    
+    // Backpack system -- must exist before BackpackListener is registered.
+    backpackManager = new com.storynook.BackpackManager(this);
+
     // Create an array of all your listener objects
-    Object[] listeners = new Object[]{ playerEventListener, 
+    Object[] listeners = new Object[]{ playerEventListener,
+      new com.storynook.Event_Listeners.BackpackListener(this),
+
       SettingsMenu, 
       caregivermenu, 
       incontinencemenu, 
@@ -484,7 +492,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     //Registers the commands
 
     String[] singleCommands = {"settings", "pee", "poop", "stats", "nightvision", "nv", "diaperreload", "welcomebook",
-            "hypermess", "hyperwet", "intenselax", "nannyhere"};
+            "hypermess", "hyperwet", "intenselax", "nannyhere", "backpack"};
     for (String cmd : singleCommands) {
         getCommand(cmd).setExecutor(commandHandler);
     }
@@ -672,6 +680,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         this.changingTableListener.stopViewerTask();
         this.changingTableListener.releaseAllOnDisable();
     }
+    if (backpackManager != null) backpackManager.flushAll();
     saveAllPlayerStats();
   }
 

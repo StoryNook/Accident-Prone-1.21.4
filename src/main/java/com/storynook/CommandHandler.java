@@ -795,6 +795,11 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             return plugin.getNannyCommand().handle(sender, args);
         }
 
+        if (command.getName().equalsIgnoreCase("backpack") && sender instanceof Player p) {
+            plugin.getBackpackManager().openFor(p);
+            return true;
+        }
+
         if (command.getName().equalsIgnoreCase("forceaccident") && sender instanceof Player p) {
             if (!p.hasPermission("accidentprone.perk.forceaccident")) {
                 p.sendMessage(ChatColor.RED + "You don't have access to this perk.");

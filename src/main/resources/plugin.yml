@@ -84,6 +84,8 @@ commands:
     description: "Force an accident on your little"
     usage: "/forceaccident <bladder|bowel> <player>"
     permission: accidentprone.perk.forceaccident
+  backpack:
+    description: "Open your personal backpack"
 
 permissions:
   accidentprone.settings:
