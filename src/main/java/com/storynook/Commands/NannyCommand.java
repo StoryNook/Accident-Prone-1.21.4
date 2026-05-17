@@ -39,6 +39,8 @@ public class NannyCommand {
             case "info":     return handleInfo(sender, args);
             case "settings": return handleSettings(sender);
             case "sethome":  return handleSetHome(sender);
+            case "clearhome": return handleClearHome(sender);
+            case "release":  return handleRelease(sender, args);
             case "summon":   return handleSummon(sender);
             case "reload":   return handleReload(sender);
             case "lockroom":   return handleLockRoom(sender);
@@ -55,13 +57,13 @@ public class NannyCommand {
     public List<String> tabComplete(CommandSender sender, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "summon", "reload", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
+            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
             return out;
         }
         String sub = args[0].toLowerCase();
-        if ((sub.equals("give") || sub.equals("remove") || sub.equals("info")) && args.length == 2) {
+        if ((sub.equals("give") || sub.equals("remove") || sub.equals("info") || sub.equals("release")) && args.length == 2) {
             String prefix = args[1].toLowerCase();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
@@ -213,8 +215,66 @@ public class NannyCommand {
         if (mgr == null) { p.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
         NannyData data = mgr.getNannyForOwner(p.getUniqueId());
         if (data == null) { p.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
+        if (mgr.isWardLeashedAnywhere(p.getUniqueId())) {
+            p.sendMessage(ChatColor.RED + "You can't change your home while on a Nanny's leash.");
+            return true;
+        }
         mgr.setHome(data.getNannyUUID(), p.getLocation());
         p.sendMessage(ChatColor.GREEN + "Nanny home set to your current location.");
+        return true;
+    }
+
+    private boolean handleClearHome(CommandSender sender) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(ChatColor.RED + "Players only.");
+            return true;
+        }
+        Player p = (Player) sender;
+        NannyManager mgr = plugin.getNannyManager();
+        if (mgr == null) { p.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
+        NannyData data = mgr.getNannyForOwner(p.getUniqueId());
+        if (data == null) { p.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
+        if (mgr.isWardLeashedAnywhere(p.getUniqueId())) {
+            p.sendMessage(ChatColor.RED + "You can't clear your home while on a Nanny's leash.");
+            return true;
+        }
+        if (!data.isHomeSet()) {
+            p.sendMessage(ChatColor.YELLOW + "No home was set.");
+            return true;
+        }
+        mgr.clearHome(data.getNannyUUID());
+        p.sendMessage(ChatColor.GREEN + "Nanny home cleared. Leash discipline is now disabled until you set a new home.");
+        return true;
+    }
+
+    private boolean handleRelease(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(ChatColor.RED + "Players only.");
+            return true;
+        }
+        Player owner = (Player) sender;
+        NannyManager mgr = plugin.getNannyManager();
+        if (mgr == null) { owner.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
+        NannyData data = mgr.getNannyForOwner(owner.getUniqueId());
+        if (data == null) { owner.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
+        UUID wardUUID;
+        if (args.length >= 2) {
+            OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+            if (target == null || target.getUniqueId() == null) {
+                owner.sendMessage(ChatColor.RED + "Unknown player: " + args[1]);
+                return true;
+            }
+            wardUUID = target.getUniqueId();
+        } else {
+            // Default to releasing self (owner == ward in the typical case)
+            wardUUID = owner.getUniqueId();
+        }
+        if (!data.isLeashed(wardUUID)) {
+            owner.sendMessage(ChatColor.YELLOW + "That player isn't currently on your Nanny's leash.");
+            return true;
+        }
+        mgr.releaseLeash(data.getNannyUUID(), wardUUID);
+        owner.sendMessage(ChatColor.GREEN + "Released.");
         return true;
     }
 
@@ -253,6 +313,8 @@ public class NannyCommand {
         sender.sendMessage(ChatColor.GRAY + "  /nanny info [player]");
         sender.sendMessage(ChatColor.GRAY + "  /nanny settings");
         sender.sendMessage(ChatColor.GRAY + "  /nanny sethome");
+        sender.sendMessage(ChatColor.GRAY + "  /nanny clearhome");
+        sender.sendMessage(ChatColor.GRAY + "  /nanny release [<player>]");
         sender.sendMessage(ChatColor.GRAY + "  /nanny summon");
         sender.sendMessage(ChatColor.GRAY + "  /nanny reload");
     }

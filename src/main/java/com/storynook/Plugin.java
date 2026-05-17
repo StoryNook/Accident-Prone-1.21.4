@@ -944,6 +944,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Sycophancy_Dampen_Pct", config.getInt("Nanny.Behavior.Sycophancy_Dampen_Pct", 50));
         globalConfig.put("Nanny_Behavior_Good_Behavior_Day_Off_Threshold", config.getInt("Nanny.Behavior.Good_Behavior_Day_Off_Threshold", 20));
 
+        // Leash discipline: how long the leash holds before auto-release.
+        globalConfig.put("Nanny_Leash_Duration_Minutes", config.getInt("Nanny.Leash.Duration_Minutes", 10));
+
         // --- Perks block ---
         globalConfig.put("HyperMess_Multiplier",
                 config.getDouble("Perks.HyperMess_Multiplier", 3.0));

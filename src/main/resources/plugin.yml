@@ -63,7 +63,7 @@ commands:
     permission: accidentprone.welcomebook
   nanny:
     description: "Nanny NPC management"
-    usage: "/nanny <give|list|remove|info|settings|sethome|summon|reload>"
+    usage: "/nanny <give|list|remove|info|settings|sethome|clearhome|release|summon|reload>"
     permission: accidentprone.nanny.use
   hypermess:
     description: "Toggle the hyper-messing perk"

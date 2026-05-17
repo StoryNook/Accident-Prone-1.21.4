@@ -46,6 +46,16 @@ public class NannyData {
     private double homeY;
     private double homeZ;
     private int homeRadius;
+    /**
+     * True if a home was explicitly set by the owner via /nanny sethome (or
+     * equivalent menu action). Distinct from the auto-default home set at
+     * spawn time — the leash discipline only fires when this is true, so a
+     * player who hasn't deliberately set a home can't be leashed to "open
+     * world spawn coordinates" by accident.
+     */
+    private boolean homeSet;
+    /** Per-ward epoch-millis when the active leash auto-releases. Absent / 0 = not leashed. */
+    private Map<UUID, Long> leashedUntil = new HashMap<>();
     private String lastWorld;
     private double lastX;
     private double lastY;
@@ -111,6 +121,7 @@ public class NannyData {
         this.homeX = 0;
         this.homeY = 0;
         this.homeZ = 0;
+        this.homeSet = false;
         this.lastWorld = "";
         this.lastX = 0;
         this.lastY = 0;
@@ -203,6 +214,11 @@ public class NannyData {
         config.set("homeY", homeY);
         config.set("homeZ", homeZ);
         config.set("homeRadius", homeRadius);
+        config.set("homeSet", homeSet);
+
+        Map<String, Long> luOut = new HashMap<>();
+        for (Map.Entry<UUID, Long> e : leashedUntil.entrySet()) luOut.put(e.getKey().toString(), e.getValue());
+        config.set("leashedUntil", luOut);
         config.set("lastWorld", lastWorld);
         config.set("lastX", lastX);
         config.set("lastY", lastY);
@@ -320,6 +336,14 @@ public class NannyData {
         data.homeY = config.getDouble("homeY", 0);
         data.homeZ = config.getDouble("homeZ", 0);
         data.homeRadius = config.getInt("homeRadius", 50);
+        data.homeSet = config.getBoolean("homeSet", false);
+        org.bukkit.configuration.ConfigurationSection luSec = config.getConfigurationSection("leashedUntil");
+        if (luSec != null) {
+            for (String k : luSec.getKeys(false)) {
+                try { data.leashedUntil.put(UUID.fromString(k), luSec.getLong(k)); }
+                catch (IllegalArgumentException ignored) {}
+            }
+        }
         data.lastWorld = config.getString("lastWorld", "");
         data.lastX = config.getDouble("lastX", 0);
         data.lastY = config.getDouble("lastY", 0);
@@ -537,6 +561,18 @@ public class NannyData {
 
     public int getHomeRadius() { return homeRadius; }
     public void setHomeRadius(int homeRadius) { this.homeRadius = homeRadius; }
+
+    public boolean isHomeSet() { return homeSet; }
+    public void setHomeSet(boolean homeSet) { this.homeSet = homeSet; }
+
+    public Map<UUID, Long> getLeashedUntil() { return leashedUntil; }
+    public void setLeashedUntil(Map<UUID, Long> leashedUntil) {
+        this.leashedUntil = (leashedUntil != null) ? leashedUntil : new HashMap<>();
+    }
+    public boolean isLeashed(UUID wardUUID) {
+        Long until = leashedUntil.get(wardUUID);
+        return until != null && until > System.currentTimeMillis();
+    }
 
     public String getLastWorld() { return lastWorld; }
     public void setLastWorld(String lastWorld) { this.lastWorld = lastWorld; }

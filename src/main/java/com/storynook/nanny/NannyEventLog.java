@@ -36,6 +36,7 @@ public class NannyEventLog {
         PLACED_IN_CRIB,
         FORCE_FED,
         LEASHED_WARD,
+        UNLEASHED_WARD,
         HYPNOTIZED_WARD,
         LOW_SUPPLIES,
         RETURNED_HOME,

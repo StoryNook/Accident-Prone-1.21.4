@@ -1484,23 +1484,53 @@ bound_in_diaper:
 leashed_ward:
   SWEET: []
   CARING:
-    - "Just a leash for now, {ward}. Stay close, dear."
-    - "Nanny needs to know where {you} are, sweetie."
-    - "Hold still, little one — almost on."
-    - "Don't pull. {you}'ll only hurt yourself."
-    - "Stay near Nanny and there's no problem."
+    - "Back home with Nanny, {ward}. Stay close, dear."
+    - "Nanny needs to know where {you} are, sweetie. Home for now."
+    - "No more wandering off, little one."
+    - "Don't try to leave — {you}'ll only end up right back here."
+    - "Stay in our yard and there's no problem."
   STRICT:
-    - "Leash. Now. Don't make this difficult, {ward}."
-    - "Nanny's tired of chasing {you}."
-    - "On the rope. End of discussion."
-    - "{you} can't be trusted off-leash."
-    - "Don't pull. Don't tangle."
+    - "Back home. Don't make this difficult, {ward}."
+    - "Nanny's tired of chasing {you}. {you} stay where Nanny can see {you}."
+    - "Inside the yard. End of discussion."
+    - "{you} can't be trusted off-leash. Sit here a while."
+    - "Try to leave and Nanny puts {you} right back."
   WARDEN:
-    - "Tethered, {ward}. Where {you} should be."
-    - "The leash was always there. Nanny just made it visible."
+    - "Tethered to home, {ward}. Where {you} should be."
+    - "Run if {you} like. The leash always wins."
     - "Heel."
     - "Wandering privileges revoked."
-    - "Nanny holds the rope. Always has."
+    - "Nanny owns this radius. So do {you}, until further notice."
+
+no_home_for_leash:
+  SWEET: []
+  CARING:
+    - "Nanny would tether {you} closer, but Nanny doesn't have a home yet, dear."
+    - "{you}'re lucky — Nanny has nowhere to bring {you} back to."
+    - "Set Nanny a home and {you}'ll see what 'close' really means, sweetie."
+  STRICT:
+    - "Nanny would leash {you}, but Nanny has no home base. Set one. Soon."
+    - "No home, no leash. Don't get comfortable."
+    - "{you} get a pass this time. Only this time."
+  WARDEN:
+    - "No home. No tether. A temporary mercy."
+    - "Lucky, {ward}. Set Nanny a home and the privilege ends."
+    - "The yard isn't built yet. {you} have minutes, not days."
+
+leash_released:
+  SWEET: []
+  CARING:
+    - "There we go — Nanny lets {you} roam again, dear."
+    - "Off the leash, sweetie. Behave."
+    - "Free to wander, {ward}. Don't make Nanny regret it."
+  STRICT:
+    - "Leash off. Don't push it."
+    - "{you}'re loose. Stay loose."
+    - "Free. For now."
+  WARDEN:
+    - "Released. The rope remembers."
+    - "Off-leash. The leash isn't gone — only resting."
+    - "Wander, {ward}. Nanny knows where {you}'ll be."
 
 hypnotized_ward:
   SWEET: []

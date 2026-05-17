@@ -779,7 +779,9 @@ public class NannyManager implements Listener {
     }
 
     /**
-     * Updates the Nanny's home location and saves.
+     * Updates the Nanny's home location and marks it as explicitly set by
+     * the owner. The "explicitly set" flag is consulted by the leash
+     * discipline — auto-defaulted spawn coordinates do not count.
      */
     public void setHome(UUID nannyUUID, Location location) {
         NannyData data = allNannies.get(nannyUUID);
@@ -792,7 +794,56 @@ public class NannyManager implements Listener {
         data.setHomeX(location.getX());
         data.setHomeY(location.getY());
         data.setHomeZ(location.getZ());
+        data.setHomeSet(true);
         data.save(plugin.getDataFolder());
+    }
+
+    /**
+     * Clears the "home set" flag. The stored coordinates are retained (so a
+     * future re-set picks up where the player was), but the leash discipline
+     * and any home-set-gated feature will refuse to act until the owner
+     * calls {@link #setHome} again.
+     */
+    public void clearHome(UUID nannyUUID) {
+        NannyData data = allNannies.get(nannyUUID);
+        if (data == null) {
+            return;
+        }
+        data.setHomeSet(false);
+        data.save(plugin.getDataFolder());
+    }
+
+    /**
+     * Releases an active leash on the given ward held by the given Nanny.
+     * Clears the Slowness II effect we applied, logs UNLEASHED_WARD, and
+     * persists. No-op if the ward isn't currently leashed by this Nanny.
+     */
+    public void releaseLeash(UUID nannyUUID, UUID wardUUID) {
+        NannyData data = allNannies.get(nannyUUID);
+        if (data == null || wardUUID == null) return;
+        Long until = data.getLeashedUntil().remove(wardUUID);
+        if (until == null) return;
+        data.save(plugin.getDataFolder());
+        Player ward = Bukkit.getPlayer(wardUUID);
+        if (ward != null && ward.isOnline()) {
+            ward.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+            ward.sendMessage(org.bukkit.ChatColor.GREEN + "["
+                    + data.getName() + "] You may roam freely again.");
+        }
+        NannyEventLog log = getEventLog(nannyUUID);
+        if (log != null) log.log(NannyEventLog.NannyEventType.UNLEASHED_WARD, wardUUID, "released");
+    }
+
+    /**
+     * @return true if any Nanny on the server is currently holding an active
+     *         (un-expired) leash on this player.
+     */
+    public boolean isWardLeashedAnywhere(UUID wardUUID) {
+        if (wardUUID == null) return false;
+        for (NannyData d : allNannies.values()) {
+            if (d.isLeashed(wardUUID)) return true;
+        }
+        return false;
     }
 
     /**

@@ -110,6 +110,16 @@ Nanny:
   Default_Change_Threshold: 70   # diaper wetness/fullness % at which Nanny initiates a change
   Default_Feed_Threshold: 14     # food level (0-20) below which Nanny feeds
   Default_Hydration_Threshold: 30  # hydration (0-100) below which Nanny gives a melon slice
+  # Leash discipline — when the Nanny "leashes" a wandering ward she
+  # teleports them to her home and keeps them inside the home radius for
+  # this duration, with Slowness II applied. Requires the owner to have
+  # explicitly set the home (/nanny sethome); auto-default spawn coords
+  # do NOT qualify, so a misplaced Nanny can't snap a ward to world-origin.
+  # The leash auto-releases on this timer (safety release if home was set
+  # somewhere dangerous by accident). Owner can also force release with
+  # /nanny release [<player>].
+  Leash:
+    Duration_Minutes: 10
   Membership:
     enabled: false
     Allow_Linking: true

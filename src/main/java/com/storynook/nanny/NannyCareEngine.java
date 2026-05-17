@@ -155,10 +155,12 @@ public class NannyCareEngine {
             for (UUID wardUUID : data.getWards()) {
                 Player ward = Bukkit.getPlayer(wardUUID);
                 if (ward == null || !ward.isOnline()) continue;
+                tickLeashMaintenance(entity, data, ward);
                 evaluateAndAct(entity, data, ward);
             }
             Player owner = Bukkit.getPlayer(data.getOwnerUUID());
             if (owner != null && owner.isOnline() && !data.getWards().contains(owner.getUniqueId())) {
+                tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
             }
         }
@@ -243,18 +245,114 @@ public class NannyCareEngine {
         if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, ward.getUniqueId(), "binding");
     }
 
+    /**
+     * Leash discipline. Bukkit doesn't allow leashing Players via
+     * {@code Player.setLeashHolder(...)} — it throws {@code
+     * IllegalArgumentException} — so the discipline instead teleports the
+     * ward to the Nanny's home, records a leash-until timestamp, and uses
+     * {@link #tickLeashMaintenance} to keep them inside the home radius +
+     * apply Slowness II for the duration.
+     *
+     * <p>Requires the home to have been explicitly set by the owner
+     * ({@link NannyData#isHomeSet()}). Auto-defaulted spawn coordinates do
+     * NOT qualify — refusing here protects players from being snapped to
+     * world-origin if a Nanny is created in unfamiliar territory.
+     */
     private void doLeash(NannyEntity entity, NannyData data, Player ward) {
         if (!NannyPolicy.allows(data, Capability.LEASH_WARD)) return;
-        if (ward.isLeashed()) return;
+        if (data.isLeashed(ward.getUniqueId())) return; // already on the leash
+
+        if (!data.isHomeSet()) {
+            speakDiscipline(ward, "no_home_for_leash");
+            return;
+        }
+        org.bukkit.World homeWorld = (data.getHomeWorld() != null && !data.getHomeWorld().isEmpty())
+                ? Bukkit.getWorld(data.getHomeWorld()) : null;
+        if (homeWorld == null) {
+            speakDiscipline(ward, "no_home_for_leash");
+            return;
+        }
+        Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
+
+        // Configurable duration. Default 10 min. Loaded into globalConfig as
+        // Nanny_Leash_Duration_Minutes (see Plugin.loadGlobalConfig).
+        Object durObj = plugin.getGlobalConfig().getOrDefault("Nanny_Leash_Duration_Minutes", 10);
+        int durationMin = (durObj instanceof Number) ? ((Number) durObj).intValue() : 10;
+        long until = System.currentTimeMillis() + Math.max(1L, durationMin) * 60_000L;
+
+        speakDiscipline(ward, "leashed_ward");
+        ward.teleport(home);
+        ward.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                org.bukkit.potion.PotionEffectType.SLOWNESS,
+                Math.max(20, durationMin * 60 * 20),
+                1, // amplifier 1 = Slowness II
+                false, true, true));
+        data.getLeashedUntil().put(ward.getUniqueId(), until);
+        data.save(plugin.getDataFolder());
+
+        NannyEventLog log = manager.getEventLog(data.getNannyUUID());
+        if (log != null) log.log(NannyEventLog.NannyEventType.LEASHED_WARD, ward.getUniqueId(),
+                "duration_min=" + durationMin);
+    }
+
+    /**
+     * Per-tick leash enforcement, called from {@link #tick} for each ward.
+     * Cheap: only does work when the ward is currently leashed.
+     *
+     * <ul>
+     *   <li>Auto-release when the timer expires.</li>
+     *   <li>If the ward strays outside the home radius (or to a different
+     *       world), teleport back to home.</li>
+     *   <li>Re-apply Slowness II if the effect lapsed.</li>
+     *   <li>Visible chain particles between the Nanny and ward when in the
+     *       same world, so the leash is legible to nearby observers.</li>
+     * </ul>
+     */
+    private void tickLeashMaintenance(NannyEntity entity, NannyData data, Player ward) {
+        UUID wardId = ward.getUniqueId();
+        Long until = data.getLeashedUntil().get(wardId);
+        if (until == null || until == 0L) return;
+
+        if (System.currentTimeMillis() >= until) {
+            manager.releaseLeash(data.getNannyUUID(), wardId);
+            return;
+        }
+        if (!data.isHomeSet() || data.getHomeWorld() == null || data.getHomeWorld().isEmpty()) {
+            // Home was cleared while leash was active — release rather than
+            // strand the ward at stale coords.
+            manager.releaseLeash(data.getNannyUUID(), wardId);
+            return;
+        }
+        org.bukkit.World homeWorld = Bukkit.getWorld(data.getHomeWorld());
+        if (homeWorld == null) {
+            manager.releaseLeash(data.getNannyUUID(), wardId);
+            return;
+        }
+        Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
+        boolean wrongWorld = !ward.getWorld().equals(homeWorld);
+        boolean outOfRange = !wrongWorld &&
+                ward.getLocation().distanceSquared(home) > (double) data.getHomeRadius() * data.getHomeRadius();
+        if (wrongWorld || outOfRange) {
+            ward.teleport(home);
+        }
+        if (!ward.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS)) {
+            ward.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                    org.bukkit.potion.PotionEffectType.SLOWNESS,
+                    20 * 60, 1, false, true, true));
+        }
         org.bukkit.entity.Entity npcEntity = entity.getNpcEntity();
-        if (!(npcEntity instanceof org.bukkit.entity.LivingEntity)) return;
-        try {
-            speakDiscipline(ward, "leashed_ward");
-            ward.setLeashHolder((org.bukkit.entity.LivingEntity) npcEntity);
-            NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-            if (log != null) log.log(NannyEventLog.NannyEventType.LEASHED_WARD, ward.getUniqueId(), "leash");
-        } catch (IllegalArgumentException e) {
-            // setLeashHolder rejects some entity types — fail silently
+        if (npcEntity != null && npcEntity.isValid()
+                && npcEntity.getWorld().equals(ward.getWorld())) {
+            Location a = npcEntity.getLocation().add(0, 1.0, 0);
+            Location b = ward.getLocation().add(0, 1.0, 0);
+            org.bukkit.util.Vector delta = b.toVector().subtract(a.toVector());
+            int steps = Math.max(2, (int) Math.ceil(delta.length()));
+            org.bukkit.util.Vector step = delta.clone().multiply(1.0 / steps);
+            Location p = a.clone();
+            for (int i = 0; i < steps; i++) {
+                ward.getWorld().spawnParticle(org.bukkit.Particle.CRIT, p, 1, 0, 0, 0, 0);
+                p.add(step);
+            }
         }
     }
 
