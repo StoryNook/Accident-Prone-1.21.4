@@ -795,6 +795,52 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             return plugin.getNannyCommand().handle(sender, args);
         }
 
+        if (command.getName().equalsIgnoreCase("forceaccident") && sender instanceof Player p) {
+            if (!p.hasPermission("accidentprone.perk.forceaccident")) {
+                p.sendMessage(ChatColor.RED + "You don't have access to this perk.");
+                return true;
+            }
+            if (args.length != 2) {
+                p.sendMessage("Usage: /forceaccident <bladder|bowel> <player>");
+                return true;
+            }
+            String which = args[0].toLowerCase();
+            boolean isBladder;
+            if (which.equals("bladder")) isBladder = true;
+            else if (which.equals("bowel") || which.equals("bowels")) isBladder = false;
+            else {
+                p.sendMessage("Type must be 'bladder' or 'bowel'.");
+                return true;
+            }
+            Player target = Bukkit.getPlayer(args[1]);
+            if (target == null) {
+                p.sendMessage(ChatColor.RED + "Player not found.");
+                return true;
+            }
+            if (target.getUniqueId().equals(p.getUniqueId())) {
+                p.sendMessage(ChatColor.YELLOW + "Use /pee or /poop on yourself.");
+                return true;
+            }
+            PlayerStats targetStats = plugin.getPlayerStats(target.getUniqueId());
+            if (targetStats == null) {
+                p.sendMessage(ChatColor.RED + "Target stats not available.");
+                return true;
+            }
+            if (!targetStats.isCaregiver(p.getUniqueId(), true)) {
+                p.sendMessage(ChatColor.RED + "You are not a caregiver of this player.");
+                return true;
+            }
+            if (p.getLocation().distance(target.getLocation()) > 10) {
+                p.sendMessage(ChatColor.RED + "Target must be within 10 blocks.");
+                return true;
+            }
+            HandleAccident.handleAccident(isBladder, target, true,
+                    isBladder ? "Forced_Wetting" : "Forced_Messing", false);
+            p.sendMessage(ChatColor.GREEN + "Forced " + (isBladder ? "bladder" : "bowel")
+                    + " accident on " + target.getName() + ".");
+            return true;
+        }
+
         if (command.getName().equalsIgnoreCase("nannyhere") && sender instanceof Player p) {
             Object nannyFlag = plugin.getGlobalConfig().get("Nanny");
             if (!(nannyFlag instanceof Boolean && (Boolean) nannyFlag) || plugin.getNannyManager() == null) {
@@ -892,6 +938,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             case "change" -> null;
             case "hypno" -> "accidentprone.hypno.select";
             case "nanny" -> "accidentprone.nanny.use";
+            case "forceaccident" -> "accidentprone.perk.forceaccident";
             default -> null;
         };
         if (requiredNode != null && sender instanceof Player p && !p.hasPermission(requiredNode)) {
@@ -1118,6 +1165,21 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
         }
         if (command.getName().equalsIgnoreCase("nanny")) {
             return plugin.getNannyCommand().tabComplete(sender, args);
+        }
+        else if (command.getName().equalsIgnoreCase("forceaccident")) {
+            if (args.length == 1) {
+                completions.add("bladder");
+                completions.add("bowel");
+            } else if (args.length == 2 && sender instanceof Player p) {
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    if (online.getUniqueId().equals(p.getUniqueId())) continue;
+                    PlayerStats os = plugin.getPlayerStats(online.getUniqueId());
+                    if (os == null) continue;
+                    if (!os.isCaregiver(p.getUniqueId(), true)) continue;
+                    if (p.getLocation().distance(online.getLocation()) > 10) continue;
+                    completions.add(online.getName());
+                }
+            }
         }
 
         return completions; // Always return the list, potentially empty.

@@ -80,6 +80,10 @@ commands:
   nannyhere:
     description: "Summon your own Nanny to you"
     permission: accidentprone.perk.nanny.summonself
+  forceaccident:
+    description: "Force an accident on your little"
+    usage: "/forceaccident <bladder|bowel> <player>"
+    permission: accidentprone.perk.forceaccident
 
 permissions:
   accidentprone.settings:

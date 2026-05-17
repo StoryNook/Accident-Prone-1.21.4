@@ -49,6 +49,10 @@ Peeing_self:
 - §cYou just peed yourself.
 Pooping_Self:
 - §cYou just pooped yourself.
+Forced_Wetting:
+- §cYour caregiver makes you wet yourself.
+Forced_Messing:
+- §cYour caregiver makes you mess yourself.
 # Sent when a player sits on a toilet but no stat was eligible for relief
 # (recent warning window passed AND not incontinent enough for proactive relief).
 Toilet_False_Alarm: §7You sit down... but you didn't actually have to go that badly.

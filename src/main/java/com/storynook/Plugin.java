@@ -490,7 +490,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     }
 
     java.util.List<String> dualCommands = new java.util.ArrayList<>(java.util.Arrays.asList(
-        "debug", "check", "caregiver", "lockincon", "unlockincon", "minfill", "equiparmor", "change", "hypno"));
+        "debug", "check", "caregiver", "lockincon", "unlockincon", "minfill", "equiparmor", "change", "hypno",
+        "forceaccident"));
     if (citizensEnabled) {
         dualCommands.add("nanny");
     }
