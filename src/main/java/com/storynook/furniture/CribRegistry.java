@@ -128,6 +128,33 @@ public class CribRegistry {
     }
 
     /**
+     * Find the nearest registered new-system crib within {@code radius} blocks of
+     * {@code origin} whose ward slot is currently empty. Returns null if none.
+     *
+     * <p>Used by the Nanny's CarryTask to pick a carry destination. Same world only.
+     * Does NOT verify {@link Crib#hasBed()} — that block-data check is expensive
+     * and is performed by the carry destination on the chosen candidate, not on
+     * every scan.
+     */
+    public Crib findNearestAvailableCrib(org.bukkit.Location origin, double radius) {
+        if (origin == null || origin.getWorld() == null) return null;
+        String worldName = origin.getWorld().getName();
+        Set<UUID> occupied = new HashSet<>(wardToCrib.values());
+        Crib best = null;
+        double bestSq = radius * radius;
+        for (Crib c : byId.values()) {
+            if (!worldName.equals(c.worldName())) continue;
+            if (occupied.contains(c.id())) continue;
+            double dx = c.originX() + 0.5 - origin.getX();
+            double dy = c.originY() + 0.5 - origin.getY();
+            double dz = c.originZ() + 0.5 - origin.getZ();
+            double d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < bestSq) { bestSq = d2; best = c; }
+        }
+        return best;
+    }
+
+    /**
      * Unified lookup: search new-system cribs first, then fall back to
      * scanning nearby invisible armor stands named "Crib" for the legacy
      * path. Used by NannyCareEngine + CarryDropListener to handle both
