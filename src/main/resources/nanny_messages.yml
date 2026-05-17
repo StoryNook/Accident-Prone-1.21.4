@@ -1552,3 +1552,54 @@ hypnotized_ward:
     - "Tick. Tock. Tick. Tock. Yes — that's it."
     - "{you} won't even remember this conversation."
     - "Sleep, baby. Wake up obedient."
+
+carried_to_table:
+  SWEET: []
+  CARING:
+    - "There we go, {ward} — onto the table for a proper change."
+    - "Up we go, sweetie. Nanny's got you."
+    - "Let's get you cleaned up properly, dear."
+  STRICT:
+    - "On the table. Hold still."
+    - "Nanny doesn't have all day, {ward}."
+    - "Up, then down. Behave."
+  WARDEN:
+    - "Table. Now."
+    - "Where {you} should have walked yourself, {ward}."
+    - "The yard knows where {you} belong."
+
+carried_to_crib:
+  SWEET: []
+  CARING:
+    - "Bedtime, {ward}. Let Nanny tuck {you} in."
+    - "Off to the crib, little one."
+    - "Nap time, sweetie. Nanny's right here."
+  STRICT:
+    - "Crib. Now."
+    - "Past {your} bedtime, {ward}."
+    - "In. No fussing."
+  WARDEN:
+    - "Bars and a mattress — {your} world, {ward}."
+    - "Sleep. Whether {you} want to or not."
+    - "Nanny carries. {you} sleep."
+
+carried_to_toilet:
+  SWEET: []
+  CARING:
+    - "Quick, dear — the toilet, before there's a mess."
+    - "Nanny's got you. Sit and let go."
+    - "Almost there, sweetie. Just hold on."
+  STRICT:
+    - "Sit. Use it."
+    - "Not in the diaper this time, {ward}."
+    - "On the seat. Don't dawdle."
+  WARDEN:
+    - "Privilege of porcelain, {ward}. Don't waste it."
+    - "Sit. Make Nanny proud."
+    - "Use the toilet or wear the consequence."
+
+cant_carry_no_destination:
+  SWEET: []
+  CARING: []
+  STRICT: []
+  WARDEN: []

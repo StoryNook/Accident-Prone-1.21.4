@@ -975,6 +975,20 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         // Leash discipline: how long the leash holds before auto-release.
         globalConfig.put("Nanny_Leash_Duration_Minutes", config.getInt("Nanny.Leash.Duration_Minutes", 10));
 
+        // Carry-to-furniture
+        globalConfig.put("Nanny_Carry_enabled",
+                config.getBoolean("Nanny.Carry.enabled", true));
+        globalConfig.put("Nanny_Carry_Re_grab_limit",
+                config.getInt("Nanny.Carry.Re_grab_limit", 3));
+        globalConfig.put("Nanny_Carry_Re_grab_cooldown_seconds",
+                config.getInt("Nanny.Carry.Re_grab_cooldown_seconds", 300));
+        globalConfig.put("Nanny_Carry_Stuck_timeout_seconds",
+                config.getInt("Nanny.Carry.Stuck_timeout_seconds", 10));
+        globalConfig.put("Nanny_Carry_Max_carry_seconds",
+                config.getInt("Nanny.Carry.Max_carry_seconds", 60));
+        globalConfig.put("Nanny_Carry_Recheck_target_ticks",
+                config.getInt("Nanny.Carry.Recheck_target_ticks", 20));
+
         // --- Perks block ---
         globalConfig.put("HyperMess_Multiplier",
                 config.getDouble("Perks.HyperMess_Multiplier", 3.0));

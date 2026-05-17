@@ -120,6 +120,17 @@ Nanny:
   # /nanny release [<player>].
   Leash:
     Duration_Minutes: 10
+  # Carry-to-furniture: the Nanny physically transports a ward to a changing
+  # table / crib / toilet instead of teleporting them. enabled: false
+  # disables the new behaviour entirely (legacy in-place change still works
+  # via ChangeTask).
+  Carry:
+    enabled: true
+    Re_grab_limit: 3                # consecutive shift-dismount re-grabs before giving up
+    Re_grab_cooldown_seconds: 300   # cooldown applied after re-grab limit reached
+    Stuck_timeout_seconds: 10       # SEEKING_WARD or MOUNTED bail-out
+    Max_carry_seconds: 60           # hard cap from start to deposit
+    Recheck_target_ticks: 20        # target availability re-poll cadence during MOUNTED
   Membership:
     enabled: false
     Allow_Linking: true

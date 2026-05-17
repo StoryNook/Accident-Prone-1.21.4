@@ -49,7 +49,11 @@ public class NannyEventLog {
         DIAPER_PUNISHMENT_VIOLATED,
         DIAPER_PUNISHMENT_ESCALATED,
         DIAPER_PUNISHMENT_EXPIRED,
-        BEHAVIOR_SCORE_CHANGED
+        BEHAVIOR_SCORE_CHANGED,
+        CARRIED_TO_TABLE,
+        CARRIED_TO_CRIB,
+        CARRIED_TO_TOILET,
+        CARRY_ABORTED,
     }
 
     // -------------------------------------------------------------------------

@@ -31,6 +31,7 @@ order:
   - minfill_toggle
   - hardcore
   - nanny
+  - nanny_carry
   - cribs
   - highchairs
   - changing_tables
@@ -261,6 +262,17 @@ sections:
       Your Nanny is a personal NPC caregiver bonded to you. When this feature is enabled, an admin can grant you a Nanny Egg. Right-click on the ground to summon her, then use /nanny settings to configure her name, appearance, and the wards she looks after.
 
       She follows you when asked, returns home when you're away, and stays available for the players you list as wards.
+
+  nanny_carry:
+    requires: Nanny_Carry_enabled
+    heading: "Nanny carries you"
+    body: |
+      If Nanny is around when your diaper fills up, she may pick you up
+      and walk you over to a nearby changing table instead of changing
+      you on the spot. Tables make the change about three times faster.
+      She'll also carry you to a crib at bedtime, or to a toilet if you're
+      almost bursting. Shift to slide off her shoulders — she'll come back
+      and try again unless you really fight it.
 
   cribs:
     heading: "Cribs"
