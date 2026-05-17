@@ -40,7 +40,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
        if (command.getName().equalsIgnoreCase("diaperreload")) {
-            if(sender instanceof Player && !sender.hasPermission("diaperplugin.reload") && !sender.isOp()){
+            if(sender instanceof Player && !sender.hasPermission("accidentprone.reload") && !sender.isOp()){
                 sender.sendMessage(ChatColor.RED + "You do not have permission to use this command.");
                 return true;
             }
@@ -496,7 +496,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
         //Nighjt Vision Toggle Command
         if (command.getName().equalsIgnoreCase("nightvision") || command.getName().equalsIgnoreCase("nv")  && sender instanceof Player) {
             Player player = (Player) sender;
-            if (!player.hasPermission("diaperplugin.nightvision") && !player.isOp()) {
+            if (!player.hasPermission("accidentprone.nightvision") && !player.isOp()) {
                 player.sendMessage("You do not have permission to use this command.");
                 return true;
             }
@@ -537,7 +537,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
         //Hypnosis Selection
         if (command.getName().equalsIgnoreCase("hypno") && sender instanceof Player) {
             Player player = (Player) sender;
-            if (!player.hasPermission("diaperplugin.selecthypno") && !player.isOp()) {
+            if (!player.hasPermission("accidentprone.hypno.select") && !player.isOp()) {
                 player.sendMessage("You do not have permission to use this command.");
                 return true;
             }
@@ -607,7 +607,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             boolean isConsole = sender instanceof ConsoleCommandSender;
             if (!isConsole) {
                 Player player = (Player) sender;
-                if (!player.hasPermission("diaperplugin.debug") && !player.isOp()) {
+                if (!player.hasPermission("accidentprone.debug") && !player.isOp()) {
                     player.sendMessage("You do not have permission to use this command.");
                     return true;
                 }
@@ -800,7 +800,24 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        // Your tab completion logic here
+        // Hide tab-complete suggestions for commands the sender can't run.
+        String cmdName = command.getName().toLowerCase();
+        String requiredNode = switch (cmdName) {
+            case "debug" -> "accidentprone.debug";
+            case "check" -> "accidentprone.check";
+            case "caregiver" -> "accidentprone.caregiver";
+            case "lockincon" -> "accidentprone.lockincon";
+            case "unlockincon" -> "accidentprone.unlockincon";
+            case "minfill" -> "accidentprone.minfill";
+            case "equiparmor" -> "accidentprone.equiparmor";
+            case "change" -> null;
+            case "hypno" -> "accidentprone.hypno.select";
+            case "nanny" -> "accidentprone.nanny.use";
+            default -> null;
+        };
+        if (requiredNode != null && sender instanceof Player p && !p.hasPermission(requiredNode)) {
+            return java.util.Collections.emptyList();
+        }
         List<String> completions = new ArrayList<>();
         if (command.getName().equalsIgnoreCase("debug")) {
             if (args.length == 1) { // First argument completion
