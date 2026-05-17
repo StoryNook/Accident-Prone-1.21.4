@@ -58,6 +58,8 @@ Jobs:
     "accidentprone:diaper_punishment_expired": ""
     "accidentprone:cursed_pants_equipped": ""
     "accidentprone:behavior_score_changed": ""
+    "accidentprone:hypermess_triggered": ""
+    "accidentprone:hypermess_resolved": ""
 
 BeautyQuests:
   enabled: false
@@ -92,3 +94,5 @@ BeautyQuests:
     "accidentprone:diaper_punishment_expired": ""
     "accidentprone:cursed_pants_equipped": ""
     "accidentprone:behavior_score_changed": ""
+    "accidentprone:hypermess_triggered": ""
+    "accidentprone:hypermess_resolved": ""
