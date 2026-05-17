@@ -75,6 +75,18 @@ public final class HypermessManager {
             if (live != null) live.reanchor();
             return;
         }
+        if (alreadyStuck && !stats.getHypermessStuck()) {
+            // Stale entry: seat is in the map but the persisted flag was
+            // cleared out-of-band (e.g. /diaperreload flipped the Accidents
+            // flag, defaulting hypermessStuck back to false). Dispose the
+            // orphan entities and drop the map entry; if fullness is still
+            // over threshold we'll re-spawn naturally below.
+            HypermessSeat stale = seats.remove(id);
+            if (stale != null) {
+                try { stale.dispose(); } catch (Throwable ignored) {}
+            }
+            alreadyStuck = false;
+        }
 
         Map<String, Object> gc = plugin.getGlobalConfig();
         int threshold = ((Number) gc.getOrDefault("Hypermess_Threshold", 0)).intValue();

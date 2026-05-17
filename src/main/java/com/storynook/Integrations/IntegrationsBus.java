@@ -144,7 +144,7 @@ public class IntegrationsBus {
             null, "Cooldown_Hypermess_Triggered_Seconds", "worker"));
 
         TABLE.put(ActionId.HYPERMESS_RESOLVED, new Descriptor("Accidents", false,
-            null, "Cooldown_Hypermess_Resolved_Seconds", "pair"));
+            null, "Cooldown_Hypermess_Resolved_Seconds", "worker"));
     }
 
     private final IIntegrationsBusHost host;

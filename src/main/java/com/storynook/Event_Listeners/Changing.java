@@ -402,6 +402,9 @@ public class Changing implements Listener{
                     meta.setEquippable(equip);
                     diaper.setItemMeta(meta);
                     resetAndUpdateStats(stats, diaper, target, target);
+                    if (plugin != null && plugin.getHypermessManager() != null) {
+                        plugin.getHypermessManager().unstick(target);
+                    }
                     this.cancel();
                 } else {
                     ticksLeft--;
