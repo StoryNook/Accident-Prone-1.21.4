@@ -37,6 +37,7 @@ order:
   - stuffies
   - cursed_diapers
   - hypnosis
+  - hypermess
   - membership
   - integrations
   - tips
@@ -315,6 +316,12 @@ sections:
       Use /hypno <word> <wetting|messing> while holding the clock to set a custom trigger and type. Only you can see the trigger written on it.
 
       Right-click another player while holding the clock to cast it on them - if they've opted in via /settings. Once cast, any time they say the trigger word, the matching accident fires.
+
+  hypermess:
+    heading: "Hidden: Catastrophic Mess"
+    requires: Hypermess
+    body: |
+      If you wear a real diaper and never change it, eventually it can't hold any more. When that happens, you'll find yourself stuck on a giant soiled mess until someone -- or you yourself -- gets you cleaned up. You can't walk away. You can still talk, look around, and yes, your friends can still reach you to help.
 
   membership:
     heading: "AI Nanny Tier"
