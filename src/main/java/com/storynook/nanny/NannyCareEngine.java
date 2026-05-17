@@ -17,7 +17,6 @@ import com.storynook.PlayerStatsManagement.PlayerStats;
 import com.storynook.Event_Listeners.FeedingAction;
 import com.storynook.Commands.EquipArmor;
 import com.storynook.nanny.tasks.ChangeTask;
-import com.storynook.nanny.tasks.CribPlacementTask;
 import com.storynook.nanny.tasks.DepositSoiledTask;
 import com.storynook.nanny.tasks.DisciplineTask;
 import com.storynook.nanny.tasks.EquipDiaperTask;
@@ -84,8 +83,18 @@ public class NannyCareEngine {
         arbiter.register(new RefillBottleTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
         arbiter.register(new DepositSoiledTask(plugin, this));
-        // Phase C Task 20: crib placement is now first-class.
-        arbiter.register(new CribPlacementTask(plugin, this));
+        // Carry-to-furniture: replaces the legacy CribPlacementTask teleport
+        // behavior. Single arbiter-registered task driving a 3-phase state
+        // machine over three destination strategies (table / crib / toilet).
+        // See docs/superpowers/specs/2026-05-16-nanny-carry-to-furniture-design.md.
+        java.util.List<com.storynook.nanny.tasks.carry.CarryDestination> carryDests = java.util.List.of(
+            new com.storynook.nanny.tasks.carry.TableDestination(plugin.getChangingTableRegistry()),
+            new com.storynook.nanny.tasks.carry.CribDestination(plugin.getCribRegistry()),
+            new com.storynook.nanny.tasks.carry.ToiletDestination(
+                plugin.getToiletRegistry(),
+                wardId -> plugin.isOnToilet(wardId),
+                plugin));
+        arbiter.register(new com.storynook.nanny.tasks.CarryTask(plugin, carryDests));
         // Phase C Task 21: passive discipline pulse at lowest priority.
         arbiter.register(new DisciplineTask(plugin, this));
     }
