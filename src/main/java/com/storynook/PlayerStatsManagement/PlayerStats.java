@@ -28,6 +28,9 @@ public class PlayerStats {
     private float rashPoints = 0;
     private int minFill = 30;
     private boolean optin, messing, hardcore, BladderLockIncon, BowelLockIncon, AllCaregiver, specialCG, visableUnderwear, fillbar, showfill, showunderwear;
+    private boolean hyperMessEnabled = false;
+    private boolean hyperWetEnabled = false;
+    private boolean laxativeIntenseEnabled = false;
     private long hardcoreEnabledTime = -1;
     private Map<String, Map<String, Boolean>> StoredSounds = new HashMap<>();
     private List<UUID> caregivers = new ArrayList<>();
@@ -185,6 +188,15 @@ public class PlayerStats {
 
     public boolean getHardcore() {return hardcore;}
     public void setHardcore(boolean bool) {hardcore = bool;}
+
+    public boolean getHyperMessEnabled() {return hyperMessEnabled;}
+    public void setHyperMessEnabled(boolean bool) {hyperMessEnabled = bool;}
+
+    public boolean getHyperWetEnabled() {return hyperWetEnabled;}
+    public void setHyperWetEnabled(boolean bool) {hyperWetEnabled = bool;}
+
+    public boolean getLaxativeIntenseEnabled() {return laxativeIntenseEnabled;}
+    public void setLaxativeIntenseEnabled(boolean bool) {laxativeIntenseEnabled = bool;}
 
     //Settings Menu Options
     public int getUI() {return UI;}

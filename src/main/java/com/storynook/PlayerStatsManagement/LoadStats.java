@@ -94,6 +94,11 @@ public class LoadStats {
             stats.setHardcore(false);
             stats.setHardcoreEnabledTime(-1L);
         }
+
+        // Perk toggles -- always persisted (cheap, orthogonal to feature flags).
+        stats.setHyperMessEnabled(config.getBoolean("Perks.HyperMessEnabled", false));
+        stats.setHyperWetEnabled(config.getBoolean("Perks.HyperWetEnabled", false));
+        stats.setLaxativeIntenseEnabled(config.getBoolean("Perks.LaxativeIntenseEnabled", false));
         if (Globalconfig.get("Hypno") != null && (Boolean) Globalconfig.get("Hypno")) {
             stats.setHypnoPermission(config.getInt("hypnoPermission", 0));
 

@@ -50,6 +50,11 @@ public class CreateDefaultStats {
             stats.setHardcore(false);
         }
 
+        // Perk toggles -- default off; supporters opt in via /hypermess /hyperwet /intenselax.
+        stats.setHyperMessEnabled(false);
+        stats.setHyperWetEnabled(false);
+        stats.setLaxativeIntenseEnabled(false);
+
         if (config.get("Hypno") != null && (Boolean) config.get("Hypno")) {
             stats.setHypnoPermission(0);
             // hypnoTriggers defaults to empty ArrayList in PlayerStats

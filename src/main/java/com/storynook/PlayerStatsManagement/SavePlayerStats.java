@@ -82,6 +82,11 @@ public class SavePlayerStats {
         config.set("MinFill", stats.getMinFill());
         config.set("Hardcore", stats.getHardcore());
         config.set("hardcoreEnabledTime", stats.getHardcoreEnabledTime());
+
+        // Perk toggles -- always persisted.
+        config.set("Perks.HyperMessEnabled", stats.getHyperMessEnabled());
+        config.set("Perks.HyperWetEnabled", stats.getHyperWetEnabled());
+        config.set("Perks.LaxativeIntenseEnabled", stats.getLaxativeIntenseEnabled());
         
         config.set("BladderLockIncon", stats.getBladderLockIncon());
         config.set("BowelLockIncon", stats.getBowelLockIncon());
