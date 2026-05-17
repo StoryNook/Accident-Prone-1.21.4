@@ -87,6 +87,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private com.storynook.furniture.changingtable.ChangingTableRegistry changingTableRegistry;
   public com.storynook.furniture.changingtable.ChangingTableRegistry getChangingTableRegistry() { return changingTableRegistry; }
 
+  private com.storynook.furniture.toilet.ToiletRegistry toiletRegistry;
+  public com.storynook.furniture.toilet.ToiletRegistry getToiletRegistry() { return toiletRegistry; }
+
   private com.storynook.furniture.changingtable.ChangingTableListener changingTableListener;
   public com.storynook.furniture.changingtable.ChangingTableListener getChangingTableListener() { return changingTableListener; }
 
@@ -440,6 +443,31 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     // --- Changing table subsystem ---
     com.storynook.furniture.changingtable.ChangingTableRegistry.init();
     this.changingTableRegistry = new com.storynook.furniture.changingtable.ChangingTableRegistry();
+
+    // --- Toilet discovery (lazy registry) ---
+    // Occupancy oracle: scans online players currently sitting on toilets
+    // (Plugin.playersOnToilet) and compares their block-coords to the
+    // entry's cauldron coords. Cheap because playersOnToilet is typically
+    // tiny (one or two seated players at any moment).
+    this.toiletRegistry = new com.storynook.furniture.toilet.ToiletRegistry(entry -> {
+        if (entry == null) return false;
+        org.bukkit.World w = org.bukkit.Bukkit.getWorld(entry.worldName());
+        if (w == null) return false;
+        for (java.util.UUID id : playersOnToilet) {
+            org.bukkit.entity.Player p = org.bukkit.Bukkit.getPlayer(id);
+            if (p == null || !w.equals(p.getWorld())) continue;
+            org.bukkit.Location l = p.getLocation();
+            if ((int) Math.floor(l.getX()) == entry.x()
+                    && (int) Math.floor(l.getY()) == entry.y()
+                    && (int) Math.floor(l.getZ()) == entry.z()) {
+                return true;
+            }
+        }
+        return false;
+    });
+    getServer().getPluginManager().registerEvents(
+        new com.storynook.furniture.toilet.ToiletDiscoveryListener(this.toiletRegistry), this);
+
     this.changingTablePdcKeys = new com.storynook.furniture.changingtable.ChangingTablePdcKeys(this);
     this.changingTableListener = new com.storynook.furniture.changingtable.ChangingTableListener(
         this, this.changingTableRegistry, this.changingTablePdcKeys);
