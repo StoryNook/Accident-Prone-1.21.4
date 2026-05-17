@@ -795,6 +795,31 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             return plugin.getNannyCommand().handle(sender, args);
         }
 
+        if (command.getName().equalsIgnoreCase("nannyhere") && sender instanceof Player p) {
+            Object nannyFlag = plugin.getGlobalConfig().get("Nanny");
+            if (!(nannyFlag instanceof Boolean && (Boolean) nannyFlag) || plugin.getNannyManager() == null) {
+                p.sendMessage(ChatColor.RED + "The Nanny system isn't enabled on this server.");
+                return true;
+            }
+            long now = System.currentTimeMillis();
+            long cooldownSec = (Long) plugin.getGlobalConfig().getOrDefault("NannyHere_Cooldown_Seconds", 60L);
+            Long last = plugin.lastNannyHereMillis.get(p.getUniqueId());
+            if (last != null && now - last < cooldownSec * 1000L) {
+                long remain = (cooldownSec * 1000L - (now - last)) / 1000L;
+                p.sendMessage(ChatColor.YELLOW + "Wait " + remain + "s before summoning again.");
+                return true;
+            }
+            com.storynook.nanny.NannyData nanny = plugin.getNannyManager().getNannyForOwner(p.getUniqueId());
+            if (nanny == null) {
+                p.sendMessage(ChatColor.RED + "You don't have a Nanny.");
+                return true;
+            }
+            plugin.getNannyManager().summonToPlayer(nanny.getNannyUUID(), p);
+            plugin.lastNannyHereMillis.put(p.getUniqueId(), now);
+            p.sendMessage(ChatColor.GREEN + "Your Nanny has been summoned.");
+            return true;
+        }
+
         if ((command.getName().equalsIgnoreCase("hypermess")
                 || command.getName().equalsIgnoreCase("hyperwet")
                 || command.getName().equalsIgnoreCase("intenselax"))

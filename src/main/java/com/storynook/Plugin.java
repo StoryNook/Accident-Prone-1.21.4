@@ -132,6 +132,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private final Map<UUID, Long> lastBowelWarningMillis = new ConcurrentHashMap<>();
   private final Set<UUID> playersOnToilet = ConcurrentHashMap.newKeySet();
 
+  // /nannyhere cooldown -- session-only, same lifetime as the warning maps above.
+  public final Map<UUID, Long> lastNannyHereMillis = new ConcurrentHashMap<>();
+
   public long getLastBladderWarningMillis(UUID id) { return lastBladderWarningMillis.getOrDefault(id, 0L); }
   public long getLastBowelWarningMillis(UUID id)   { return lastBowelWarningMillis.getOrDefault(id, 0L); }
   public void stampBladderWarning(UUID id) { lastBladderWarningMillis.put(id, System.currentTimeMillis()); }
@@ -481,7 +484,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     //Registers the commands
 
     String[] singleCommands = {"settings", "pee", "poop", "stats", "nightvision", "nv", "diaperreload", "welcomebook",
-            "hypermess", "hyperwet", "intenselax"};
+            "hypermess", "hyperwet", "intenselax", "nannyhere"};
     for (String cmd : singleCommands) {
         getCommand(cmd).setExecutor(commandHandler);
     }

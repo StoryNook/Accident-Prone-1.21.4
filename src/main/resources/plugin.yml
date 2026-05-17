@@ -77,6 +77,9 @@ commands:
     description: "Toggle the intense-laxative perk"
     usage: "/intenselax [on|off]"
     permission: accidentprone.perk.laxative.intense
+  nannyhere:
+    description: "Summon your own Nanny to you"
+    permission: accidentprone.perk.nanny.summonself
 
 permissions:
   accidentprone.settings:
