@@ -31,6 +31,8 @@ public final class ActionId {
     public static final String DIAPER_PUNISHMENT_EXPIRED     = "accidentprone:diaper_punishment_expired";
     public static final String CURSED_PANTS_EQUIPPED         = "accidentprone:cursed_pants_equipped";
     public static final String BEHAVIOR_SCORE_CHANGED        = "accidentprone:behavior_score_changed";
+    public static final String HYPERMESS_TRIGGERED           = "accidentprone:hypermess_triggered";
+    public static final String HYPERMESS_RESOLVED            = "accidentprone:hypermess_resolved";
 
     public static final String[] ALL = new String[] {
         CHANGE, FEED, PAIL_FILL, WASH_PANTS, EQUIP_ARMOR_ON_LITTLE,
@@ -39,7 +41,8 @@ public final class ActionId {
         CARRY_PICKUP, CARRY_DROP, HIGHCHAIR_PLACE, CHANGE_ON_TABLE, STOCK_CHANGING_TABLE,
         NANNY_ASSAULTED, BEHAVIOR_NAUGHTY, BEHAVIOR_NICE, SUMMON_COMPLIED, ACCEPTED_CHANGE,
         DIAPER_PUNISHMENT_STARTED, DIAPER_PUNISHMENT_VIOLATED, DIAPER_PUNISHMENT_ESCALATED,
-        DIAPER_PUNISHMENT_EXPIRED, CURSED_PANTS_EQUIPPED, BEHAVIOR_SCORE_CHANGED
+        DIAPER_PUNISHMENT_EXPIRED, CURSED_PANTS_EQUIPPED, BEHAVIOR_SCORE_CHANGED,
+        HYPERMESS_TRIGGERED, HYPERMESS_RESOLVED
     };
 
     /**

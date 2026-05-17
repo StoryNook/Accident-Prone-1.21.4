@@ -78,6 +78,12 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private com.storynook.furniture.CribRegistry cribRegistry;
   public com.storynook.furniture.CribRegistry getCribRegistry() { return cribRegistry; }
 
+  private com.storynook.hypermess.HypermessManager hypermessManager;
+
+  public com.storynook.hypermess.HypermessManager getHypermessManager() {
+    return hypermessManager;
+  }
+
   private com.storynook.furniture.highchair.HighchairRegistry highchairRegistry;
   public com.storynook.furniture.highchair.HighchairRegistry getHighchairRegistry() { return highchairRegistry; }
 
@@ -352,6 +358,13 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     // Backpack system -- must exist before BackpackListener is registered.
     backpackManager = new com.storynook.BackpackManager(this);
 
+    // --- Hypermess subsystem ---
+    com.storynook.hypermess.HypermessPdcKeys hypermessPdc =
+        new com.storynook.hypermess.HypermessPdcKeys(this);
+    this.hypermessManager = new com.storynook.hypermess.HypermessManager(this, hypermessPdc);
+    com.storynook.hypermess.HypermessListener hypermessListener =
+        new com.storynook.hypermess.HypermessListener(this, hypermessManager);
+
     // Create an array of all your listener objects
     Object[] listeners = new Object[]{ playerEventListener,
       new com.storynook.Event_Listeners.BackpackListener(this),
@@ -378,7 +391,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
       paciBinding,
       hypno,
       playerInteract,
-      playerInteractWithEntity
+      playerInteractWithEntity,
+      hypermessListener
     };
 
     // Loop through and register each listener
@@ -682,6 +696,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         this.changingTableListener.releaseAllOnDisable();
     }
     if (backpackManager != null) backpackManager.flushAll();
+    if (hypermessManager != null) {
+        hypermessManager.shutdown();
+    }
     saveAllPlayerStats();
   }
 
@@ -1151,6 +1168,14 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
     Bukkit.getScheduler().runTaskTimer(this, () -> {
       UpdateStats updateStats = new UpdateStats(this, commandHandler);
       updateStats.Update();
+      // Hypermess gating runs on the same 40-tick cadence so the visual
+      // appears within ~2s of crossing the threshold.
+      if (hypermessManager != null) {
+        for (org.bukkit.entity.Player p : Bukkit.getOnlinePlayers()) {
+          com.storynook.PlayerStatsManagement.PlayerStats stats = getPlayerStats(p.getUniqueId());
+          if (stats != null) hypermessManager.tick(p, stats);
+        }
+      }
     }, 0L, 20L * 2);  // Run every 2 second (40 ticks)
   }
 

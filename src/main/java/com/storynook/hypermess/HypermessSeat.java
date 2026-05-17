@@ -47,12 +47,76 @@ public final class HypermessSeat {
     public UUID getOwnerUuid() { return ownerUuid; }
     public ArmorStand getSeat() { return seat; }
 
-    /**
-     * Spawn body lives in Task 10. For now, returns null so the manager
-     * can compile against the signature without producing live entities.
-     */
     public static HypermessSeat spawn(Player player, HypermessPdcKeys pdc) {
-        return null;
+        if (player == null || !player.isOnline()) return null;
+        if (player.getWorld() == null) return null;
+
+        Location feet = player.getLocation();
+        Location seatLoc = feet.clone().add(0, SEAT_Y_OFFSET, 0);
+        org.bukkit.World world = feet.getWorld();
+        UUID owner = player.getUniqueId();
+
+        // 1. Seat ArmorStand
+        ArmorStand seat;
+        try {
+            seat = world.spawn(seatLoc, ArmorStand.class, s -> {
+                s.setVisible(false);
+                s.setGravity(false);
+                s.setMarker(true);
+                s.setSmall(true);
+                s.setSilent(true);
+                s.setInvulnerable(true);
+                s.setBasePlate(false);
+                s.setRemoveWhenFarAway(false);
+                tag(s, pdc, owner, HypermessPdcKeys.ROLE_SEAT);
+            });
+        } catch (Throwable t) {
+            return null;
+        }
+
+        // 2. Waistband — flat bone slab.
+        BlockDisplay waistband = world.spawn(seatLoc, BlockDisplay.class, d -> {
+            d.setBlock(WAISTBAND_MATERIAL.createBlockData());
+            d.setTransformation(new Transformation(
+                new Vector3f(-0.5f, 0f, -0.5f),
+                new Quaternionf(new AxisAngle4f(0, 0, 1, 0)),
+                new Vector3f(1.0f, 0.3f, 1.0f),
+                new Quaternionf(new AxisAngle4f(0, 0, 1, 0))));
+            d.setInterpolationDuration(0);
+            d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            tag(d, pdc, owner, HypermessPdcKeys.ROLE_WAISTBAND);
+        });
+
+        // 3. Sag — drooping brown wool cube.
+        BlockDisplay sag = world.spawn(seatLoc, BlockDisplay.class, d -> {
+            d.setBlock(SAG_MATERIAL.createBlockData());
+            d.setTransformation(new Transformation(
+                new Vector3f(-0.6f, -1.0f, -0.6f),
+                new Quaternionf(new AxisAngle4f(0, 0, 1, 0)),
+                new Vector3f(1.2f, 1.0f, 1.2f),
+                new Quaternionf(new AxisAngle4f(0, 0, 1, 0))));
+            d.setInterpolationDuration(0);
+            d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            tag(d, pdc, owner, HypermessPdcKeys.ROLE_SAG);
+        });
+
+        // 4. Mount player FIRST, then add displays as extra passengers.
+        boolean playerMounted = seat.addPassenger(player);
+        if (!playerMounted) {
+            // Bail cleanly if vanilla refused the mount (rare — e.g. the
+            // player is already a passenger of something).
+            waistband.remove(); sag.remove(); seat.remove();
+            return null;
+        }
+        seat.addPassenger(waistband);
+        seat.addPassenger(sag);
+
+        return new HypermessSeat(owner, seat, waistband, sag);
+    }
+
+    private static void tag(org.bukkit.entity.Entity e, HypermessPdcKeys pdc, UUID owner, String role) {
+        e.getPersistentDataContainer().set(pdc.ownerUuid, HypermessPdcKeys.STRING, owner.toString());
+        e.getPersistentDataContainer().set(pdc.role, HypermessPdcKeys.STRING, role);
     }
 
     /** Eject passengers and remove all three entities. Safe to call repeatedly. */

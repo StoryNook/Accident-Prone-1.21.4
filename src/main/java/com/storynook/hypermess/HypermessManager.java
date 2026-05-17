@@ -4,6 +4,7 @@ import com.storynook.PlayerStatsManagement.PlayerStats;
 import com.storynook.Plugin;
 import org.bukkit.entity.Player;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -57,14 +58,89 @@ public final class HypermessManager {
         return fullness >= threshold;
     }
 
-    /** Stub — full body lands in Task 9 once HypermessSeat exists. */
+    /**
+     * 40-tick driver. Reads the gating chain from globalConfig and
+     * spawns / mounts the seat on first crossing. Idempotent — safe to
+     * call when the player is already stuck.
+     */
     public void tick(Player player, PlayerStats stats) {
-        // TODO(task-9): implement
+        if (player == null || stats == null) return;
+        UUID id = player.getUniqueId();
+
+        boolean alreadyStuck = seats.containsKey(id);
+        if (alreadyStuck && stats.getHypermessStuck()) {
+            // Optional fallback re-anchor; HypermessSeat.reanchor() is a
+            // no-op unless Task 10 turned on per-tick teleport.
+            HypermessSeat live = seats.get(id);
+            if (live != null) live.reanchor();
+            return;
+        }
+
+        Map<String, Object> gc = plugin.getGlobalConfig();
+        int threshold = ((Number) gc.getOrDefault("Hypermess_Threshold", 0)).intValue();
+        boolean accidents = Boolean.TRUE.equals(gc.get("Accidents"));
+
+        if (!shouldTrigger(stats.getUnderwearType(), stats.getDiaperFullness(),
+                           threshold, accidents, stats.getHypermessStuck())) {
+            return;
+        }
+
+        // Crossed the threshold — engage.
+        HypermessSeat seat = HypermessSeat.spawn(player, pdc);
+        if (seat == null) {
+            // spawn failed (no world, mount refused, etc.) — bail without
+            // marking stuck so we retry next tick.
+            return;
+        }
+        seats.put(id, seat);
+        stats.setHypermessStuck(true);
+
+        player.sendMessage(org.bukkit.ChatColor.DARK_RED
+            + "You can't hold anything more. You're stuck on the mess until someone helps clean you up.");
+
+        // Integration: fire HYPERMESS_TRIGGERED. Worker == the player.
+        try {
+            Map<String, Object> ctx = new HashMap<>();
+            ctx.put("fullness", stats.getDiaperFullness());
+            ctx.put("threshold", threshold);
+            ctx.put("underwearType", stats.getUnderwearType());
+            plugin.getIntegrationsBus().fire(player,
+                com.storynook.Integrations.events.ActionId.HYPERMESS_TRIGGERED,
+                player, ctx);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[Hypermess] fire(HYPERMESS_TRIGGERED) failed: " + t);
+        }
     }
 
-    /** Stub — full body lands in Task 9 once HypermessSeat exists. */
+    /**
+     * Release. Called from Changing.applyChange after a successful
+     * change. Idempotent — no-op if the player isn't stuck.
+     */
     public void unstick(Player player) {
-        // TODO(task-9): implement
+        if (player == null) return;
+        UUID id = player.getUniqueId();
+        HypermessSeat seat = seats.remove(id);
+        PlayerStats stats = plugin.getPlayerStats(id);
+        boolean wasStuck = (seat != null) || (stats != null && stats.getHypermessStuck());
+
+        if (seat != null) {
+            try { seat.dispose(); } catch (Throwable ignored) {}
+        }
+        if (stats != null) {
+            stats.setHypermessStuck(false);
+        }
+
+        if (wasStuck) {
+            try {
+                Map<String, Object> ctx = new HashMap<>();
+                ctx.put("self", true);
+                plugin.getIntegrationsBus().fire(player,
+                    com.storynook.Integrations.events.ActionId.HYPERMESS_RESOLVED,
+                    player, ctx);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[Hypermess] fire(HYPERMESS_RESOLVED) failed: " + t);
+            }
+        }
     }
 
     /** In-memory check — safe to call any time. */
@@ -78,6 +154,19 @@ public final class HypermessManager {
             try { seat.dispose(); } catch (Throwable ignored) {}
         }
         seats.clear();
+    }
+
+    // Used by HypermessListener to re-register a pre-built seat on
+    // login/respawn/world-change without going through the full tick()
+    // flow (which would re-fire HYPERMESS_TRIGGERED).
+    void registerExistingSeat(UUID ownerUuid, HypermessSeat seat) {
+        seats.put(ownerUuid, seat);
+    }
+
+    // Used by HypermessListener.onQuit to drop the in-memory seat without
+    // clearing the persistent flag (so re-stick fires on next join).
+    void removeSeatOnly(UUID ownerUuid) {
+        seats.remove(ownerUuid);
     }
 
     // Package-private accessor for the listener to look up a seat by owner.

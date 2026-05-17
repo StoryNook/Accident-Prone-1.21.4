@@ -137,6 +137,14 @@ public class IntegrationsBus {
         TABLE.put(ActionId.DIAPER_PUNISHMENT_EXPIRED, new Descriptor("Nanny", false, null, null, "worker"));
         TABLE.put(ActionId.CURSED_PANTS_EQUIPPED, new Descriptor("Nanny", false, null, null, "worker"));
         TABLE.put(ActionId.BEHAVIOR_SCORE_CHANGED, new Descriptor("Nanny", false, null, null, "worker"));
+
+        // Hypermess (catastrophic-fullness lockdown). Gated under the
+        // existing Accidents feature flag (same group as DiaperFullness).
+        TABLE.put(ActionId.HYPERMESS_TRIGGERED, new Descriptor("Accidents", false,
+            null, "Cooldown_Hypermess_Triggered_Seconds", "worker"));
+
+        TABLE.put(ActionId.HYPERMESS_RESOLVED, new Descriptor("Accidents", false,
+            null, "Cooldown_Hypermess_Resolved_Seconds", "pair"));
     }
 
     private final IIntegrationsBusHost host;
