@@ -38,6 +38,7 @@ public class CreateDefaultStats {
             stats.setBedwetting(0);
             stats.setRashPoints(0);
             stats.setshowunderwear(true);
+            stats.setHypermessStuck(false);
             if (config.get("Incontinence") != null && (Boolean) config.get("Incontinence")){
                 stats.setBladderIncontinence(1);
                 stats.setBladderLockIncon(false);

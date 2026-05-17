@@ -53,6 +53,7 @@ public class LoadStats {
             stats.setBedwetting(config.getInt("Bedwetting", 0));
             stats.setRashPoints((float) config.getDouble("RashPoints", 0));
             stats.setshowunderwear(config.getBoolean("showunderwear", true));
+            stats.setHypermessStuck(config.getBoolean("HypermessStuck", false));
             if (Globalconfig.get("Incontinence") != null && (Boolean) Globalconfig.get("Incontinence")){
                 stats.setBladderIncontinence(config.getDouble("bladderIncontinence", 1));
                 stats.setBladderLockIncon(config.getBoolean("BladderLockIncon"));
@@ -71,6 +72,7 @@ public class LoadStats {
             stats.setBedwetting(0);
             stats.setRashPoints(0);
             stats.setshowunderwear( false);
+            stats.setHypermessStuck(false);
             stats.setBladderIncontinence( 1);
             stats.setBladderLockIncon(true);
         }
