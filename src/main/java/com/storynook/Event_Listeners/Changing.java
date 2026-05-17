@@ -507,6 +507,124 @@ public class Changing implements Listener{
     }
 
     /**
+     * Tracks wards currently in a Nanny-driven timed change. Keyed by ward
+     * UUID — at most one Nanny may change a given ward at a time. Cleared
+     * by the timer on both success and cancellation paths.
+     */
+    private static final java.util.Set<UUID> nannyChangeInFlight =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** True if a Nanny-driven timed change is in progress for this ward. */
+    public static boolean isNannyChangeInProgress(UUID wardId) {
+        return wardId != null && nannyChangeInFlight.contains(wardId);
+    }
+
+    /**
+     * Nanny-side timed change flow. Mirrors the caregiver right-click flow
+     * (boss bar + per-tick changing sound + fuller-diapers-take-longer
+     * scaling + changing-table speed boost) but without an actor-held item —
+     * the clean diaper is supplied directly from the Nanny's inventory.
+     *
+     * <p>Cancels if the ward disconnects, dies, leaves the world, or walks
+     * &gt; 3 blocks from the Nanny during the timer. On completion calls
+     * {@link #applyChange}; the supplied {@code onSuccess} runs immediately
+     * after to handle soiled-item stash, armor relock, event logging, etc.
+     *
+     * <p>The boss bar is shown to the ward (they're the one being changed),
+     * and the changing sound plays at the ward's position.
+     *
+     * @return false if a change was already in flight for this ward (caller
+     *         should treat as "still working" — onCancel will NOT run), true
+     *         if the timer was started
+     */
+    public static boolean startNannyTimedChange(org.bukkit.entity.Entity nannyEntity,
+                                                Player ward,
+                                                ItemStack cleanDiaper,
+                                                Runnable onSuccess,
+                                                Runnable onCancel) {
+        if (ward == null || cleanDiaper == null || plugin == null) return false;
+        UUID wardId = ward.getUniqueId();
+        if (!nannyChangeInFlight.add(wardId)) return false;
+
+        PlayerStats stats = plugin.getPlayerStats(wardId);
+        if (stats == null) {
+            nannyChangeInFlight.remove(wardId);
+            return false;
+        }
+
+        // Nanny is the slowest of the three change paths (player self-change
+        // is 5–10s, player caregiver is 3–5s). Messy (fullness) dominates the
+        // scaling — incentive for the Nanny to put the ward on a changing
+        // table, which collapses duration back to the caregiver range.
+        //   base                = 8s (Nanny is just slower)
+        //   + fullness * 0.10s  = 0..10s of extra "messy work"
+        //   + wetness  * 0.03s  = 0..3s of extra "wet work"
+        //   total range         = 8..21s
+        //   on changing table   = × 0.33, floor 3s -> 3..7s (back to normal)
+        int baseSec        = 8;
+        int fullnessExtra  = (int) Math.round(stats.getDiaperFullness() * 0.10);
+        int wetnessExtra   = (int) Math.round(stats.getDiaperWetness()  * 0.03);
+        int timeLeft       = Math.min(25, baseSec + fullnessExtra + wetnessExtra);
+
+        if (plugin.getChangingTableRegistry() != null
+                && plugin.getChangingTableRegistry().isWardOnTable(wardId)) {
+            timeLeft = (int) Math.max(3, Math.round(timeLeft * 0.33));
+        }
+
+        BossBar bossBar = Bukkit.createBossBar(
+                ChatColor.LIGHT_PURPLE + "Being changed", BarColor.PINK, BarStyle.SOLID);
+        bossBar.addPlayer(ward);
+        bossBar.setProgress(0.0);
+
+        PlaySounds.playsounds(ward, "changing", 5, 1.0, 0.2, true);
+
+        final int totalTicks = 20 * timeLeft;
+        new BukkitRunnable() {
+            private int ticksLeft = totalTicks;
+            @Override
+            public void run() {
+                if (!ward.isOnline() || ward.isDead()) {
+                    cancelChange();
+                    return;
+                }
+                if (nannyEntity == null || !nannyEntity.isValid()) {
+                    cancelChange();
+                    return;
+                }
+                if (!ward.getWorld().equals(nannyEntity.getWorld())
+                        || ward.getLocation().distanceSquared(nannyEntity.getLocation()) > 9.0) {
+                    cancelChange();
+                    return;
+                }
+                if (ticksLeft <= 0) {
+                    completeChange();
+                    return;
+                }
+                ticksLeft--;
+                bossBar.setProgress(1.0 - ((double) ticksLeft / totalTicks));
+            }
+            private void completeChange() {
+                cleanupUI();
+                nannyChangeInFlight.remove(wardId);
+                applyChange(ward, cleanDiaper);
+                if (onSuccess != null) onSuccess.run();
+                this.cancel();
+            }
+            private void cancelChange() {
+                cleanupUI();
+                nannyChangeInFlight.remove(wardId);
+                if (onCancel != null) onCancel.run();
+                this.cancel();
+            }
+            private void cleanupUI() {
+                try { bossBar.removePlayer(ward); } catch (Throwable ignored) {}
+                try { PlaySounds.stopSounds(ward); } catch (Throwable ignored) {}
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+        return true;
+    }
+
+    /**
      * Performs the diaper-change stat mutation on {@code target} without any
      * actor-side UI (no boss bar, no held-item validation, no distance check,
      * no soiled-item distribution to an actor's inventory). Used by the
