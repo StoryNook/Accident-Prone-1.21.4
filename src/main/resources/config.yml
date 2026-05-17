@@ -252,6 +252,16 @@ Secret_Menu:
   Hyponsis: true
   Hypno_Duration_Days: 3
   Hypno_Max_Triggers: 0
+  # Catastrophic-fullness lockdown. When a player wearing a real diaper
+  # (underwear type 2 or 3) accumulates this much DiaperFullness without
+  # changing, they get stuck on a giant soiled-diaper "block" of vanilla
+  # bone + brown wool, mounted on an invisible seat, and can't move until
+  # they (or a caregiver) change them. 0 disables the feature entirely.
+  # Default 1000 ~= roughly 10 unchanged messes in a basic diaper.
+  Hypermess_Threshold: 1000
+  # Multiplier applied to the change cast time while a player is stuck in
+  # hypermess. Default 3.0 -> a normal 5s caregiver change becomes 15s.
+  Hypermess_Change_Multiplier: 3.0
 
 # Encryption at rest. Empty Key_Path uses <plugin-folder>/.crypto.key.
 # Override to an absolute path on a separate filesystem for hardening.
