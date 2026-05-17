@@ -656,7 +656,9 @@ public class Changing implements Listener{
         stats.setLayers(0);
         com.storynook.DesignRegistry.DesignDef def = com.storynook.DesignRegistry.findByCleanCmd(customModelData);
         if (def != null) {
-            stats.applyUnderwear(def.category, def.designId);
+            int resolved = com.storynook.DesignGate.resolveDesignOnEquip(
+                    plugin, target, def.category, def.designId, def.giveKey);
+            stats.applyUnderwear(def.category, resolved);
         }
         Justchanged.put(target.getUniqueId(), true);
         PantsCrafting.equipDiaperArmor(target, true, false);

@@ -71,6 +71,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     plugin.loadGlobalConfig();
 
                     plugin.mergeConfigFiles("integrations.yml");
+                    plugin.mergeConfigFiles("design_availability.yml");
                     plugin.loadIntegrationsConfig();
                     if (plugin.getIntegrationsBus() != null) {
                         plugin.getIntegrationsBus().clearAllCooldowns();

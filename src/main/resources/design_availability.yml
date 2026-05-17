@@ -1,0 +1,25 @@
+# ---------------------------------------------------------------
+# Design availability gates. Keyed by giveKey (the string registered
+# in DesignRegistry). A design with no entry here is always free.
+#
+# release_date: ISO date (YYYY-MM-DD). Until this date, requires
+#   accidentprone.perk.design.earlyaccess.
+# supporter_only: true means requires accidentprone.perk.design.supporter
+#   regardless of date.
+# supporter_perk: optional permission node override for this one design.
+#   Takes precedence over the generic supporter node.
+#
+# Per-design override: granting accidentprone.perk.design.<giveKey>
+# bypasses all gates for that specific design.
+# ---------------------------------------------------------------
+
+designs:
+  # Example entries (comment out / delete if you don't want them gated):
+  # goodnite_stars:
+  #   release_date: "2026-08-01"
+  # pony_pinks:
+  #   supporter_only: true
+  # galaxy_dream:
+  #   release_date: "2026-09-15"
+  #   supporter_only: true
+  #   supporter_perk: "accidentprone.perk.design.galaxy_dream"

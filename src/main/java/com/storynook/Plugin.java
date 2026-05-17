@@ -225,6 +225,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     mergeConfigFiles("nanny_personalities.yml");
     mergeConfigFiles("nanny_behavior_words.yml");
     mergeConfigFiles("integrations.yml");
+    mergeConfigFiles("design_availability.yml");
     mergeConfigFiles("StoryNook1.2.4.zip");
     try {
         String configured = getConfig().getString("Crypto.Key_Path", "");
@@ -695,6 +696,16 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         this.messagesConfig = YamlConfiguration.loadConfiguration(messagesFile);
     }
 
+    /**
+     * Reads a single-line message from {@code messages.yml} (not a list).
+     * Returns the translated fallback if the key is missing or empty.
+     */
+    public String getMessageOrDefault(String key, String fallback) {
+        String s = messagesConfig.getString(key, null);
+        String src = (s == null || s.isEmpty()) ? fallback : s;
+        return net.md_5.bungee.api.ChatColor.translateAlternateColorCodes('&', src);
+    }
+
     public String getRandomMessage(String category) {
         Random random = new Random();
         
@@ -1067,6 +1078,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         getLogger().info("Loading stats for player " + player.getName());
         FileConfiguration config = YamlConfiguration.loadConfiguration(playerFile);
         LoadStats.loadPlayerStatsFromConfig(stats, config);
+        DesignGate.revalidate(this, stats, player);
     } else {
         getLogger().info("No stats file found for player " + player.getName() + ". Creating default stats.");
         CreateDefaultStats.createDefaultPlayerStats(stats, player);
