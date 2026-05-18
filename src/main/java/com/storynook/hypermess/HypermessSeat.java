@@ -30,35 +30,33 @@ public final class HypermessSeat {
 
     // ---- tunable constants (expect in-game tuning) ----
     /**
-     * Seat Y offset above the player's feet. small+marker armor stand
-     * mounts the passenger at approximately seat.y+0.4, so a seat at
-     * feet-0.4 puts the player back at their original feet position.
-     * The diaper layers then go ABOVE the seat (between the player's
-     * feet and hips).
+     * Seat Y offset above the player's feet. Triangulated from prior
+     * playtests: small+marker armor stand mount offset appears to be
+     * ~-0.5 (player renders ~half a block BELOW the seat). To make the
+     * player end up at feet+0.6 (sitting on top of the diaper bulge),
+     * the seat needs to be at feet+1.1.
+     *
+     * If the [Hypermess] diagnostic log in the server console shows
+     * "delta from seat=<X>", the player ends up at seat.y + X. Adjust
+     * SEAT_Y_OFFSET by (desired - (current + X)).
      */
-    static final double SEAT_Y_OFFSET = -0.4;
+    static final double SEAT_Y_OFFSET = 1.1;
     static final Material WAISTBAND_MATERIAL = Material.WHITE_WOOL;
     static final Material SAG_MATERIAL = Material.BROWN_WOOL;
     // ---------------------------------------------------
 
     /**
-     * Five tapered layers describing the diaper silhouette. With the
-     * seat at feet-0.4 and the small-marker mount offset of ~+0.4, the
-     * player renders at their original feet height. The diaper spans
-     * feet to feet+0.6 (hip level): L5 bottom rests on the floor, L1
-     * waistband caps it at the hip.
-     *
-     * yBase is the BOTTOM face of each layer relative to the seat
-     * (which sits at feet-0.4). So `seat + yBase = absolute world Y`.
-     * Layer 5 bottom: yBase=0.4 → absolute = feet (= floor surface).
-     * Layer 1 top:    yBase=0.90+height=0.10 → absolute = feet+0.6.
+     * Five tapered layers. Seat at feet+1.1; player render ≈ seat-0.5
+     * = feet+0.6 (on top of the diaper). Layers span absolute y =
+     * feet+0 (floor) to feet+0.6 (= player feet). All yBase values are
+     * relative to the seat, so they're heavily negative.
      */
     private static final LayerGeom[] LAYERS = new LayerGeom[] {
-        new LayerGeom(Material.WHITE_WOOL,        0.40f, 0.10f, 0.90f), // snug waistband at hip
-        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.55f, 0.15f, 0.75f), // first hint of staining
-        new LayerGeom(Material.BROWN_WOOL,        0.70f, 0.15f, 0.60f), // clearly stained
-        new LayerGeom(Material.BROWN_TERRACOTTA,  0.85f, 0.10f, 0.50f), // deeper baked-on stain
-        new LayerGeom(Material.MUD,               1.00f, 0.10f, 0.40f), // wet lumpy overflow on floor
+        new LayerGeom(Material.WHITE_WOOL,        0.40f, 0.10f, -0.60f), // snug waistband, top of bulge
+        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.55f, 0.15f, -0.75f), // first hint of staining
+        new LayerGeom(Material.BROWN_WOOL,        0.70f, 0.15f, -0.90f), // clearly stained
+        new LayerGeom(Material.BROWN_TERRACOTTA,  0.85f, 0.10f, -1.00f), // deeper baked-on stain
+        new LayerGeom(Material.MUD,               1.00f, 0.10f, -1.10f), // wet lumpy overflow on floor
     };
 
     private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
