@@ -513,6 +513,14 @@ public class NannyCareEngine {
             }
         }
 
+        // change_refused_idle: remind the ward every 5 minutes while the Nanny is
+        // refusing to change them (awaiting the unlock condition to be met).
+        if (Boolean.TRUE.equals(data.getInChangeRefusal().get(ward.getUniqueId()))) {
+            NannyChatEngine ce = manager.getChatEngine();
+            if (ce != null) ce.speakIfNearby(ward, "change_refused_idle",
+                    "change:refused:idle", 300_000L, NannyChatEngine.PRI_DISCOVERY);
+        }
+
         // lava_warning: any LAVA block within 4-block cube around ward
         org.bukkit.block.Block lava = findNearbyLava(ward.getLocation(), 4);
         if (lava != null) {
@@ -965,5 +973,48 @@ public class NannyCareEngine {
             if (!here.getWorld().equals(ward.getWorld())) return;
             navigator.seekTo(ward);
         }
+    }
+
+    // ---------------------------------------------------------------
+    // Refusal gate: change eligibility honoring per-ward refusal state
+    // ---------------------------------------------------------------
+
+    /**
+     * Change-eligibility check that honors the refusal-mode gate.
+     * When in refusal mode, only re-engages when the configured unlock
+     * condition is met (any100 / both100); otherwise stays refused.
+     *
+     * <p>Called by {@link com.storynook.nanny.tasks.ChangeTask#evaluate} so the
+     * arbiter sees the same gating as the rest of the care pipeline.
+     */
+    public boolean shouldChangeWard(NannyData data, PlayerStats stats, Player ward) {
+        boolean needs = stats.getDiaperWetness() >= data.getChangeThreshold()
+                     || stats.getDiaperFullness() >= data.getChangeThreshold();
+        if (!needs) return false;
+
+        Boolean refusing = data.getInChangeRefusal().get(ward.getUniqueId());
+        if (refusing == null || !refusing) return true;
+
+        String unlockMode = unlockModeForMood(data);
+        if (NannyAwarenessHelper.isRefusalUnlocked(stats.getDiaperWetness(),
+                                                   stats.getDiaperFullness(),
+                                                   unlockMode)) {
+            data.getInChangeRefusal().put(ward.getUniqueId(), false);
+            data.save(plugin.getDataFolder());
+            NannyChatEngine ce = manager.getChatEngine();
+            if (ce != null) ce.speakIfNearby(ward, "change_refused_exiting",
+                    "change:refused:exit", 60_000L, NannyChatEngine.PRI_CARE);
+            return true;
+        }
+        return false;
+    }
+
+    private String unlockModeForMood(NannyData data) {
+        NannyData.MoodTier t = data.getMoodTier();
+        if (t == null || t == NannyData.MoodTier.CUSTOM) t = NannyData.MoodTier.STRICT;
+        String key = "Nanny_Interrupted_Change_" + t.name().charAt(0)
+                + t.name().substring(1).toLowerCase() + "_Unlock";
+        Object v = plugin.getGlobalConfig().get(key);
+        return (v instanceof String) ? (String) v : "any100";
     }
 }

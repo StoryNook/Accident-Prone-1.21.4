@@ -67,8 +67,8 @@ public final class ChangeTask implements NannyTask {
         if (stats.isDiaperPunishment()) {
             needsChange = stats.getDiaperWetness() >= 100 && stats.getDiaperFullness() >= 100;
         } else {
-            needsChange = stats.getDiaperWetness() > data.getChangeThreshold()
-                    || stats.getDiaperFullness() > data.getChangeThreshold();
+            // Refusal gate: honors per-ward refusal state and mood-configured unlock condition.
+            needsChange = engine.shouldChangeWard(data, stats, ward);
         }
         if (!needsChange) return null;
 
