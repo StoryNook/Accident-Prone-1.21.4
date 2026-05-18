@@ -1603,3 +1603,129 @@ cant_carry_no_destination:
   CARING: []
   STRICT: []
   WARDEN: []
+
+# ---- Awareness PR (2026-05-17) ----
+
+toilet_success:
+  SWEET:
+    - "Good job using the potty, {ward}! ♥"
+    - "I'm so proud of you, sweetie!"
+    - "All by yourself! Such a clever little one."
+  CARING:
+    - "Nice work making it on time, {ward}."
+    - "That's how we do it — well done."
+    - "Good little one."
+  STRICT:
+    - "Acceptable. Don't make a fuss about it."
+    - "Adequate. We expect this every time."
+    - "Hmph. Finally remembered the rules."
+  WARDEN:
+    - "About time, {ward}."
+    - "Don't expect praise for the bare minimum."
+    - "Took you long enough."
+
+toilet_false_alarm:
+  SWEET:
+    - "Oh, did the urge pass, sweetie?"
+    - "Sometimes the body tricks us, {ward}."
+  CARING:
+    - "Were you in such a hurry, {ward}? It happens."
+    - "Maybe wait next time until you actually need to go."
+  STRICT:
+    - "Then why did you sit, {ward}? Be sure next time."
+    - "Don't waste the potty's time."
+  WARDEN:
+    - "False alarms waste my patience, {ward}."
+    - "Stop play-acting and use it when you mean it."
+
+toilet_blocked_punishment:
+  SWEET:
+    - "I'm sorry, {ward}, but you have to wait this one out."
+    - "Not yet, sweetie — your sentence isn't over."
+  CARING:
+    - "Not while you're being punished, {ward}."
+    - "You know the rule. The diaper stays on."
+  STRICT:
+    - "Don't try that again, {ward}. Strike noted."
+    - "Sit there if you want — the potty is closed to you."
+  WARDEN:
+    - "Nice try. Another strike against you."
+    - "Defiance noted, {ward}. Keep it up and we escalate."
+
+punishment_sympathy:
+  SWEET:
+    - "I know it's uncomfortable, {ward}. Just a little while longer."
+    - "You're doing well enough, sweetie. I won't add to it."
+  CARING:
+    - "I'm not going to dose you, {ward}. Behave."
+  STRICT:
+    - "Lucky for you, I'm not in the mood for an extra dose right now."
+  WARDEN:
+    - "Don't read this as mercy, {ward}. Just timing."
+
+punishment_gloat:
+  SWEET:
+    - "Two doses for you, sweetie. Hopefully the lesson sinks in."
+  CARING:
+    - "Two helpings should help you remember, {ward}."
+  STRICT:
+    - "Double up. You earned it."
+  WARDEN:
+    - "Two? Three? Let's make this stick, {ward}."
+    - "More than one. Don't whine."
+
+punishment_auto_forgiven:
+  SWEET:
+    - "Alright, {ward} — you've been so good. I'm letting you out early. ♥"
+    - "You've shown me you've learned, sweetie. The diaper comes off."
+  CARING:
+    - "You've earned this, {ward}. Punishment lifted."
+  STRICT:
+    - "Acceptable behavior. Sentence ends."
+  WARDEN:
+    - "Don't get used to this, {ward}."
+
+change_interrupted_comment:
+  SWEET:
+    - "Stop wriggling, sweetie — let Nanny help you!"
+    - "You keep running off, {ward}. I can't change you if you don't sit still."
+  CARING:
+    - "{ward}, please stay put when I'm changing you."
+    - "Three times now. Hold still."
+  STRICT:
+    - "Stop running off, {ward}. I am trying to help you."
+    - "If you keep this up I'll just let you sit in it."
+  WARDEN:
+    - "Run off one more time and I won't change you at all, {ward}."
+    - "Last warning. Hold still or I'll leave you in it."
+
+change_refused_entering:
+  SWEET:
+    - "I'll wait until you really need it, {ward}. You've earned this."
+  CARING:
+    - "I'm done chasing you, {ward}. Fill it first."
+  STRICT:
+    - "You ran off too many times. I won't change you until you overflow."
+  WARDEN:
+    - "Enjoy what you've earned, {ward}. I won't lift a finger until it's full."
+
+change_refused_exiting:
+  SWEET:
+    - "There we go, sweetie. Time for a proper change."
+    - "Alright, {ward}. Let's get you cleaned up at last."
+  CARING:
+    - "Finally ready, {ward}? Come here."
+  STRICT:
+    - "About time. Hold still."
+  WARDEN:
+    - "Took long enough. Don't try me again."
+
+change_refused_idle:
+  SWEET:
+    - "Whenever you're ready, sweetie, I'll change you. Not before."
+  CARING:
+    - "Still waiting, {ward}."
+  STRICT:
+    - "Sitting in it yet, {ward}?"
+  WARDEN:
+    - "I can wait all day, {ward}. The diaper can't."
