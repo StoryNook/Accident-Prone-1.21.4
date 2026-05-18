@@ -57,14 +57,16 @@ public class BehaviorSignals implements Listener {
     private static final long PUNCH_SPEAK_THROTTLE_MS = 4_000L;
     /** Per-nanny last-punch-speak timestamp. */
     private final Map<UUID, Long> lastPunchSpeak = new HashMap<>();
-    private static final java.util.List<String> PUNCH_LINES = java.util.List.of(
+    private static final java.util.List<String> NEUTRAL_PUNCH_LINES = java.util.List.of(
             "Ow! That hurt!",
             "Don't you dare hit Nanny!",
             "Hands to yourself, young one.",
             "I am not your punching bag.",
-            "Try that again and we'll have words.",
-            "That is NOT how we behave.",
-            "If you hit me again you'll be in serious trouble."
+            "That is NOT how we behave."
+    );
+    private static final java.util.Map<String, String> THREAT_PUNCH_LINES = java.util.Map.of(
+            "Try that again and we'll have words.",      "FORCE_FEED_LAXATIVE",
+            "If you hit me again you'll be in serious trouble.", "LEASH_WARD"
     );
     private final java.util.Random punchLineRandom = new java.util.Random();
 
@@ -135,10 +137,58 @@ public class BehaviorSignals implements Listener {
         applyPunchScore((Player) event.getDamager(), event.getEntity(), "damage");
     }
 
+    /** True if the Nanny (given mood + config flag + custom-cap toggles) may
+     *  pick from the threat-line pool. CUSTOM requires at least one of the
+     *  two threat capabilities to be enabled in customSettings. */
+    public static boolean shouldUseThreatPool(NannyData.MoodTier mood, boolean flagOn,
+                                              boolean customAllowsLax, boolean customAllowsLeash) {
+        if (!flagOn) return false;
+        if (mood == null) return false;
+        switch (mood) {
+            case STRICT:
+            case WARDEN:
+                return true;
+            case CUSTOM:
+                return customAllowsLax || customAllowsLeash;
+            case SWEET:
+            case CARING:
+            default:
+                return false;
+        }
+    }
+
+    private static String capToTag(String capName) {
+        switch (capName) {
+            case "FORCE_FEED_LAXATIVE":  return "laxative";
+            case "LEASH_WARD":           return "leash";
+            case "BINDING_LEGGINGS":     return "binding";
+            case "HYPNOSIS_USE":         return "hypno";
+            case "DIAPER_PUNISHMENT":    return "diaper";
+            default:                     return capName.toLowerCase();
+        }
+    }
+
     private void applyPunchScore(Player puncher, org.bukkit.entity.Entity npcEntity, String via) {
         for (NannyEntity nanny : nannyManager.getActiveNannies().values()) {
             if (!npcEntity.equals(nanny.getNpcEntity())) continue;
             NannyData data = nanny.getData();
+            // BASIC threat discharge — if an ArmedThreat is set for this ward and not
+            // expired, enact it now and discharge instead of picking a punch line.
+            NannyData.ArmedThreat threat = data.getArmedThreats().get(puncher.getUniqueId());
+            if (threat != null && threat.expiresAtMs > System.currentTimeMillis()
+                    && data.getChatTier() == NannyData.ChatTier.BASIC) {
+                DisciplineDispatcher dispatcher = nannyManager.getDisciplineDispatcher();
+                if (dispatcher != null) {
+                    String tag = capToTag(threat.capName);
+                    dispatcher.enactFromTag(data, puncher, tag, null);
+                    plugin.getIntegrationsBus().fire(puncher,
+                            com.storynook.Integrations.events.ActionId.NANNY_THREAT_BOUND, puncher,
+                            java.util.Map.of("cap", threat.capName, "source", "basic"));
+                }
+                data.getArmedThreats().remove(puncher.getUniqueId());
+                data.save(plugin.getDataFolder());
+                return;  // discharge happens INSTEAD of the line pick
+            }
             int before = scoreboard.getScore(data, puncher.getUniqueId());
             scoreboard.record(data, puncher.getUniqueId(), "nanny_assaulted", -15);
             int after = scoreboard.getScore(data, puncher.getUniqueId());
@@ -184,8 +234,31 @@ public class BehaviorSignals implements Listener {
                     if (data.getChatTier() == NannyData.ChatTier.AI) {
                         chat.fireTriggers(puncher, "*just punched you in the face*");
                     } else {
-                        String line = PUNCH_LINES.get(punchLineRandom.nextInt(PUNCH_LINES.size()));
-                        chat.speak(nanny, data, line);
+                        // BASIC tier — pick a line; threat-flagged picks arm a threat for the ward.
+                        boolean flagOn = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_Basic_Threat_Detection"));
+                        boolean customLax   = data.getCustomSettings().getOrDefault("FORCE_FEED_LAXATIVE", false);
+                        boolean customLeash = data.getCustomSettings().getOrDefault("LEASH_WARD", false);
+                        boolean useThreatPool = shouldUseThreatPool(data.getMoodTier(), flagOn, customLax, customLeash);
+
+                        if (useThreatPool && punchLineRandom.nextInt(NEUTRAL_PUNCH_LINES.size() + THREAT_PUNCH_LINES.size())
+                                >= NEUTRAL_PUNCH_LINES.size()) {
+                            // Picked a threat. Use a fresh random sample from the threat map.
+                            java.util.List<java.util.Map.Entry<String, String>> entries =
+                                    new java.util.ArrayList<>(THREAT_PUNCH_LINES.entrySet());
+                            java.util.Map.Entry<String, String> picked = entries.get(punchLineRandom.nextInt(entries.size()));
+                            String line = picked.getKey();
+                            String capName = picked.getValue();
+
+                            long armMs = ((Number) plugin.getGlobalConfig()
+                                    .getOrDefault("Nanny_Threats_Basic_Arm_Duration_Seconds", 60)).longValue() * 1000L;
+                            data.getArmedThreats().put(puncher.getUniqueId(),
+                                    new NannyData.ArmedThreat(capName, System.currentTimeMillis() + armMs));
+                            data.save(plugin.getDataFolder());
+                            chat.speak(nanny, data, line);
+                        } else {
+                            String line = NEUTRAL_PUNCH_LINES.get(punchLineRandom.nextInt(NEUTRAL_PUNCH_LINES.size()));
+                            chat.speak(nanny, data, line);
+                        }
                     }
                 }
             }
