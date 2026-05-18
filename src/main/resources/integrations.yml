@@ -62,6 +62,10 @@ Jobs:
     "accidentprone:behavior_score_changed": ""
     "accidentprone:hypermess_triggered": ""
     "accidentprone:hypermess_resolved": ""
+    "accidentprone:toilet_false_alarm": ""
+    "accidentprone:toilet_blocked": ""
+    "accidentprone:change_interrupted": ""
+    "accidentprone:nanny_threat_bound": ""
 
 BeautyQuests:
   enabled: false
@@ -98,3 +102,7 @@ BeautyQuests:
     "accidentprone:behavior_score_changed": ""
     "accidentprone:hypermess_triggered": ""
     "accidentprone:hypermess_resolved": ""
+    "accidentprone:toilet_false_alarm": ""
+    "accidentprone:toilet_blocked": ""
+    "accidentprone:change_interrupted": ""
+    "accidentprone:nanny_threat_bound": ""

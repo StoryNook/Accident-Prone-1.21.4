@@ -87,6 +87,18 @@ public class IntegrationsBus {
                 }
             }, "Cooldown_Toilet_Relief_Seconds", "worker_stat"));
 
+        TABLE.put(ActionId.TOILET_FALSE_ALARM, new Descriptor("Accidents", false,
+            null, "toilet_false_alarm", "worker"));
+
+        TABLE.put(ActionId.TOILET_BLOCKED, new Descriptor("Accidents", false,
+            null, "toilet_blocked", "worker"));
+
+        TABLE.put(ActionId.CHANGE_INTERRUPTED, new Descriptor("Caregivers", false,
+            null, "change_interrupted", "worker"));
+
+        TABLE.put(ActionId.NANNY_THREAT_BOUND, new Descriptor("Caregivers", false,
+            null, "nanny_threat_bound", "worker"));
+
         TABLE.put(ActionId.ACCIDENT_HANDLED, new Descriptor("Accidents", false,
             new StatePredicate() {
                 public boolean test(Player w, Player t, Map<String, Object> c, Map<String, Object> i) {
