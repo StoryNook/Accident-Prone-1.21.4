@@ -54,6 +54,11 @@ public class NannyEventLog {
         CARRIED_TO_CRIB,
         CARRIED_TO_TOILET,
         CARRY_ABORTED,
+        WARD_USED_TOILET,
+        WARD_TOILET_FALSE_ALARM,
+        WARD_TOILET_BLOCKED,
+        CHANGE_INTERRUPTED,
+        DIAPER_PUNISHMENT_FORGIVEN,
     }
 
     // -------------------------------------------------------------------------
