@@ -162,6 +162,7 @@ public class Toilet implements Listener{
         // user gets one message + one strike per sit, not double-fire.
         if (plugin.getDiaperPunishment() != null && plugin.getDiaperPunishment().isBlocked(player)) {
             plugin.getDiaperPunishment().recordViolation(player);
+            com.storynook.nanny.NannyAwarenessHelper.onToiletBlocked(plugin, player);
             player.sendMessage(org.bukkit.ChatColor.RED + "Your Nanny says you're not allowed.");
             return;
         }
@@ -178,6 +179,7 @@ public class Toilet implements Listener{
                     plugin.getIntegrationsBus().fire(player,
                             com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                 }
+                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, player, true);
             } else {
                 falseAlarm = true;
             }
@@ -194,6 +196,7 @@ public class Toilet implements Listener{
                     plugin.getIntegrationsBus().fire(player,
                             com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                 }
+                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, player, false);
             } else {
                 falseAlarm = true;
             }
@@ -206,6 +209,7 @@ public class Toilet implements Listener{
             if (msg != null && !msg.isEmpty()) {
                 player.sendMessage(msg);
             }
+            com.storynook.nanny.NannyAwarenessHelper.onToiletFalseAlarm(plugin, player);
         } else if (stats.getBowelIncontinence() > 7 || stats.getBladderIncontinence() > 7) {
             player.sendMessage("Good job making it to the potty!");
         }
