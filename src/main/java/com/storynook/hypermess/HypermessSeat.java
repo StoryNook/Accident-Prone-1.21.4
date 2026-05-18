@@ -30,15 +30,11 @@ public final class HypermessSeat {
 
     // ---- tunable constants (expect in-game tuning) ----
     /**
-     * Seat Y offset above the player's feet. Triangulated from prior
-     * playtests: small+marker armor stand mount offset appears to be
-     * ~-0.5 (player renders ~half a block BELOW the seat). To make the
-     * player end up at feet+0.6 (sitting on top of the diaper bulge),
-     * the seat needs to be at feet+1.1.
-     *
-     * If the [Hypermess] diagnostic log in the server console shows
-     * "delta from seat=<X>", the player ends up at seat.y + X. Adjust
-     * SEAT_Y_OFFSET by (desired - (current + X)).
+     * Seat Y offset above the player's feet. Empirically: small+marker
+     * armor stand mount offset for the current Spigot build is ~0
+     * (player renders AT the seat's position). Keeping seat at feet+1.1
+     * elevates the player a full block off the ground — the catastrophic
+     * bulge is so big it lifts them onto its top.
      */
     static final double SEAT_Y_OFFSET = 1.1;
     static final Material WAISTBAND_MATERIAL = Material.WHITE_WOOL;
@@ -46,17 +42,18 @@ public final class HypermessSeat {
     // ---------------------------------------------------
 
     /**
-     * Five tapered layers. Seat at feet+1.1; player render ≈ seat-0.5
-     * = feet+0.6 (on top of the diaper). Layers span absolute y =
-     * feet+0 (floor) to feet+0.6 (= player feet). All yBase values are
-     * relative to the seat, so they're heavily negative.
+     * Five tapered layers. With seat at feet+1.1 and mount_offset ≈ 0,
+     * player renders at feet+1.1 (sitting on top of the bulge). Layers
+     * span absolute y = feet+0 (floor) to feet+1.1 (= player feet), so
+     * the diaper bridges from the ground all the way up to where the
+     * player sits — no visual gap. yBase is relative to seat.
      */
     private static final LayerGeom[] LAYERS = new LayerGeom[] {
-        new LayerGeom(Material.WHITE_WOOL,        0.40f, 0.10f, -0.60f), // snug waistband, top of bulge
-        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.55f, 0.15f, -0.75f), // first hint of staining
-        new LayerGeom(Material.BROWN_WOOL,        0.70f, 0.15f, -0.90f), // clearly stained
-        new LayerGeom(Material.BROWN_TERRACOTTA,  0.85f, 0.10f, -1.00f), // deeper baked-on stain
-        new LayerGeom(Material.MUD,               1.00f, 0.10f, -1.10f), // wet lumpy overflow on floor
+        new LayerGeom(Material.WHITE_WOOL,        0.40f, 0.20f, -0.20f), // snug waistband, just below player butt
+        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.55f, 0.20f, -0.40f), // first hint of staining
+        new LayerGeom(Material.BROWN_WOOL,        0.75f, 0.25f, -0.65f), // clearly stained, mid-bulge
+        new LayerGeom(Material.BROWN_TERRACOTTA,  0.90f, 0.20f, -0.85f), // deeper baked-on stain
+        new LayerGeom(Material.MUD,               1.10f, 0.25f, -1.10f), // wet lumpy overflow, rests on floor
     };
 
     private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
