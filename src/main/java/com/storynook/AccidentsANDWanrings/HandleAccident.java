@@ -210,9 +210,16 @@ public class HandleAccident {
                 com.storynook.nanny.NannyChatEngine ce = mgr.getChatEngine();
                 if (ce != null) {
                     boolean isBedwetting = "Bedwetting".equals(MessageType);
-                    String category = isBedwetting ? "bedwetting_reaction" : "accident_reaction";
                     String throttle = isBedwetting ? "accident:bedwetting" : "accident:awake";
-                    ce.speakIfNearby(player, category, throttle, 60_000L,
+                    ce.speakIfNearby(player,
+                            data -> {
+                                boolean enc = data.isAccidentEncouragement();
+                                if (isBedwetting) {
+                                    return enc ? "bedwetting_reaction_encouraging" : "bedwetting_reaction";
+                                }
+                                return enc ? "accident_reaction_encouraging" : "accident_reaction";
+                            },
+                            throttle, 60_000L,
                             com.storynook.nanny.NannyChatEngine.PRI_ACCIDENT);
                 }
             }
