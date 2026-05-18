@@ -19,6 +19,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Function;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -528,24 +529,18 @@ public class NannyChatEngine implements Listener {
     }
 
     /**
-     * Single entry point for all event-driven Nanny speech. For each active
-     * Nanny within {@code Nanny_Chat_Local_Radius} of {@code ward}:
-     * <ol>
-     *   <li>Skip if {@code chatEnabled} is off or {@code chatRespondTo} excludes the ward</li>
-     *   <li>Skip if the per-(nanny, throttleKey, ward) throttle has not elapsed</li>
-     *   <li>Skip if the per-Nanny min-gap has not elapsed (prevents back-to-back lines)</li>
-     *   <li>Pick a mood-keyed line from {@code nanny_messages.yml}, substitute placeholders</li>
-     *   <li>Broadcast in local radius, log NANNY_CHAT</li>
-     * </ol>
+     * Per-Nanny category-resolved variant. For each nearby Nanny that passes
+     * the radius / speaker-permission / throttle gates, {@code categoryResolver}
+     * is called with that Nanny's {@link NannyData} to produce the category key
+     * to speak. Used when different Nannies may speak from different YAML
+     * categories for the same event (e.g. encouragement-flag-driven tone flips).
      *
-     * @param priority  Used by future phases to break same-tick ties between
-     *                  competing triggers. Currently informational; the
-     *                  per-trigger throttle + min-gap already prevent overlap
-     *                  in practice.
+     * The single-String overload below delegates here with a constant resolver.
      */
-    public void speakIfNearby(Player ward, String category,
+    public void speakIfNearby(Player ward,
+                              Function<NannyData, String> categoryResolver,
                               String throttleKey, long throttleMs, int priority) {
-        if (ward == null || category == null) return;
+        if (ward == null || categoryResolver == null) return;
         if (!plugin.citizensEnabled) return;
         Location loc = ward.getLocation();
         if (loc == null || loc.getWorld() == null) return;
@@ -576,6 +571,9 @@ public class NannyChatEngine implements Listener {
             Long last = triggerThrottle.get(tk);
             if (last != null && (now - last) < throttleMs) continue;
 
+            String category = categoryResolver.apply(data);
+            if (category == null) continue;
+
             triggerThrottle.put(tk, now);
             lastResponse.put(nannyUUID, now);
 
@@ -591,6 +589,18 @@ public class NannyChatEngine implements Listener {
             line = applyPlaceholders(line, ward, data);
             broadcast(nanny, data, line);
         }
+    }
+
+    /**
+     * Single entry point for all event-driven Nanny speech. Existing call sites
+     * use this single-category overload; encouragement-flag-driven sites use
+     * the {@link #speakIfNearby(Player, Function, String, long, int) Function
+     * overload} above. Both share the same gating + throttle logic.
+     */
+    public void speakIfNearby(Player ward, String category,
+                              String throttleKey, long throttleMs, int priority) {
+        if (category == null) return;
+        speakIfNearby(ward, data -> category, throttleKey, throttleMs, priority);
     }
 
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */
