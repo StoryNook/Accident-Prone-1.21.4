@@ -317,6 +317,14 @@ public class Changing implements Listener{
                 && plugin.getChangingTableRegistry().isWardOnTable(wardId)) {
                 timeLeft = (int) Math.max(1, Math.round(timeLeft * 0.667));
             }
+            // Hypermess slowdown: ward is mounted on a hypermess seat -> longer change.
+            Player slowdownTarget = (isCaregiverInteraction && target != null) ? target : actor;
+            if (plugin.getHypermessManager() != null
+                && plugin.getHypermessManager().isStuck(slowdownTarget)) {
+                double mult = ((Number) plugin.getGlobalConfig()
+                    .getOrDefault("Hypermess_Change_Multiplier", 3.0)).doubleValue();
+                timeLeft = (int) Math.max(1, Math.round(timeLeft * mult));
+            }
 
             final int finalTimeLeft = timeLeft;
             BukkitRunnable task = new BukkitRunnable() {
@@ -367,13 +375,19 @@ public class Changing implements Listener{
             && plugin.getChangingTableRegistry().isWardOnTable(target.getUniqueId())) {
             timeLeft = (int) Math.max(1, Math.round(timeLeft * 0.667));
         }
+        if (plugin.getHypermessManager() != null
+            && plugin.getHypermessManager().isStuck(target)) {
+            double mult = ((Number) plugin.getGlobalConfig()
+                .getOrDefault("Hypermess_Change_Multiplier", 3.0)).doubleValue();
+            timeLeft = (int) Math.max(1, Math.round(timeLeft * mult));
+        }
 
         final int finalTimeLeft = timeLeft;
         BukkitRunnable task = new BukkitRunnable() {
             private int ticksLeft = 20 * finalTimeLeft; // Convert seconds to ticks
             @Override
             public void run() {
-                
+
                 if (ticksLeft <= 0) {
                     stopAudio(target, totype, fromtype);
                     target.sendMessage(ChatColor.GREEN + "You got changed and cleaned!");
@@ -388,6 +402,9 @@ public class Changing implements Listener{
                     meta.setEquippable(equip);
                     diaper.setItemMeta(meta);
                     resetAndUpdateStats(stats, diaper, target, target);
+                    if (plugin != null && plugin.getHypermessManager() != null) {
+                        plugin.getHypermessManager().unstick(target);
+                    }
                     this.cancel();
                 } else {
                     ticksLeft--;
@@ -648,6 +665,9 @@ public class Changing implements Listener{
         // the component here before the leggings are re-rendered.
         stampEquippableIfArmorCMD(cleanDiaper);
         resetAndUpdateStats(stats, cleanDiaper, target, target);
+        if (plugin != null && plugin.getHypermessManager() != null) {
+            plugin.getHypermessManager().unstick(target);
+        }
     }
             
     private static void distributeUsedItems(Player actor, Player target, PlayerStats stats) {

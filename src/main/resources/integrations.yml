@@ -24,6 +24,8 @@ Events:
     Cooldown_Accident_Handled_Seconds: 180
     Cooldown_Hydrate_Threshold_Seconds: 600
     Hydrate_Threshold: 80
+    Cooldown_Hypermess_Triggered_Seconds: 300
+    Cooldown_Hypermess_Resolved_Seconds: 60
 
 Jobs:
   enabled: false
@@ -58,6 +60,8 @@ Jobs:
     "accidentprone:diaper_punishment_expired": ""
     "accidentprone:cursed_pants_equipped": ""
     "accidentprone:behavior_score_changed": ""
+    "accidentprone:hypermess_triggered": ""
+    "accidentprone:hypermess_resolved": ""
 
 BeautyQuests:
   enabled: false
@@ -92,3 +96,5 @@ BeautyQuests:
     "accidentprone:diaper_punishment_expired": ""
     "accidentprone:cursed_pants_equipped": ""
     "accidentprone:behavior_score_changed": ""
+    "accidentprone:hypermess_triggered": ""
+    "accidentprone:hypermess_resolved": ""

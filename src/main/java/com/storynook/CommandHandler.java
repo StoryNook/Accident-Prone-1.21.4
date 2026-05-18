@@ -97,6 +97,13 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                         plugin.getNannyManager().getChatEngine().reload();
                     }
 
+                    // Drop any live hypermess seats so they don't outlive
+                    // the config reload (re-spawned on the next tick if the
+                    // player's persisted flag is still true).
+                    if (plugin.getHypermessManager() != null) {
+                        plugin.getHypermessManager().shutdown();
+                    }
+
                     // Reload player data
                     for (Player player : Bukkit.getOnlinePlayers()) {
                         plugin.loadPlayerStats(player);

@@ -19,6 +19,7 @@ public class PlayerStats {
     private double bowels = 0;
     private double diaperWetness = 0;
     private double diaperFullness = 0;
+    private boolean hypermessStuck = false;
     private double bladderIncontinence = 1; // 1-10
     private double bowelIncontinence = 1; // 1-10
     private double bladderFillRate, bowelFillRate; // Default fill rate
@@ -223,8 +224,11 @@ public class PlayerStats {
     public void increaseDiaperWetness(double amount) { diaperWetness = diaperWetness + amount; }
 
     public double getDiaperFullness() { return diaperFullness; }
-    public void setDiaperFullness(double amount) { diaperFullness = Math.max(0, amount); } 
+    public void setDiaperFullness(double amount) { diaperFullness = Math.max(0, amount); }
     public void increaseDiaperFullness(double amount) { diaperFullness = diaperFullness + amount;}
+
+    public boolean getHypermessStuck() { return hypermessStuck; }
+    public void setHypermessStuck(boolean stuck) { hypermessStuck = stuck; }
 
     public double getBladderIncontinence() { return bladderIncontinence; }
     public void increaseBladderIncontinence(double amount) { bladderIncontinence = Math.min(bladderIncontinence + amount, 10); }
