@@ -183,6 +183,7 @@ public class DiaperPunishment {
         if (nid != null) {
             NannyData fd = plugin.getNannyManager().getAllNannies().get(nid);
             if (fd != null) {
+                clearActivePersistent(fd, ward.getUniqueId(), "DIAPER_PUNISHMENT");
                 NannyEventLog flog = plugin.getNannyManager().getEventLog(fd.getNannyUUID());
                 if (flog != null) flog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_EXPIRED,
                         ward.getUniqueId(), "forgive");
@@ -225,6 +226,7 @@ public class DiaperPunishment {
         if (nid != null) {
             NannyData expireData = plugin.getNannyManager().getAllNannies().get(nid);
             if (expireData != null) {
+                clearActivePersistent(expireData, ward.getUniqueId(), "DIAPER_PUNISHMENT");
                 NannyEventLog expireLog = plugin.getNannyManager().getEventLog(expireData.getNannyUUID());
                 if (expireLog != null) expireLog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_EXPIRED,
                         ward.getUniqueId(), "");
@@ -232,6 +234,22 @@ public class DiaperPunishment {
         }
         plugin.getLogger().info("[DiaperPunishment] expired for " + ward.getName());
         com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(ward);
+    }
+
+    /**
+     * Removes {@code capName} from the Nanny's per-ward persistent-punishment list
+     * and persists the YAML. Without this, expire/forgive clears the player stats
+     * but leaves the Nanny's memory of the punishment intact — the AI prompt at
+     * {@code NannyChatEngine.behaviorSection} keeps telling the model the ward is
+     * still wearing a binding diaper, and the persistent-slot cap in
+     * {@code DisciplineDispatcher.pickAndEnactFromScore} stays full forever.
+     */
+    private void clearActivePersistent(NannyData data, UUID wardId, String capName) {
+        java.util.List<String> active = data.getActivePersistentPunishments().get(wardId);
+        if (active == null || !active.contains(capName)) return;
+        active.remove(capName);
+        if (active.isEmpty()) data.getActivePersistentPunishments().remove(wardId);
+        data.save(plugin.getDataFolder());
     }
 
     /** Called every 1200 ticks (60s) by the scheduler task. */
