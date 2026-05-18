@@ -528,6 +528,129 @@ bedwetting_reaction:
     - "{you} are not to leave this bed unaccompanied."
     - "Nanny is not surprised. Disappointed, but not surprised."
 
+# --- Encouragement-flag variants (per spec 2026-05-17) ---
+# Selected when NannyData.accidentEncouragement = true. Same trigger as
+# accident_reaction but praising/affirming instead of scolding/comforting.
+
+accident_reaction_encouraging:
+  SWEET:
+    - "Aww, look at my baby filling her diaper like she's supposed to!"
+    - "Such a good little one, just letting it all out for Nanny."
+    - "That's right, {ward} — diapers are for using. Nanny's so proud."
+    - "Mmhm, just like that, sweet thing. Don't fight it."
+    - "Oh {ward}, what a perfectly soggy little angel you are."
+    - "Yes, lovebug — that's what those pampers are for."
+  CARING:
+    - "Good job, {ward}. Right where it belongs."
+    - "Mmhm. Use your diaper, little one. That's a good thing."
+    - "There we go, sweetie. Nanny's proud of {you}."
+    - "Don't hold back, dear. That's why {you}'re padded."
+    - "Just relax into it, {ward}. Diapers are for filling."
+    - "That's Nanny's good little one. Use what {you}'re wearing."
+  STRICT:
+    - "About time, {ward}. Use the diaper."
+    - "Good. That's what they're for. Don't make a fuss."
+    - "Hmph. At least {you} didn't try for the toilet this time."
+    - "Finally settling into the diaper. Nanny approves."
+    - "There. Was that so hard, {ward}? Just use it."
+  WARDEN:
+    - "Good girl. The diaper is where it belongs."
+    - "See, {ward}? Your body knows where it goes."
+    - "Exactly right. Nanny's training is working."
+    - "That's the only acceptable option. Use the padding."
+    - "Mmhm. Don't even think about the toilet. The diaper is for this."
+
+# Selected when NannyData.accidentEncouragement = true. Same trigger as
+# bedwetting_reaction but praising the wet bed instead of comforting/scolding.
+
+bedwetting_reaction_encouraging:
+  SWEET:
+    - "Aww, my sleepy baby soaked through again — Nanny's so proud."
+    - "Good lovebug, wetting in your sleep like the little one {you} are."
+    - "Mmhm, just keep sleeping, sweet thing. That's a good wet diaper."
+    - "Oh, {ward}, what a soggy good morning gift for Nanny!"
+    - "Yes, baby, that's how nighttime diapers are supposed to look."
+  CARING:
+    - "Good. Wet through, just like {you} should be."
+    - "Mmhm. That's a proper nighttime soak, {ward}."
+    - "Don't even sit up, dear. Stay in the wet — it's what diapers are for."
+    - "Nanny likes seeing {you} wake up like this, little one."
+    - "There we go. Bedwetting is the right outcome, sweetie."
+  STRICT:
+    - "Good. Soaked. That's how it should be, {ward}."
+    - "No toilet trips at night. The diaper handled it."
+    - "Hmph. At least {you} didn't wake up dry."
+    - "That's an acceptable wet, {ward}. Keep it up."
+    - "Permanent nighttime padding is working. Stay in it."
+  WARDEN:
+    - "Yes. Soaked through. As it should be."
+    - "Nanny is pleased, {ward}. The bed is properly wet."
+    - "Good. {you} wet your padding instead of fighting it."
+    - "This is the only acceptable outcome at night."
+    - "Mmhm. Bedwetting is the goal, not the failure."
+
+# --- Toilet-use reaction (new event in spec 2026-05-17) ---
+# Selected when NannyData.pottyEncouragement = true. Nanny praises the ward
+# for using the toilet successfully.
+
+toilet_reaction_encouraging:
+  SWEET:
+    - "Such a big little one! {you} made it to the potty!"
+    - "Oh, {ward}, Nanny is so proud of {you}!"
+    - "Look at my clever pumpkin using the toilet all by herself!"
+    - "Yes, lovebug! That's exactly where it goes!"
+    - "What a good big-kid moment! Nanny's heart is full."
+    - "Aww, sweet thing — using the potty just like a grown-up!"
+  CARING:
+    - "Good job, {ward}. That's the right place."
+    - "Well done, little one. Nanny saw that."
+    - "Right where it belongs, dear. Keep it up."
+    - "Mmhm. Toilet, not the diaper. Good choice, {ward}."
+    - "Nanny's proud of {you}, sweetie. Solid effort."
+    - "There we go. That's potty-training paying off."
+  STRICT:
+    - "Acceptable, {ward}. {you} made it in time."
+    - "Good. That's what the toilet is there for."
+    - "About time {you} used it properly. Don't slack now."
+    - "Hmph. Better than the alternative."
+    - "Nanny noticed, {ward}. Don't get smug."
+  WARDEN:
+    - "Adequate, {ward}. Don't expect a reward."
+    - "Yes. That is the correct receptacle."
+    - "Nanny is unimpressed but not displeased."
+    - "Don't think one toilet trip earns {you} freedom."
+    - "Good. Now do it consistently or back in padding {you} go."
+
+# Selected when NannyData.pottyEncouragement = false. Nanny mocks or
+# disapproves of the ward using the toilet (un-potty-training tone).
+
+toilet_reaction_discouraging:
+  SWEET:
+    - "Oh sweetheart, why didn't {you} just use your diaper?"
+    - "Aww, {ward}, the toilet's no fun — your padding is right there."
+    - "Pumpkin, Nanny would've cleaned {you} up. {you} didn't have to rush."
+    - "Such a silly little one, fighting the diaper like that."
+    - "Don't strain yourself, lovebug — the pampers were ready for {you}."
+  CARING:
+    - "Oh. {ward}, {you} could have just gone in the diaper."
+    - "Hmm. Nanny was hoping {you}'d use what {you}'re wearing."
+    - "It's alright, sweetie, but the diaper is the right place."
+    - "Toilets are for grown-ups, dear. {you}'re still little."
+    - "Don't make a habit of this, {ward}. Diapers, please."
+    - "Nanny noticed. Try not to fight the padding next time."
+  STRICT:
+    - "Really, {ward}? {you}'re wearing a diaper. Use it."
+    - "Toilets are not for little ones like {you}."
+    - "Don't think Nanny is impressed. Diapers from now on."
+    - "Hmph. Sneaking off to the toilet won't change anything."
+    - "{you}'re padded for a reason, {ward}. Act like it."
+  WARDEN:
+    - "Disappointing, {ward}. The diaper was right there."
+    - "Don't make this a pattern. Toilets are forbidden."
+    - "Nanny saw that. Consider this strike one."
+    - "Padded means padded. The toilet is not for {you}."
+    - "Hmph. Such defiance. {you}'ll be back in thicker padding for that."
+
 # --- Existing ambient (D3 will rework into sub-contexts) ---
 
 idle_ambient:
