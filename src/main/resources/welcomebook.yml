@@ -32,6 +32,7 @@ order:
   - hardcore
   - nanny
   - nanny_carry
+  - nanny_encouragement
   - toilet_awareness
   - cribs
   - highchairs
@@ -284,6 +285,23 @@ sections:
       She'll also carry you to a crib at bedtime, or to a toilet if you're
       almost bursting. Shift to slide off her shoulders — she'll come back
       and try again unless you really fight it.
+
+  nanny_encouragement:
+    requires: Nanny
+    heading: "Nanny's stance on accidents and potty use"
+    body: |
+      Your Nanny can take either side on potty training. In the /nanny
+      Behavior tab, two toggles control her tone:
+
+      - "Encourage Accidents" (default OFF) — when on, she praises you
+        for accidents (and bedwetting) instead of scolding or comforting.
+      - "Encourage Potty Use" (default ON) — when on, she praises you for
+        using the toilet. When off, she mocks toilet use as a failure of
+        her diaper training.
+
+      All four combinations are valid personalities, and each Nanny on the
+      server has her own setting. Combine with mood tier (SWEET / CARING /
+      STRICT / WARDEN) for further flavor.
 
   cribs:
     heading: "Cribs"

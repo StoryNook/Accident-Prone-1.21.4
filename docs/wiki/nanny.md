@@ -159,6 +159,19 @@ Spec: `docs/superpowers/specs/2026-04-30-nanny-dialogue-expansion.md`. Makes the
 - **Placeholders** — `{ward}` / `{you}` / `{nanny}` / `{biome}` / `{time}` substituted in any line by `applyPlaceholders`.
 - **Lifecycle lines** — `greeting` (on join + chat name-mention), `arrived_home` (follow-boundary return), `found_ward` (seek arrival), `nanny_summoned` (after `/nanny summon`), `respawn_after_death`, `low_supplies`.
 
+### Encouragement flags (spec 2026-05-17)
+
+Two per-Nanny booleans flip the tone of accident and potty-use reactions independently. Stored on `NannyData` as `accidentEncouragement` (default `false`) and `pottyEncouragement` (default `true`); defaults come from `Nanny.Default_Accident_Encouragement` / `Nanny.Default_Potty_Encouragement` in `config.yml`. Toggled in `/nanny` Behavior tab (slots 33 + 35).
+
+- **`accidentEncouragement = true`** → `HandleAccident` resolves the speak category to `accident_reaction_encouraging` (awake) or `bedwetting_reaction_encouraging` (sleep). Both are new YAML categories with all four mood tiers; the existing `accident_reaction` / `bedwetting_reaction` remain as the "discouraging" path when the flag is off.
+- **`pottyEncouragement = true`** → `Toilet.fireToiletReaction` resolves to `toilet_reaction_encouraging`; `false` → `toilet_reaction_discouraging`. Both are new categories. The reaction is fired from the sit-handler + `/pee` + `/poop` on-toilet branches, throttled per `(nanny, ward)` at 60s under the `toilet:relief` key so one sit produces at most one Nanny line regardless of bladder/bowels combo.
+- **Category resolution** is per-Nanny via the new `NannyChatEngine.speakIfNearby(Player, Function<NannyData,String>, ...)` overload — different Nannies in the same fan-out can speak from different categories on the same event.
+- **AI tier** flips automatically: the resolved category name is baked into the AI event hint (`*event: accident_reaction_encouraging — react briefly in character*`) and voice samples are drawn from the same flipped category. No system-prompt changes.
+- **Bedwetting** is bound to `accidentEncouragement` — there is no separate flag.
+
+Spec: `docs/superpowers/specs/2026-05-17-nanny-encouragement-settings-design.md` (local, gitignored).
+Plan: `docs/superpowers/plans/2026-05-17-nanny-encouragement-settings.md` (local, gitignored).
+
 ---
 
 ## Autonomous behaviors beyond core care (shipped)
