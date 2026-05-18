@@ -43,7 +43,7 @@ import mineverse.Aust1n46.chat.channel.ChatChannel;
 import mineverse.Aust1n46.chat.utilities.Format;
 
 import net.md_5.bungee.api.chat.BaseComponent;
-import net.md_5.bungee.chat.ComponentSerializer;
+import net.md_5.bungee.api.chat.TextComponent;
 
 import com.storynook.Plugin;
 
@@ -783,18 +783,19 @@ public class NannyChatEngine implements Listener {
 
     /**
      * Renders {@code raw} (which may contain legacy {@code &}-codes and hex
-     * {@code &#RRGGBB} codes) into a JSON chat component via VC's color
-     * pipeline and delivers it to {@code recipient} as a spigot
-     * {@link BaseComponent} message. Falls back to a plain legacy-colored
-     * {@link Player#sendMessage} if the VC JSON conversion throws.
+     * {@code &#RRGGBB} codes) and delivers it to {@code recipient} as a spigot
+     * {@link BaseComponent} message. VC's {@link Format#FormatStringAll}
+     * converts both legacy {@code &} codes and hex {@code &#RRGGBB} codes to
+     * Bukkit's {@code §}-prefixed format, which Spigot's
+     * {@link TextComponent#fromLegacyText(String)} then parses into components.
      */
     private void sendComponent(Player recipient, String raw) {
+        String processed = Format.FormatStringAll(raw);
         try {
-            String json = Format.convertPlainTextToJson(Format.FormatStringAll(raw), false);
-            BaseComponent[] components = ComponentSerializer.parse(json);
+            BaseComponent[] components = TextComponent.fromLegacyText(processed);
             recipient.spigot().sendMessage(components);
         } catch (Throwable t) {
-            recipient.sendMessage(Format.FormatStringAll(raw));
+            recipient.sendMessage(processed);
         }
     }
 
