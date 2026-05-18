@@ -212,9 +212,14 @@ public class Toilet implements Listener{
             com.storynook.nanny.NannyAwarenessHelper.onToiletFalseAlarm(plugin, player);
         } else if (stats.getBowelIncontinence() > 7 || stats.getBladderIncontinence() > 7) {
             player.sendMessage("Good job making it to the potty!");
+            fireToiletReaction(plugin, player);
         }
         else if (stats.getBowelIncontinence() >= 4 || stats.getBladderIncontinence() >= 4) {
             player.sendMessage("Potty training is going well!");
+            fireToiletReaction(plugin, player);
+        }
+        else {
+            fireToiletReaction(plugin, player);
         }
         UpdateStats.playerSecondsLeftMap.put(player.getUniqueId(), 0);
         UpdateStats.playerWarningsMap.put(player.getUniqueId(), false);
@@ -266,6 +271,30 @@ public class Toilet implements Listener{
             case 3: return 0.8;   // thick diaper: big reward
             default: return 0.2;
         }
+    }
+
+    /**
+     * Fires a Nanny reaction line for a successful toilet use. Per-Nanny
+     * {@code pottyEncouragement} flag selects between the praising and
+     * mocking line sets. Called from the sit-handler (this class) and from
+     * {@code /pee} / {@code /poop} on-toilet relief in CommandHandler.
+     *
+     * Throttle key {@code toilet:relief} is shared across bladder and
+     * bowels so a single sit-then-relieve-both pass only produces one
+     * Nanny line, not two back-to-back.
+     */
+    public static void fireToiletReaction(Plugin plugin, Player player) {
+        if (plugin == null || player == null) return;
+        com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+        if (mgr == null) return;
+        com.storynook.nanny.NannyChatEngine ce = mgr.getChatEngine();
+        if (ce == null) return;
+        ce.speakIfNearby(player,
+                data -> data.isPottyEncouragement()
+                        ? "toilet_reaction_encouraging"
+                        : "toilet_reaction_discouraging",
+                "toilet:relief", 60_000L,
+                com.storynook.nanny.NannyChatEngine.PRI_CARE);
     }
 
     // Decides whether sitting on the toilet should auto-relieve a given stat.
