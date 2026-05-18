@@ -592,11 +592,12 @@ public class NannyMenu implements Listener {
         ItemStack accEncItem = new ItemStack(Material.WHEAT);
         ItemMeta accEncMeta = accEncItem.getItemMeta();
         if (accEncMeta != null) {
-            accEncMeta.setDisplayName((accEnc ? ChatColor.GREEN : ChatColor.GRAY) + "Encourage Accidents");
+            accEncMeta.setDisplayName((accEnc ? ChatColor.GREEN : ChatColor.GRAY) + "Praise Accidents");
             accEncMeta.setLore(Arrays.asList(
                 accEnc ? ChatColor.GREEN + "✔ On" : ChatColor.GRAY + "✘ Off",
-                ChatColor.GRAY + "When on, Nanny praises accidents",
-                ChatColor.GRAY + "and bedwetting instead of scolding.",
+                ChatColor.GRAY + "On: Nanny praises accidents and",
+                ChatColor.GRAY + "bedwetting (pro-diaper tone).",
+                ChatColor.GRAY + "Off: she scolds or comforts (default).",
                 ChatColor.YELLOW + "Click to toggle"
             ));
             accEncItem.setItemMeta(accEncMeta);
@@ -608,11 +609,13 @@ public class NannyMenu implements Listener {
         ItemStack potEncItem = new ItemStack(Material.SUNFLOWER);
         ItemMeta potEncMeta = potEncItem.getItemMeta();
         if (potEncMeta != null) {
-            potEncMeta.setDisplayName((potEnc ? ChatColor.GREEN : ChatColor.GRAY) + "Encourage Potty Use");
+            potEncMeta.setDisplayName((potEnc ? ChatColor.GREEN : ChatColor.GRAY) + "Praise Potty Use");
             potEncMeta.setLore(Arrays.asList(
                 potEnc ? ChatColor.GREEN + "✔ On" : ChatColor.GRAY + "✘ Off",
-                ChatColor.GRAY + "When on, Nanny praises successful",
-                ChatColor.GRAY + "toilet use. When off, she mocks it.",
+                ChatColor.GRAY + "On: Nanny praises successful toilet",
+                ChatColor.GRAY + "use (potty-training tone, default).",
+                ChatColor.GRAY + "Off: she mocks toilet use and coos",
+                ChatColor.GRAY + "about the diaper instead.",
                 ChatColor.YELLOW + "Click to toggle"
             ));
             potEncItem.setItemMeta(potEncMeta);

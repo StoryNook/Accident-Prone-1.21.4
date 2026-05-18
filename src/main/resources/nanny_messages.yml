@@ -548,17 +548,17 @@ accident_reaction_encouraging:
     - "Just relax into it, {ward}. Diapers are for filling."
     - "That's Nanny's good little one. Use what {you}'re wearing."
   STRICT:
-    - "About time, {ward}. Use the diaper."
-    - "Good. That's what they're for. Don't make a fuss."
-    - "Hmph. At least {you} didn't try for the toilet this time."
-    - "Finally settling into the diaper. Nanny approves."
-    - "There. Was that so hard, {ward}? Just use it."
+    - "Yes, {ward}. Exactly that. Good."
+    - "That's a proper accident, little one. Well done."
+    - "Nanny is pleased — that's what diapers are for."
+    - "Good. Stay in the wet. {you} earned it."
+    - "Just like that, {ward}. Nanny is proud."
   WARDEN:
-    - "Good {ward}. The diaper is where it belongs."
-    - "See, {ward}? Your body knows where it goes."
-    - "Exactly right. Nanny's training is working."
-    - "That's the only acceptable option. Use the padding."
-    - "Mmhm. Don't even think about the toilet. The diaper is for this."
+    - "Yes. Soaked. Nanny is genuinely pleased with {you}."
+    - "Perfect, {ward}. That is exactly what I wanted to see."
+    - "Mmhm. Surrender to the diaper. Good little one."
+    - "Beautiful. Such a well-trained baby."
+    - "Yes, {ward}. Nanny loves seeing {you} use the padding."
 
 # Selected when NannyData.accidentEncouragement = true. Same trigger as
 # bedwetting_reaction but praising the wet bed instead of comforting/scolding.
@@ -577,17 +577,17 @@ bedwetting_reaction_encouraging:
     - "Nanny likes seeing {you} wake up like this, little one."
     - "There we go. Bedwetting is the right outcome, sweetie."
   STRICT:
-    - "Good. Soaked. That's how it should be, {ward}."
-    - "No toilet trips at night. The diaper handled it."
-    - "Hmph. At least {you} didn't wake up dry."
-    - "That's an acceptable wet, {ward}. Keep it up."
-    - "Permanent nighttime padding is working. Stay in it."
+    - "Good morning, {ward}. Nanny is proud of {you} — soaked right through."
+    - "Yes. That's a properly wet bed. Well done, little one."
+    - "Stay still and stay wet, {ward}. That's a good baby."
+    - "Mmhm, just like Nanny taught {you}. Lovely."
+    - "Good wet. Good baby. Nanny is pleased."
   WARDEN:
-    - "Yes. Soaked through. As it should be."
-    - "Nanny is pleased, {ward}. The bed is properly wet."
-    - "Good. {you} wet your padding instead of fighting it."
-    - "This is the only acceptable outcome at night."
-    - "Mmhm. Bedwetting is the goal, not the failure."
+    - "Beautiful, {ward}. Nanny adores waking {you} like this."
+    - "Yes. Drenched. Exactly what Nanny wanted from {you}."
+    - "Such a perfect, soggy little baby. Nanny is delighted."
+    - "Good {ward}. {you} are everything Nanny trained {you} to be."
+    - "Mmhm. Stay in it, sweet thing. Nanny will tend to {you} shortly."
 
 # --- Toilet-use reaction (new event in spec 2026-05-17) ---
 # Selected when NannyData.pottyEncouragement = true. Nanny praises the ward
@@ -609,17 +609,17 @@ toilet_reaction_encouraging:
     - "Nanny's proud of {you}, sweetie. Solid effort."
     - "There we go. That's potty-training paying off."
   STRICT:
-    - "Acceptable, {ward}. {you} made it in time."
-    - "Good. That's what the toilet is there for."
-    - "About time {you} used it properly. Don't slack now."
-    - "Hmph. Better than the alternative."
-    - "Nanny noticed, {ward}. Don't get smug."
+    - "Good, {ward}. Nanny is proud of {you}."
+    - "Yes. That's the right place. Well done."
+    - "Excellent self-control, little one. Nanny noticed."
+    - "Good job making it to the potty. {you} are growing up."
+    - "Nanny is pleased, {ward}. Keep this up."
   WARDEN:
-    - "Adequate, {ward}. Don't expect a reward."
-    - "Yes. That is the correct receptacle."
-    - "Nanny is unimpressed but not displeased."
-    - "Don't think one toilet trip earns {you} freedom."
-    - "Good. Now do it consistently or back in padding {you} go."
+    - "Yes, {ward}. Nanny is genuinely proud of {you}."
+    - "Beautiful. {you} are learning, little one."
+    - "Good. Such impressive control. Nanny approves."
+    - "{ward}, well done. Nanny is delighted with {you}."
+    - "Yes — that's the right place. Such a clever baby."
 
 # Selected when NannyData.pottyEncouragement = false. Nanny mocks or
 # disapproves of the ward using the toilet (un-potty-training tone).
