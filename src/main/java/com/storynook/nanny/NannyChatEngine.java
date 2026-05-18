@@ -40,6 +40,10 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import mineverse.Aust1n46.chat.api.MineverseChatAPI;
 import mineverse.Aust1n46.chat.api.MineverseChatPlayer;
 import mineverse.Aust1n46.chat.channel.ChatChannel;
+import mineverse.Aust1n46.chat.utilities.Format;
+
+import net.md_5.bungee.api.chat.BaseComponent;
+import net.md_5.bungee.chat.ComponentSerializer;
 
 import com.storynook.Plugin;
 
@@ -619,13 +623,11 @@ public class NannyChatEngine implements Listener {
         if (line == null || line.isEmpty()) return;
         Location here = nanny.getLocation();
         if (here == null || here.getWorld() == null) return;
-        String formatted = ChatColor.LIGHT_PURPLE + "[" + data.getName() + "] "
-                + ChatColor.WHITE + line;
 
         boolean delivered = false;
         if (plugin.VentureChat) {
             try {
-                delivered = ventureChatBroadcast(nanny, data, formatted, primary, here);
+                delivered = ventureChatBroadcast(nanny, data, line, primary, here);
             } catch (Throwable t) {
                 plugin.getLogger().warning("[NannyChat] VentureChat broadcast failed ("
                         + t.getClass().getSimpleName() + ": " + t.getMessage()
@@ -633,7 +635,21 @@ public class NannyChatEngine implements Listener {
             }
         }
         if (!delivered) {
+            String formatted = ChatColor.LIGHT_PURPLE + "[" + data.getName() + "] "
+                    + ChatColor.WHITE + line;
             directBroadcast(data, formatted, primary, here);
+        }
+
+        // Run the same chat-event pipelines a real player line would. Hypno
+        // triggers normally fire from Hypno.onPlayerChat (no-VC) or
+        // VentureChatHook.onVentureChat (with VC); neither sees a Nanny line
+        // because we don't fire a chat event. Call directly here so a Nanny
+        // saying a player's trigger word still cues their hypno reaction.
+        try {
+            com.storynook.Event_Listeners.Hypno.fireTriggers(line);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[NannyChat] Hypno.fireTriggers failed: "
+                    + t.getClass().getSimpleName() + ": " + t.getMessage());
         }
 
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
@@ -669,25 +685,28 @@ public class NannyChatEngine implements Listener {
     }
 
     /**
-     * VentureChat routing — broadcasts to every player listening to the
-     * configured local channel within VC's configured channel distance,
-     * plus the {@code primary} speaker directly (they may be tuned to a
-     * different channel; they were addressed, so they should see it).
+     * VentureChat audience routing — delivers the line to every player
+     * listening to the configured local channel within VC's configured channel
+     * distance, plus the {@code primary} speaker directly.
      *
-     * <p>Returns {@code true} on successful delivery (so the caller skips
-     * the direct path), {@code false} when the named channel doesn't exist
-     * or isn't distance-bounded — both indicate a misconfigured admin, and
-     * we'd rather fall back than broadcast server-wide.
+     * <p>The output is formatted to look like a real channel message
+     * ({@code [<channel_alias>] <name>: <line>}) using the channel's own color
+     * code from {@link ChatChannel#getColor()}, plus a configurable Nanny-name
+     * color from {@code Nanny.Chat.VC_Name_Color}. VC itself has no public API
+     * for posting as a non-player into a channel — its full
+     * format/JSON/broadcast pipeline runs only when a real player chats — so
+     * the audience filtering uses VC channel state but the actual send is via
+     * spigot {@link BaseComponent} chat (VC's {@link Format#convertPlainTextToJson}
+     * does the hex/legacy color rendering).
      *
-     * <p>Iterates online VentureChat players, filters to those listening on the
-     * configured local channel within the channel's distance radius, and sends
-     * the formatted Nanny line. Falls back (returns {@code false}) when the
-     * channel is missing or is not distance-bounded, to avoid broadcasting
-     * server-wide.
+     * <p>Returns {@code true} on successful delivery (so the caller skips the
+     * direct fallback path), {@code false} when the named channel doesn't
+     * exist or isn't distance-bounded — both indicate a misconfigured admin,
+     * and we'd rather fall back than broadcast server-wide.
      */
     @SuppressWarnings("unused") // 'nanny' is held in the signature for symmetry with directBroadcast and for future per-Nanny channel selection if that restriction is ever lifted.
     private boolean ventureChatBroadcast(NannyEntity nanny, NannyData data,
-                                         String formatted, Player primary, Location here) {
+                                         String line, Player primary, Location here) {
         String channelName = configString("Nanny_Chat_VC_Channel_Name", "Local");
         ChatChannel channel = ChatChannel.getChannel(channelName);
         if (channel == null) {
@@ -721,6 +740,8 @@ public class NannyChatEngine implements Listener {
         double dist = distBoxed;
         double d2 = dist * dist;
 
+        String formatted = buildChannelLine(channel, data, line);
+
         java.util.Set<UUID> alreadySent = new java.util.HashSet<>();
         for (MineverseChatPlayer mcp : MineverseChatAPI.getOnlineMineverseChatPlayers()) {
             if (mcp == null) continue;
@@ -729,7 +750,7 @@ public class NannyChatEngine implements Listener {
             if (!mcp.isListening(channelName)) continue;
             if (p.getWorld() != here.getWorld()) continue;
             if (p.getLocation().distanceSquared(here) > d2) continue;
-            p.sendMessage(formatted);
+            sendComponent(p, formatted);
             alreadySent.add(p.getUniqueId());
         }
 
@@ -738,9 +759,43 @@ public class NannyChatEngine implements Listener {
         // anyway — they're the conversational target.
         if (primary != null && primary.isOnline()
                 && !alreadySent.contains(primary.getUniqueId())) {
-            primary.sendMessage(formatted);
+            sendComponent(primary, formatted);
         }
         return true;
+    }
+
+    /**
+     * Builds the channel-formatted Nanny line: {@code [<channel_alias>] <nanny>: <line>}
+     * with the channel's color leading the prefix, the configured name color
+     * leading the Nanny's name, and a reset before the message body. Returned
+     * string still contains {@code &}-prefixed color codes — call
+     * {@link #sendComponent} to convert + send.
+     */
+    private String buildChannelLine(ChatChannel channel, NannyData data, String line) {
+        String chColor = channel.getColor() == null ? "" : channel.getColor();
+        String chLabel = channel.getAlias();
+        if (chLabel == null || chLabel.isEmpty()) chLabel = channel.getName();
+        if (chLabel == null) chLabel = "";
+        String nameColor = configString("Nanny_Chat_VC_Name_Color", "&d");
+        String nannyName = data.getName() == null ? "Nanny" : data.getName();
+        return chColor + "[" + chLabel + "] " + nameColor + nannyName + "&r: " + line;
+    }
+
+    /**
+     * Renders {@code raw} (which may contain legacy {@code &}-codes and hex
+     * {@code &#RRGGBB} codes) into a JSON chat component via VC's color
+     * pipeline and delivers it to {@code recipient} as a spigot
+     * {@link BaseComponent} message. Falls back to a plain legacy-colored
+     * {@link Player#sendMessage} if the VC JSON conversion throws.
+     */
+    private void sendComponent(Player recipient, String raw) {
+        try {
+            String json = Format.convertPlainTextToJson(Format.FormatStringAll(raw), false);
+            BaseComponent[] components = ComponentSerializer.parse(json);
+            recipient.spigot().sendMessage(components);
+        } catch (Throwable t) {
+            recipient.sendMessage(Format.FormatStringAll(raw));
+        }
     }
 
     private long randomAmbientDelay() {

@@ -181,6 +181,12 @@ Nanny:
     # If the named channel does not exist or has no distance configured, Nanny
     # falls back to direct-message routing (owner + wards + primary speaker).
     VC_Channel_Name: Local
+    # Color code prefixed to the Nanny's name when her line is rendered into the
+    # VentureChat channel format. Substituted in for the channel format's
+    # {player}/{player_name}/{player_displayname} tokens, so the channel still
+    # provides everything around the name (channel prefix, chat color, etc.).
+    # Accepts the standard '&' legacy color codes and '&#RRGGBB' hex codes.
+    VC_Name_Color: "&d"
     AI:
       Provider: OPENAI
       API_Key: ""
