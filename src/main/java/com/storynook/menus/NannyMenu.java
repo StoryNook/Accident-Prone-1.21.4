@@ -587,6 +587,39 @@ public class NannyMenu implements Listener {
         if (blockOn && blockTierMet) glow(blockItem);
         menu.setItem(31, blockItem);
 
+        // Encouragement-flag toggles (spec 2026-05-17)
+        boolean accEnc = data.isAccidentEncouragement();
+        ItemStack accEncItem = new ItemStack(Material.WHEAT);
+        ItemMeta accEncMeta = accEncItem.getItemMeta();
+        if (accEncMeta != null) {
+            accEncMeta.setDisplayName((accEnc ? ChatColor.GREEN : ChatColor.GRAY) + "Encourage Accidents");
+            accEncMeta.setLore(Arrays.asList(
+                accEnc ? ChatColor.GREEN + "✔ On" : ChatColor.GRAY + "✘ Off",
+                ChatColor.GRAY + "When on, Nanny praises accidents",
+                ChatColor.GRAY + "and bedwetting instead of scolding.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            accEncItem.setItemMeta(accEncMeta);
+        }
+        if (accEnc) glow(accEncItem);
+        menu.setItem(33, accEncItem);
+
+        boolean potEnc = data.isPottyEncouragement();
+        ItemStack potEncItem = new ItemStack(Material.SUNFLOWER);
+        ItemMeta potEncMeta = potEncItem.getItemMeta();
+        if (potEncMeta != null) {
+            potEncMeta.setDisplayName((potEnc ? ChatColor.GREEN : ChatColor.GRAY) + "Encourage Potty Use");
+            potEncMeta.setLore(Arrays.asList(
+                potEnc ? ChatColor.GREEN + "✔ On" : ChatColor.GRAY + "✘ Off",
+                ChatColor.GRAY + "When on, Nanny praises successful",
+                ChatColor.GRAY + "toilet use. When off, she mocks it.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            potEncItem.setItemMeta(potEncMeta);
+        }
+        if (potEnc) glow(potEncItem);
+        menu.setItem(35, potEncItem);
+
         player.openInventory(menu);
     }
 
@@ -1075,6 +1108,18 @@ public class NannyMenu implements Listener {
             data.setBlockOtherCaregivers(!data.isBlockOtherCaregivers());
             data.save(plugin.getDataFolder());
             player.sendMessage("Block other caregivers: " + (data.isBlockOtherCaregivers()
+                    ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+        } else if (type == Material.WHEAT) {
+            data.setAccidentEncouragement(!data.isAccidentEncouragement());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Encourage accidents: " + (data.isAccidentEncouragement()
+                    ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+        } else if (type == Material.SUNFLOWER) {
+            data.setPottyEncouragement(!data.isPottyEncouragement());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Encourage potty use: " + (data.isPottyEncouragement()
                     ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         }
