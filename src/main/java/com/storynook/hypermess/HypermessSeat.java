@@ -11,6 +11,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.UUID;
+import java.util.logging.Logger;
 
 /**
  * A live "hypermess" visual: one invisible marker ArmorStand the player
@@ -32,6 +33,8 @@ public final class HypermessSeat {
     static final Material SAG_MATERIAL = Material.BROWN_WOOL;
     // ------------------------------------------------------------------
 
+    private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
+
     private final UUID ownerUuid;
     private final ArmorStand seat;
     private final BlockDisplay waistband;
@@ -48,8 +51,28 @@ public final class HypermessSeat {
     public ArmorStand getSeat() { return seat; }
 
     public static HypermessSeat spawn(Player player, HypermessPdcKeys pdc) {
-        if (player == null || !player.isOnline()) return null;
-        if (player.getWorld() == null) return null;
+        if (player == null || !player.isOnline()) {
+            LOG.warning("[Hypermess] spawn aborted: player null or offline");
+            return null;
+        }
+        if (player.getWorld() == null) {
+            LOG.warning("[Hypermess] spawn aborted for " + player.getName() + ": world is null");
+            return null;
+        }
+
+        // If the player is already a passenger of something else (toilet
+        // armor stand, vehicle, mount), eject them first so our addPassenger
+        // call below succeeds. Without this the mount silently fails and
+        // the player never gets stuck.
+        org.bukkit.entity.Entity existingVehicle = player.getVehicle();
+        if (existingVehicle != null) {
+            LOG.info("[Hypermess] " + player.getName() + " was a passenger of "
+                + existingVehicle.getType() + " (uuid=" + existingVehicle.getUniqueId()
+                + ") at hypermess spawn time; ejecting before mount.");
+            try { existingVehicle.eject(); } catch (Throwable t) {
+                LOG.warning("[Hypermess] eject of existing vehicle failed: " + t);
+            }
+        }
 
         Location feet = player.getLocation();
         Location seatLoc = feet.clone().add(0, SEAT_Y_OFFSET, 0);
@@ -71,6 +94,8 @@ public final class HypermessSeat {
                 tag(s, pdc, owner, HypermessPdcKeys.ROLE_SEAT);
             });
         } catch (Throwable t) {
+            LOG.warning("[Hypermess] world.spawn(ArmorStand) failed for "
+                + player.getName() + " at " + seatLoc + ": " + t);
             return null;
         }
 
@@ -103,8 +128,15 @@ public final class HypermessSeat {
         // 4. Mount player FIRST, then add displays as extra passengers.
         boolean playerMounted = seat.addPassenger(player);
         if (!playerMounted) {
-            // Bail cleanly if vanilla refused the mount (rare — e.g. the
-            // player is already a passenger of something).
+            // Vanilla refused the mount. Log everything we know so next
+            // playtest tells us why (we already ejected an existing
+            // vehicle above, so the usual cause is something more exotic).
+            LOG.warning("[Hypermess] seat.addPassenger(" + player.getName()
+                + ") returned false; player.getVehicle()="
+                + (player.getVehicle() == null ? "null" : player.getVehicle().getType())
+                + ", player.isInsideVehicle()=" + player.isInsideVehicle()
+                + ", gameMode=" + player.getGameMode()
+                + ", seatLoc=" + seatLoc);
             waistband.remove(); sag.remove(); seat.remove();
             return null;
         }
