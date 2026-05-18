@@ -54,6 +54,10 @@ The 16 firing points, their preconditions, and the `ctx` keys each event carries
 | `accidentprone:behavior_score_changed` | (reserved) Behavior score changed for a ward — not yet wired | — | none | — |
 | `accidentprone:hypermess_triggered` | Player wearing a diaper (type 2 or 3) crosses `Secret_Menu.Hypermess_Threshold` (HypermessManager.tick) | — (gating happens in `shouldTrigger` before firing) | per-worker, configurable via `Cooldown_Hypermess_Triggered_Seconds` | `fullness`, `threshold`, `underwearType` |
 | `accidentprone:hypermess_resolved` | Stuck player gets a successful change (Changing.applyChange → HypermessManager.unstick) | — | per-pair, configurable via `Cooldown_Hypermess_Resolved_Seconds` | `self` |
+| `accidentprone:toilet_false_alarm` | Ward sat on toilet but neither stat needed relief (NannyAwarenessHelper → toilet_false_alarm signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, per-worker, 120s | — |
+| `accidentprone:toilet_blocked` | Ward attempted toilet use while serving an active diaper-punishment (NannyAwarenessHelper → toilet_blocked signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, none | `remaining` |
+| `accidentprone:change_interrupted` | Nanny-driven timed change task was cancelled before completion (ChangeTask cancellation path) | Caregivers | scope=worker, none | — |
+| `accidentprone:nanny_threat_bound` | Nanny-threatened punishment landed on a ward (DisciplineDispatcher — AI-tag or BASIC-tier dispatch) | Caregivers | scope=worker, none | `days`, `nanny` |
 
 Cooldowns and thresholds are tunable in `plugins/Accident-Prone/integrations.yml` under `Events.Caregiver`, `Events.Crafter`, and `Events.Little`.
 

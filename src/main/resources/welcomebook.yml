@@ -32,6 +32,7 @@ order:
   - hardcore
   - nanny
   - nanny_carry
+  - toilet_awareness
   - cribs
   - highchairs
   - changing_tables
@@ -263,6 +264,15 @@ sections:
       Your Nanny is a personal NPC caregiver bonded to you. When this feature is enabled, an admin can grant you a Nanny Egg. Right-click on the ground to summon her, then use /nanny settings to configure her name, appearance, and the wards she looks after.
 
       She follows you when asked, returns home when you're away, and stays available for the players you list as wards.
+
+  toilet_awareness:
+    requires: Nanny_Toilet_Awareness_enabled
+    heading: "Nanny's eye on the potty"
+    body: |
+      Your Nanny notices when you use the potty. She'll praise you for going
+      on your own, tease you gently for sitting down when you didn't really
+      need to go, and call you out if you try to use the toilet while she
+      has you in a punishment diaper.
 
   nanny_carry:
     requires: Nanny_Carry_enabled
