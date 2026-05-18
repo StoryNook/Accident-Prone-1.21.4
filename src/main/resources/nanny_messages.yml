@@ -534,7 +534,7 @@ bedwetting_reaction:
 
 accident_reaction_encouraging:
   SWEET:
-    - "Aww, look at my baby filling her diaper like she's supposed to!"
+    - "Aww, look at my baby filling their diaper just like they're supposed to!"
     - "Such a good little one, just letting it all out for Nanny."
     - "That's right, {ward} — diapers are for using. Nanny's so proud."
     - "Mmhm, just like that, sweet thing. Don't fight it."
@@ -554,7 +554,7 @@ accident_reaction_encouraging:
     - "Finally settling into the diaper. Nanny approves."
     - "There. Was that so hard, {ward}? Just use it."
   WARDEN:
-    - "Good girl. The diaper is where it belongs."
+    - "Good {ward}. The diaper is where it belongs."
     - "See, {ward}? Your body knows where it goes."
     - "Exactly right. Nanny's training is working."
     - "That's the only acceptable option. Use the padding."
@@ -597,7 +597,7 @@ toilet_reaction_encouraging:
   SWEET:
     - "Such a big little one! {you} made it to the potty!"
     - "Oh, {ward}, Nanny is so proud of {you}!"
-    - "Look at my clever pumpkin using the toilet all by herself!"
+    - "Look at my clever pumpkin using the toilet all by themself!"
     - "Yes, lovebug! That's exactly where it goes!"
     - "What a good big-kid moment! Nanny's heart is full."
     - "Aww, sweet thing — using the potty just like a grown-up!"
