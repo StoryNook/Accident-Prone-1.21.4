@@ -85,6 +85,22 @@ public class DisciplineDispatcher {
         }
     }
 
+    /**
+     * Returns the score band floor for a capability — used to push the ward's
+     * behavior score down when an AI threat lands (so BASIC's band ladder
+     * agrees with the AI's action). Matches the table at nanny.md:299.
+     */
+    public static int scoreFloorForCapability(String capName) {
+        switch (capName) {
+            case "FORCE_FEED_LAXATIVE": return -20;
+            case "HYPNOSIS_USE":        return -20;
+            case "LEASH_WARD":          return -40;
+            case "BINDING_LEGGINGS":    return -65;
+            case "DIAPER_PUNISHMENT":   return -90;
+            default:                    return 0;
+        }
+    }
+
     public static String pickLeastSevere(List<String> active) {
         return active.stream()
                 .min((a, b) -> Integer.compare(severityRank(a), severityRank(b)))
@@ -181,6 +197,22 @@ public class DisciplineDispatcher {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " on cooldown");
             return;
         }
+        // AI threats push the ward's behavior score down to the band floor of the
+        // named capability, so BASIC's threshold ladder stays consistent with what
+        // the AI actually enacted. recordRaw bypasses sycophancy dampening.
+        if (Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_AI_Threats_Push_Score"))) {
+            int floor = scoreFloorForCapability(capName);
+            BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
+            if (sb != null && floor < 0) {
+                int current = sb.getScore(data, ward.getUniqueId());
+                if (current > floor) {
+                    sb.recordRaw(data, ward.getUniqueId(), "ai_threat_landed", floor - current);
+                }
+            }
+            plugin.getIntegrationsBus().fire(ward,
+                    com.storynook.Integrations.events.ActionId.NANNY_THREAT_BOUND, ward,
+                    java.util.Map.of("cap", capName, "source", "ai"));
+        }
         enact(data, ward, capName, duration);
     }
 
@@ -193,12 +225,14 @@ public class DisciplineDispatcher {
      *     when the ward is being defiant during their sentence).
      */
     private boolean bypassCooldown(Player ward, String capName) {
-        if (!"FORCE_FEED_LAXATIVE".equals(capName) && !"HYPNOSIS_USE".equals(capName)) {
-            return false;
+        // Existing rule: laxative + hypno during active diaper-punishment.
+        if ("FORCE_FEED_LAXATIVE".equals(capName) || "HYPNOSIS_USE".equals(capName)) {
+            com.storynook.PlayerStatsManagement.PlayerStats stats =
+                    plugin.getPlayerStats(ward.getUniqueId());
+            if (stats != null && stats.isDiaperPunishment()) return true;
         }
-        com.storynook.PlayerStatsManagement.PlayerStats stats =
-                plugin.getPlayerStats(ward.getUniqueId());
-        return stats != null && stats.isDiaperPunishment();
+        // Blanket bypass when AI threats are configured to always land.
+        return Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_AI_Threats_Bypass_Cooldown"));
     }
 
     // -------------------------------------------------------------------------

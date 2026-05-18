@@ -71,6 +71,36 @@ public class DisciplineDispatcherTest {
         assertEquals("LEASH_WARD", toLift);
     }
 
+    @Test
+    public void scoreFloorForLaxativeIsWarnBand() {
+        assertEquals(-20, DisciplineDispatcher.scoreFloorForCapability("FORCE_FEED_LAXATIVE"));
+    }
+
+    @Test
+    public void scoreFloorForLeashIsModerateBand() {
+        assertEquals(-40, DisciplineDispatcher.scoreFloorForCapability("LEASH_WARD"));
+    }
+
+    @Test
+    public void scoreFloorForBindingIsSeriousBand() {
+        assertEquals(-65, DisciplineDispatcher.scoreFloorForCapability("BINDING_LEGGINGS"));
+    }
+
+    @Test
+    public void scoreFloorForDiaperPunishmentIsSevereBand() {
+        assertEquals(-90, DisciplineDispatcher.scoreFloorForCapability("DIAPER_PUNISHMENT"));
+    }
+
+    @Test
+    public void scoreFloorForHypnoIsWarnBand() {
+        assertEquals(-20, DisciplineDispatcher.scoreFloorForCapability("HYPNOSIS_USE"));
+    }
+
+    @Test
+    public void unknownCapabilityReturnsZero() {
+        assertEquals(0, DisciplineDispatcher.scoreFloorForCapability("UNKNOWN"));
+    }
+
     private Map<String, Integer> thresholds() {
         Map<String, Integer> t = new HashMap<>();
         t.put("warn", -20);
