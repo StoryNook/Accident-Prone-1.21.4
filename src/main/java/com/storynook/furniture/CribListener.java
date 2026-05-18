@@ -85,8 +85,28 @@ public class CribListener implements Listener {
 
         UUID cribId = UUID.randomUUID();
 
+        // Display entity sits at the BED CENTRE (midpoint of head + foot cells)
+        // so the model wraps both cells. The Transformation then adds a small
+        // world-space right-shift to compensate for the model's asymmetric
+        // Z centre. Interaction sits at displayLoc + that same shift so the
+        // hitbox tracks the visible crib's centre of mass.
+        BlockFace footFace = yawToFace(yaw);
+        double placeYawRad = Math.toRadians(yaw);
+        float visualShiftX = (float) (-0.6 * Math.cos(placeYawRad));
+        float visualShiftZ = (float) (-0.6 * Math.sin(placeYawRad));
         Location displayLoc = new Location(origin.getWorld(),
-            origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, yaw, 0f);
+            origin.getX() + 0.5 + footFace.getModX() * 0.5,
+            origin.getY(),
+            origin.getZ() + 0.5 + footFace.getModZ() * 0.5);
+        // Hitbox stays at the CLICKED head-cell centre (the "spot the player
+        // placed it down" — to their left, since the visible model expands
+        // to the right via visualShift). 1 block wide and pushed below floor
+        // level so it doesn't intercept right-clicks when placing a bed.
+        Location interactionLoc = new Location(origin.getWorld(),
+            origin.getX() + 0.5,
+            origin.getY() - 0.3,
+            origin.getZ() + 0.5);
+
         ItemDisplay display = origin.getWorld().spawn(displayLoc, ItemDisplay.class, d -> {
             ItemStack visual = inHand.clone();
             visual.setAmount(1);
@@ -95,38 +115,46 @@ public class CribListener implements Listener {
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             // Crib model native dimensions (from crib_oak.json elements):
             //   X: -0.5 to 17.5 model units = 1.125 blocks (longer = bed length axis)
-            //   Y: 0 to 11    model units = 0.6875 blocks
-            //   Z: -0.25 to 9 model units = 0.578 blocks  (shorter = bed width axis)
-            // Geometric centre: (8.5, 5.5, 4.375) model units = (0.531, 0.344, 0.273) blocks
+            //   Y: 0 to 11      model units = 0.6875 blocks
+            //   Z: -0.25 to 9   model units = 0.578 blocks  (shorter = bed width axis)
             //
-            // ItemDisplay with NONE transform renders the model's GEOMETRIC CENTRE
-            // at the entity location (vanilla item-entity convention).
+            // ItemDisplay with NONE transform positions the model so that model
+            // coordinate (8, 8, 8) renders at the entity origin (empirically
+            // confirmed via the highchair tuning — see HighchairListener Y
+            // translation note around line 184).
             //
-            // Scale 2.3x -> exterior ~2.59 x 1.58 x 1.33 blocks; interior ~2.16 x 1.01 blocks
-            // (fits a 2x1 vanilla bed). Uniform scale keeps proportions; non-uniform
-            // would distort the model.
+            // Scale 2.1 -> exterior ~2.36 x 1.44 x 1.21 blocks; interior ~1.97 x
+            // 0.93 blocks (fits a 2x1 vanilla bed). Uniform scale keeps proportions.
             //
-            // Y translation +0.791 = (5.5/16) * 2.3 -- lifts the geometric centre up by
-            // half the scaled Y height so the model bottom sits on the floor of the
-            // air cell (= top of clicked block). Decrease to embed lower; increase to
-            // float higher.
+            // Y translation +1.05 = (8/16) * 2.1 -- lifts the model up by 8 model
+            // units (the offset from (8,8,8) down to Y=0) so the model bottom
+            // (legs) sits on the floor of the air cell. Decrease to embed lower;
+            // increase to float higher. Keep in sync with scale.
             //
-            // X/Z translation 0 -- model is already centered on the entity (which is at
-            // the air cell centre origin.X+0.5, origin.Z+0.5). Don't add X/Z translation
-            // unless you want to deliberately offset the crib.
+            // Rotation (180 - yaw) — tuned empirically against the in-game
+            // render. Matches the pattern used by ChangingTableListener for
+            // the same long-axis-along-the-bed alignment.
+            //
+            // X/Z translation: 0.6-block shift in the placing player's RIGHT
+            // direction (yaw-aware), to compensate for the model's geometric
+            // Z-axis centre being offset from the rotation centre. Player's
+            // right unit vector is (-cos(yaw), 0, -sin(yaw)) in Minecraft's
+            // yaw convention (yaw=0 south, right = west). The interaction
+            // hitbox above uses the same vector so the hitbox tracks the
+            // visible crib.
             d.setTransformation(new Transformation(
-                new Vector3f(0f, 0.791f, 0f),
-                new AxisAngle4f((float) Math.toRadians(yaw), 0, 1, 0),
-                new Vector3f(2.3f, 2.3f, 2.3f),
+                new Vector3f(visualShiftX, 1.05f, visualShiftZ),
+                new AxisAngle4f((float) Math.toRadians(180f - yaw), 0, 1, 0),
+                new Vector3f(2.1f, 2.1f, 2.1f),
                 new AxisAngle4f(0, 0, 1, 0)
             ));
             d.setInvulnerable(true);
             d.setPersistent(true);
         });
 
-        Interaction interaction = origin.getWorld().spawn(displayLoc, Interaction.class, i -> {
-            i.setInteractionWidth(1.4f);
-            i.setInteractionHeight(0.7f);
+        Interaction interaction = origin.getWorld().spawn(interactionLoc, Interaction.class, i -> {
+            i.setInteractionWidth(1.0f);
+            i.setInteractionHeight(0.5f);
             i.setResponsive(true);
             i.setInvulnerable(true);
             i.setPersistent(true);
@@ -167,12 +195,36 @@ public class CribListener implements Listener {
         );
         if (crib == null) return;
 
-        Player player = event.getPlayer();
+        event.setCancelled(true);
+        attemptBreak(event.getPlayer(), crib, clicked.getWorld());
+    }
 
+    /** A left-click raycast that hits the crib's Interaction hitbox fires
+     *  {@link EntityDamageByEntityEvent} (because Interaction is responsive)
+     *  before any block-click event reaches {@link #onLeftClickBlock}. Treat
+     *  attacking a tagged Interaction the same as punching the floor. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGH, ignoreCancelled = true)
+    public void onAttackInteraction(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
+        if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
+        if (!(event.getDamager() instanceof Player player)) return;
+        if (!(event.getEntity() instanceof Interaction interaction)) return;
+        if (!interaction.getScoreboardTags().contains(CribPdcKeys.SCOREBOARD_TAG)) return;
+
+        Crib crib = Crib.fromPdc(interaction, keys);
+        if (crib == null) { event.setCancelled(true); return; }
+
+        event.setCancelled(true);
+        attemptBreak(player, crib, interaction.getWorld());
+    }
+
+    /** Shared break path: "bed first" message when the bed is still present,
+     *  otherwise despawn the paired entities, unregister, free any contained
+     *  ward, and drop the crib item. */
+    private void attemptBreak(Player player, Crib crib, org.bukkit.World world) {
         if (crib.hasBed()) {
             player.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
                 new net.md_5.bungee.api.chat.TextComponent("Remove the bed first."));
-            event.setCancelled(true);
             return;
         }
 
@@ -199,11 +251,9 @@ public class CribListener implements Listener {
 
         // Drop the crib item
         ItemStack drop = makeCribItem(crib.woodVariant());
-        Location dropLoc = new Location(clicked.getWorld(),
+        Location dropLoc = new Location(world,
             crib.originX() + 0.5, crib.originY(), crib.originZ() + 0.5);
-        clicked.getWorld().dropItemNaturally(dropLoc, drop);
-
-        event.setCancelled(true);
+        world.dropItemNaturally(dropLoc, drop);
     }
 
     private ItemStack makeCribItem(int variant) {
