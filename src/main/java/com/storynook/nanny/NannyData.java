@@ -70,6 +70,8 @@ public class NannyData {
     private CraftingMode craftingMode;
     private boolean blockOtherCaregivers;
     private boolean chatEnabled;
+    private boolean accidentEncouragement;
+    private boolean pottyEncouragement;
     private ChatRespondTo chatRespondTo;
     private List<UUID> chatListedPlayers;
     private ChatTier chatTier;
@@ -187,6 +189,11 @@ public class NannyData {
         Object chatEnabledObj = globalConfig.getOrDefault("Nanny_Chat_enabled", true);
         this.chatEnabled = (chatEnabledObj instanceof Boolean) ? (Boolean) chatEnabledObj : true;
 
+        Object accidentEncObj = globalConfig.getOrDefault("Nanny_Default_Accident_Encouragement", false);
+        this.accidentEncouragement = (accidentEncObj instanceof Boolean) ? (Boolean) accidentEncObj : false;
+        Object pottyEncObj = globalConfig.getOrDefault("Nanny_Default_Potty_Encouragement", true);
+        this.pottyEncouragement = (pottyEncObj instanceof Boolean) ? (Boolean) pottyEncObj : true;
+
         this.chatRespondTo = ChatRespondTo.OWNER;
         this.chatListedPlayers = new ArrayList<>();
         this.chatTier = ChatTier.BASIC;
@@ -259,6 +266,8 @@ public class NannyData {
         config.set("craftingMode", craftingMode != null ? craftingMode.name() : CraftingMode.BASIC.name());
         config.set("blockOtherCaregivers", blockOtherCaregivers);
         config.set("chatEnabled", chatEnabled);
+        config.set("accidentEncouragement", accidentEncouragement);
+        config.set("pottyEncouragement", pottyEncouragement);
         config.set("chatRespondTo", chatRespondTo != null ? chatRespondTo.name() : ChatRespondTo.OWNER.name());
 
         List<String> chatListedStrings = (chatListedPlayers != null) ?
@@ -443,6 +452,8 @@ public class NannyData {
 
         data.blockOtherCaregivers = config.getBoolean("blockOtherCaregivers", false);
         data.chatEnabled = config.getBoolean("chatEnabled", true);
+        data.accidentEncouragement = config.getBoolean("accidentEncouragement", false);
+        data.pottyEncouragement = config.getBoolean("pottyEncouragement", true);
 
         try {
             data.chatRespondTo = ChatRespondTo.valueOf(config.getString("chatRespondTo", "OWNER"));
@@ -717,6 +728,12 @@ public class NannyData {
 
     public boolean isChatEnabled() { return chatEnabled; }
     public void setChatEnabled(boolean chatEnabled) { this.chatEnabled = chatEnabled; }
+
+    public boolean isAccidentEncouragement() { return accidentEncouragement; }
+    public void setAccidentEncouragement(boolean v) { this.accidentEncouragement = v; }
+
+    public boolean isPottyEncouragement() { return pottyEncouragement; }
+    public void setPottyEncouragement(boolean v) { this.pottyEncouragement = v; }
 
     public ChatRespondTo getChatRespondTo() { return chatRespondTo; }
     public void setChatRespondTo(ChatRespondTo chatRespondTo) { this.chatRespondTo = chatRespondTo; }
