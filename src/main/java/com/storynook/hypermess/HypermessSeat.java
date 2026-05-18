@@ -15,36 +15,55 @@ import java.util.logging.Logger;
 
 /**
  * A live "hypermess" visual: one invisible marker ArmorStand the player
- * is mounted on, plus two BlockDisplay entities (flat bone waistband +
- * drooping brown wool sag) that ride as additional passengers so they
- * follow on vanilla teleport.
+ * is mounted on, plus five tapered BlockDisplay layers (snug white
+ * waistband on top, four progressively-wider brown wool layers hanging
+ * below) that ride as additional passengers so they follow on vanilla
+ * teleport.
  *
  * Spawn order matters (wrong order = visible flicker):
- *   1. Spawn seat at feet+SEAT_Y_OFFSET.
- *   2. Spawn both BlockDisplays at the seat's location.
+ *   1. Spawn seat ArmorStand at feet+SEAT_Y_OFFSET.
+ *   2. Spawn the five BlockDisplays at the seat's location.
  *   3. seat.addPassenger(player).
- *   4. seat.addPassenger(waistband), seat.addPassenger(sag).
+ *   4. seat.addPassenger(layer) for each of the 5 layers.
  */
 public final class HypermessSeat {
 
-    // ---- tunable constants (expect in-game tuning during Task 13) ----
+    // ---- tunable constants (expect in-game tuning) ----
     static final double SEAT_Y_OFFSET = -0.4;
-    static final Material WAISTBAND_MATERIAL = Material.BONE_BLOCK;
+    static final Material WAISTBAND_MATERIAL = Material.WHITE_WOOL;
     static final Material SAG_MATERIAL = Material.BROWN_WOOL;
-    // ------------------------------------------------------------------
+    // ---------------------------------------------------
+
+    /**
+     * Five tapered layers describing the diaper silhouette, fading from
+     * a clean white waistband at the player's hips down through deepening
+     * browns to a wet lumpy overflow at the bottom.
+     *
+     * Geometry of each layer (centered on the seat XZ):
+     *   - material: vanilla block — slight per-layer texture variety
+     *     reads as accumulated staining rather than one flat block.
+     *   - width:    extent in x and z
+     *   - height:   extent in y (the block is squashed to this thickness)
+     *   - yBase:    y of the layer's bottom face relative to the seat
+     */
+    private static final LayerGeom[] LAYERS = new LayerGeom[] {
+        new LayerGeom(Material.WHITE_WOOL,        0.50f, 0.15f,  0.15f), // clean waistband
+        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.65f, 0.25f, -0.10f), // first stain
+        new LayerGeom(Material.BROWN_WOOL,        0.85f, 0.30f, -0.40f), // clearly stained
+        new LayerGeom(Material.BROWN_TERRACOTTA,  1.05f, 0.30f, -0.70f), // baked-on
+        new LayerGeom(Material.MUD,               1.20f, 0.30f, -1.00f), // wet overflow
+    };
 
     private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
 
     private final UUID ownerUuid;
     private final ArmorStand seat;
-    private final BlockDisplay waistband;
-    private final BlockDisplay sag;
+    private final BlockDisplay[] layers;
 
-    private HypermessSeat(UUID ownerUuid, ArmorStand seat, BlockDisplay waistband, BlockDisplay sag) {
+    private HypermessSeat(UUID ownerUuid, ArmorStand seat, BlockDisplay[] layers) {
         this.ownerUuid = ownerUuid;
         this.seat = seat;
-        this.waistband = waistband;
-        this.sag = sag;
+        this.layers = layers;
     }
 
     public UUID getOwnerUuid() { return ownerUuid; }
@@ -99,37 +118,41 @@ public final class HypermessSeat {
             return null;
         }
 
-        // 2. Waistband — flat bone slab.
-        BlockDisplay waistband = world.spawn(seatLoc, BlockDisplay.class, d -> {
-            d.setBlock(WAISTBAND_MATERIAL.createBlockData());
-            d.setTransformation(new Transformation(
-                new Vector3f(-0.5f, 0f, -0.5f),
-                new Quaternionf(new AxisAngle4f(0, 0, 1, 0)),
-                new Vector3f(1.0f, 0.3f, 1.0f),
-                new Quaternionf(new AxisAngle4f(0, 0, 1, 0))));
-            d.setInterpolationDuration(0);
-            d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-            tag(d, pdc, owner, HypermessPdcKeys.ROLE_WAISTBAND);
-        });
+        // 2. Spawn the 5 tapered BlockDisplay layers.
+        BlockDisplay[] layers = new BlockDisplay[LAYERS.length];
+        for (int i = 0; i < LAYERS.length; i++) {
+            final LayerGeom g = LAYERS[i];
+            final String role = (i == 0) ? HypermessPdcKeys.ROLE_WAISTBAND
+                                         : HypermessPdcKeys.ROLE_SAG;
+            try {
+                layers[i] = world.spawn(seatLoc, BlockDisplay.class, d -> {
+                    d.setBlock(g.material.createBlockData());
+                    d.setTransformation(new Transformation(
+                        new Vector3f(-g.width / 2f, g.yBase, -g.width / 2f),
+                        new Quaternionf(new AxisAngle4f(0, 0, 1, 0)),
+                        new Vector3f(g.width, g.height, g.width),
+                        new Quaternionf(new AxisAngle4f(0, 0, 1, 0))));
+                    d.setInterpolationDuration(0);
+                    d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                    tag(d, pdc, owner, role);
+                });
+            } catch (Throwable t) {
+                LOG.warning("[Hypermess] world.spawn(BlockDisplay layer " + i + ") failed for "
+                    + player.getName() + ": " + t);
+                // Clean up anything we did spawn before bailing.
+                for (int j = 0; j < i; j++) {
+                    try { layers[j].remove(); } catch (Throwable ignored) {}
+                }
+                seat.remove();
+                return null;
+            }
+        }
 
-        // 3. Sag — drooping brown wool cube.
-        BlockDisplay sag = world.spawn(seatLoc, BlockDisplay.class, d -> {
-            d.setBlock(SAG_MATERIAL.createBlockData());
-            d.setTransformation(new Transformation(
-                new Vector3f(-0.6f, -1.0f, -0.6f),
-                new Quaternionf(new AxisAngle4f(0, 0, 1, 0)),
-                new Vector3f(1.2f, 1.0f, 1.2f),
-                new Quaternionf(new AxisAngle4f(0, 0, 1, 0))));
-            d.setInterpolationDuration(0);
-            d.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-            tag(d, pdc, owner, HypermessPdcKeys.ROLE_SAG);
-        });
-
-        // 4. Mount player FIRST, then add displays as extra passengers.
+        // 3. Mount player FIRST, then add the displays as extra passengers.
         boolean playerMounted = seat.addPassenger(player);
         if (!playerMounted) {
-            // Vanilla refused the mount. Log everything we know so next
-            // playtest tells us why (we already ejected an existing
+            // Vanilla refused the mount. Log everything we know so the
+            // next playtest tells us why (we already ejected an existing
             // vehicle above, so the usual cause is something more exotic).
             LOG.warning("[Hypermess] seat.addPassenger(" + player.getName()
                 + ") returned false; player.getVehicle()="
@@ -137,13 +160,17 @@ public final class HypermessSeat {
                 + ", player.isInsideVehicle()=" + player.isInsideVehicle()
                 + ", gameMode=" + player.getGameMode()
                 + ", seatLoc=" + seatLoc);
-            waistband.remove(); sag.remove(); seat.remove();
+            for (BlockDisplay layer : layers) {
+                try { layer.remove(); } catch (Throwable ignored) {}
+            }
+            seat.remove();
             return null;
         }
-        seat.addPassenger(waistband);
-        seat.addPassenger(sag);
+        for (BlockDisplay layer : layers) {
+            seat.addPassenger(layer);
+        }
 
-        return new HypermessSeat(owner, seat, waistband, sag);
+        return new HypermessSeat(owner, seat, layers);
     }
 
     private static void tag(org.bukkit.entity.Entity e, HypermessPdcKeys pdc, UUID owner, String role) {
@@ -151,20 +178,37 @@ public final class HypermessSeat {
         e.getPersistentDataContainer().set(pdc.role, HypermessPdcKeys.STRING, role);
     }
 
-    /** Eject passengers and remove all three entities. Safe to call repeatedly. */
+    /** Eject passengers and remove the seat + every layer. Safe to call repeatedly. */
     public void dispose() {
         try { if (seat != null) seat.eject(); } catch (Throwable ignored) {}
-        try { if (waistband != null) waistband.remove(); } catch (Throwable ignored) {}
-        try { if (sag != null) sag.remove(); } catch (Throwable ignored) {}
+        if (layers != null) {
+            for (BlockDisplay layer : layers) {
+                try { if (layer != null) layer.remove(); } catch (Throwable ignored) {}
+            }
+        }
         try { if (seat != null) seat.remove(); } catch (Throwable ignored) {}
     }
 
     /**
-     * Optional per-tick re-anchor of the two BlockDisplays to the seat's
-     * current location. Fallback path if the passenger-stack rendering
-     * isn't smooth in 1.21.4. Called from HypermessManager.tick() (Task 9).
+     * Optional per-tick re-anchor of the BlockDisplay layers to the
+     * seat's current location. Fallback path if the passenger-stack
+     * rendering isn't smooth in 1.21.4. Called from HypermessManager.tick().
      */
     public void reanchor() {
-        // No-op until Task 10 decides whether we need this path.
+        // No-op: layers ride as passengers; vanilla moves them with the seat.
+    }
+
+    private static final class LayerGeom {
+        final Material material;
+        final float width;   // extent in x and z
+        final float height;  // extent in y
+        final float yBase;   // bottom face of the layer relative to the seat
+
+        LayerGeom(Material material, float width, float height, float yBase) {
+            this.material = material;
+            this.width = width;
+            this.height = height;
+            this.yBase = yBase;
+        }
     }
 }
