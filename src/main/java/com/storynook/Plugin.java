@@ -1021,6 +1021,62 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Carry_Recheck_target_ticks",
                 config.getInt("Nanny.Carry.Recheck_target_ticks", 20));
 
+        // Toilet awareness
+        globalConfig.put("Nanny_Toilet_Awareness_enabled",
+                config.getBoolean("Nanny.Toilet_Awareness.enabled", true));
+
+        // Interrupted change
+        globalConfig.put("Nanny_Interrupted_Change_Comment_Start_At",
+                config.getInt("Nanny.Interrupted_Change.Comment_Start_At", 3));
+        globalConfig.put("Nanny_Interrupted_Change_Sweet_Threshold",
+                config.getInt("Nanny.Interrupted_Change.Sweet_Threshold", 999));
+        globalConfig.put("Nanny_Interrupted_Change_Caring_Threshold",
+                config.getInt("Nanny.Interrupted_Change.Caring_Threshold", 999));
+        globalConfig.put("Nanny_Interrupted_Change_Strict_Threshold",
+                config.getInt("Nanny.Interrupted_Change.Strict_Threshold", 5));
+        globalConfig.put("Nanny_Interrupted_Change_Warden_Threshold",
+                config.getInt("Nanny.Interrupted_Change.Warden_Threshold", 3));
+        globalConfig.put("Nanny_Interrupted_Change_Strict_Unlock",
+                config.getString("Nanny.Interrupted_Change.Strict_Unlock", "any100"));
+        globalConfig.put("Nanny_Interrupted_Change_Warden_Unlock",
+                config.getString("Nanny.Interrupted_Change.Warden_Unlock", "both100"));
+
+        // Punishment mood scaling
+        globalConfig.put("Nanny_Punishment_Mood_Sweet_Overdose_Multiplier",
+                config.getDouble("Nanny.Punishment_Mood.Sweet_Overdose_Multiplier", 0.0));
+        globalConfig.put("Nanny_Punishment_Mood_Caring_Overdose_Multiplier",
+                config.getDouble("Nanny.Punishment_Mood.Caring_Overdose_Multiplier", 1.0));
+        globalConfig.put("Nanny_Punishment_Mood_Strict_Overdose_Multiplier",
+                config.getDouble("Nanny.Punishment_Mood.Strict_Overdose_Multiplier", 1.0));
+        globalConfig.put("Nanny_Punishment_Mood_Warden_Overdose_Multiplier",
+                config.getDouble("Nanny.Punishment_Mood.Warden_Overdose_Multiplier", 2.0));
+        globalConfig.put("Nanny_Punishment_Mood_Sweet_Escalation_Strikes",
+                config.getInt("Nanny.Punishment_Mood.Sweet_Escalation_Strikes", 5));
+        globalConfig.put("Nanny_Punishment_Mood_Caring_Escalation_Strikes",
+                config.getInt("Nanny.Punishment_Mood.Caring_Escalation_Strikes", 4));
+        globalConfig.put("Nanny_Punishment_Mood_Strict_Escalation_Strikes",
+                config.getInt("Nanny.Punishment_Mood.Strict_Escalation_Strikes", 3));
+        globalConfig.put("Nanny_Punishment_Mood_Warden_Escalation_Strikes",
+                config.getInt("Nanny.Punishment_Mood.Warden_Escalation_Strikes", 2));
+        globalConfig.put("Nanny_Punishment_Mood_Sweet_Auto_Forgive_Score",
+                config.getInt("Nanny.Punishment_Mood.Sweet_Auto_Forgive_Score", 20));
+        globalConfig.put("Nanny_Punishment_Mood_Caring_Auto_Forgive_Score",
+                config.getInt("Nanny.Punishment_Mood.Caring_Auto_Forgive_Score", 50));
+        globalConfig.put("Nanny_Punishment_Mood_Strict_Auto_Forgive_Score",
+                config.getInt("Nanny.Punishment_Mood.Strict_Auto_Forgive_Score", 999));
+        globalConfig.put("Nanny_Punishment_Mood_Warden_Auto_Forgive_Score",
+                config.getInt("Nanny.Punishment_Mood.Warden_Auto_Forgive_Score", 999));
+
+        // Threats
+        globalConfig.put("Nanny_Threats_AI_Threats_Bypass_Cooldown",
+                config.getBoolean("Nanny.Threats.AI_Threats_Bypass_Cooldown", true));
+        globalConfig.put("Nanny_Threats_AI_Threats_Push_Score",
+                config.getBoolean("Nanny.Threats.AI_Threats_Push_Score", true));
+        globalConfig.put("Nanny_Threats_Basic_Threat_Detection",
+                config.getBoolean("Nanny.Threats.Basic_Threat_Detection", true));
+        globalConfig.put("Nanny_Threats_Basic_Arm_Duration_Seconds",
+                config.getInt("Nanny.Threats.Basic_Arm_Duration_Seconds", 60));
+
         // --- Perks block ---
         globalConfig.put("HyperMess_Multiplier",
                 config.getDouble("Perks.HyperMess_Multiplier", 3.0));

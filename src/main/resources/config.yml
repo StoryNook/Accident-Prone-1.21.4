@@ -252,6 +252,56 @@ Nanny:
     # off the remaining timer.
     Good_Behavior_Day_Off_Threshold: 20
 
+  Toilet_Awareness:
+    # Master switch for Nanny chat hooks on toilet events. Action IDs fire
+    # regardless of this flag (they're for integrations); only chat is gated.
+    enabled: true
+
+  Interrupted_Change:
+    # All moods start commenting on interrupts at this count. Below = silent.
+    Comment_Start_At: 3
+    # Consecutive interrupts before this mood refuses to change.
+    # 999 = effectively disabled (SWEET / CARING by default).
+    Sweet_Threshold: 999
+    Caring_Threshold: 999
+    Strict_Threshold: 5
+    Warden_Threshold: 3
+    # Unlock condition for refusal. 'any100' = wetness OR fullness >= 100.
+    # 'both100' = both must be >= 100.
+    Strict_Unlock: any100
+    Warden_Unlock: both100
+
+  Punishment_Mood:
+    # Overdose multiplier on punch / naughty-chat during diaper-punishment.
+    # 0.0 = chat-only (no water+lax dose). >= 1.0 = N doses with the
+    # fractional part rolled as RNG. Affects NannyCareEngine.triggerPunishmentOverdose.
+    Sweet_Overdose_Multiplier: 0.0
+    Caring_Overdose_Multiplier: 1.0
+    Strict_Overdose_Multiplier: 1.0
+    Warden_Overdose_Multiplier: 2.0
+    # Strikes before escalation to cursed pants.
+    Sweet_Escalation_Strikes: 5
+    Caring_Escalation_Strikes: 4
+    Strict_Escalation_Strikes: 3
+    Warden_Escalation_Strikes: 2
+    # Behavior-score threshold for auto-forgive during active punishment.
+    # Any value >= 101 is effectively unreachable (score ceiling is +100).
+    Sweet_Auto_Forgive_Score: 20
+    Caring_Auto_Forgive_Score: 50
+    Strict_Auto_Forgive_Score: 999
+    Warden_Auto_Forgive_Score: 999
+
+  Threats:
+    # If true, AI-emitted PUNISH tags bypass the per-action 5-min cooldown.
+    AI_Threats_Bypass_Cooldown: true
+    # If true, AI threats push behavior score to the band floor of the named
+    # capability so the action is consistent with BASIC's score-band ladder.
+    AI_Threats_Push_Score: true
+    # If true, BASIC-tier Nannies can arm a threat by picking a threat punch
+    # line; discharges on the next punch within Basic_Arm_Duration_Seconds.
+    Basic_Threat_Detection: true
+    Basic_Arm_Duration_Seconds: 60
+
 #Listed in the /settings menu so they can get in touch with your discord, or offer easy was for them to support you
 Links:
   Discord_Link: https://discord.gg/ARsZxjC4ts
