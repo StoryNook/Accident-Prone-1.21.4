@@ -753,10 +753,12 @@ public class NannyCareEngine {
      * fans out that many doses.
      *
      * <p>Cooldown strategy: both water and laxative cooldowns are checked ONCE
-     * before computing doses. If either is still active (for their respective
-     * type) it simply means that type won't fire inside doseOnce — we clear the
-     * cooldown entries before the loop so all N doses fire fresh rather than
-     * having the second call short-circuit on the first call's timestamp.
+     * at the top of this method (external-spam defense). If a type is still on
+     * cooldown it is skipped for ALL doses in this call. If not on cooldown,
+     * doseOnce fires that type N times without re-checking the cooldown inside
+     * the loop — that is what makes multiplier=2.0 deliver 2 doses instead of 1.
+     * The cooldown stamp is written by doseOnce on each fire; the final stamp is
+     * what matters for the next external call.
      */
     public void triggerPunishmentOverdose(NannyData data, Player ward) {
         try {
@@ -782,29 +784,45 @@ public class NannyCareEngine {
                 ce.speakIfNearby(ward, "punishment_gloat", "punish:gloat",
                         60_000L, NannyChatEngine.PRI_DISCIPLINE);
             }
-            // Clear cooldown entries before the fan-out loop so that each of the N
-            // doseOnce calls fires fresh. Without this the second call would see the
-            // timestamp written by the first call and short-circuit — wrong for "double dose".
-            lastOverdoseWater.remove(ward.getUniqueId());
-            lastOverdoseLax.remove(ward.getUniqueId());
+
+            // Check each cooldown ONCE here — external-spam defense. A type that is
+            // still on cooldown is simply skipped for every iteration; a type that is
+            // clear runs doses times inside doseOnce (no re-check there).
+            long now = System.currentTimeMillis();
+            boolean waterReady = isWaterOffCooldown(ward, now);
+            boolean laxReady   = isLaxOffCooldown(ward, now);
+
             for (int i = 0; i < doses; i++) {
-                doseOnce(entity, data, ward);
+                doseOnce(entity, data, ward, waterReady, laxReady);
             }
         } catch (Throwable t) {
             plugin.getLogger().warning("[overdose] " + t.getClass().getSimpleName() + ": " + t.getMessage());
         }
     }
 
+    private boolean isWaterOffCooldown(Player ward, long now) {
+        Long last = lastOverdoseWater.get(ward.getUniqueId());
+        return last == null || now - last >= OVERDOSE_WATER_COOLDOWN_MS;
+    }
+
+    private boolean isLaxOffCooldown(Player ward, long now) {
+        Long last = lastOverdoseLax.get(ward.getUniqueId());
+        return last == null || now - last >= OVERDOSE_LAX_COOLDOWN_MS;
+    }
+
     /**
      * Applies one water + laxative dose in punishment-overdose mode.
-     * Cooldown maps are checked here; callers that want N fresh doses should
-     * clear the entries before the loop (see {@link #triggerPunishmentOverdose}).
+     * Cooldown eligibility is decided by the caller ({@link #triggerPunishmentOverdose})
+     * once before the fan-out loop — doseOnce does NOT re-check the cooldown maps so
+     * that multiplier=N actually delivers N doses instead of silently capping at 1.
+     * The cooldown stamp is still written here on every successful fire so that the
+     * next external trigger sees the correct last-fired time.
      */
-    private void doseOnce(NannyEntity entity, NannyData data, Player ward) {
+    private void doseOnce(NannyEntity entity, NannyData data, Player ward,
+                          boolean waterReady, boolean laxReady) {
         long now = System.currentTimeMillis();
 
-        Long lastWater = lastOverdoseWater.get(ward.getUniqueId());
-        if (lastWater == null || now - lastWater >= OVERDOSE_WATER_COOLDOWN_MS) {
+        if (waterReady) {
             int bottles = inventoryManager.countAvailable(data, NannyInventoryManager::isWaterBottle);
             int melons  = inventoryManager.countAvailable(data, NannyInventoryManager::isMelonSlice);
             if (bottles > 0 || melons > 0) {
@@ -815,8 +833,7 @@ public class NannyCareEngine {
             }
         }
 
-        Long lastLax = lastOverdoseLax.get(ward.getUniqueId());
-        if (lastLax == null || now - lastLax >= OVERDOSE_LAX_COOLDOWN_MS) {
+        if (laxReady) {
             if (NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) {
                 doForceFeedLaxative(entity, data, ward);
                 lastOverdoseLax.put(ward.getUniqueId(), now);
