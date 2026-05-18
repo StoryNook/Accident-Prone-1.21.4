@@ -29,29 +29,36 @@ import java.util.logging.Logger;
 public final class HypermessSeat {
 
     // ---- tunable constants (expect in-game tuning) ----
-    static final double SEAT_Y_OFFSET = -0.4;
+    /**
+     * Seat Y offset above the player's feet. A non-small, marker armor
+     * stand mounts the passenger at approximately its own location
+     * (mount offset ≈ 0), so this directly elevates the player onto the
+     * top of the diaper bulge. +0.5 = sits about half a block off the
+     * ground.
+     */
+    static final double SEAT_Y_OFFSET = 0.5;
     static final Material WAISTBAND_MATERIAL = Material.WHITE_WOOL;
     static final Material SAG_MATERIAL = Material.BROWN_WOOL;
     // ---------------------------------------------------
 
     /**
-     * Five tapered layers describing the diaper silhouette, fading from
-     * a clean white waistband at the player's hips down through deepening
-     * browns to a wet lumpy overflow at the bottom.
+     * Five tapered layers describing the diaper silhouette. Player ends
+     * up sitting on top (at seat.y = feet+0.5); the diaper layers bridge
+     * from the ground (feet.y) up to the player's hips (feet+1.1), so
+     * the player is visibly perched on the overstuffed bulge.
      *
-     * Geometry of each layer (centered on the seat XZ):
-     *   - material: vanilla block — slight per-layer texture variety
-     *     reads as accumulated staining rather than one flat block.
-     *   - width:    extent in x and z
-     *   - height:   extent in y (the block is squashed to this thickness)
-     *   - yBase:    y of the layer's bottom face relative to the seat
+     * yBase is the bottom face of the layer relative to the seat. So a
+     * layer spans y ∈ [seat.y + yBase, seat.y + yBase + height]. With
+     * seat.y = feet+0.5, layer-5's bottom (yBase=-0.5) rests at the
+     * ground; layer-1's top (yBase=0.4 + height=0.2) is at feet+1.1
+     * (player's hip level).
      */
     private static final LayerGeom[] LAYERS = new LayerGeom[] {
-        new LayerGeom(Material.WHITE_WOOL,        0.50f, 0.15f,  0.15f), // clean waistband
-        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.65f, 0.25f, -0.10f), // first stain
-        new LayerGeom(Material.BROWN_WOOL,        0.85f, 0.30f, -0.40f), // clearly stained
-        new LayerGeom(Material.BROWN_TERRACOTTA,  1.05f, 0.30f, -0.70f), // baked-on
-        new LayerGeom(Material.MUD,               1.20f, 0.30f, -1.00f), // wet overflow
+        new LayerGeom(Material.WHITE_WOOL,        0.50f, 0.20f,  0.40f), // clean snug waistband, at hip
+        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.70f, 0.25f,  0.15f), // first hint of staining
+        new LayerGeom(Material.BROWN_WOOL,        0.90f, 0.25f, -0.10f), // clearly stained
+        new LayerGeom(Material.BROWN_TERRACOTTA,  1.10f, 0.25f, -0.35f), // deeper baked-on stain
+        new LayerGeom(Material.MUD,               1.25f, 0.15f, -0.50f), // wet lumpy overflow on floor
     };
 
     private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
@@ -101,11 +108,14 @@ public final class HypermessSeat {
         // 1. Seat ArmorStand
         ArmorStand seat;
         try {
+            // NOTE: deliberately NOT setSmall(true). Small armor stands
+            // have a different passenger mount offset that buries the
+            // player in the floor; the working Toilet pattern at
+            // Toilet.java:154 uses a full-size marker armor stand.
             seat = world.spawn(seatLoc, ArmorStand.class, s -> {
                 s.setVisible(false);
                 s.setGravity(false);
                 s.setMarker(true);
-                s.setSmall(true);
                 s.setSilent(true);
                 s.setInvulnerable(true);
                 s.setBasePlate(false);
