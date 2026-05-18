@@ -599,8 +599,69 @@ public class NannyChatEngine implements Listener {
      */
     public void speakIfNearby(Player ward, String category,
                               String throttleKey, long throttleMs, int priority) {
-        if (category == null) return;
-        speakIfNearby(ward, data -> category, throttleKey, throttleMs, priority);
+        speakIfNearby(ward, category, throttleKey, throttleMs, priority, false);
+    }
+
+    /**
+     * Variant of {@link #speakIfNearby(Player, String, String, long, int)} that
+     * optionally bypasses the per-Nanny MIN_LINE_GAP_MS floor. Use for lines
+     * that are tied to a discrete player action and should fire every time the
+     * action occurs (e.g. change-interrupt comments when the ward runs away
+     * repeatedly). The per-(nanny, throttleKey, ward) throttle still applies,
+     * so callers must vary the throttle key per unique event if they want
+     * back-to-back firings.
+     */
+    public void speakIfNearby(Player ward, String category, String throttleKey,
+                              long throttleMs, int priority, boolean bypassMinGap) {
+        if (ward == null || category == null) return;
+        if (!plugin.citizensEnabled) return;
+        Location loc = ward.getLocation();
+        if (loc == null || loc.getWorld() == null) return;
+
+        int radius = configInt("Nanny_Chat_Local_Radius", 30);
+        double r2 = (double) radius * radius;
+        long now = System.currentTimeMillis();
+
+        for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
+            UUID nannyUUID = entry.getKey();
+            NannyEntity nanny = entry.getValue();
+            NannyData data = nanny.getData();
+            if (!data.isChatEnabled()) continue;
+
+            Location here = nanny.getLocation();
+            if (here == null) continue;
+            if (!here.getWorld().equals(loc.getWorld())) continue;
+            if (here.distanceSquared(loc) > r2) continue;
+
+            if (!isAllowedSpeaker(ward, data)) continue;
+
+            // Per-Nanny min-gap: don't fire two lines back-to-back regardless of category.
+            // Can be bypassed for discrete player actions that should always earn a comment.
+            if (!bypassMinGap) {
+                Long lastAny = lastResponse.get(nannyUUID);
+                if (lastAny != null && (now - lastAny) < MIN_LINE_GAP_MS) continue;
+            }
+
+            // Per-(nanny, throttleKey, ward) throttle
+            String tk = nannyUUID + ":" + throttleKey + ":" + ward.getUniqueId();
+            Long last = triggerThrottle.get(tk);
+            if (last != null && (now - last) < throttleMs) continue;
+
+            triggerThrottle.put(tk, now);
+            lastResponse.put(nannyUUID, now);
+
+            // AI tier: route through fireTriggers as a synthetic event so the
+            // reaction is in-character and reflects current behavior context.
+            if (data.getChatTier() == NannyData.ChatTier.AI) {
+                fireTriggers(ward, "*event: " + category + " — react briefly in character*");
+                continue;
+            }
+
+            String line = pickBasicLine(category, data);
+            if (line == null) continue;
+            line = applyPlaceholders(line, ward, data);
+            broadcast(nanny, data, line);
+        }
     }
 
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */

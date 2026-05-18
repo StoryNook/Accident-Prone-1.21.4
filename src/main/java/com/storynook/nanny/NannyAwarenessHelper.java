@@ -144,7 +144,8 @@ public final class NannyAwarenessHelper {
             if (count >= commentStart && mgr != null) {
                 NannyChatEngine ce = mgr.getChatEngine();
                 if (ce != null) ce.speakIfNearby(ward, "change_interrupted_comment",
-                        "change:interrupted:" + count, 30_000L, NannyChatEngine.PRI_CARE);
+                        "change:interrupted:" + count, 30_000L, NannyChatEngine.PRI_CARE,
+                        /* bypassMinGap= */ true);
             }
 
             int moodThreshold = moodInterruptThreshold(plugin, data);
