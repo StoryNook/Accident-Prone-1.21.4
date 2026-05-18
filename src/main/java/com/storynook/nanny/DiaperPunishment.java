@@ -55,8 +55,10 @@ public class DiaperPunishment {
 
         stats.setDiaperPunishment(true);
         stats.setDiaperPunishmentExpiresAtTick(target);
-        stats.setDiaperPunishmentRemainingViolations(
-                configInt("Nanny_Behavior_Diaper_Punishment_Violations_Before_Escalation", 3));
+        int defaultStrikes = configInt("Nanny_Behavior_Diaper_Punishment_Violations_Before_Escalation", 3);
+        NannyData.MoodTier tier = data.getMoodTier() == null ? NannyData.MoodTier.STRICT : data.getMoodTier();
+        int strikes = MoodLookup.readInt(plugin.getGlobalConfig(), tier, "Escalation_Strikes", defaultStrikes);
+        stats.setDiaperPunishmentRemainingViolations(strikes);
         BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
         if (sb != null) {
             stats.setDiaperPunishmentScoreAtStart(sb.getScore(data, ward.getUniqueId()));
