@@ -355,7 +355,9 @@ public class NannyMenu implements Listener {
         }
 
         List<Player> onlinePlayers = new ArrayList<>(Bukkit.getOnlinePlayers());
-        onlinePlayers.remove(player);
+        // The owner is shown in the list so they can toggle themselves off.
+        // Owner is a ward by default (auto-added in NannyManager.createNanny);
+        // toggling off here removes them from the LITTLE classification.
 
         int perPage = 36; // slots 9..44
         int start = page * perPage;

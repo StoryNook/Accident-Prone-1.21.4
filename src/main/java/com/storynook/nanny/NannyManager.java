@@ -148,6 +148,15 @@ public class NannyManager implements Listener {
             NannyData data = NannyData.load(nannyUUID, plugin.getDataFolder(), plugin);
             if (data != null) {
                 allNannies.put(nannyUUID, data);
+                // Backfill: the owner is the Nanny's little by default. Older
+                // Nannies created before this rule shipped have wards: [].
+                UUID ownerUUID = data.getOwnerUUID();
+                if (ownerUUID != null && !data.getWards().contains(ownerUUID)) {
+                    data.getWards().add(ownerUUID);
+                    data.save(plugin.getDataFolder());
+                    plugin.getLogger().info("[NannyManager] Backfilled owner "
+                            + ownerUUID + " as ward of " + data.getName());
+                }
             }
         }
         plugin.getLogger().info("[NannyManager] Loaded " + allNannies.size() + " nanny data file(s).");
@@ -635,6 +644,11 @@ public class NannyManager implements Listener {
         data.setHomeX(spawnLocation.getX());
         data.setHomeY(spawnLocation.getY());
         data.setHomeZ(spawnLocation.getZ());
+
+        // The owner is the Nanny's little by default — she exists to take care
+        // of them. Owners who want to be a pure caregiver can toggle themselves
+        // off via the menu Wards tab.
+        data.getWards().add(owner.getUniqueId());
 
         data.save(plugin.getDataFolder());
         allNannies.put(nannyUUID, data);
