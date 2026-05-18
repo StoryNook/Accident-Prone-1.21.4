@@ -82,6 +82,24 @@ public class NannyData {
     private Map<String, Boolean> customSettings;
     private Map<UUID, Boolean> lockedArmor;
     private List<String> lockedRoomBlocks;
+    private Map<UUID, Integer> consecutiveInterruptedChanges;
+    private Map<UUID, Boolean> inChangeRefusal;
+    private Map<UUID, ArmedThreat> armedThreats;
+
+    /**
+     * BASIC-tier threat armed by a punch-line pick. Discharges on the next
+     * punch from the same ward within the arm window. AI-tier Nannies never
+     * populate this map — they emit {@code <PUNISH:...>} tags directly.
+     */
+    public static class ArmedThreat {
+        public final String capName;     // FORCE_FEED_LAXATIVE / LEASH_WARD
+        public final long expiresAtMs;
+
+        public ArmedThreat(String capName, long expiresAtMs) {
+            this.capName = capName;
+            this.expiresAtMs = expiresAtMs;
+        }
+    }
     /** Per-ward bidirectional behavior score, range -100..+100. */
     private Map<UUID, Integer> behaviorScore = new HashMap<>();
     /** Per-ward fast-decaying streak (recent intent), range -50..+50. */
@@ -189,6 +207,9 @@ public class NannyData {
         this.customSettings = new HashMap<>();
         this.lockedArmor = new HashMap<>();
         this.lockedRoomBlocks = new ArrayList<>();
+        this.consecutiveInterruptedChanges = new HashMap<>();
+        this.inChangeRefusal = new HashMap<>();
+        this.armedThreats = new HashMap<>();
     }
 
     // -------------------------------------------------------------------------
@@ -299,6 +320,27 @@ public class NannyData {
         }
         config.set("lockedArmor", la);
         config.set("lockedRoomBlocks", lockedRoomBlocks != null ? lockedRoomBlocks : new ArrayList<String>());
+
+        Map<String, Object> cic = new HashMap<>();
+        for (Map.Entry<UUID, Integer> e : getConsecutiveInterruptedChanges().entrySet()) {
+            cic.put(e.getKey().toString(), e.getValue());
+        }
+        config.set("consecutiveInterruptedChanges", cic);
+
+        Map<String, Object> icr = new HashMap<>();
+        for (Map.Entry<UUID, Boolean> e : getInChangeRefusal().entrySet()) {
+            icr.put(e.getKey().toString(), e.getValue());
+        }
+        config.set("inChangeRefusal", icr);
+
+        Map<String, Object> at = new HashMap<>();
+        for (Map.Entry<UUID, ArmedThreat> e : getArmedThreats().entrySet()) {
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("capName", e.getValue().capName);
+            entry.put("expiresAtMs", e.getValue().expiresAtMs);
+            at.put(e.getKey().toString(), entry);
+        }
+        config.set("armedThreats", at);
 
         try {
             config.save(nannyFile);
@@ -525,6 +567,44 @@ public class NannyData {
         data.lockedRoomBlocks = config.getStringList("lockedRoomBlocks");
         if (data.lockedRoomBlocks == null) data.lockedRoomBlocks = new ArrayList<>();
 
+        org.bukkit.configuration.ConfigurationSection cicSec =
+                config.getConfigurationSection("consecutiveInterruptedChanges");
+        Map<UUID, Integer> cic = new HashMap<>();
+        if (cicSec != null) {
+            for (String k : cicSec.getKeys(false)) {
+                try { cic.put(UUID.fromString(k), cicSec.getInt(k, 0)); }
+                catch (IllegalArgumentException ignored) {}
+            }
+        }
+        data.consecutiveInterruptedChanges = cic;
+
+        org.bukkit.configuration.ConfigurationSection icrSec =
+                config.getConfigurationSection("inChangeRefusal");
+        Map<UUID, Boolean> icr = new HashMap<>();
+        if (icrSec != null) {
+            for (String k : icrSec.getKeys(false)) {
+                try { icr.put(UUID.fromString(k), icrSec.getBoolean(k, false)); }
+                catch (IllegalArgumentException ignored) {}
+            }
+        }
+        data.inChangeRefusal = icr;
+
+        org.bukkit.configuration.ConfigurationSection atSec =
+                config.getConfigurationSection("armedThreats");
+        Map<UUID, ArmedThreat> at = new HashMap<>();
+        if (atSec != null) {
+            for (String k : atSec.getKeys(false)) {
+                org.bukkit.configuration.ConfigurationSection entry = atSec.getConfigurationSection(k);
+                if (entry == null) continue;
+                String capName = entry.getString("capName");
+                long expiresAtMs = entry.getLong("expiresAtMs", 0L);
+                if (capName == null || expiresAtMs <= System.currentTimeMillis()) continue; // skip expired
+                try { at.put(UUID.fromString(k), new ArmedThreat(capName, expiresAtMs)); }
+                catch (IllegalArgumentException ignored) {}
+            }
+        }
+        data.armedThreats = at;
+
         return data;
     }
 
@@ -687,6 +767,21 @@ public class NannyData {
         return lockedArmor;
     }
     public void setLockedArmor(Map<UUID, Boolean> v) { this.lockedArmor = v; }
+
+    public Map<UUID, Integer> getConsecutiveInterruptedChanges() {
+        if (consecutiveInterruptedChanges == null) consecutiveInterruptedChanges = new HashMap<>();
+        return consecutiveInterruptedChanges;
+    }
+
+    public Map<UUID, Boolean> getInChangeRefusal() {
+        if (inChangeRefusal == null) inChangeRefusal = new HashMap<>();
+        return inChangeRefusal;
+    }
+
+    public Map<UUID, ArmedThreat> getArmedThreats() {
+        if (armedThreats == null) armedThreats = new HashMap<>();
+        return armedThreats;
+    }
 
     public List<String> getLockedRoomBlocks() {
         if (lockedRoomBlocks == null) lockedRoomBlocks = new ArrayList<>();
