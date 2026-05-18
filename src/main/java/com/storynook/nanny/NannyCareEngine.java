@@ -63,6 +63,8 @@ public class NannyCareEngine {
     private final java.util.Map<java.util.UUID, Long> lastOverdoseLax   = new java.util.HashMap<>();
     private static final long OVERDOSE_WATER_COOLDOWN_MS = 20_000L;
     private static final long OVERDOSE_LAX_COOLDOWN_MS   = 60_000L;
+    /** RNG for fractional overdose multiplier rounding (see {@link NannyAwarenessHelper#roundOverdoseDoses}). */
+    private static final java.util.Random OVERDOSE_RNG = new java.util.Random();
     /** "nannyUUID:missing" → epoch millis of last low-supplies warning; throttle to once per 5 min. */
     private final java.util.Map<String, Long> lastLowSupplyWarn = new java.util.HashMap<>();
     private static final long LOW_SUPPLY_COOLDOWN_MS = 5 * 60 * 1000L;
@@ -745,16 +747,61 @@ public class NannyCareEngine {
      * doses. No-op when the ward isn't in punishment, the Nanny isn't in
      * range, or the cooldown is active. Returns true if anything fired.
      */
-    public boolean triggerPunishmentOverdose(NannyData data, Player ward) {
-        if (ward == null || data == null) return false;
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
-        if (stats == null || !stats.isDiaperPunishment()) return false;
-        NannyEntity entity = manager.getActiveNannies().get(data.getNannyUUID());
-        if (entity == null || !entity.isSpawned()) return false;
-        if (!isWithinActionRange(entity, ward)) return false;
+    /**
+     * Mood-scaled punishment overdose. Reads
+     * {@code Nanny_Punishment_Mood_<Tier>_Overdose_Multiplier} (default 1.0) and
+     * fans out that many doses.
+     *
+     * <p>Cooldown strategy: both water and laxative cooldowns are checked ONCE
+     * before computing doses. If either is still active (for their respective
+     * type) it simply means that type won't fire inside doseOnce — we clear the
+     * cooldown entries before the loop so all N doses fire fresh rather than
+     * having the second call short-circuit on the first call's timestamp.
+     */
+    public void triggerPunishmentOverdose(NannyData data, Player ward) {
+        try {
+            if (ward == null || data == null) return;
+            PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+            if (stats == null || !stats.isDiaperPunishment()) return;
+            NannyEntity entity = manager.getActiveNannies().get(data.getNannyUUID());
+            if (entity == null || !entity.isSpawned()) return;
+            if (!isWithinActionRange(entity, ward)) return;
 
+            NannyData.MoodTier tier = data.getMoodTier() == null ? NannyData.MoodTier.STRICT : data.getMoodTier();
+            double multiplier = MoodLookup.readDouble(plugin.getGlobalConfig(), tier,
+                    "Overdose_Multiplier", 1.0);
+            int doses = NannyAwarenessHelper.roundOverdoseDoses(multiplier, OVERDOSE_RNG);
+
+            NannyChatEngine ce = manager.getChatEngine();
+            if (doses == 0) {
+                if (ce != null) ce.speakIfNearby(ward, "punishment_sympathy",
+                        "punish:sympathy", 60_000L, NannyChatEngine.PRI_CARE);
+                return;
+            }
+            if (doses >= 2 && ce != null) {
+                ce.speakIfNearby(ward, "punishment_gloat", "punish:gloat",
+                        60_000L, NannyChatEngine.PRI_DISCIPLINE);
+            }
+            // Clear cooldown entries before the fan-out loop so that each of the N
+            // doseOnce calls fires fresh. Without this the second call would see the
+            // timestamp written by the first call and short-circuit — wrong for "double dose".
+            lastOverdoseWater.remove(ward.getUniqueId());
+            lastOverdoseLax.remove(ward.getUniqueId());
+            for (int i = 0; i < doses; i++) {
+                doseOnce(entity, data, ward);
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[overdose] " + t.getClass().getSimpleName() + ": " + t.getMessage());
+        }
+    }
+
+    /**
+     * Applies one water + laxative dose in punishment-overdose mode.
+     * Cooldown maps are checked here; callers that want N fresh doses should
+     * clear the entries before the loop (see {@link #triggerPunishmentOverdose}).
+     */
+    private void doseOnce(NannyEntity entity, NannyData data, Player ward) {
         long now = System.currentTimeMillis();
-        boolean fired = false;
 
         Long lastWater = lastOverdoseWater.get(ward.getUniqueId());
         if (lastWater == null || now - lastWater >= OVERDOSE_WATER_COOLDOWN_MS) {
@@ -765,7 +812,6 @@ public class NannyCareEngine {
                 // rather than re-routing through the arbiter.
                 hydrateTask.act(entity, data, ward);
                 lastOverdoseWater.put(ward.getUniqueId(), now);
-                fired = true;
             }
         }
 
@@ -774,10 +820,8 @@ public class NannyCareEngine {
             if (NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) {
                 doForceFeedLaxative(entity, data, ward);
                 lastOverdoseLax.put(ward.getUniqueId(), now);
-                fired = true;
             }
         }
-        return fired;
     }
 
     /**
