@@ -6,6 +6,7 @@ import com.storynook.Event_Listeners.Changing;
 import com.storynook.Event_Listeners.DiaperPail;
 import com.storynook.nanny.Capability;
 import com.storynook.nanny.NannyCareEngine;
+import com.storynook.nanny.NannyAwarenessHelper;
 import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyEntity;
 import com.storynook.nanny.NannyEventLog;
@@ -145,6 +146,7 @@ public final class ChangeTask implements NannyTask {
                         "wetness=" + preWet + " fullness=" + preMess);
             }
             engine.speakPostAction(ward, "changed_ward");
+            NannyAwarenessHelper.onChangeSucceeded(plugin, data, ward.getUniqueId());
         };
 
         Runnable onCancel = () -> {
@@ -153,6 +155,7 @@ public final class ChangeTask implements NannyTask {
             if (armorLockingActive) {
                 data.getLockedArmor().put(ward.getUniqueId(), true);
             }
+            NannyAwarenessHelper.onChangeInterrupted(plugin, data, ward);
         };
 
         boolean started = Changing.startNannyTimedChange(
