@@ -705,12 +705,14 @@ public class NannyData {
      */
     public SpeakerRelationship relationshipOf(java.util.UUID speaker) {
         if (speaker == null) return SpeakerRelationship.VISITOR;
-        if (ownerUUID != null && ownerUUID.equals(speaker)) {
-            return SpeakerRelationship.OWNER;
-        }
-        if (wards != null && wards.contains(speaker)) {
-            return SpeakerRelationship.LITTLE;
-        }
+        boolean isOwner = ownerUUID != null && ownerUUID.equals(speaker);
+        boolean isWard = wards != null && wards.contains(speaker);
+        // Owner who has also added themselves as a ward is playing the LITTLE
+        // role — treat as LITTLE so chat sentiment scoring and AI discipline
+        // tags apply to them. Owner who is NOT in the wards list still reads
+        // as OWNER (commands the Nanny, not the one being judged).
+        if (isWard) return SpeakerRelationship.LITTLE;
+        if (isOwner) return SpeakerRelationship.OWNER;
         return SpeakerRelationship.VISITOR;
     }
 
