@@ -263,8 +263,38 @@ public class DiaperPunishment {
                 expire(p);
                 continue;
             }
+            // Mood-driven mercy. If score has risen above the tier's auto-forgive
+            // threshold, lift the punishment early. tickAutoForgive may call forgive(),
+            // after which isDiaperPunishment() is false and ensurePunishmentGearEquipped
+            // would short-circuit anyway, but skip explicitly to make the flow clear.
+            if (tickAutoForgive(p, stats)) continue;
             ensurePunishmentGearEquipped(p, stats);
         }
+    }
+
+    /**
+     * Returns true if auto-forgive fired (caller should skip the gear-equip step).
+     */
+    private boolean tickAutoForgive(Player ward, PlayerStats stats) {
+        UUID nid = stats.getDiaperPunishmentNannyUUID();
+        if (nid == null) return false;
+        NannyData data = plugin.getNannyManager().getAllNannies().get(nid);
+        if (data == null) return false;
+        NannyData.MoodTier tier = data.getMoodTier() == null ? NannyData.MoodTier.STRICT : data.getMoodTier();
+        int threshold = MoodLookup.readInt(plugin.getGlobalConfig(), tier, "Auto_Forgive_Score", 999);
+        if (threshold >= 101) return false;   // any value past the +100 ceiling = effectively off
+        BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
+        if (sb == null) return false;
+        int score = sb.getScore(data, ward.getUniqueId());
+        if (score < threshold) return false;
+        NannyEventLog log = plugin.getNannyManager().getEventLog(data.getNannyUUID());
+        if (log != null) log.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_FORGIVEN,
+                ward.getUniqueId(), "auto:score=" + score);
+        forgive(ward);
+        NannyChatEngine ce = plugin.getNannyManager().getChatEngine();
+        if (ce != null) ce.speakIfNearby(ward, "punishment_auto_forgiven",
+                "punish:autoforgive", 0L, NannyChatEngine.PRI_DISCIPLINE);
+        return true;
     }
 
     /**
