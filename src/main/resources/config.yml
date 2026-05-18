@@ -110,6 +110,16 @@ Nanny:
   Default_Change_Threshold: 70   # diaper wetness/fullness % at which Nanny initiates a change
   Default_Feed_Threshold: 14     # food level (0-20) below which Nanny feeds
   Default_Hydration_Threshold: 30  # hydration (0-100) below which Nanny gives a melon slice
+  # Pro-diaper stance: when true, accident_reaction + bedwetting_reaction draw
+  # from *_encouraging line variants (praising the accident). When false, they
+  # use the existing scolding/comforting lines. Per-Nanny override available
+  # in the /nanny Behavior tab.
+  Default_Accident_Encouragement: false
+  # Pro-potty stance: when true, successful potty use draws a praising line
+  # from toilet_reaction_encouraging. When false, draws a mocking/judging line
+  # from toilet_reaction_discouraging. Defaults true so existing servers don't
+  # suddenly get mocking lines on potty use without explicit admin opt-in.
+  Default_Potty_Encouragement: true
   # Leash discipline — when the Nanny "leashes" a wandering ward she
   # teleports them to her home and keeps them inside the home radius for
   # this duration, with Slowness II applied. Requires the owner to have

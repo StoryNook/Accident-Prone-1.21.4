@@ -969,6 +969,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Default_Change_Threshold", config.getInt("Nanny.Default_Change_Threshold", 70));
         globalConfig.put("Nanny_Default_Feed_Threshold", config.getInt("Nanny.Default_Feed_Threshold", 14));
         globalConfig.put("Nanny_Default_Hydration_Threshold", config.getInt("Nanny.Default_Hydration_Threshold", 30));
+        globalConfig.put("Nanny_Default_Accident_Encouragement", config.getBoolean("Nanny.Default_Accident_Encouragement", false));
+        globalConfig.put("Nanny_Default_Potty_Encouragement", config.getBoolean("Nanny.Default_Potty_Encouragement", true));
         globalConfig.put("Nanny_Chat_enabled", config.getBoolean("Nanny.Chat.enabled", true));
         globalConfig.put("Nanny_Chat_Default_Tier", config.getString("Nanny.Chat.Default_Tier", "BASIC"));
         globalConfig.put("Nanny_Chat_Default_Respond_To", config.getString("Nanny.Chat.Default_Respond_To", "OWNER"));
