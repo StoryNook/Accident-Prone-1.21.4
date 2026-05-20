@@ -85,6 +85,7 @@ public class CreateDefaultStats {
         stats.setHydration(100);
         stats.setUrgeToGo(1);
         stats.setOptin(false);
+        stats.setPottyHelp(false);
         stats.setAllCaregiver(false);
         stats.setspecialCG(false);
         stats.setContainedInCribId(null);

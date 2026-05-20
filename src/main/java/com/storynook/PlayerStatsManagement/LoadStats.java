@@ -159,6 +159,7 @@ public class LoadStats {
         stats.setHydration(config.getInt("hydration", 100));
         stats.setUrgeToGo(config.getInt("urgeToGo", 1));
         stats.setOptin(config.getBoolean("Optin"));
+        stats.setPottyHelp(config.getBoolean("PottyHelp", false));
         
         stats.setUI(config.getInt("UI", 1));
         stats.setfillbar(config.getBoolean("FillBar", false));

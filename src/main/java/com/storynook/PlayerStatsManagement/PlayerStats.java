@@ -32,6 +32,7 @@ public class PlayerStats {
     private boolean hyperMessEnabled = false;
     private boolean hyperWetEnabled = false;
     private boolean laxativeIntenseEnabled = false;
+    private boolean pottyHelp = false;
     private long hardcoreEnabledTime = -1;
     private Map<String, Map<String, Boolean>> StoredSounds = new HashMap<>();
     private List<UUID> caregivers = new ArrayList<>();
@@ -153,6 +154,11 @@ public class PlayerStats {
 
     public int getcanhear() {return canhear;}
     public void setcanhear(int number) {canhear = number;}
+
+    public UUID getPlayerUUID() { return playerUUID; }
+
+    public boolean getPottyHelp() { return pottyHelp; }
+    public void setPottyHelp(boolean value) { this.pottyHelp = value; }
 
     public boolean getOptin() {return optin;}
     public void setOptin(boolean bool) {optin = bool;}

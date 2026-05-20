@@ -42,6 +42,7 @@ public class SavePlayerStats {
         config.set("PlayerName", player.getName());
         config.set("LastLogin", formattedDateTime);
         config.set("Optin", stats.getOptin());
+        config.set("PottyHelp", stats.getPottyHelp());
         config.set("bladder", stats.getBladder());
 
         if (Globalconfig.get("Messing") != null && (Boolean) Globalconfig.get("Messing")){
