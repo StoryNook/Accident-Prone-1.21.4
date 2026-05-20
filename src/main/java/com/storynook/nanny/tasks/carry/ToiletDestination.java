@@ -34,6 +34,9 @@ public final class ToiletDestination implements CarryDestination {
     @Override public String id() { return "toilet"; }
     @Override public Capability requiredCapability() { return Capability.BASIC_CARE; }
 
+    @Override public double arrivalDistSqStrict()  { return 2.25; }  // 1.5 blocks
+    @Override public double arrivalDistSqSettled() { return 6.25; }  // 2.5 blocks
+
     @Override
     public int priority(PlayerStats stats, NannyData data, Player ward) {
         if (stats == null || data == null || ward == null || plugin == null) return -1;

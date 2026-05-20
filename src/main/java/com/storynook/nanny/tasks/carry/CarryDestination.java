@@ -53,4 +53,19 @@ public interface CarryDestination {
 
     /** Destination + opaque key returned from {@link #findNearest}. */
     record Target(Location location, Object opaqueId) {}
+
+    /**
+     * Deposit arrival range — strict (carry settles into DEPOSITING the moment
+     * the Nanny crosses this distance from the target, expressed as squared
+     * blocks). Default 3 blocks (9.0). Toilet overrides to 1.5 (2.25) for
+     * smoother visual placement.
+     */
+    default double arrivalDistSqStrict() { return 9.0; }
+
+    /**
+     * Deposit arrival range — settled fallback (used when Citizens nav has
+     * stopped and the Nanny is at least within this range). Default 5 blocks
+     * (25.0). Toilet overrides to 2.5 (6.25).
+     */
+    default double arrivalDistSqSettled() { return 25.0; }
 }

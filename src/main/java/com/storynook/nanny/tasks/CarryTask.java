@@ -198,8 +198,10 @@ public final class CarryTask implements NannyTask {
                 // can't stand inside, so Citizens parks her adjacent — a tight
                 // 2-block check would never fire. The settled-nav fallback covers
                 // the case where she stops just outside the inner radius.
-                boolean arrived = sameWorld && (distSq < 9.0
-                        || (distSq < 25.0 && nav != null && !nav.isNavigating()));
+                double strict  = active.destination.arrivalDistSqStrict();
+                double settled = active.destination.arrivalDistSqSettled();
+                boolean arrived = sameWorld && (distSq < strict
+                        || (distSq < settled && nav != null && !nav.isNavigating()));
                 if (arrived) {
                     if (nav != null) nav.cancelNavigation();
                     active.phase = CarryPhase.DEPOSITING;
