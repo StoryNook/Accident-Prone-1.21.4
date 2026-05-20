@@ -304,6 +304,9 @@ public class DiaperPunishment {
      * removed it via dispenser, command, or another plugin.
      */
     private void ensurePunishmentGearEquipped(Player ward, PlayerStats stats) {
+        // Mercy-break suspends enforcement so the Nanny's carry can keep the
+        // binding diaper off briefly. The carry's rise step puts it back.
+        if (plugin.isMercyBreakActive(ward.getUniqueId())) return;
         ItemStack current = ward.getInventory().getLeggings();
         // Cursed pants progress through CMDs 626015..626018 as wetness/fullness
         // climb (HandleAccident.changeLeggingsModel preserves meta on the swap).
