@@ -164,6 +164,22 @@ public class NannyEntity {
     }
 
     /**
+     * Toggle the LookClose trait at runtime. Disabled during a carry so the
+     * Nanny doesn't crane her head up to stare at the ward riding on her
+     * shoulders (the mounted ward is the nearest player, so LookClose would
+     * otherwise lock onto them). Re-enabled when the carry ends.
+     */
+    public void setLookClose(boolean enabled) {
+        if (plugin == null || !plugin.citizensEnabled || npc == null) return;
+        try {
+            LookClose lc = npc.getOrAddTrait(LookClose.class);
+            lc.lookClose(enabled);
+        } catch (Throwable ignored) {
+            // Trait API varies across Citizens versions — best effort.
+        }
+    }
+
+    /**
      * Snaps the NPC's head/body to face the given location. Used for polish
      * around care actions (e.g. face the ward you just changed).
      */

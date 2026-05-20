@@ -188,11 +188,19 @@ public final class CarryTask implements NannyTask {
                         (plugin != null && plugin.getNannyManager() != null)
                                 ? plugin.getNannyManager().getNavigator(nannyId) : null;
                 org.bukkit.Location dest = active.target.location();
-                // Near target → deposit
-                if (dest != null && nanny.getLocation().getWorld() != null
+                boolean sameWorld = dest != null && nanny.getLocation().getWorld() != null
                         && dest.getWorld() != null
-                        && nanny.getLocation().getWorld().equals(dest.getWorld())
-                        && nanny.getLocation().distanceSquared(dest) < 4.0) {
+                        && nanny.getLocation().getWorld().equals(dest.getWorld());
+                double distSq = sameWorld
+                        ? nanny.getLocation().distanceSquared(dest) : Double.MAX_VALUE;
+                // Arrived: within 3 blocks, OR close-ish (5 blocks) and navigation
+                // has settled. Furniture is a solid 2-block structure the Nanny
+                // can't stand inside, so Citizens parks her adjacent — a tight
+                // 2-block check would never fire. The settled-nav fallback covers
+                // the case where she stops just outside the inner radius.
+                boolean arrived = sameWorld && (distSq < 9.0
+                        || (distSq < 25.0 && nav != null && !nav.isNavigating()));
+                if (arrived) {
                     if (nav != null) nav.cancelNavigation();
                     active.phase = CarryPhase.DEPOSITING;
                     return Result.CONTINUE;
@@ -213,6 +221,7 @@ public final class CarryTask implements NannyTask {
                     return Result.FAIL_GIVEUP;
                 }
                 logCarriedTo(data, ward, active.destination.id());
+                nanny.setLookClose(true);   // restore after carry
                 activeByNanny.remove(nannyId);
                 return Result.DONE;
             }
@@ -225,6 +234,10 @@ public final class CarryTask implements NannyTask {
         if (ent == null) return false;
         try {
             boolean added = ent.addPassenger(ward);
+            if (added) {
+                // Stop the Nanny craning up to stare at the head-mounted ward.
+                nanny.setLookClose(false);
+            }
             if (added && plugin != null && plugin.getCarryManager() != null) {
                 plugin.getCarryManager().recordCarry(nanny.getData().getNannyUUID(),
                         ward.getUniqueId());
@@ -258,6 +271,9 @@ public final class CarryTask implements NannyTask {
         }
         NannyManager mgr = (plugin != null) ? plugin.getNannyManager() : null;
         if (mgr != null) {
+            // Restore LookClose disabled at mount time.
+            NannyEntity ent = mgr.getActiveNannies().get(nannyId);
+            if (ent != null) ent.setLookClose(true);
             NannyEventLog log = mgr.getEventLog(nannyId);
             if (log != null) {
                 log.log(NannyEventLog.NannyEventType.CARRY_ABORTED,
