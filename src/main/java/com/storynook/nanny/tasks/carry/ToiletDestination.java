@@ -35,14 +35,23 @@ public final class ToiletDestination implements CarryDestination {
 
     @Override
     public int priority(PlayerStats stats, NannyData data, Player ward) {
-        if (stats == null || ward == null) return -1;
+        if (stats == null || data == null || ward == null || plugin == null) return -1;
+        // Already on a toilet — nothing to escort.
         if (isWardOnToilet.test(ward.getUniqueId())) return -1;
-        double b = stats.getBladder();
-        double w = stats.getBowels();
-        if (b < 90 && w < 90) return -1;
-        int p = 100;
-        if (b >= 99 || w >= 99) p += 10;
-        return p;
+        boolean playerOptIn = stats.getPottyHelp();
+        boolean nannyEnable = data.isPottyEscort();
+        int streak = plugin.getPottyAccidentStreak(ward.getUniqueId());
+        int threshold = configInt("Nanny_Potty_Help_After_Accidents", 3);
+        boolean bladderUrge = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, true);
+        boolean bowelUrge   = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, false);
+        return com.storynook.nanny.PottyHelpPolicy.escortPriority(playerOptIn, nannyEnable, streak, threshold,
+                bladderUrge, bowelUrge, stats.getBladder(), stats.getBowels());
+    }
+
+    private int configInt(String key, int def) {
+        if (plugin == null) return def;
+        Object v = plugin.getGlobalConfig().getOrDefault(key, def);
+        return (v instanceof Number) ? ((Number) v).intValue() : def;
     }
 
     @Override
