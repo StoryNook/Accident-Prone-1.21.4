@@ -346,6 +346,67 @@ public class Toilet implements Listener{
         return needsToiletRelief(plugin, player, stats, isBladder);
     }
 
+    /**
+     * Programmatic seat used by the Nanny carry flow ({@code ToiletDestination}).
+     * Mirrors the player-side {@link #interactWithCauldron} seating: validates
+     * trapdoor + leggings, spawns the hidden ArmorStand, makes the ward ride it,
+     * marks them on-toilet, and schedules the same dismount-cleanup task.
+     *
+     * <p>Does NOT auto-relieve — the existing on-toilet path (right-click cauldron,
+     * /pee, /poop) handles that once the ward is seated. The Nanny just makes
+     * sure the ward is on the seat.
+     *
+     * @return true if the ward was seated; false on validation failure
+     *         (trapdoor closed, non-diaper leather leggings present, etc.)
+     */
+    public static boolean seatWardForCarry(Plugin plugin, Player ward, Block cauldronBlock) {
+        if (plugin == null || ward == null || cauldronBlock == null) return false;
+        Material ct = cauldronBlock.getType();
+        if (ct != Material.CAULDRON && ct != Material.WATER_CAULDRON) return false;
+
+        Block trapdoorBlock = cauldronBlock.getLocation().add(0, 1, 0).getBlock();
+        if (trapdoorBlock.getType() != Material.IRON_TRAPDOOR) return false;
+        TrapDoor trapdoor = (TrapDoor) trapdoorBlock.getBlockData();
+        if (!trapdoor.isOpen()) return false;
+
+        // Leggings gate — matches the player-side seating rule. Non-diaper
+        // leather leggings (e.g. "pants" CMD 626015) block sitting; the Nanny
+        // can't bypass that here without breaking the player-side invariant.
+        ItemStack leggings = ward.getInventory().getLeggings();
+        if (leggings != null && leggings.getType() == Material.LEATHER_LEGGINGS) {
+            if (!CustomItemCheck.isDiaper(leggings)) return false;
+        } else if (leggings != null && leggings.getType() != Material.LEATHER_LEGGINGS) {
+            return false;
+        }
+
+        Location armorStandLocation = cauldronBlock.getLocation().add(0.5, 1.0, 0.5);
+        ArmorStand armorStand = ward.getWorld().spawn(armorStandLocation, ArmorStand.class, asm -> {
+            asm.setVisible(false);
+            asm.setMarker(true);
+            asm.setGravity(false);
+            asm.setCustomName("ToiletArmor");
+        });
+        armorStand.addPassenger(ward);
+        plugin.markOnToilet(ward.getUniqueId());
+
+        // Cleanup task — same shape as interactWithCauldron: when the ward
+        // dismounts (sneaks off / leaves vehicle), remove the stand and
+        // clear the on-toilet mark.
+        BukkitTask[] taskId = new BukkitTask[1];
+        taskId[0] = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (!armorStand.getPassengers().contains(ward)) {
+                    PlaySounds.playsounds(ward, "flush", 10, 0.5, 0.05, true);
+                    armorStand.remove();
+                    plugin.clearOnToilet(ward.getUniqueId());
+                    taskId[0].cancel();
+                }
+            }
+        }, 0L, 5L);
+        return true;
+    }
+
     // Safety hygiene: a player who disconnects while seated would otherwise
     // leave a stale entry in the on-toilet set. Without this, /pee on rejoin
     // would route through the toilet path even though they aren't seated.

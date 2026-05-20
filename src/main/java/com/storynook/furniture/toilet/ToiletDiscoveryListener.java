@@ -40,22 +40,27 @@ public final class ToiletDiscoveryListener implements Listener {
     public void onBreak(BlockBreakEvent event) {
         Block b = event.getBlock();
         if (b == null) return;
-        if (b.getType() == Material.WATER_CAULDRON) {
+        if (b.getType() == Material.WATER_CAULDRON || b.getType() == Material.CAULDRON) {
             registry.unregister(new ToiletEntry(
                     b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
             return;
         }
         if (b.getType() == Material.IRON_TRAPDOOR) {
             Block below = b.getRelative(0, -1, 0);
-            if (below.getType() == Material.WATER_CAULDRON) {
+            Material bt = below.getType();
+            if (bt == Material.WATER_CAULDRON || bt == Material.CAULDRON) {
                 registry.unregister(new ToiletEntry(
                         below.getWorld().getName(), below.getX(), below.getY(), below.getZ()));
             }
         }
     }
 
+    // The plugin's custom toilet item places an empty CAULDRON (the player may
+    // later fill it with water, becoming WATER_CAULDRON). Both shapes count as
+    // a valid toilet seat — matches NannyCareEngine.isToiletCauldron.
     private static boolean isToilet(Block cauldron) {
-        if (cauldron.getType() != Material.WATER_CAULDRON) return false;
+        Material t = cauldron.getType();
+        if (t != Material.WATER_CAULDRON && t != Material.CAULDRON) return false;
         Block above = cauldron.getRelative(0, 1, 0);
         return above.getType() == Material.IRON_TRAPDOOR;
     }

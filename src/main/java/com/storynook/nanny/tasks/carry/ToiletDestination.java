@@ -74,15 +74,21 @@ public final class ToiletDestination implements CarryDestination {
             scanRegion(r, origin, scanRadius);
             e = r.findNearestAvailable(origin, radius);
         }
-        if (e == null) return null;
+        if (e == null) {
+            if (plugin != null) plugin.getLogger().fine(
+                "[carry] no toilet within " + radius + " of ward " + wardId);
+            return null;
+        }
         World w = Bukkit.getWorld(e.worldName());
         if (w == null) return null;
         return new Target(e.toLocation(w), e);
     }
 
     /**
-     * Bounded block scan: register every water-cauldron-with-iron-trapdoor-above
-     * within {@code radius} blocks of {@code origin}, in a vertical band of
+     * Bounded block scan: register every cauldron-with-iron-trapdoor-above
+     * (CAULDRON or WATER_CAULDRON — the plugin's custom toilet item places
+     * the empty CAULDRON, and the player can later fill it) within
+     * {@code radius} blocks of {@code origin}, in a vertical band of
      * origin.y +/- 4. Loaded chunks only — never forces a chunk load.
      *
      * @return number of toilets newly registered this scan (for tests/diagnostics)
@@ -98,7 +104,8 @@ public final class ToiletDestination implements CarryDestination {
             for (int z = oz - r; z <= oz + r; z++) {
                 if (!w.isChunkLoaded(x >> 4, z >> 4)) continue;
                 for (int y = yLo; y <= yHi; y++) {
-                    if (w.getBlockAt(x, y, z).getType() != Material.WATER_CAULDRON) continue;
+                    Material below = w.getBlockAt(x, y, z).getType();
+                    if (below != Material.CAULDRON && below != Material.WATER_CAULDRON) continue;
                     if (w.getBlockAt(x, y + 1, z).getType() != Material.IRON_TRAPDOOR) continue;
                     ToiletEntry e = new ToiletEntry(w.getName(), x, y, z);
                     if (!registry.isOccupied(e)) {
@@ -120,11 +127,12 @@ public final class ToiletDestination implements CarryDestination {
         if (r != null && r.isOccupied(e)) return false;
         World w = Bukkit.getWorld(e.worldName());
         if (w == null) return false;
-        Location seat = new Location(w, e.x() + 0.5, e.y() + 0.4, e.z() + 0.5);
-        ward.teleport(seat);
-        if (plugin != null) {
-            plugin.markOnToilet(ward.getUniqueId());
-        }
-        return true;
+        // Route through the real toilet sit path (armor-stand seat + on-toilet
+        // mark + dismount cleanup task). A plain teleport here would leave the
+        // ward standing on the cauldron with no seat entity and no flush sound
+        // on rise. Same pattern as TableDestination.deposit calling
+        // ChangingTableListener.seatWardForCarry.
+        org.bukkit.block.Block cauldron = w.getBlockAt(e.x(), e.y(), e.z());
+        return com.storynook.Event_Listeners.Toilet.seatWardForCarry(plugin, ward, cauldron);
     }
 }
