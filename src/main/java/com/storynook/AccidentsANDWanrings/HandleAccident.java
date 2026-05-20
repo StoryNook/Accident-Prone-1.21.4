@@ -40,6 +40,28 @@ public class HandleAccident {
         if (!isVoluntary) {
             plugin.incrementPottyAccidentStreak(player.getUniqueId());
         }
+        // C2: deterministic +1 toward the mercy threshold on involuntary
+        // accident during punishment. The AI's <SCORE> tag (C1 in the prompt)
+        // adds 0..+2 on top — net 1..3 per accident. Spec:
+        // docs/superpowers/specs/2026-05-19-nanny-pants-management-design.md
+        if (!isVoluntary && triggerStats.isDiaperPunishment()) {
+            com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+            com.storynook.nanny.BehaviorScoreboard sb = (mgr == null) ? null
+                    : mgr.getBehaviorScoreboard();
+            if (mgr != null && sb != null) {
+                java.util.List<java.util.UUID> nannyIds =
+                        mgr.getWardToNannies().get(player.getUniqueId());
+                if (nannyIds != null) {
+                    for (java.util.UUID nannyId : nannyIds) {
+                        com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyId);
+                        if (nd != null) {
+                            sb.recordRaw(nd, player.getUniqueId(),
+                                    "accident_during_punishment", +1);
+                        }
+                    }
+                }
+            }
+        }
         PlayerStats stats = null;
         Player targetPlayer = null;
         
