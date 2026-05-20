@@ -40,27 +40,28 @@ public final class ToiletDiscoveryListener implements Listener {
     public void onBreak(BlockBreakEvent event) {
         Block b = event.getBlock();
         if (b == null) return;
-        if (b.getType() == Material.WATER_CAULDRON || b.getType() == Material.CAULDRON) {
+        if (b.getType() == Material.CAULDRON) {
             registry.unregister(new ToiletEntry(
                     b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
             return;
         }
         if (b.getType() == Material.IRON_TRAPDOOR) {
             Block below = b.getRelative(0, -1, 0);
-            Material bt = below.getType();
-            if (bt == Material.WATER_CAULDRON || bt == Material.CAULDRON) {
+            if (below.getType() == Material.CAULDRON) {
                 registry.unregister(new ToiletEntry(
                         below.getWorld().getName(), below.getX(), below.getY(), below.getZ()));
             }
         }
     }
 
-    // The plugin's custom toilet item places an empty CAULDRON (the player may
-    // later fill it with water, becoming WATER_CAULDRON). Both shapes count as
-    // a valid toilet seat — matches NannyCareEngine.isToiletCauldron.
+    // CAULDRON only: the plugin's custom toilet item places an empty CAULDRON
+    // and the player-side sit handler (Toilet.onToiletInteract) matches only
+    // that type. If a player fills the cauldron with water it stops being a
+    // toilet, so the registry must forget it then (handled by the existing
+    // unregister-on-replace flow once the cauldron's type changes via a
+    // bottle-fill BlockBreakEvent + replacement, or by the next scan).
     private static boolean isToilet(Block cauldron) {
-        Material t = cauldron.getType();
-        if (t != Material.WATER_CAULDRON && t != Material.CAULDRON) return false;
+        if (cauldron.getType() != Material.CAULDRON) return false;
         Block above = cauldron.getRelative(0, 1, 0);
         return above.getType() == Material.IRON_TRAPDOOR;
     }

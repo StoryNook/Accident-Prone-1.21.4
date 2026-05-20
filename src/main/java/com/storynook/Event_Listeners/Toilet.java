@@ -361,8 +361,12 @@ public class Toilet implements Listener{
      */
     public static boolean seatWardForCarry(Plugin plugin, Player ward, Block cauldronBlock) {
         if (plugin == null || ward == null || cauldronBlock == null) return false;
-        Material ct = cauldronBlock.getType();
-        if (ct != Material.CAULDRON && ct != Material.WATER_CAULDRON) return false;
+        // CAULDRON only — a WATER_CAULDRON is NOT a toilet. The player-side
+        // sit handler (onToiletInteract / processCauldronInteraction) matches
+        // CAULDRON exclusively; if a player fills the cauldron with water the
+        // toilet stops working, so the carry must refuse a water-filled seat
+        // too (the ward would be placed but couldn't relieve from it).
+        if (cauldronBlock.getType() != Material.CAULDRON) return false;
 
         Block trapdoorBlock = cauldronBlock.getLocation().add(0, 1, 0).getBlock();
         if (trapdoorBlock.getType() != Material.IRON_TRAPDOOR) return false;

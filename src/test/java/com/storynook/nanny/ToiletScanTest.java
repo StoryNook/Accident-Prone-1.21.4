@@ -40,7 +40,7 @@ public class ToiletScanTest {
     @Test
     public void scan_findsCauldronWithTrapdoorAbove() {
         ToiletRegistry reg = new ToiletRegistry(e -> false);
-        world.getBlockAt(5, 64, 0).setType(Material.WATER_CAULDRON);
+        world.getBlockAt(5, 64, 0).setType(Material.CAULDRON);
         world.getBlockAt(5, 65, 0).setType(Material.IRON_TRAPDOOR);
         int found = ToiletDestination.scanRegion(reg, new Location(world, 0, 64, 0), 12);
         assertEquals(1, found);
@@ -50,7 +50,7 @@ public class ToiletScanTest {
     @Test
     public void scan_ignoresCauldronWithoutTrapdoor() {
         ToiletRegistry reg = new ToiletRegistry(e -> false);
-        world.getBlockAt(5, 64, 0).setType(Material.WATER_CAULDRON); // no trapdoor above
+        world.getBlockAt(5, 64, 0).setType(Material.CAULDRON); // no trapdoor above
         int found = ToiletDestination.scanRegion(reg, new Location(world, 0, 64, 0), 12);
         assertEquals(0, found);
         assertNull(reg.findNearestAvailable(new Location(world, 0, 64, 0), 12));
@@ -59,9 +59,21 @@ public class ToiletScanTest {
     @Test
     public void scan_respectsRadiusCap() {
         ToiletRegistry reg = new ToiletRegistry(e -> false);
-        world.getBlockAt(30, 64, 0).setType(Material.WATER_CAULDRON);
+        world.getBlockAt(30, 64, 0).setType(Material.CAULDRON);
         world.getBlockAt(30, 65, 0).setType(Material.IRON_TRAPDOOR);
         ToiletDestination.scanRegion(reg, new Location(world, 0, 64, 0), 12);
+        assertNull(reg.findNearestAvailable(new Location(world, 0, 64, 0), 12));
+    }
+
+    @Test
+    public void scan_ignoresWaterFilledCauldron() {
+        // A water-filled cauldron is NOT a toilet — the player-side sit handler
+        // matches Material.CAULDRON exclusively. The scan must skip it.
+        ToiletRegistry reg = new ToiletRegistry(e -> false);
+        world.getBlockAt(5, 64, 0).setType(Material.WATER_CAULDRON);
+        world.getBlockAt(5, 65, 0).setType(Material.IRON_TRAPDOOR);
+        int found = ToiletDestination.scanRegion(reg, new Location(world, 0, 64, 0), 12);
+        assertEquals(0, found);
         assertNull(reg.findNearestAvailable(new Location(world, 0, 64, 0), 12));
     }
 }

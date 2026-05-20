@@ -68,6 +68,13 @@ public final class ToiletDestination implements CarryDestination {
         ToiletRegistry r = registry();
         if (r == null || origin == null || origin.getWorld() == null) return null;
         ToiletEntry e = r.findNearestAvailable(origin, radius);
+        // Self-correcting cache: a cached entry whose live block is no longer
+        // an empty CAULDRON-with-trapdoor (player filled it with water,
+        // broke the trapdoor, etc.) is no longer a toilet — drop it and retry.
+        if (e != null && !isLiveToilet(e)) {
+            r.unregister(e);
+            e = r.findNearestAvailable(origin, radius);
+        }
         if (e == null) {
             int cap = (plugin != null) ? configInt("Nanny_Potty_Toilet_Scan_Radius", 12) : 12;
             int scanRadius = Math.min(Math.min(radius, cap), 16);
@@ -85,11 +92,27 @@ public final class ToiletDestination implements CarryDestination {
     }
 
     /**
-     * Bounded block scan: register every cauldron-with-iron-trapdoor-above
-     * (CAULDRON or WATER_CAULDRON — the plugin's custom toilet item places
-     * the empty CAULDRON, and the player can later fill it) within
-     * {@code radius} blocks of {@code origin}, in a vertical band of
+     * Re-validate a cached entry: returns true iff its block coordinates still
+     * resolve to an empty CAULDRON with an IRON_TRAPDOOR on top, in a loaded
+     * chunk. Used to evict stale entries from {@link ToiletRegistry} when a
+     * player fills the cauldron with water or breaks the trapdoor between scans.
+     */
+    private static boolean isLiveToilet(ToiletEntry e) {
+        if (e == null) return false;
+        World w = Bukkit.getWorld(e.worldName());
+        if (w == null) return false;
+        if (!w.isChunkLoaded(e.x() >> 4, e.z() >> 4)) return false;
+        if (w.getBlockAt(e.x(), e.y(), e.z()).getType() != Material.CAULDRON) return false;
+        return w.getBlockAt(e.x(), e.y() + 1, e.z()).getType() == Material.IRON_TRAPDOOR;
+    }
+
+    /**
+     * Bounded block scan: register every empty-cauldron-with-iron-trapdoor-above
+     * within {@code radius} blocks of {@code origin}, in a vertical band of
      * origin.y +/- 4. Loaded chunks only — never forces a chunk load.
+     *
+     * <p>CAULDRON only: a water-filled cauldron is NOT a toilet (the player-side
+     * sit handler matches Material.CAULDRON exclusively).
      *
      * @return number of toilets newly registered this scan (for tests/diagnostics)
      */
@@ -104,8 +127,7 @@ public final class ToiletDestination implements CarryDestination {
             for (int z = oz - r; z <= oz + r; z++) {
                 if (!w.isChunkLoaded(x >> 4, z >> 4)) continue;
                 for (int y = yLo; y <= yHi; y++) {
-                    Material below = w.getBlockAt(x, y, z).getType();
-                    if (below != Material.CAULDRON && below != Material.WATER_CAULDRON) continue;
+                    if (w.getBlockAt(x, y, z).getType() != Material.CAULDRON) continue;
                     if (w.getBlockAt(x, y + 1, z).getType() != Material.IRON_TRAPDOOR) continue;
                     ToiletEntry e = new ToiletEntry(w.getName(), x, y, z);
                     if (!registry.isOccupied(e)) {
