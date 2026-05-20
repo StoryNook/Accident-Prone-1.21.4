@@ -59,7 +59,11 @@ public final class TableDestination implements CarryDestination {
         ChangingTableRegistry r = registry();
         if (r == null || origin == null) return null;
         ChangingTable t = r.findNearestAvailable(origin, radius);
-        if (t == null) return null;
+        if (t == null) {
+            if (plugin != null) plugin.getLogger().fine(
+                "[carry] no changing table within " + radius + " of ward " + wardId);
+            return null;
+        }
         Location dest = new Location(origin.getWorld(),
                 t.anchorX() + 0.5, t.anchorY(), t.anchorZ() + 0.5);
         return new Target(dest, t.id());

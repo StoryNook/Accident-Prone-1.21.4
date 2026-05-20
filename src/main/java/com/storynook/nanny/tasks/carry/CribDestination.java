@@ -41,7 +41,11 @@ public final class CribDestination implements CarryDestination {
         CribRegistry r = registry();
         if (r == null || origin == null) return null;
         Crib c = r.findNearestAvailableCrib(origin, radius);
-        if (c == null) return null;
+        if (c == null) {
+            if (plugin != null) plugin.getLogger().fine(
+                "[carry] no crib within " + radius + " of ward " + wardId);
+            return null;
+        }
         Location dest = c.bedHeadLocation();
         if (dest == null) return null;
         return new Target(dest, c.id());
