@@ -393,6 +393,44 @@ public class Toilet implements Listener{
         armorStand.addPassenger(ward);
         plugin.markOnToilet(ward.getUniqueId());
 
+        // Auto-relieve on seating — mirrors the player-side onToiletInteract
+        // path so a ward carried inside the relief window doesn't have to
+        // remember to /pee or /poop manually. Same gates as that path:
+        // fill > 10 + needsToiletRelief. Fires TOILET_RELIEF integration and
+        // resets the potty-help streak on success, just like the player path.
+        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+        if (stats != null) {
+            if (stats.getBladder() > 10 && needsToiletRelief(plugin, ward, stats, true)) {
+                int preBladder = (int) stats.getBladder();
+                relieveOnToilet(stats, true);
+                plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
+                if (plugin.getIntegrationsBus() != null) {
+                    java.util.Map<String,Object> ctx = new java.util.HashMap<>();
+                    ctx.put("bladder", preBladder);
+                    ctx.put("bowels", (int) stats.getBowels());
+                    ctx.put("stat", "bladder");
+                    plugin.getIntegrationsBus().fire(ward,
+                            com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
+                }
+                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, ward, true);
+            }
+            if (stats.getMessing() && stats.getBowels() > 10
+                    && needsToiletRelief(plugin, ward, stats, false)) {
+                int preBowels = (int) stats.getBowels();
+                relieveOnToilet(stats, false);
+                plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
+                if (plugin.getIntegrationsBus() != null) {
+                    java.util.Map<String,Object> ctx = new java.util.HashMap<>();
+                    ctx.put("bladder", (int) stats.getBladder());
+                    ctx.put("bowels", preBowels);
+                    ctx.put("stat", "bowels");
+                    plugin.getIntegrationsBus().fire(ward,
+                            com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
+                }
+                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, ward, false);
+            }
+        }
+
         // Cleanup task — same shape as interactWithCauldron: when the ward
         // dismounts (sneaks off / leaves vehicle), remove the stand and
         // clear the on-toilet mark.

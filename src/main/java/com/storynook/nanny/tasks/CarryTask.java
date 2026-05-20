@@ -221,6 +221,7 @@ public final class CarryTask implements NannyTask {
                     return Result.FAIL_GIVEUP;
                 }
                 logCarriedTo(data, ward, active.destination.id());
+                speakCarriedTo(ward, active.destination.id());
                 nanny.setLookClose(true);   // restore after carry
                 activeByNanny.remove(nannyId);
                 return Result.DONE;
@@ -295,6 +296,27 @@ public final class CarryTask implements NannyTask {
             default       -> NannyEventLog.NannyEventType.CARRY_ABORTED;
         };
         log.log(type, ward.getUniqueId(), "");
+    }
+
+    /**
+     * Speaks the Nanny's "carried to X" line on successful deposit. Routes
+     * through the engine's speakPostAction (same path ChangeTask uses for
+     * "changed_ward"), which honors mood-tier line sets in nanny_messages.yml.
+     * The matching categories (carried_to_table / carried_to_crib /
+     * carried_to_toilet) were added by the carry feature's config task.
+     */
+    private void speakCarriedTo(Player ward, String destId) {
+        com.storynook.nanny.NannyManager mgr = (plugin != null) ? plugin.getNannyManager() : null;
+        if (mgr == null) return;
+        com.storynook.nanny.NannyCareEngine engine = mgr.getCareEngine();
+        if (engine == null) return;
+        String category = switch (destId) {
+            case "table"  -> "carried_to_table";
+            case "crib"   -> "carried_to_crib";
+            case "toilet" -> "carried_to_toilet";
+            default       -> null;
+        };
+        if (category != null) engine.speakPostAction(ward, category);
     }
 
     /** Test seam — bootstraps an ActiveCarry without going through Plugin/destination selection. */
