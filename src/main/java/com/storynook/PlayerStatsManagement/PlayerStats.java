@@ -28,7 +28,6 @@ public class PlayerStats {
     private int UnderwearType, UnderwearDesign, layers, ParticleEffects, UI, Bedwetting, LaxEffectDuration, LaxEffectDelay, LaxEffectIntensity, DurEffectDuration, DurEffectDelay, canhear, lethear = 0;
     private float rashPoints = 0;
     private int minFill = 30;
-    private int punishmentStartScore = 0;
     private boolean optin, messing, hardcore, BladderLockIncon, BowelLockIncon, AllCaregiver, specialCG, visableUnderwear, fillbar, showfill, showunderwear;
     private boolean hyperMessEnabled = false;
     private boolean hyperWetEnabled = false;
@@ -160,9 +159,6 @@ public class PlayerStats {
 
     public boolean getPottyHelp() { return pottyHelp; }
     public void setPottyHelp(boolean value) { this.pottyHelp = value; }
-
-    public int getPunishmentStartScore() { return punishmentStartScore; }
-    public void setPunishmentStartScore(int value) { this.punishmentStartScore = value; }
 
     public boolean getOptin() {return optin;}
     public void setOptin(boolean bool) {optin = bool;}

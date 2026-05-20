@@ -160,7 +160,6 @@ public class LoadStats {
         stats.setUrgeToGo(config.getInt("urgeToGo", 1));
         stats.setOptin(config.getBoolean("Optin"));
         stats.setPottyHelp(config.getBoolean("PottyHelp", false));
-        stats.setPunishmentStartScore(config.getInt("PunishmentStartScore", 0));
         
         stats.setUI(config.getInt("UI", 1));
         stats.setfillbar(config.getBoolean("FillBar", false));
