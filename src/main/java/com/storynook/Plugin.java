@@ -153,6 +153,12 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void markOnToilet(UUID id)  { playersOnToilet.add(id); }
   public void clearOnToilet(UUID id) { playersOnToilet.remove(id); }
 
+  /** Session-only per-ward consecutive-accident streak for potty-help escort. */
+  private final java.util.Map<java.util.UUID, Integer> pottyAccidentStreak = new ConcurrentHashMap<>();
+  public int getPottyAccidentStreak(java.util.UUID id) { return pottyAccidentStreak.getOrDefault(id, 0); }
+  public void incrementPottyAccidentStreak(java.util.UUID id) { pottyAccidentStreak.merge(id, 1, Integer::sum); }
+  public void resetPottyAccidentStreak(java.util.UUID id) { pottyAccidentStreak.remove(id); }
+
   private com.storynook.BackpackManager backpackManager;
   public com.storynook.BackpackManager getBackpackManager() { return backpackManager; }
 
@@ -1023,6 +1029,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
                 config.getInt("Nanny.Carry.Max_carry_seconds", 60));
         globalConfig.put("Nanny_Carry_Recheck_target_ticks",
                 config.getInt("Nanny.Carry.Recheck_target_ticks", 20));
+        globalConfig.put("Nanny_Potty_Help_After_Accidents",
+                config.getInt("Nanny.Potty_Help.After_Accidents", 3));
+        globalConfig.put("Nanny_Potty_Toilet_Scan_Radius",
+                config.getInt("Nanny.Potty_Help.Toilet_Scan_Radius", 12));
 
         // Toilet awareness
         globalConfig.put("Nanny_Toilet_Awareness_enabled",

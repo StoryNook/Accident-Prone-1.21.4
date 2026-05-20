@@ -141,6 +141,16 @@ Nanny:
     Stuck_timeout_seconds: 10       # SEEKING_WARD or MOUNTED bail-out
     Max_carry_seconds: 60           # hard cap from start to deposit
     Recheck_target_ticks: 20        # target availability re-poll cadence during MOUNTED
+  # Potty-help escort: when a ward is about to have an accident, the Nanny
+  # carries them to a nearby toilet. Requires the ward to opt in (/pottyhelp)
+  # AND the Nanny owner to enable Potty Escort in the Nanny menu.
+  Potty_Help:
+    # Consecutive accidents before escort kicks in. 0 = escort on every active
+    # warning (no streak gate). The streak resets when the ward relieves on a
+    # toilet (carried or on their own).
+    After_Accidents: 3
+    # Block-scan radius used when no cached toilet is nearby. Capped at 16.
+    Toilet_Scan_Radius: 12
   Membership:
     enabled: false
     Allow_Linking: true
