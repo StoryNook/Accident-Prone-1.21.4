@@ -43,7 +43,7 @@ public class SettingsMenu implements Listener {
             boolean HardcoreEnabled = false;
             boolean HardCoreLock = false;
             // Calculate how many items we need based on enabled settings
-            int totalItems = 3;
+            int totalItems = 4; // Optin, ScoreBoard, AudioSettings, PottyHelp
 
             // Count enabled main settings
             
@@ -288,6 +288,20 @@ public class SettingsMenu implements Listener {
                 AudioSettings.setItemMeta(AudioSettingsmeta);   
             }
 
+            ItemStack PottyHelp = new ItemStack(Material.LEAD); // Custom button
+            ItemMeta PottyHelpMeta = PottyHelp.getItemMeta();
+            if (PottyHelpMeta != null) {
+                List<String> lore = Arrays.asList(
+                    "Potty Help: " + (stats.getPottyHelp() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"),
+                    "When you're about to have an accident,",
+                    "your Nanny carries you to a nearby toilet.",
+                    "Requires your Nanny's owner to enable Potty Escort."
+                );
+                PottyHelpMeta.setLore(lore);
+                PottyHelpMeta.setDisplayName("Potty Help");
+                PottyHelp.setItemMeta(PottyHelpMeta);
+            }
+
             // Create URL items
             List<ItemStack> urlItems = new ArrayList<>();
             if (config.get("Discord_Link") != null && !((String) config.get("Discord_Link")).isEmpty()) {
@@ -338,7 +352,8 @@ public class SettingsMenu implements Listener {
             if (config.get("Show_Undies") != null && (Boolean) config.get("Show_Undies")) menu.setItem(slot++, showundies);
             if (HypnoToggle != null) menu.setItem(slot++, HypnoToggle);
             menu.setItem(slot++, AudioSettings);
-            
+            menu.setItem(slot++, PottyHelp);
+
             slot = (9*rows) - (urlCount);
 
             for (ItemStack urlItem : urlItems) {
@@ -491,8 +506,14 @@ public class SettingsMenu implements Listener {
             else if (meta.hasCustomModelData() && meta.getCustomModelData() == 629002 && event.getCurrentItem().getType() == Material.SLIME_BALL)
             {
                 String url = (String) config.get("Subscribestar_Link");
-                player.closeInventory(); 
+                player.closeInventory();
                 player.sendMessage("Check out our Subscribestar here: " + ChatColor.AQUA + url);
+            }
+            else if (event.getCurrentItem().getType() == Material.LEAD) {
+                stats.setPottyHelp(!stats.getPottyHelp());
+                player.sendMessage("Potty Help: " + (stats.getPottyHelp() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+                SavePlayerStats.savePlayerStats(player);
+                OpenSettings(player, plugin);
             }
         }
     }

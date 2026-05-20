@@ -625,6 +625,27 @@ public class NannyMenu implements Listener {
         if (potEnc) glow(potEncItem);
         menu.setItem(35, potEncItem);
 
+        // Potty Escort (slot 28)
+        boolean pottyEscort = data.isPottyEscort();
+        ItemStack pottyEscortItem = new ItemStack(Material.MINECART);
+        ItemMeta peMeta = pottyEscortItem.getItemMeta();
+        if (peMeta != null) {
+            peMeta.setDisplayName((pottyEscort ? ChatColor.GREEN : ChatColor.GRAY) + "Potty Escort");
+            List<String> lore = new ArrayList<>();
+            lore.add(pottyEscort ? ChatColor.GREEN + "✔ Enabled"
+                                 : ChatColor.GRAY + "✘ Disabled");
+            lore.add(ChatColor.GRAY + "When a ward is about to have an");
+            lore.add(ChatColor.GRAY + "accident, your Nanny carries them");
+            lore.add(ChatColor.GRAY + "to the nearest toilet.");
+            lore.add(ChatColor.GRAY + "Each ward must also opt in via");
+            lore.add(ChatColor.GRAY + "their own settings (/pottyhelp).");
+            lore.add(ChatColor.YELLOW + "Click to toggle");
+            peMeta.setLore(lore);
+            pottyEscortItem.setItemMeta(peMeta);
+        }
+        if (pottyEscort) glow(pottyEscortItem);
+        menu.setItem(28, pottyEscortItem);
+
         player.openInventory(menu);
     }
 
@@ -1125,6 +1146,12 @@ public class NannyMenu implements Listener {
             data.setPottyEncouragement(!data.isPottyEncouragement());
             data.save(plugin.getDataFolder());
             player.sendMessage("Encourage potty use: " + (data.isPottyEncouragement()
+                    ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+        } else if (type == Material.MINECART) {
+            data.setPottyEscort(!data.isPottyEscort());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Potty escort: " + (data.isPottyEscort()
                     ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         }
