@@ -48,8 +48,8 @@ public final class HypermessSeat {
      * the waistband bottom down to the floor.
      */
     private static final LayerGeom[] LAYERS = new LayerGeom[] {
-        new LayerGeom(Material.WHITE_WOOL, 0.50f, 0.20f, -0.20f), // snug waistband, top at player feet
-        new LayerGeom(Material.BROWN_WOOL, 1.20f, 0.90f, -1.10f), // oversized brown sag, rests on floor
+        new LayerGeom(Material.WHITE_WOOL, 0.70f, 0.30f, -0.30f), // bigger snug waistband, top at player feet
+        new LayerGeom(Material.BROWN_WOOL, 0.95f, 0.80f, -1.10f), // narrower brown sag, rests on floor
     };
 
     private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
