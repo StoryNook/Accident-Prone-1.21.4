@@ -69,6 +69,7 @@ public class NannyData {
     private List<String> selectedChests;
     private CraftingMode craftingMode;
     private boolean blockOtherCaregivers;
+    private boolean pottyEscort = false;
     private boolean chatEnabled;
     private boolean accidentEncouragement;
     private boolean pottyEncouragement;
@@ -265,6 +266,7 @@ public class NannyData {
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
         config.set("craftingMode", craftingMode != null ? craftingMode.name() : CraftingMode.BASIC.name());
         config.set("blockOtherCaregivers", blockOtherCaregivers);
+        config.set("pottyEscort", pottyEscort);
         config.set("chatEnabled", chatEnabled);
         config.set("accidentEncouragement", accidentEncouragement);
         config.set("pottyEncouragement", pottyEncouragement);
@@ -451,6 +453,7 @@ public class NannyData {
         }
 
         data.blockOtherCaregivers = config.getBoolean("blockOtherCaregivers", false);
+        data.pottyEscort = config.getBoolean("pottyEscort", false);
         data.chatEnabled = config.getBoolean("chatEnabled", true);
         data.accidentEncouragement = config.getBoolean("accidentEncouragement", false);
         data.pottyEncouragement = config.getBoolean("pottyEncouragement", true);
@@ -727,6 +730,9 @@ public class NannyData {
 
     public boolean isBlockOtherCaregivers() { return blockOtherCaregivers; }
     public void setBlockOtherCaregivers(boolean blockOtherCaregivers) { this.blockOtherCaregivers = blockOtherCaregivers; }
+
+    public boolean isPottyEscort() { return pottyEscort; }
+    public void setPottyEscort(boolean value) { this.pottyEscort = value; }
 
     public boolean isChatEnabled() { return chatEnabled; }
     public void setChatEnabled(boolean chatEnabled) { this.chatEnabled = chatEnabled; }
