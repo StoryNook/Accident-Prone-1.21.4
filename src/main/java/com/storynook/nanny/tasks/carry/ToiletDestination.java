@@ -16,21 +16,18 @@ import org.bukkit.entity.Player;
 
 public final class ToiletDestination implements CarryDestination {
 
-    private final ToiletRegistry registry;
+    /** See {@link TableDestination} for the same init-order rationale. */
+    private final Plugin plugin;
     /** Test seam — production wires `wardId -> plugin.isOnToilet(wardId)`. */
     private final Predicate<UUID> isWardOnToilet;
-    /** Test seam — production passes the real Plugin so deposit can mark on-toilet. */
-    private final Plugin plugin;
 
-    public ToiletDestination(ToiletRegistry registry, Predicate<UUID> isWardOnToilet, Plugin plugin) {
-        this.registry = registry;
-        this.isWardOnToilet = (isWardOnToilet != null) ? isWardOnToilet : (id -> false);
+    public ToiletDestination(Plugin plugin, Predicate<UUID> isWardOnToilet) {
         this.plugin = plugin;
+        this.isWardOnToilet = (isWardOnToilet != null) ? isWardOnToilet : (id -> false);
     }
 
-    /** Test-only constructor — no Plugin reference, deposit() will skip markOnToilet. */
-    public ToiletDestination(ToiletRegistry registry, Predicate<UUID> isWardOnToilet) {
-        this(registry, isWardOnToilet, null);
+    private ToiletRegistry registry() {
+        return plugin != null ? plugin.getToiletRegistry() : null;
     }
 
     @Override public String id() { return "toilet"; }
@@ -50,8 +47,9 @@ public final class ToiletDestination implements CarryDestination {
 
     @Override
     public Target findNearest(Location origin, int radius, UUID wardId) {
-        if (registry == null || origin == null) return null;
-        ToiletEntry e = registry.findNearestAvailable(origin, radius);
+        ToiletRegistry r = registry();
+        if (r == null || origin == null) return null;
+        ToiletEntry e = r.findNearestAvailable(origin, radius);
         if (e == null) return null;
         World w = Bukkit.getWorld(e.worldName());
         if (w == null) return null;
@@ -60,9 +58,10 @@ public final class ToiletDestination implements CarryDestination {
 
     @Override
     public boolean deposit(NannyEntity nanny, Player ward, Target target) {
+        ToiletRegistry r = registry();
         if (target == null) return false;
         ToiletEntry e = (ToiletEntry) target.opaqueId();
-        if (registry != null && registry.isOccupied(e)) return false;
+        if (r != null && r.isOccupied(e)) return false;
         World w = Bukkit.getWorld(e.worldName());
         if (w == null) return false;
         Location seat = new Location(w, e.x() + 0.5, e.y() + 0.4, e.z() + 0.5);

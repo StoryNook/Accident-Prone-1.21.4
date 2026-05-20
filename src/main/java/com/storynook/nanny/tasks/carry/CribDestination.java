@@ -1,6 +1,7 @@
 package com.storynook.nanny.tasks.carry;
 
 import com.storynook.PlayerStatsManagement.PlayerStats;
+import com.storynook.Plugin;
 import com.storynook.furniture.Crib;
 import com.storynook.furniture.CribRegistry;
 import com.storynook.nanny.Capability;
@@ -12,10 +13,15 @@ import org.bukkit.entity.Player;
 
 public final class CribDestination implements CarryDestination {
 
-    private final CribRegistry registry;
+    /** See {@link TableDestination} for the same init-order rationale. */
+    private final Plugin plugin;
 
-    public CribDestination(CribRegistry registry) {
-        this.registry = registry;
+    public CribDestination(Plugin plugin) {
+        this.plugin = plugin;
+    }
+
+    private CribRegistry registry() {
+        return plugin != null ? plugin.getCribRegistry() : null;
     }
 
     @Override public String id() { return "crib"; }
@@ -32,8 +38,9 @@ public final class CribDestination implements CarryDestination {
 
     @Override
     public Target findNearest(Location origin, int radius, UUID wardId) {
-        if (registry == null || origin == null) return null;
-        Crib c = registry.findNearestAvailableCrib(origin, radius);
+        CribRegistry r = registry();
+        if (r == null || origin == null) return null;
+        Crib c = r.findNearestAvailableCrib(origin, radius);
         if (c == null) return null;
         Location dest = c.bedHeadLocation();
         if (dest == null) return null;
@@ -42,15 +49,16 @@ public final class CribDestination implements CarryDestination {
 
     @Override
     public boolean deposit(NannyEntity nanny, Player ward, Target target) {
-        if (registry == null || target == null) return false;
+        CribRegistry r = registry();
+        if (r == null || target == null) return false;
         UUID cribId = (UUID) target.opaqueId();
-        Crib c = registry.findById(cribId);
+        Crib c = r.findById(cribId);
         if (c == null) return false;
         if (!c.hasBed()) return false;
         Location dest = c.bedHeadLocation();
         if (dest == null) return false;
         ward.teleport(dest);
-        registry.containWard(ward.getUniqueId(), cribId);
+        r.containWard(ward.getUniqueId(), cribId);
         return true;
     }
 }

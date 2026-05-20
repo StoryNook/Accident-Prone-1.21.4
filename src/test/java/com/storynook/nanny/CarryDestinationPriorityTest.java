@@ -75,7 +75,7 @@ public class CarryDestinationPriorityTest {
 
     @Test
     public void toilet_returnsMinusOne_whenWardComfortable() {
-        ToiletDestination d = new ToiletDestination(null, id -> false);
+        ToiletDestination d = new ToiletDestination((com.storynook.Plugin) null, id -> false);
         stats.setBladder(50);
         stats.setBowels(50);
         assertEquals(-1, d.priority(stats, data, ward));
@@ -83,21 +83,21 @@ public class CarryDestinationPriorityTest {
 
     @Test
     public void toilet_returnsBasePriority_whenBladderHigh() {
-        ToiletDestination d = new ToiletDestination(null, id -> false);
+        ToiletDestination d = new ToiletDestination((com.storynook.Plugin) null, id -> false);
         stats.setBladder(95);
         assertEquals(100, d.priority(stats, data, ward));
     }
 
     @Test
     public void toilet_bumpsPriority_nearMax() {
-        ToiletDestination d = new ToiletDestination(null, id -> false);
+        ToiletDestination d = new ToiletDestination((com.storynook.Plugin) null, id -> false);
         stats.setBowels(99);
         assertEquals(110, d.priority(stats, data, ward));
     }
 
     @Test
     public void toilet_returnsMinusOne_whenAlreadyOnToilet() {
-        ToiletDestination d = new ToiletDestination(null, id -> true);
+        ToiletDestination d = new ToiletDestination((com.storynook.Plugin) null, id -> true);
         stats.setBladder(99);
         assertEquals(-1, d.priority(stats, data, ward));
     }

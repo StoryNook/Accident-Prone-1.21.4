@@ -89,13 +89,16 @@ public class NannyCareEngine {
         // behavior. Single arbiter-registered task driving a 3-phase state
         // machine over three destination strategies (table / crib / toilet).
         // See docs/superpowers/specs/2026-05-16-nanny-carry-to-furniture-design.md.
+        // Each destination holds a Plugin reference (NOT a registry reference)
+        // because NannyManager.init() runs BEFORE Plugin.onEnable initialises
+        // changingTableRegistry / cribRegistry / toiletRegistry. The destinations
+        // lazy-resolve the registries at each call so they see the live values
+        // once onEnable has wired them up.
         java.util.List<com.storynook.nanny.tasks.carry.CarryDestination> carryDests = java.util.List.of(
-            new com.storynook.nanny.tasks.carry.TableDestination(plugin.getChangingTableRegistry()),
-            new com.storynook.nanny.tasks.carry.CribDestination(plugin.getCribRegistry()),
+            new com.storynook.nanny.tasks.carry.TableDestination(plugin),
+            new com.storynook.nanny.tasks.carry.CribDestination(plugin),
             new com.storynook.nanny.tasks.carry.ToiletDestination(
-                plugin.getToiletRegistry(),
-                wardId -> plugin.isOnToilet(wardId),
-                plugin));
+                plugin, wardId -> plugin.isOnToilet(wardId)));
         arbiter.register(new com.storynook.nanny.tasks.CarryTask(plugin, carryDests));
         // Phase C Task 21: passive discipline pulse at lowest priority.
         arbiter.register(new DisciplineTask(plugin, this));
