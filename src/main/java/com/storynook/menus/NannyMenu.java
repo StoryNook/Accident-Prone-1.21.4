@@ -625,6 +625,26 @@ public class NannyMenu implements Listener {
         if (potEnc) glow(potEncItem);
         menu.setItem(35, potEncItem);
 
+        // Potty Threshold (slot 20) — server-wide knob, not per-Nanny, edited
+        // by the Nanny owner via chat input. Click routes by display name in
+        // handleBehaviorClick's PAPER branch.
+        Object pthObj = plugin.getGlobalConfig().getOrDefault("Nanny_Potty_Help_After_Accidents", 3);
+        int pthValue = (pthObj instanceof Number) ? ((Number) pthObj).intValue() : 3;
+        ItemStack thresholdItem = new ItemStack(Material.PAPER);
+        ItemMeta thMeta = thresholdItem.getItemMeta();
+        if (thMeta != null) {
+            thMeta.setDisplayName(ChatColor.AQUA + "Potty Threshold: " + pthValue);
+            List<String> thLore = new ArrayList<>();
+            thLore.add(ChatColor.GRAY + "Consecutive involuntary accidents");
+            thLore.add(ChatColor.GRAY + "before Potty Escort kicks in.");
+            thLore.add(ChatColor.GREEN + "0 = escort on every active warning");
+            thLore.add(ChatColor.GRAY + "Default: 3");
+            thLore.add(ChatColor.YELLOW + "Click to type a new number in chat");
+            thMeta.setLore(thLore);
+            thresholdItem.setItemMeta(thMeta);
+        }
+        menu.setItem(20, thresholdItem);
+
         // Potty Escort (slot 28)
         boolean pottyEscort = data.isPottyEscort();
         ItemStack pottyEscortItem = new ItemStack(Material.MINECART);
@@ -1084,6 +1104,18 @@ public class NannyMenu implements Listener {
         }
 
         if (type == Material.PAPER) {
+            // Multiple PAPER items live in the Behavior tab; route by display name.
+            // The threshold knob's label starts with "Potty Threshold" (suffixed
+            // with the current value). Everything else falls through to the
+            // existing Chat enable/disable toggle.
+            String stripped = ChatColor.stripColor(displayName);
+            if (stripped != null && stripped.startsWith("Potty Threshold")) {
+                plugin.setAwaitingInput(player.getUniqueId(), "nannyPottyThreshold");
+                player.closeInventory();
+                player.sendMessage(ChatColor.YELLOW
+                        + "Type a number 0-99 in chat (0 = escort on every warning):");
+                return;
+            }
             data.setChatEnabled(!data.isChatEnabled());
             data.save(plugin.getDataFolder());
             player.sendMessage("Chat: " + (data.isChatEnabled() ? ChatColor.GREEN + "Enabled" : ChatColor.RED + "Disabled"));

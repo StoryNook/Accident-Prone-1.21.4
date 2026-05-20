@@ -327,6 +327,30 @@ public class PlayerEventListener implements Listener {
                     }
                     plugin.clearAwaitingInput(playerUUID);
                     Bukkit.getScheduler().runTask(plugin, () -> NannyMenu.openSupplies(player, plugin));
+                } else if ("nannyPottyThreshold".equals(inputType)) {
+                    int v;
+                    try { v = Integer.parseInt(message); }
+                    catch (NumberFormatException nfe) {
+                        plugin.clearAwaitingInput(playerUUID);
+                        player.sendMessage(ChatColor.RED + "Invalid number. Threshold unchanged.");
+                        Bukkit.getScheduler().runTask(plugin, () -> com.storynook.menus.NannyMenu.openBehavior(player, plugin));
+                        return;
+                    }
+                    int clamped = Math.max(0, Math.min(99, v));
+                    plugin.clearAwaitingInput(playerUUID);
+                    plugin.getGlobalConfig().put("Nanny_Potty_Help_After_Accidents", clamped);
+                    // Persist to config.yml so the value survives restart.
+                    java.io.File configFile = new java.io.File(plugin.getDataFolder(), "config.yml");
+                    org.bukkit.configuration.file.YamlConfiguration cfg =
+                            org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(configFile);
+                    cfg.set("Nanny.Potty_Help.After_Accidents", clamped);
+                    try { cfg.save(configFile); }
+                    catch (java.io.IOException ioe) {
+                        player.sendMessage(ChatColor.RED + "Saved in memory but failed to write config.yml: " + ioe.getMessage());
+                    }
+                    player.sendMessage(ChatColor.GREEN + "Potty threshold set to: " + clamped
+                            + (clamped == 0 ? " (escort on every active warning)" : ""));
+                    Bukkit.getScheduler().runTask(plugin, () -> com.storynook.menus.NannyMenu.openBehavior(player, plugin));
                 } else if ("nannySkinUrl".equals(inputType)) {
                     NannyManager mgr = plugin.getNannyManager();
                     plugin.clearAwaitingInput(playerUUID);
