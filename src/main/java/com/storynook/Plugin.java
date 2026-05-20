@@ -159,6 +159,35 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void incrementPottyAccidentStreak(java.util.UUID id) { pottyAccidentStreak.merge(id, 1, Integer::sum); }
   public void resetPottyAccidentStreak(java.util.UUID id) { pottyAccidentStreak.remove(id); }
 
+  /**
+   * Session-only per-ward "mercy break in progress" set with TTL. Used by:
+   * - Toilet.needsToiletRelief: skips the isBlocked gate while a mercy carry is in flight.
+   * - DiaperPunishment.ensurePunishmentGearEquipped: skips re-equipping during the window.
+   * Cleared by the carry's restore step.
+   */
+  private final java.util.Map<java.util.UUID, Long> mercyBreakActive = new ConcurrentHashMap<>();
+  public boolean isMercyBreakActive(java.util.UUID id) {
+      Long until = mercyBreakActive.get(id);
+      if (until == null) return false;
+      if (until <= System.currentTimeMillis()) { mercyBreakActive.remove(id); return false; }
+      return true;
+  }
+  public void markMercyBreak(java.util.UUID id, long ttlMillis) {
+      mercyBreakActive.put(id, System.currentTimeMillis() + ttlMillis);
+  }
+  public void clearMercyBreak(java.util.UUID id) { mercyBreakActive.remove(id); }
+
+  /**
+   * Session-only per-ward last-coin-flip timestamp. Prevents the coin-flip-to-punish
+   * decision in PantsStashService.restore from firing back-to-back across rapid carries.
+   */
+  private final java.util.Map<java.util.UUID, Long> lastCoinFlipMillis = new ConcurrentHashMap<>();
+  public boolean isCoinFlipOnCooldown(java.util.UUID id, long cooldownMillis) {
+      Long last = lastCoinFlipMillis.get(id);
+      return last != null && (System.currentTimeMillis() - last) < cooldownMillis;
+  }
+  public void recordCoinFlip(java.util.UUID id) { lastCoinFlipMillis.put(id, System.currentTimeMillis()); }
+
   private com.storynook.BackpackManager backpackManager;
   public com.storynook.BackpackManager getBackpackManager() { return backpackManager; }
 
