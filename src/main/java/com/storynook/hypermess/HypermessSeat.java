@@ -42,18 +42,14 @@ public final class HypermessSeat {
     // ---------------------------------------------------
 
     /**
-     * Five tapered layers. With seat at feet+1.1 and mount_offset ≈ 0,
-     * player renders at feet+1.1 (sitting on top of the bulge). Layers
-     * span absolute y = feet+0 (floor) to feet+1.1 (= player feet), so
-     * the diaper bridges from the ground all the way up to where the
-     * player sits — no visual gap. yBase is relative to seat.
+     * Two-layer simple design: snug white waistband on top, oversized
+     * brown wool bulge below. With seat at feet+1.1 and mount_offset ≈ 0,
+     * waistband sits just under the player's butt; brown sag spans from
+     * the waistband bottom down to the floor.
      */
     private static final LayerGeom[] LAYERS = new LayerGeom[] {
-        new LayerGeom(Material.WHITE_WOOL,        0.40f, 0.20f, -0.20f), // snug waistband, just below player butt
-        new LayerGeom(Material.LIGHT_GRAY_WOOL,   0.55f, 0.20f, -0.40f), // first hint of staining
-        new LayerGeom(Material.BROWN_WOOL,        0.75f, 0.25f, -0.65f), // clearly stained, mid-bulge
-        new LayerGeom(Material.BROWN_TERRACOTTA,  0.90f, 0.20f, -0.85f), // deeper baked-on stain
-        new LayerGeom(Material.MUD,               1.10f, 0.25f, -1.10f), // wet lumpy overflow, rests on floor
+        new LayerGeom(Material.WHITE_WOOL, 0.50f, 0.20f, -0.20f), // snug waistband, top at player feet
+        new LayerGeom(Material.BROWN_WOOL, 1.20f, 0.90f, -1.10f), // oversized brown sag, rests on floor
     };
 
     private static final Logger LOG = Logger.getLogger("AccidentProne-Hypermess");
