@@ -17,6 +17,8 @@ Before this system, sitting on a toilet emptied any stat above 10 unconditionall
 
 When `Accidents: false` in config, the method returns `true` unconditionally (legacy behavior preserved for non-accident servers).
 
+- `Toilet.needsToiletRelief(plugin, player, stats, isBladder)` is the public, side-effect-free form of the relief-eligibility check (the private `canRelieveOnToilet` delegates to it). The Nanny potty-help escort gate reuses it so that if she carries a ward to a toilet, the toilet will actually relieve them on arrival.
+
 ### Condition A — Recent warning
 
 A warning for this specific stat (`Need_To_Pee` / `Desperate_Pee` for bladder; their bowel equivalents for bowels) fired within the player's **warning window**. The window shrinks linearly with that stat's incontinence:

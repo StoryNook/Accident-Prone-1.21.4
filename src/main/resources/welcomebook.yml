@@ -15,6 +15,7 @@ order:
   - bladder_bowels
   - toilets
   - toilet_smarts
+  - potty_help
   - balance
   - accidents
   - incontinence
@@ -102,6 +103,17 @@ sections:
       If you really mean to go, use /pee or /poop while seated. They'll empty into the toilet (no diaper involved).
 
       The more incontinent you become, the rarer your warnings get and the smaller your reaction window. To make up for it, you can use the toilet proactively when a stat gets close to the danger zone.
+
+  potty_help:
+    requires: Accidents
+    heading: "Potty help"
+    body: |
+      If you keep having accidents, your Nanny can step in and carry you
+      to a nearby toilet when she senses you need to go. Turn it on with
+      /pottyhelp (or the settings menu). Your Nanny's owner also has to
+      switch on "Potty Escort" in the Nanny menu. She only starts helping
+      after a few accidents in a row, and backs off once you make it to
+      the toilet on your own.
 
   balance:
     heading: "Your Balance"
