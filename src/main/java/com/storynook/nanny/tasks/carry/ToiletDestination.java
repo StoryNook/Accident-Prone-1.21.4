@@ -11,6 +11,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -57,12 +58,50 @@ public final class ToiletDestination implements CarryDestination {
     @Override
     public Target findNearest(Location origin, int radius, UUID wardId) {
         ToiletRegistry r = registry();
-        if (r == null || origin == null) return null;
+        if (r == null || origin == null || origin.getWorld() == null) return null;
         ToiletEntry e = r.findNearestAvailable(origin, radius);
+        if (e == null) {
+            int cap = (plugin != null) ? configInt("Nanny_Potty_Toilet_Scan_Radius", 12) : 12;
+            int scanRadius = Math.min(Math.min(radius, cap), 16);
+            scanRegion(r, origin, scanRadius);
+            e = r.findNearestAvailable(origin, radius);
+        }
         if (e == null) return null;
         World w = Bukkit.getWorld(e.worldName());
         if (w == null) return null;
         return new Target(e.toLocation(w), e);
+    }
+
+    /**
+     * Bounded block scan: register every water-cauldron-with-iron-trapdoor-above
+     * within {@code radius} blocks of {@code origin}, in a vertical band of
+     * origin.y +/- 4. Loaded chunks only — never forces a chunk load.
+     *
+     * @return number of toilets newly registered this scan (for tests/diagnostics)
+     */
+    public static int scanRegion(ToiletRegistry registry, Location origin, int radius) {
+        if (registry == null || origin == null || origin.getWorld() == null) return 0;
+        World w = origin.getWorld();
+        int ox = origin.getBlockX(), oy = origin.getBlockY(), oz = origin.getBlockZ();
+        int r = Math.min(radius, 16);
+        int yLo = oy - 4, yHi = oy + 4;
+        int found = 0;
+        for (int x = ox - r; x <= ox + r; x++) {
+            for (int z = oz - r; z <= oz + r; z++) {
+                if (!w.isChunkLoaded(x >> 4, z >> 4)) continue;
+                for (int y = yLo; y <= yHi; y++) {
+                    if (w.getBlockAt(x, y, z).getType() != Material.WATER_CAULDRON) continue;
+                    if (w.getBlockAt(x, y + 1, z).getType() != Material.IRON_TRAPDOOR) continue;
+                    ToiletEntry e = new ToiletEntry(w.getName(), x, y, z);
+                    if (!registry.isOccupied(e)) {
+                        int before = registry.size();
+                        registry.register(e);
+                        if (registry.size() > before) found++;
+                    }
+                }
+            }
+        }
+        return found;
     }
 
     @Override
