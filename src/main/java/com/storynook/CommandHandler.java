@@ -142,6 +142,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 if (plugin.isOnToilet(player.getUniqueId())) {
                     int preBladder = (int) stats.getBladder();
                     Toilet.relieveOnToilet(stats, true);
+                    plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
                     Toilet.fireToiletReaction(plugin, player);
                     if (plugin.getIntegrationsBus() != null) {
                         java.util.Map<String,Object> ctx = new java.util.HashMap<>();
@@ -171,6 +172,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 if (plugin.isOnToilet(player.getUniqueId())) {
                     int preBowels = (int) stats.getBowels();
                     Toilet.relieveOnToilet(stats, false);
+                    plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
                     Toilet.fireToiletReaction(plugin, player);
                     if (plugin.getIntegrationsBus() != null) {
                         java.util.Map<String,Object> ctx = new java.util.HashMap<>();

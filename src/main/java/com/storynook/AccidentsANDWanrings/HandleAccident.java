@@ -34,6 +34,12 @@ public class HandleAccident {
 
         PlayerStats triggerStats = plugin.getPlayerStats(player.getUniqueId());
         triggerStats.setUrgeToGo(0);
+        // Potty-help: an involuntary accident is a "failed to make it" event;
+        // bump the ward's streak so the Nanny eventually starts escorting them.
+        // Voluntary messing (/pee or /poop into pants) is NOT a failure.
+        if (!isVoluntary) {
+            plugin.incrementPottyAccidentStreak(player.getUniqueId());
+        }
         PlayerStats stats = null;
         Player targetPlayer = null;
         

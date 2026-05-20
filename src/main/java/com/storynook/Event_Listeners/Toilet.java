@@ -171,6 +171,7 @@ public class Toilet implements Listener{
             int preBladder = (int) stats.getBladder();
             if (canRelieveOnToilet(player, stats, true)) {
                 relieveOnToilet(stats, true);
+                plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
                 if (plugin.getIntegrationsBus() != null) {
                     java.util.Map<String,Object> ctx = new java.util.HashMap<>();
                     ctx.put("bladder", preBladder);
@@ -188,6 +189,7 @@ public class Toilet implements Listener{
             int preBowels = (int) stats.getBowels();
             if (canRelieveOnToilet(player, stats, false)) {
                 relieveOnToilet(stats, false);
+                plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
                 if (plugin.getIntegrationsBus() != null) {
                     java.util.Map<String,Object> ctx = new java.util.HashMap<>();
                     ctx.put("bladder", (int) stats.getBladder());
@@ -303,7 +305,13 @@ public class Toilet implements Listener{
     // player is incontinent enough that the proactive override permits it
     // (threshold scales linearly from 100 at incon 1 to MinFill at incon 10).
     // When Accidents is off, the legacy "always relieve" behavior is preserved.
-    private boolean canRelieveOnToilet(Player player, PlayerStats stats, boolean isBladder) {
+    /**
+     * Side-effect-free check: does this player currently need toilet relief for
+     * the given stat (a warning fired within the incontinence-scaled window, or
+     * the proactive incontinence override)? Public + static so the potty-help
+     * gate can call it without a Toilet instance. canRelieveOnToilet delegates here.
+     */
+    public static boolean needsToiletRelief(Plugin plugin, Player player, PlayerStats stats, boolean isBladder) {
         // Diaper-punishment block is handled in the outer onPlayerInteract path
         // BEFORE we call this method per-stat, so we don't double-message or
         // double-record violations. Bladder + bowels both being above threshold
@@ -332,6 +340,10 @@ public class Toilet implements Listener{
         int minFill = ((Number) plugin.getGlobalConfig().getOrDefault("MinFill", 30)).intValue();
         double proactiveThreshold = 100.0 - (clampedIncon - 1.0) / 9.0 * (100.0 - minFill);
         return fill >= proactiveThreshold;
+    }
+
+    private boolean canRelieveOnToilet(Player player, PlayerStats stats, boolean isBladder) {
+        return needsToiletRelief(plugin, player, stats, isBladder);
     }
 
     // Safety hygiene: a player who disconnects while seated would otherwise
