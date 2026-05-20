@@ -171,12 +171,76 @@ public final class ToiletDestination implements CarryDestination {
         if (r != null && r.isOccupied(e)) return false;
         World w = Bukkit.getWorld(e.worldName());
         if (w == null) return false;
-        // Route through the real toilet sit path (armor-stand seat + on-toilet
-        // mark + dismount cleanup task). A plain teleport here would leave the
-        // ward standing on the cauldron with no seat entity and no flush sound
-        // on rise. Same pattern as TableDestination.deposit calling
-        // ChangingTableListener.seatWardForCarry.
         org.bukkit.block.Block cauldron = w.getBlockAt(e.x(), e.y(), e.z());
-        return com.storynook.Event_Listeners.Toilet.seatWardForCarry(plugin, ward, cauldron);
+
+        if (plugin == null) {
+            // No Plugin context — fall back to the bare seat path (test/dev).
+            return com.storynook.Event_Listeners.Toilet.seatWardForCarry(plugin, ward, cauldron);
+        }
+
+        // Determine stash reason BEFORE seating.
+        com.storynook.nanny.pantsstash.StashedPants.Reason reason = null;
+        com.storynook.PlayerStatsManagement.PlayerStats stats =
+                plugin.getPlayerStats(ward.getUniqueId());
+        if (com.storynook.Event_Listeners.Toilet.leggingsBlockToilet(ward)) {
+            reason = com.storynook.nanny.pantsstash.StashedPants.Reason.PANTS_BLOCK;
+        }
+        if (stats != null && stats.isDiaperPunishment()) {
+            reason = com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK;
+        }
+
+        // Stash + mark mercy active if needed.
+        if (reason != null) {
+            com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
+            if (svc != null) svc.stash(ward, nanny.getData(), reason);
+            if (reason == com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK) {
+                plugin.markMercyBreak(ward.getUniqueId(), 30_000L);
+            }
+        }
+
+        // Now seat them on the toilet.
+        boolean seated = com.storynook.Event_Listeners.Toilet.seatWardForCarry(plugin, ward, cauldron);
+        if (!seated) {
+            // Roll back the stash + mercy mark since the seat failed.
+            if (reason != null) {
+                com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
+                if (svc != null) {
+                    if (reason == com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK) {
+                        svc.restorePlain(ward);
+                    } else {
+                        svc.restore(ward, plugin);
+                    }
+                }
+                plugin.clearMercyBreak(ward.getUniqueId());
+            }
+            return false;
+        }
+
+        // Schedule the rise: short delay → force dismount → restore.
+        if (reason != null) {
+            int delayTicks = ((Number) plugin.getGlobalConfig().getOrDefault(
+                    "Nanny_Carry_Toilet_Sit_Duration_Ticks", 40)).intValue();
+            final com.storynook.nanny.pantsstash.StashedPants.Reason finalReason = reason;
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!ward.isOnline()) {
+                    plugin.clearMercyBreak(ward.getUniqueId());
+                    com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
+                    if (svc != null) svc.clearWithoutRestore(ward.getUniqueId());
+                    return;
+                }
+                if (ward.isInsideVehicle()) ward.leaveVehicle();
+                com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
+                if (svc != null) {
+                    if (finalReason == com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK) {
+                        svc.restorePlain(ward);
+                    } else {
+                        svc.restore(ward, plugin);
+                    }
+                }
+                plugin.clearMercyBreak(ward.getUniqueId());
+            }, delayTicks);
+        }
+
+        return true;
     }
 }
