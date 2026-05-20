@@ -39,6 +39,14 @@ public final class ToiletDestination implements CarryDestination {
         if (stats == null || data == null || ward == null || plugin == null) return -1;
         // Already on a toilet — nothing to escort.
         if (isWardOnToilet.test(ward.getUniqueId())) return -1;
+        // Defer to table carry when the ward's diaper is already past the change
+        // threshold — there's no value in escorting them to a toilet while
+        // they're still wearing a soiled diaper that needs cleaning anyway.
+        // TableDestination (95) wins over Toilet (100) only via this deferral;
+        // without it, dirty+warned wards would queue for the toilet and never
+        // get carried to the changing table.
+        int thresh = data.getChangeThreshold();
+        if (stats.getDiaperWetness() > thresh || stats.getDiaperFullness() > thresh) return -1;
         boolean playerOptIn = stats.getPottyHelp();
         boolean nannyEnable = data.isPottyEscort();
         int streak = plugin.getPottyAccidentStreak(ward.getUniqueId());
