@@ -308,7 +308,15 @@ public class Toilet implements Listener{
         // BEFORE we call this method per-stat, so we don't double-message or
         // double-record violations. Bladder + bowels both being above threshold
         // would otherwise fire two messages and burn two strikes per sit.
-        if (plugin.getDiaperPunishment() != null && plugin.getDiaperPunishment().isBlocked(player)) {
+        //
+        // Mercy break: skip the punishment-block gate so the Nanny's
+        // carry-and-relieve flow works. The mercy-active map is set by
+        // ToiletDestination.deposit and cleared on rise. See spec
+        // docs/superpowers/specs/2026-05-19-nanny-pants-management-design.md.
+        if (plugin.isMercyBreakActive(player.getUniqueId())) {
+            // skip isBlocked check; let the relief eligibility run normally
+        } else if (plugin.getDiaperPunishment() != null
+                && plugin.getDiaperPunishment().isBlocked(player)) {
             return false;
         }
         if (!Boolean.TRUE.equals(plugin.getGlobalConfig().get("Accidents"))) {
