@@ -1063,6 +1063,20 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Potty_Toilet_Scan_Radius",
                 config.getInt("Nanny.Potty_Help.Toilet_Scan_Radius", 12));
 
+        // Pants-management + mercy break (see 2026-05-19-nanny-pants-management spec)
+        globalConfig.put("Nanny_Punishment_Mercy_Score_Delta",
+                config.getInt("Nanny.Punishment.Mercy_Score_Delta", 10));
+        globalConfig.put("Nanny_Punishment_Mercy_Streak_Threshold",
+                config.getInt("Nanny.Punishment.Mercy_Streak_Threshold", 3));
+        globalConfig.put("Nanny_Punishment_Coin_Flip_Score_Floor",
+                config.getInt("Nanny.Punishment.Coin_Flip_Score_Floor", -40));
+        globalConfig.put("Nanny_Punishment_Coin_Flip_Chance",
+                config.getInt("Nanny.Punishment.Coin_Flip_Chance", 33));
+        globalConfig.put("Nanny_Punishment_Coin_Flip_Cooldown_Seconds",
+                config.getInt("Nanny.Punishment.Coin_Flip_Cooldown_Seconds", 1800));
+        globalConfig.put("Nanny_Carry_Toilet_Sit_Duration_Ticks",
+                config.getInt("Nanny.Carry.Toilet_Sit_Duration_Ticks", 40));
+
         // Toilet awareness
         globalConfig.put("Nanny_Toilet_Awareness_enabled",
                 config.getBoolean("Nanny.Toilet_Awareness.enabled", true));

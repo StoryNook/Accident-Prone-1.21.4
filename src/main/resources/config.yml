@@ -141,6 +141,7 @@ Nanny:
     Stuck_timeout_seconds: 10       # SEEKING_WARD or MOUNTED bail-out
     Max_carry_seconds: 60           # hard cap from start to deposit
     Recheck_target_ticks: 20        # target availability re-poll cadence during MOUNTED
+    Toilet_Sit_Duration_Ticks: 40   # 2-second sit-and-rise delay before restore
   # Potty-help escort: when a ward is about to have an accident, the Nanny
   # carries them to a nearby toilet. Requires the ward to opt in (/pottyhelp)
   # AND the Nanny owner to enable Potty Escort in the Nanny menu.
@@ -151,6 +152,20 @@ Nanny:
     After_Accidents: 3
     # Block-scan radius used when no cached toilet is nearby. Capped at 16.
     Toilet_Scan_Radius: 12
+  # Punishment-related tunables for the pants-management + mercy-break features.
+  Punishment:
+    # Mercy potty-break trigger (OR semantics). When the ward is in active
+    # diaper-punishment AND either of these is true, the Nanny grants escort.
+    # Tracked against the score recorded at DiaperPunishment.start.
+    Mercy_Score_Delta: 10           # behaviorScore - punishmentStartScore >= this
+    Mercy_Streak_Threshold: 3       # OR behaviorStreak >= this
+    # Coin-flip-to-punish on restore. When the Nanny is putting normal pants
+    # back on a ward whose behavior is low, she may swap them for a fresh
+    # binding-diaper punishment instead. Only eligible at this score floor or
+    # below, with a per-ward cooldown to prevent rapid-fire escalation.
+    Coin_Flip_Score_Floor: -40      # behaviorScore <= this is eligible
+    Coin_Flip_Chance: 33            # percent chance per restore when eligible
+    Coin_Flip_Cooldown_Seconds: 1800 # 30 minutes; per-ward gap between rolls
   Membership:
     enabled: false
     Allow_Linking: true
