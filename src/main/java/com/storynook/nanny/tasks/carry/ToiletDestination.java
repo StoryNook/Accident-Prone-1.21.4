@@ -42,11 +42,25 @@ public final class ToiletDestination implements CarryDestination {
         if (stats == null || data == null || ward == null || plugin == null) return -1;
         // Already on a toilet — nothing to escort.
         if (isWardOnToilet.test(ward.getUniqueId())) return -1;
-        // Leggings block the seat — refuse BEFORE picking up. Otherwise the
-        // Nanny would carry the ward to the toilet and seatWardForCarry would
-        // fail at the last step, wasting the carry. Same rule as the
-        // player-side sit handler: pants / non-diaper leather leggings block.
-        if (com.storynook.Event_Listeners.Toilet.leggingsBlockToilet(ward)) return -1;
+        // Leggings that would block the seat are NOT a refusal anymore —
+        // PantsStashService removes them in deposit(), the carry proceeds,
+        // and they're put back on the rise step. See spec
+        // docs/superpowers/specs/2026-05-19-nanny-pants-management-design.md.
+        // Mercy-break branch: ward in active diaper-punishment can earn a
+        // short escort if behavior has improved enough. The actual mercy-flag
+        // marking happens in deposit(); priority just decides whether to offer.
+        // Uses the pre-existing PlayerStats.diaperPunishmentScoreAtStart field
+        // (populated by DiaperPunishment.start at the moment punishment began).
+        if (stats.isDiaperPunishment()) {
+            int score    = data.getBehaviorScore().getOrDefault(ward.getUniqueId(), 0);
+            int delta    = score - stats.getDiaperPunishmentScoreAtStart();
+            int streak   = data.getBehaviorStreak().getOrDefault(ward.getUniqueId(), 0);
+            int mercyD   = configInt("Nanny_Punishment_Mercy_Score_Delta", 10);
+            int mercyS   = configInt("Nanny_Punishment_Mercy_Streak_Threshold", 3);
+            if (delta < mercyD && streak < mercyS) return -1;   // not earned yet
+            // Eligible: fall through to PottyHelpPolicy.escortPriority. The
+            // mercyBreakActive flag is set in deposit() right before seating.
+        }
         // Defer to table carry when the ward's diaper is already past the change
         // threshold — there's no value in escorting them to a toilet while
         // they're still wearing a soiled diaper that needs cleaning anyway.
