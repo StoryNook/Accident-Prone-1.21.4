@@ -86,6 +86,7 @@ public class CreateDefaultStats {
         stats.setUrgeToGo(1);
         stats.setOptin(false);
         stats.setPottyHelp(false);
+        stats.setPunishmentStartScore(0);
         stats.setAllCaregiver(false);
         stats.setspecialCG(false);
         stats.setContainedInCribId(null);
