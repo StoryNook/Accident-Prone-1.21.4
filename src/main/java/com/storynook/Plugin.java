@@ -96,6 +96,11 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private com.storynook.furniture.toilet.ToiletRegistry toiletRegistry;
   public com.storynook.furniture.toilet.ToiletRegistry getToiletRegistry() { return toiletRegistry; }
 
+  private com.storynook.nanny.pantsstash.PantsStashService pantsStashService;
+  public com.storynook.nanny.pantsstash.PantsStashService getPantsStashService() {
+      return pantsStashService;
+  }
+
   private com.storynook.furniture.changingtable.ChangingTableListener changingTableListener;
   public com.storynook.furniture.changingtable.ChangingTableListener getChangingTableListener() { return changingTableListener; }
 
@@ -326,6 +331,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (citizensEnabled) {
         NannyMenu nannymenu = new NannyMenu(this);
         nannyManager = new NannyManager(this);
+        this.pantsStashService = new com.storynook.nanny.pantsstash.PantsStashService();
         nannyManager.init();
         diaperPunishment = new com.storynook.nanny.DiaperPunishment(this);
         diaperPunishment.start();
