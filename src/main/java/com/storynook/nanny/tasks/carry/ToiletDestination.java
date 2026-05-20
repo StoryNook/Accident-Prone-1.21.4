@@ -39,6 +39,11 @@ public final class ToiletDestination implements CarryDestination {
         if (stats == null || data == null || ward == null || plugin == null) return -1;
         // Already on a toilet — nothing to escort.
         if (isWardOnToilet.test(ward.getUniqueId())) return -1;
+        // Leggings block the seat — refuse BEFORE picking up. Otherwise the
+        // Nanny would carry the ward to the toilet and seatWardForCarry would
+        // fail at the last step, wasting the carry. Same rule as the
+        // player-side sit handler: pants / non-diaper leather leggings block.
+        if (com.storynook.Event_Listeners.Toilet.leggingsBlockToilet(ward)) return -1;
         // Defer to table carry when the ward's diaper is already past the change
         // threshold — there's no value in escorting them to a toilet while
         // they're still wearing a soiled diaper that needs cleaning anyway.

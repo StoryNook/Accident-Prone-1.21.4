@@ -128,16 +128,8 @@ public class Toilet implements Listener{
             return;
         }
 
-        // Check player's leggings
-        ItemStack leggings = player.getInventory().getLeggings();
-        if (leggings != null && leggings.getType() == Material.LEATHER_LEGGINGS) {
-            if (!CustomItemCheck.isDiaper(leggings)) {
-                return;
-            }
-        }
-        else if (leggings != null && leggings.getType() != Material.LEATHER_LEGGINGS){
-            return;
-        }
+        // Check player's leggings — pants/non-diaper-leggings block the seat.
+        if (leggingsBlockToilet(player)) return;
         
         // Set the player's position to be sitting on the cauldron
         Location cauldronLoc = cauldronBlock.getLocation();
@@ -359,6 +351,33 @@ public class Toilet implements Listener{
      * @return true if the ward was seated; false on validation failure
      *         (trapdoor closed, non-diaper leather leggings present, etc.)
      */
+    /**
+     * Canonical "do these leggings prevent toilet use?" check. The player-side
+     * sit handler and the Nanny carry both agree: a player wearing
+     * <ul>
+     *   <li>leather leggings that are NOT a diaper item (e.g. "pants" CMD
+     *       626015), OR</li>
+     *   <li>any non-leather leggings (iron, gold, …)</li>
+     * </ul>
+     * cannot sit on a toilet. Returns true when the leggings block the seat,
+     * false otherwise (including null leggings = bare-legged is OK).
+     *
+     * <p>Three callers agree on this rule: the player right-click handler
+     * ({@link #interactWithCauldron}), the Nanny seating path
+     * ({@link #seatWardForCarry}), and the carry-escort gate
+     * ({@code ToiletDestination.priority}) which refuses to escort wards
+     * whose pants would block the seat anyway.
+     */
+    public static boolean leggingsBlockToilet(Player player) {
+        if (player == null) return false;
+        ItemStack leggings = player.getInventory().getLeggings();
+        if (leggings == null) return false;
+        if (leggings.getType() == Material.LEATHER_LEGGINGS) {
+            return !CustomItemCheck.isDiaper(leggings);
+        }
+        return true;   // non-leather leggings always block
+    }
+
     public static boolean seatWardForCarry(Plugin plugin, Player ward, Block cauldronBlock) {
         if (plugin == null || ward == null || cauldronBlock == null) return false;
         // CAULDRON only — a WATER_CAULDRON is NOT a toilet. The player-side
@@ -373,15 +392,9 @@ public class Toilet implements Listener{
         TrapDoor trapdoor = (TrapDoor) trapdoorBlock.getBlockData();
         if (!trapdoor.isOpen()) return false;
 
-        // Leggings gate — matches the player-side seating rule. Non-diaper
-        // leather leggings (e.g. "pants" CMD 626015) block sitting; the Nanny
-        // can't bypass that here without breaking the player-side invariant.
-        ItemStack leggings = ward.getInventory().getLeggings();
-        if (leggings != null && leggings.getType() == Material.LEATHER_LEGGINGS) {
-            if (!CustomItemCheck.isDiaper(leggings)) return false;
-        } else if (leggings != null && leggings.getType() != Material.LEATHER_LEGGINGS) {
-            return false;
-        }
+        // Leggings gate — matches the player-side seating rule via the canonical
+        // helper. Nanny can't bypass without breaking the player-side invariant.
+        if (leggingsBlockToilet(ward)) return false;
 
         Location armorStandLocation = cauldronBlock.getLocation().add(0.5, 1.0, 0.5);
         ArmorStand armorStand = ward.getWorld().spawn(armorStandLocation, ArmorStand.class, asm -> {
