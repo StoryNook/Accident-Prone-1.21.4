@@ -1852,3 +1852,102 @@ change_refused_idle:
     - "Sitting in it yet, {ward}?"
   WARDEN:
     - "I can wait all day, {ward}. The diaper can't."
+
+pants_off:
+  SWEET:
+    - "Hold still, sweetheart, Nanny needs to slip these off."
+    - "Let's get these off, dear, just for a moment."
+    - "These have to come off so you can go potty, sweetie."
+  CARING:
+    - "Let's get those off you, sweetie."
+    - "Those have to come off so you can use the potty, dear."
+    - "Slip out of these for me, {ward}."
+  STRICT:
+    - "Pants off. You can't go through them."
+    - "Out of these. Now."
+    - "I shouldn't have to remove these for you, {ward}."
+  WARDEN:
+    - "These come off. Don't whine."
+    - "Off. They're in the way."
+    - "Strip. Down. Now."
+
+pants_back:
+  SWEET:
+    - "There, all dressed again, sweetheart."
+    - "Back into your pants, dear."
+    - "All done, sweetie — there we go."
+  CARING:
+    - "There, all dressed again."
+    - "Back in your pants, {ward}."
+    - "All set, sweetheart."
+  STRICT:
+    - "Back into them. Try to keep them dry, {ward}."
+    - "Pants on. Don't make me do this again."
+    - "On. And behave."
+  WARDEN:
+    - "Back in. Don't get used to my help."
+    - "On. You're welcome."
+    - "Pants. Now keep them clean."
+
+pants_swapped_punishment:
+  SWEET: []
+  CARING:
+    - "I think these are a better fit for you right now, {ward}."
+    - "You've earned something more secure, sweetie."
+    - "These will help you behave better, dear."
+  STRICT:
+    - "You've been naughty enough to earn these, {ward}."
+    - "Try a binding diaper for a few days. Maybe you'll learn."
+    - "These come off when you've shown some manners."
+  WARDEN:
+    - "Bind. Now. We'll see how you like a few days of this."
+    - "Earned. Try squirming."
+    - "Punishment fits the behavior, {ward}. Welcome to it."
+
+pants_dropped:
+  SWEET:
+    - "Oh — I couldn't find a place for these. They're at your feet."
+    - "Here, sweetie, your pants are right here on the ground."
+    - "Pick these up when you can, dear."
+  CARING:
+    - "I've left these at your feet, sweetie."
+    - "Your pants are on the ground. Pick them up when you can."
+    - "No room in my bag — they're at your feet, {ward}."
+  STRICT:
+    - "These are on the floor. Get them yourself."
+    - "Take them off the ground. Don't leave them."
+    - "There they are. Pick them up."
+  WARDEN:
+    - "Floor. Get them yourself."
+    - "On the ground. Like you."
+    - "If you want them, bend down."
+
+mercy_break_grant:
+  SWEET: []
+  CARING:
+    - "I'll allow you the potty this once, dear."
+    - "You've behaved well — quick break, sweetheart."
+    - "Just this once. Be quick."
+  STRICT:
+    - "One break. Don't make me regret it."
+    - "Hurry up, {ward}. The diaper goes back on after."
+    - "I'll let you go. Once."
+  WARDEN:
+    - "One indulgence. Don't expect another."
+    - "Speak only of obedience after this, {ward}."
+    - "Go. Quickly. The bind comes back."
+
+mercy_break_end:
+  SWEET: []
+  CARING:
+    - "Back into your big girl pants, {ward}."
+    - "Bind goes back on, sweetheart."
+    - "Punishment continues, sweetie."
+  STRICT:
+    - "Back into the bind. Behave next time."
+    - "Punishment resumes. Don't waste my mercy."
+    - "Bind on. Don't push it."
+  WARDEN:
+    - "Bound again. Where you belong."
+    - "Don't grow used to mercy, {ward}."
+    - "Sealed in. Try to be grateful."
