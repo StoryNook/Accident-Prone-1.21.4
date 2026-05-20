@@ -526,6 +526,16 @@ public final class ChangingTableListener implements Listener {
         } catch (Throwable ignored) {}
     }
 
+    /**
+     * Public release for the Nanny carry/change flow. After the Nanny's timed
+     * change completes, the ward is un-laid (clone despawned, visibility +
+     * gravity restored, occupancy cleared) so they don't stay invisible and
+     * stuck on the table. Wraps the centralized {@link #releaseLayDown}.
+     */
+    public void releaseWardFromTable(Player ward) {
+        if (ward != null) releaseLayDown(ward);
+    }
+
     /** Centralised release: tear down the NPC clone, restore real-player
      *  visibility and gravity, drop registry occupancy. */
     private void releaseLayDown(Player ward) {

@@ -625,13 +625,28 @@ public class Changing implements Listener{
                 nannyChangeInFlight.remove(wardId);
                 applyChange(ward, cleanDiaper);
                 if (onSuccess != null) onSuccess.run();
+                releaseFromTableIfSeated();
                 this.cancel();
             }
             private void cancelChange() {
                 cleanupUI();
                 nannyChangeInFlight.remove(wardId);
                 if (onCancel != null) onCancel.run();
+                releaseFromTableIfSeated();
                 this.cancel();
+            }
+            /**
+             * If the ward was laid on a changing table for this Nanny change,
+             * stand them back up now. Only the Nanny path calls
+             * startNannyTimedChange, so player-side lay-downs (which release on
+             * sneak-exit) are unaffected.
+             */
+            private void releaseFromTableIfSeated() {
+                if (plugin.getChangingTableRegistry() != null
+                        && plugin.getChangingTableRegistry().isWardOnTable(wardId)
+                        && plugin.getChangingTableListener() != null) {
+                    plugin.getChangingTableListener().releaseWardFromTable(ward);
+                }
             }
             private void cleanupUI() {
                 try { bossBar.removePlayer(ward); } catch (Throwable ignored) {}

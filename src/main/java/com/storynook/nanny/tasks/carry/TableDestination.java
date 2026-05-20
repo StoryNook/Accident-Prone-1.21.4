@@ -40,6 +40,11 @@ public final class TableDestination implements CarryDestination {
         if (stats == null || data == null || ward == null) return -1;
         // Already mid-change — let ChangeTask hold the latch
         if (Changing.isNannyChangeInProgress(ward.getUniqueId())) return -1;
+        // Already laid on a table — ChangeTask performs the change in place
+        // (with its table speed boost). Re-carrying a seated ward would re-mount
+        // them while invisible and orphan the lie-down clone on the table.
+        ChangingTableRegistry seated = registry();
+        if (seated != null && seated.isWardOnTable(ward.getUniqueId())) return -1;
         int thresh = data.getChangeThreshold();
         boolean dirty = stats.getDiaperWetness() > thresh
                      || stats.getDiaperFullness() > thresh;
