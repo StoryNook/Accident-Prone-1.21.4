@@ -67,14 +67,13 @@ public final class TableDestination implements CarryDestination {
         UUID tableId = (UUID) target.opaqueId();
         ChangingTable t = r.findById(tableId);
         if (t == null) return false;                                  // table broken
-        // recordOccupancy takes (wardUuid, tableId, placerUuid, armorStandUuid).
-        // armorStandUuid is a placeholder — the seat ArmorStand is created by
-        // the listener's existing seat-placement path; for a carry deposit we
-        // pass UUID.randomUUID() and the listener will reconcile on the next
-        // interaction with the table.
-        r.recordOccupancy(ward.getUniqueId(), tableId,
-                nanny.getData().getOwnerUUID(), UUID.randomUUID());
-        ward.teleport(target.location());
-        return true;
+        // Route through the listener's shared seat path (LaydownPoseNpc clone,
+        // sleeping pose, seat anchors, occupancy record with the correct null
+        // armorStand UUID). Replicating the teleport here would leave the
+        // listener's per-ward maps unmanaged and break sneak-to-exit / release.
+        com.storynook.furniture.changingtable.ChangingTableListener listener =
+                (plugin != null) ? plugin.getChangingTableListener() : null;
+        if (listener == null) return false;
+        return listener.seatWardForCarry(ward, t, nanny.getData().getOwnerUUID());
     }
 }

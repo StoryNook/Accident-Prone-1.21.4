@@ -382,6 +382,28 @@ public final class ChangingTableListener implements Listener {
         seat(player, table, null);
     }
 
+    /**
+     * Programmatic seat used by the Nanny carry flow ({@code TableDestination}).
+     * Mirrors {@link #handleCaregiverLay}'s guards but takes an already-resolved
+     * ward + table (the Nanny has already walked the ward to the table and
+     * dismounted them). Routes through the shared {@link #seat} path so the
+     * LaydownPoseNpc clone, seat anchors, and occupancy record are all created
+     * correctly — replicating the teleport externally would leave those maps
+     * unmanaged and break sneak-to-exit / release.
+     *
+     * @param placerUuid the Nanny owner UUID (or null) recorded as the placer
+     * @return true if the ward was seated; false if the table was occupied,
+     *         the ward was already on a table, or the ward is crib-contained
+     */
+    public boolean seatWardForCarry(Player ward, ChangingTable table, UUID placerUuid) {
+        if (ward == null || table == null) return false;
+        if (registry.isWardOnTable(ward.getUniqueId())) return false;
+        if (anyoneAlreadyOn(table)) return false;
+        if (isContainedInCrib(ward)) return false;
+        seat(ward, table, placerUuid);
+        return true;
+    }
+
     private void handleCaregiverLay(Player caregiver, ChangingTable table) {
         if (plugin.getCarryManager() == null) return;
         UUID wardUuid = plugin.getCarryManager().wardOf(caregiver.getUniqueId());
