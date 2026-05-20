@@ -541,7 +541,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     //Registers the commands
 
     String[] singleCommands = {"settings", "pee", "poop", "stats", "nightvision", "nv", "diaperreload", "welcomebook",
-            "hypermess", "hyperwet", "intenselax", "nannyhere", "backpack"};
+            "hypermess", "hyperwet", "intenselax", "nannyhere", "backpack", "pottyhelp"};
     for (String cmd : singleCommands) {
         getCommand(cmd).setExecutor(commandHandler);
     }

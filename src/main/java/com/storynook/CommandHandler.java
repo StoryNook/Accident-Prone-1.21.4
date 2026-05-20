@@ -123,7 +123,26 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             tutorialBook.giveWelcomeBook(player);
 
             return true;
-        } 
+        }
+       if (command.getName().equalsIgnoreCase("pottyhelp")) {
+            if (!(sender instanceof org.bukkit.entity.Player)) {
+                sender.sendMessage(org.bukkit.ChatColor.RED + "Players only.");
+                return true;
+            }
+            org.bukkit.entity.Player p = (org.bukkit.entity.Player) sender;
+            com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(p.getUniqueId());
+            if (stats == null) { p.sendMessage(org.bukkit.ChatColor.RED + "Stats not loaded yet."); return true; }
+            boolean target;
+            if (args.length >= 1 && args[0].equalsIgnoreCase("on")) target = true;
+            else if (args.length >= 1 && args[0].equalsIgnoreCase("off")) target = false;
+            else target = !stats.getPottyHelp();
+            stats.setPottyHelp(target);
+            com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(p);
+            p.sendMessage(org.bukkit.ChatColor.GREEN + "Potty help "
+                + (target ? "enabled" : "disabled")
+                + ". (Your Nanny's owner must also enable Potty Escort.)");
+            return true;
+        }
        if (command.getName().equalsIgnoreCase("settings") && sender instanceof Player) {
             Player player = (Player) sender;
             SettingsMenu.OpenSettings(player, plugin);

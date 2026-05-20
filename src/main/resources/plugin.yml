@@ -86,6 +86,10 @@ commands:
     permission: accidentprone.perk.forceaccident
   backpack:
     description: "Open your personal backpack"
+  pottyhelp:
+    description: "Toggle whether your Nanny escorts you to a toilet"
+    usage: "/pottyhelp [on|off]"
+    permission: accidentprone.pottyhelp
 
 permissions:
   accidentprone.settings:
@@ -120,6 +124,9 @@ permissions:
     default: true
   accidentprone.welcomebook:
     description: "Get a fresh welcome book"
+    default: true
+  accidentprone.pottyhelp:
+    description: "Toggle whether your Nanny escorts you to a toilet"
     default: true
   accidentprone.nightvision:
     description: "Toggle night vision"
