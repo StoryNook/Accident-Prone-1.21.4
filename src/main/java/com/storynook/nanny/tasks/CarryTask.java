@@ -179,9 +179,27 @@ public final class CarryTask implements NannyTask {
                     active.target = fresh;
                     active.lastTargetRecheckMillis = now;
                 }
+                // Steer to the destination. The arbiter won't navigate while the
+                // ward is mounted — its action target tracks ward.getLocation(),
+                // which equals the Nanny's own position once mounted, so it always
+                // reads "in range" and calls act() instead of navigating. CarryTask
+                // therefore owns navigation during MOUNTED.
+                com.storynook.nanny.NannyNavigator nav =
+                        (plugin != null && plugin.getNannyManager() != null)
+                                ? plugin.getNannyManager().getNavigator(nannyId) : null;
+                org.bukkit.Location dest = active.target.location();
                 // Near target → deposit
-                if (nanny.getLocation().distanceSquared(active.target.location()) < 4.0) {
+                if (dest != null && nanny.getLocation().getWorld() != null
+                        && dest.getWorld() != null
+                        && nanny.getLocation().getWorld().equals(dest.getWorld())
+                        && nanny.getLocation().distanceSquared(dest) < 4.0) {
+                    if (nav != null) nav.cancelNavigation();
                     active.phase = CarryPhase.DEPOSITING;
+                    return Result.CONTINUE;
+                }
+                if (nav != null && dest != null
+                        && !nav.isNavigatingToward(dest, 2.0)) {
+                    nav.navigateTo(dest);
                 }
                 return Result.CONTINUE;
             }
