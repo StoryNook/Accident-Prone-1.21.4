@@ -57,4 +57,105 @@ public final class PantsStashService {
     public void clearWithoutRestore(UUID wardId) {
         if (wardId != null) stashes.remove(wardId);
     }
+
+    /**
+     * Restore without the coin-flip-to-punish branch and without the Plugin
+     * cascade. Used directly for {@code Reason.MERCY_BREAK} (always restores
+     * unchanged) and by tests. The full plugin-aware {@link #restore} is the
+     * production entry point for {@code Reason.PANTS_BLOCK}.
+     */
+    public void restorePlain(Player ward) {
+        if (ward == null) return;
+        StashedPants entry = stashes.remove(ward.getUniqueId());
+        if (entry == null) return;
+        if (entry.original() != null) {
+            ward.getInventory().setLeggings(entry.original());
+        }
+    }
+
+    /**
+     * Full restore decision tree. Production entry point for PANTS_BLOCK; for
+     * MERCY_BREAK it short-circuits to a plain restore (same item).
+     *
+     * <ul>
+     *   <li>MERCY_BREAK → restore the same binding diaper unchanged.</li>
+     *   <li>PANTS_BLOCK → consult {@link CoinFlipPolicy}. If it lands, call
+     *       {@code DiaperPunishment.start} for a random Min..Max days and cascade
+     *       the original pants to Nanny inv → ward inv → ground. Else give the
+     *       original back.</li>
+     * </ul>
+     */
+    public void restore(Player ward, com.storynook.Plugin plugin) {
+        if (ward == null) return;
+        StashedPants entry = stashes.remove(ward.getUniqueId());
+        if (entry == null) return;
+
+        // Mercy: same item, period.
+        if (entry.reason() == StashedPants.Reason.MERCY_BREAK) {
+            if (entry.original() != null) ward.getInventory().setLeggings(entry.original());
+            return;
+        }
+
+        // PANTS_BLOCK path. Resolve Nanny data.
+        com.storynook.nanny.NannyManager mgr = (plugin != null) ? plugin.getNannyManager() : null;
+        com.storynook.nanny.NannyData data = (mgr == null) ? null
+                : mgr.getAllNannies().get(entry.nannyUUID());
+        if (data == null || plugin == null) {
+            // Fallback: just give the pants back.
+            if (entry.original() != null) ward.getInventory().setLeggings(entry.original());
+            return;
+        }
+
+        int score = data.getBehaviorScore().getOrDefault(ward.getUniqueId(), 0);
+        int floor   = ((Number) plugin.getGlobalConfig().getOrDefault("Nanny_Punishment_Coin_Flip_Score_Floor", -40)).intValue();
+        int chance  = ((Number) plugin.getGlobalConfig().getOrDefault("Nanny_Punishment_Coin_Flip_Chance", 33)).intValue();
+        long cdSec  = ((Number) plugin.getGlobalConfig().getOrDefault("Nanny_Punishment_Coin_Flip_Cooldown_Seconds", 1800)).longValue();
+        boolean onCooldown = plugin.isCoinFlipOnCooldown(ward.getUniqueId(), cdSec * 1000L);
+
+        boolean swap = CoinFlipPolicy.shouldSwap(score, floor, chance, onCooldown,
+                () -> java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
+
+        if (!swap) {
+            if (entry.original() != null) ward.getInventory().setLeggings(entry.original());
+            return;
+        }
+
+        // Swap fires — start a real DiaperPunishment, cascade the original pants.
+        plugin.recordCoinFlip(ward.getUniqueId());
+        int minDays = ((Number) plugin.getGlobalConfig().getOrDefault(
+                "Nanny_Behavior_Diaper_Punishment_Min_Days", 1)).intValue();
+        int maxDays = ((Number) plugin.getGlobalConfig().getOrDefault(
+                "Nanny_Behavior_Diaper_Punishment_Max_Days", 3)).intValue();
+        int days = (maxDays > minDays)
+                ? java.util.concurrent.ThreadLocalRandom.current().nextInt(minDays, maxDays + 1)
+                : minDays;
+        plugin.getDiaperPunishment().start(data, ward, days);
+        cascadeOriginalPants(data, ward, entry.original());
+    }
+
+    /**
+     * Long-term storage for original pants displaced by a coin-flip-to-punish.
+     * Cascade: Nanny personalInventory → ward inventory → ground drop.
+     * Each stage uses an existing safe API; no path deletes the item.
+     */
+    private void cascadeOriginalPants(com.storynook.nanny.NannyData data, Player ward, ItemStack pants) {
+        if (pants == null) return;
+        // Try Nanny inv first.
+        org.bukkit.inventory.ItemStack[] inv = data.getPersonalInventory();
+        if (inv != null) {
+            for (int i = 0; i < inv.length; i++) {
+                if (inv[i] == null || inv[i].getType() == org.bukkit.Material.AIR) {
+                    inv[i] = pants;
+                    return;
+                }
+            }
+        }
+        // Ward inv.
+        java.util.Map<Integer, ItemStack> leftover = ward.getInventory().addItem(pants);
+        if (leftover.isEmpty()) return;
+        // Ground.
+        for (ItemStack drop : leftover.values()) {
+            ward.getWorld().dropItemNaturally(ward.getLocation(), drop);
+        }
+    }
 }
