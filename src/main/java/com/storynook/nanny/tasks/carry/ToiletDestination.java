@@ -76,7 +76,10 @@ public final class ToiletDestination implements CarryDestination {
         boolean playerOptIn = stats.getPottyHelp();
         boolean nannyEnable = data.isPottyEscort();
         int streak = plugin.getPottyAccidentStreak(ward.getUniqueId());
-        int threshold = configInt("Nanny_Potty_Help_After_Accidents", 3);
+        // Mercy is its own qualification (behavior delta/streak, checked above).
+        // Don't ALSO require the potty-accident streak — pass threshold 0 so
+        // PottyHelpPolicy's streak gate is satisfied for a granted mercy break.
+        int threshold = mercyGranted ? 0 : configInt("Nanny_Potty_Help_After_Accidents", 3);
         boolean bladderUrge = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, true, mercyGranted);
         boolean bowelUrge   = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, false, mercyGranted);
         return com.storynook.nanny.PottyHelpPolicy.escortPriority(playerOptIn, nannyEnable, streak, threshold,

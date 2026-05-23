@@ -129,6 +129,9 @@ public final class CarryTask implements NannyTask {
             active = new ActiveCarry(ward.getUniqueId(), chosen, target,
                     System.currentTimeMillis());
             activeByNanny.put(nannyId, active);
+            if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                    + " carry STARTED dest=" + chosen.id()
+                    + " target=" + fmt(target.location()) + " (SEEKING_WARD)");
             return Result.CONTINUE;
         }
 
@@ -142,8 +145,17 @@ public final class CarryTask implements NannyTask {
 
         switch (active.phase) {
             case SEEKING_WARD: {
-                if (nanny.getLocation().distanceSquared(ward.getLocation()) > 9.0) {
+                double wardDistSq = nanny.getLocation().distanceSquared(ward.getLocation());
+                if (wardDistSq > 9.0) {
                     // Out of action range — arbiter handles navigation.
+                    long nowSeek = System.currentTimeMillis();
+                    int recheck = configInt("Nanny_Carry_Recheck_target_ticks", 20);
+                    if (plugin != null && nowSeek - active.lastMountedLogMillis > recheck * 50L) {
+                        plugin.getLogger().info(String.format(
+                                "[carry] %s SEEKING_WARD distToWardSq=%.1f (arbiter navigating to ward)",
+                                ward.getName(), wardDistSq));
+                        active.lastMountedLogMillis = nowSeek;
+                    }
                     return Result.CONTINUE;
                 }
                 boolean ok = mountWard(nanny, ward);
