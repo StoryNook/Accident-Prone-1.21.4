@@ -708,6 +708,75 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 return true;
             }
 
+            // ---- Testing aids for the pants-management / mercy-break features ----
+            // (op-gated like the rest of /debug; not gameplay features). These
+            // reach behavior-score + diaper-punishment state that no other
+            // command exposes, so the carry features can be tested solo.
+
+            if (args.length >= 1 && args[0].equalsIgnoreCase("score")) {
+                if (!sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 3) {
+                    sender.sendMessage("Usage (testing): /debug score <delta> <player>");
+                    return true;
+                }
+                int delta;
+                try { delta = Integer.parseInt(args[1]); }
+                catch (NumberFormatException e) { sender.sendMessage("Delta must be an integer."); return true; }
+                Player target = plugin.getServer().getPlayer(args[2]);
+                if (target == null) { sender.sendMessage("Player not found."); return true; }
+                com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+                com.storynook.nanny.BehaviorScoreboard sb = (mgr == null) ? null : mgr.getBehaviorScoreboard();
+                if (mgr == null || sb == null) { sender.sendMessage("Nanny behavior system not available."); return true; }
+                java.util.List<java.util.UUID> nannyIds = mgr.getWardToNannies().get(target.getUniqueId());
+                if (nannyIds == null || nannyIds.isEmpty()) { sender.sendMessage("That player has no Nanny watching them."); return true; }
+                for (java.util.UUID nannyId : nannyIds) {
+                    com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyId);
+                    if (nd != null) {
+                        sb.recordRaw(nd, target.getUniqueId(), "debug_score", delta);
+                        sender.sendMessage("§e[debug] " + nd.getName() + " score for " + target.getName()
+                                + " is now " + sb.getScore(nd, target.getUniqueId()));
+                    }
+                }
+                return true;
+            }
+
+            if (args.length >= 1 && args[0].equalsIgnoreCase("punish")) {
+                if (!sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 3) {
+                    sender.sendMessage("Usage (testing): /debug punish <days> <player>");
+                    return true;
+                }
+                int days;
+                try { days = Integer.parseInt(args[1]); }
+                catch (NumberFormatException e) { sender.sendMessage("Days must be an integer."); return true; }
+                Player target = plugin.getServer().getPlayer(args[2]);
+                if (target == null) { sender.sendMessage("Player not found."); return true; }
+                com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+                if (mgr == null || plugin.getDiaperPunishment() == null) { sender.sendMessage("Nanny punishment system not available."); return true; }
+                java.util.List<java.util.UUID> nannyIds = mgr.getWardToNannies().get(target.getUniqueId());
+                if (nannyIds == null || nannyIds.isEmpty()) { sender.sendMessage("That player has no Nanny watching them."); return true; }
+                com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyIds.get(0));
+                if (nd == null) { sender.sendMessage("Nanny data not found."); return true; }
+                plugin.getDiaperPunishment().start(nd, target, days);
+                sender.sendMessage("§e[debug] started " + days + "-day diaper punishment on " + target.getName()
+                        + " (Nanny " + nd.getName() + ").");
+                return true;
+            }
+
+            if (args.length >= 1 && args[0].equalsIgnoreCase("unpunish")) {
+                if (!sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 2) {
+                    sender.sendMessage("Usage (testing): /debug unpunish <player>");
+                    return true;
+                }
+                Player target = plugin.getServer().getPlayer(args[1]);
+                if (target == null) { sender.sendMessage("Player not found."); return true; }
+                if (plugin.getDiaperPunishment() == null) { sender.sendMessage("Nanny punishment system not available."); return true; }
+                plugin.getDiaperPunishment().forgive(target);
+                sender.sendMessage("§e[debug] forgave any active diaper punishment on " + target.getName() + ".");
+                return true;
+            }
+
             String type = args[0].toLowerCase();
 
             if (args.length < 2) {
@@ -996,6 +1065,9 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 completions.add("give");
                 completions.add("nuke_new_cribs");
                 completions.add("release_highchair");
+                completions.add("score");
+                completions.add("punish");
+                completions.add("unpunish");
                 // completions.add("showfill");
             }
             else if (args.length == 2) {
