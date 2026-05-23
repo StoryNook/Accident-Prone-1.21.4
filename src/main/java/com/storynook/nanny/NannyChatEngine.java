@@ -442,6 +442,21 @@ public class NannyChatEngine implements Listener {
                                 int delta = Integer.parseInt(tag.action);
                                 if (delta > 15) delta = 15;
                                 if (delta < -15) delta = -15;
+                                // Feature C clamp: a small local model often ignores the
+                                // "accidents during punishment are good" prompt rule and
+                                // scores them negative anyway. During active diaper-
+                                // punishment, force accident-reaction judgments to be
+                                // non-negative so messing in the binding diaper can't
+                                // deepen the punishment. Chat is unaffected (sass is still
+                                // naughty); only accident reactions are protected. The
+                                // deterministic +1 floor in HandleAccident still applies.
+                                boolean accidentReaction = "accident_reaction".equals(category)
+                                        || "accident_reaction_encouraging".equals(category);
+                                PlayerStats spStats = plugin.getPlayerStats(speaker.getUniqueId());
+                                if (accidentReaction && delta < 0
+                                        && spStats != null && spStats.isDiaperPunishment()) {
+                                    delta = 0;
+                                }
                                 int before = sb.getScore(data, speaker.getUniqueId());
                                 sb.record(data, speaker.getUniqueId(), "ai_judgment", delta);
                                 int after = sb.getScore(data, speaker.getUniqueId());
