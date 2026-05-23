@@ -149,6 +149,9 @@ public final class CarryTask implements NannyTask {
                 boolean ok = mountWard(nanny, ward);
                 if (!ok) return Result.FAIL_RETRY;
                 active.phase = CarryPhase.MOUNTED;
+                if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                        + " mounted, heading to " + active.destination.id()
+                        + " at " + fmt(active.target.location()));
                 return Result.CONTINUE;
             }
             case MOUNTED: {
@@ -200,11 +203,23 @@ public final class CarryTask implements NannyTask {
                 // the case where she stops just outside the inner radius.
                 double strict  = active.destination.arrivalDistSqStrict();
                 double settled = active.destination.arrivalDistSqSettled();
+                boolean navigating = nav != null && nav.isNavigating();
                 boolean arrived = sameWorld && (distSq < strict
-                        || (distSq < settled && nav != null && !nav.isNavigating()));
+                        || (distSq < settled && nav != null && !navigating));
+                // Throttled MOUNTED diagnostics — once per recheck interval so it
+                // isn't per-tick spam. distSq is squared blocks.
+                if (plugin != null && now - active.lastMountedLogMillis > recheckTicks * 50L) {
+                    plugin.getLogger().info(String.format(
+                            "[carry] %s MOUNTED dest=%s distSq=%.1f navigating=%b strict=%.2f settled=%.2f",
+                            ward.getName(), active.destination.id(), distSq, navigating, strict, settled));
+                    active.lastMountedLogMillis = now;
+                }
                 if (arrived) {
                     if (nav != null) nav.cancelNavigation();
                     active.phase = CarryPhase.DEPOSITING;
+                    if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                            + " arrived (distSq=" + String.format("%.1f", distSq) + "), depositing at "
+                            + active.destination.id());
                     return Result.CONTINUE;
                 }
                 if (nav != null && dest != null
@@ -218,6 +233,8 @@ public final class CarryTask implements NannyTask {
                     if (isMounted(nanny, ward)) ward.leaveVehicle();
                 } catch (Throwable ignored) {}
                 boolean ok = active.destination.deposit(nanny, ward, active.target);
+                if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                        + " deposit " + active.destination.id() + " -> " + ok);
                 if (!ok) {
                     cleanup(nannyId, ward, "deposit_failed");
                     return Result.FAIL_GIVEUP;
@@ -263,9 +280,19 @@ public final class CarryTask implements NannyTask {
         return ent.getPassengers().contains(ward);
     }
 
+    /** Compact "world x,y,z" for diagnostic logs. */
+    private static String fmt(org.bukkit.Location l) {
+        if (l == null) return "null";
+        return (l.getWorld() == null ? "?" : l.getWorld().getName())
+                + " " + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ();
+    }
+
     private void cleanup(UUID nannyId, Player ward, String reason) {
         ActiveCarry active = activeByNanny.remove(nannyId);
         if (active == null) return;
+        if (plugin != null) plugin.getLogger().info("[carry] "
+                + (ward != null ? ward.getName() : "?") + " aborted: " + reason
+                + " (dest=" + active.destination.id() + ")");
         if (ward != null) {
             try { if (ward.isInsideVehicle()) ward.leaveVehicle(); } catch (Throwable ignored) {}
         }

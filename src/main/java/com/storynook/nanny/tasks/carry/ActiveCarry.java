@@ -17,6 +17,8 @@ public final class ActiveCarry {
     public CarryPhase phase;
     public int regrabCount;
     public long lastTargetRecheckMillis;
+    /** Throttle marker for the MOUNTED-phase diagnostic log line. */
+    public long lastMountedLogMillis;
 
     public ActiveCarry(UUID wardUUID, CarryDestination destination,
                        CarryDestination.Target target, long startedAtMillis) {
@@ -27,5 +29,6 @@ public final class ActiveCarry {
         this.phase = CarryPhase.SEEKING_WARD;
         this.regrabCount = 0;
         this.lastTargetRecheckMillis = 0L;
+        this.lastMountedLogMillis = 0L;
     }
 }

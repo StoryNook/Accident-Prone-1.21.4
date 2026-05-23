@@ -632,12 +632,17 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
         }
 
         if (command.getName().equalsIgnoreCase("debug")) {
-            if (!(sender instanceof Player) && !(sender instanceof ConsoleCommandSender)) {
+            // Console-like senders = the server console AND RCON. RCON arrives
+            // as RemoteConsoleCommandSender (neither Player nor the main
+            // ConsoleCommandSender), so it must be allowed explicitly or every
+            // /debug over RCON silently bails here.
+            boolean isConsole = (sender instanceof ConsoleCommandSender)
+                    || (sender instanceof org.bukkit.command.RemoteConsoleCommandSender);
+            if (!(sender instanceof Player) && !isConsole) {
                 return true;
             }
 
-            // Check permissions
-            boolean isConsole = sender instanceof ConsoleCommandSender;
+            // Check permissions (console/RCON are inherently privileged).
             if (!isConsole) {
                 Player player = (Player) sender;
                 if (!player.hasPermission("accidentprone.debug") && !player.isOp()) {
