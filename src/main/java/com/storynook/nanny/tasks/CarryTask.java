@@ -129,7 +129,7 @@ public final class CarryTask implements NannyTask {
             active = new ActiveCarry(ward.getUniqueId(), chosen, target,
                     System.currentTimeMillis());
             activeByNanny.put(nannyId, active);
-            if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+            if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
                     + " carry STARTED dest=" + chosen.id()
                     + " target=" + fmt(target.location()) + " (SEEKING_WARD)");
             return Result.CONTINUE;
@@ -151,7 +151,7 @@ public final class CarryTask implements NannyTask {
                     long nowSeek = System.currentTimeMillis();
                     int recheck = configInt("Nanny_Carry_Recheck_target_ticks", 20);
                     if (plugin != null && nowSeek - active.lastMountedLogMillis > recheck * 50L) {
-                        plugin.getLogger().info(String.format(
+                        plugin.getLogger().fine(String.format(
                                 "[carry] %s SEEKING_WARD distToWardSq=%.1f (arbiter navigating to ward)",
                                 ward.getName(), wardDistSq));
                         active.lastMountedLogMillis = nowSeek;
@@ -161,7 +161,7 @@ public final class CarryTask implements NannyTask {
                 boolean ok = mountWard(nanny, ward);
                 if (!ok) return Result.FAIL_RETRY;
                 active.phase = CarryPhase.MOUNTED;
-                if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
                         + " mounted, heading to " + active.destination.id()
                         + " at " + fmt(active.target.location()));
                 return Result.CONTINUE;
@@ -221,7 +221,7 @@ public final class CarryTask implements NannyTask {
                 // Throttled MOUNTED diagnostics — once per recheck interval so it
                 // isn't per-tick spam. distSq is squared blocks.
                 if (plugin != null && now - active.lastMountedLogMillis > recheckTicks * 50L) {
-                    plugin.getLogger().info(String.format(
+                    plugin.getLogger().fine(String.format(
                             "[carry] %s MOUNTED dest=%s distSq=%.1f navigating=%b strict=%.2f settled=%.2f",
                             ward.getName(), active.destination.id(), distSq, navigating, strict, settled));
                     active.lastMountedLogMillis = now;
@@ -229,7 +229,7 @@ public final class CarryTask implements NannyTask {
                 if (arrived) {
                     if (nav != null) nav.cancelNavigation();
                     active.phase = CarryPhase.DEPOSITING;
-                    if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                    if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
                             + " arrived (distSq=" + String.format("%.1f", distSq) + "), depositing at "
                             + active.destination.id());
                     return Result.CONTINUE;
@@ -245,7 +245,7 @@ public final class CarryTask implements NannyTask {
                     if (isMounted(nanny, ward)) ward.leaveVehicle();
                 } catch (Throwable ignored) {}
                 boolean ok = active.destination.deposit(nanny, ward, active.target);
-                if (plugin != null) plugin.getLogger().info("[carry] " + ward.getName()
+                if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
                         + " deposit " + active.destination.id() + " -> " + ok);
                 if (!ok) {
                     cleanup(nannyId, ward, "deposit_failed");
@@ -302,7 +302,7 @@ public final class CarryTask implements NannyTask {
     private void cleanup(UUID nannyId, Player ward, String reason) {
         ActiveCarry active = activeByNanny.remove(nannyId);
         if (active == null) return;
-        if (plugin != null) plugin.getLogger().info("[carry] "
+        if (plugin != null) plugin.getLogger().fine("[carry] "
                 + (ward != null ? ward.getName() : "?") + " aborted: " + reason
                 + " (dest=" + active.destination.id() + ")");
         if (ward != null) {
