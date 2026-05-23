@@ -47,6 +47,7 @@ import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.TextComponent;
 
 import com.storynook.Plugin;
+import com.storynook.PlayerStatsManagement.PlayerStats;
 
 /**
  * Drives Nanny chat reactions.
