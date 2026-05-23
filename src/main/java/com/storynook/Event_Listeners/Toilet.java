@@ -304,16 +304,31 @@ public class Toilet implements Listener{
      * gate can call it without a Toilet instance. canRelieveOnToilet delegates here.
      */
     public static boolean needsToiletRelief(Plugin plugin, Player player, PlayerStats stats, boolean isBladder) {
+        return needsToiletRelief(plugin, player, stats, isBladder, false);
+    }
+
+    /**
+     * @param ignorePunishmentBlock when true, skip the diaper-punishment
+     *        {@code isBlocked} gate. Used by the mercy-escort decision in
+     *        {@code ToiletDestination.priority}: once the Nanny has decided a
+     *        mercy break is earned, the urge must evaluate as if the ward
+     *        weren't blocked — otherwise the escort can never start (the
+     *        mercyBreakActive bypass flag is only set later, inside deposit,
+     *        creating a chicken-and-egg deadlock).
+     */
+    public static boolean needsToiletRelief(Plugin plugin, Player player, PlayerStats stats,
+                                            boolean isBladder, boolean ignorePunishmentBlock) {
         // Diaper-punishment block is handled in the outer onPlayerInteract path
         // BEFORE we call this method per-stat, so we don't double-message or
         // double-record violations. Bladder + bowels both being above threshold
         // would otherwise fire two messages and burn two strikes per sit.
         //
         // Mercy break: skip the punishment-block gate so the Nanny's
-        // carry-and-relieve flow works. The mercy-active map is set by
-        // ToiletDestination.deposit and cleared on rise. See spec
-        // docs/superpowers/specs/2026-05-19-nanny-pants-management-design.md.
-        if (plugin.isMercyBreakActive(player.getUniqueId())) {
+        // carry-and-relieve flow works. mercyBreakActive is set by
+        // ToiletDestination.deposit during the carry; ignorePunishmentBlock is
+        // passed true by the priority-time mercy decision (before the flag is
+        // set). See spec 2026-05-19-nanny-pants-management-design.md.
+        if (ignorePunishmentBlock || plugin.isMercyBreakActive(player.getUniqueId())) {
             // skip isBlocked check; let the relief eligibility run normally
         } else if (plugin.getDiaperPunishment() != null
                 && plugin.getDiaperPunishment().isBlocked(player)) {

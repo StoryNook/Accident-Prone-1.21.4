@@ -51,15 +51,19 @@ public final class ToiletDestination implements CarryDestination {
         // marking happens in deposit(); priority just decides whether to offer.
         // Uses the pre-existing PlayerStats.diaperPunishmentScoreAtStart field
         // (populated by DiaperPunishment.start at the moment punishment began).
+        boolean mercyGranted = false;
         if (stats.isDiaperPunishment()) {
             int score    = data.getBehaviorScore().getOrDefault(ward.getUniqueId(), 0);
             int delta    = score - stats.getDiaperPunishmentScoreAtStart();
-            int streak   = data.getBehaviorStreak().getOrDefault(ward.getUniqueId(), 0);
+            int pStreak  = data.getBehaviorStreak().getOrDefault(ward.getUniqueId(), 0);
             int mercyD   = configInt("Nanny_Punishment_Mercy_Score_Delta", 10);
             int mercyS   = configInt("Nanny_Punishment_Mercy_Streak_Threshold", 3);
-            if (delta < mercyD && streak < mercyS) return -1;   // not earned yet
-            // Eligible: fall through to PottyHelpPolicy.escortPriority. The
-            // mercyBreakActive flag is set in deposit() right before seating.
+            if (delta < mercyD && pStreak < mercyS) return -1;   // not earned yet
+            // Eligible. The urge check below MUST bypass the punishment block —
+            // otherwise needsToiletRelief returns false (ward is blocked) and
+            // the escort never starts. mercyBreakActive (set in deposit) is too
+            // late; mercyGranted carries the bypass into the urge check here.
+            mercyGranted = true;
         }
         // Defer to table carry when the ward's diaper is already past the change
         // threshold — there's no value in escorting them to a toilet while
@@ -73,8 +77,8 @@ public final class ToiletDestination implements CarryDestination {
         boolean nannyEnable = data.isPottyEscort();
         int streak = plugin.getPottyAccidentStreak(ward.getUniqueId());
         int threshold = configInt("Nanny_Potty_Help_After_Accidents", 3);
-        boolean bladderUrge = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, true);
-        boolean bowelUrge   = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, false);
+        boolean bladderUrge = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, true, mercyGranted);
+        boolean bowelUrge   = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, false, mercyGranted);
         return com.storynook.nanny.PottyHelpPolicy.escortPriority(playerOptIn, nannyEnable, streak, threshold,
                 bladderUrge, bowelUrge, stats.getBladder(), stats.getBowels());
     }
