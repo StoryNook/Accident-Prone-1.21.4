@@ -40,6 +40,7 @@ order:
   - changing_tables
   - stuffies
   - cursed_diapers
+  - binding_freedom
   - hypnosis
   - hypermess
   - membership
@@ -358,6 +359,16 @@ sections:
       Only you, the crafter, see that it's cursed. Whoever else wears it will start receiving your accidents instead of you having them.
 
       If multiple people are wearing your cursed items, one is picked at random each time. Both of you have to be online for the curse to fire.
+
+  binding_freedom:
+    heading: "Getting Out of a Binding Diaper"
+    requires: Binding_Diapers
+    body: |
+      A binding diaper can't be taken off by yourself. If you're wearing one and
+      you're NOT being punished, your Nanny can take it off — but only if you've
+      behaved. Ask her nicely in chat ("Can you take this off, please?") and she
+      may agree. She might say no. Demanding it rudely will only make her cross.
+      She may also free you during a potty trip if you've been good.
 
   hypnosis:
     heading: "Hidden: Hypnosis"
