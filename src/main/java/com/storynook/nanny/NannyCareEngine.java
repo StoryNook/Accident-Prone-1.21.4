@@ -86,6 +86,10 @@ public class NannyCareEngine {
         arbiter.register(new RefillBottleTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
         arbiter.register(new DepositSoiledTask(plugin, this));
+        // Laundry: retrieve finished washes (60) then load soiled items (35).
+        // See docs/superpowers/plans/2026-05-24-nanny-laundry-washer.md.
+        arbiter.register(new com.storynook.nanny.tasks.LaundryRetrieveTask(plugin, this));
+        arbiter.register(new com.storynook.nanny.tasks.LaundryLoadTask(plugin, this));
         // Carry-to-furniture: replaces the legacy CribPlacementTask teleport
         // behavior. Single arbiter-registered task driving a 3-phase state
         // machine over three destination strategies (table / crib / toilet).
