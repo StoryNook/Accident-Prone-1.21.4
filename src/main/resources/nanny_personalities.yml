@@ -13,7 +13,7 @@
 #   {hypno_triggers}  - comma-joined active hypno triggers on the current
 #                       little, formatted as "word (type)". Friendly fallback
 #                       when none are active.
-#   {ward}            - the little's display name (falls back to "little one")
+#   {little}            - the little's display name (falls back to "little one")
 #   {nanny}           - the Nanny's own name
 #   {biome} / {time}  - current world context
 

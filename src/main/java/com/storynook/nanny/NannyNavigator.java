@@ -51,8 +51,8 @@ public class NannyNavigator {
     /** Non-null while navigating to a fixed Location. Null during entity-follow or idle. */
     private Location currentTarget;
 
-    /** Non-null while seeking a specific ward — cleared on arrival or ward going offline. */
-    private UUID seekingWardUUID;
+    /** Non-null while seeking a specific little — cleared on arrival or little going offline. */
+    private UUID seekingLittleUUID;
 
     /** Block keys already scheduled for restore; prevents double-toggling. */
     private final Set<String> pendingRestore = new HashSet<>();
@@ -79,7 +79,7 @@ public class NannyNavigator {
             scanTask = null;
         }
         currentTarget = null;
-        seekingWardUUID = null;
+        seekingLittleUUID = null;
         pendingRestore.clear();
     }
 
@@ -143,41 +143,41 @@ public class NannyNavigator {
      * Falls back to teleport when Citizens2 is absent.
      *
      * <p>A {@code distanceMargin} of 2.5 keeps her ~2-3 blocks back from the
-     * ward instead of standing on top of them. Still within the 3-block action
+     * little instead of standing on top of them. Still within the 3-block action
      * range used by {@link NannyCareEngine#isWithinActionRange} so care actions
      * still trigger.
      */
-    public void setFollowTarget(Player ward) {
-        if (ward == null) return;
+    public void setFollowTarget(Player little) {
+        if (little == null) return;
         if (!plugin.citizensEnabled || !entity.isSpawned()) {
-            entity.teleportTo(ward.getLocation());
+            entity.teleportTo(little.getLocation());
             return;
         }
         NPC npc = entity.getNpc();
         if (npc == null) return;
         currentTarget = null;
-        seekingWardUUID = null;
+        seekingLittleUUID = null;
         npc.getNavigator().getLocalParameters()
             .range(128)
             .speedModifier(1.0f)
             .stationaryTicks(600)
             .distanceMargin(2.5)
-            .avoidWater(false);  // follow mode — accept entering water to stay with the ward
-        npc.getNavigator().setTarget(ward, false);
+            .avoidWater(false);  // follow mode — accept entering water to stay with the little
+        npc.getNavigator().setTarget(little, false);
     }
 
     /**
-     * Navigates to the ward's current location and marks the Nanny as seeking
-     * that ward. {@link NannyCareEngine} detects arrival and sends the
+     * Navigates to the little's current location and marks the Nanny as seeking
+     * that little. {@link NannyCareEngine} detects arrival and sends the
      * "Found you!" message.
      */
-    public void seekTo(Player ward) {
-        if (ward == null) return;
-        seekingWardUUID = ward.getUniqueId();
-        navigateTo(ward.getLocation());
+    public void seekTo(Player little) {
+        if (little == null) return;
+        seekingLittleUUID = little.getUniqueId();
+        navigateTo(little.getLocation());
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) {
-            log.log(NannyEventLog.NannyEventType.SEEKING_WARD, ward.getUniqueId(), "seekTo");
+            log.log(NannyEventLog.NannyEventType.SEEKING_WARD, little.getUniqueId(), "seekTo");
         }
     }
 
@@ -187,7 +187,7 @@ public class NannyNavigator {
         if (npc == null) return;
         npc.getNavigator().cancelNavigation();
         currentTarget = null;
-        seekingWardUUID = null;
+        seekingLittleUUID = null;
     }
 
     public boolean isNavigating() {
@@ -210,9 +210,9 @@ public class NannyNavigator {
         return currentTarget.distanceSquared(target) <= radius * radius;
     }
 
-    public UUID getSeekingWardUUID() { return seekingWardUUID; }
+    public UUID getSeekingLittleUUID() { return seekingLittleUUID; }
 
-    public void clearSeekingWard() { seekingWardUUID = null; }
+    public void clearSeekingLittle() { seekingLittleUUID = null; }
 
     // -----------------------------------------------------------------------
     // Stuck-teleport fallback

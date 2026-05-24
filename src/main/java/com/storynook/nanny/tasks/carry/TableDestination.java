@@ -36,15 +36,15 @@ public final class TableDestination implements CarryDestination {
     @Override public Capability requiredCapability() { return Capability.BASIC_CARE; }
 
     @Override
-    public int priority(PlayerStats stats, NannyData data, Player ward) {
-        if (stats == null || data == null || ward == null) return -1;
+    public int priority(PlayerStats stats, NannyData data, Player little) {
+        if (stats == null || data == null || little == null) return -1;
         // Already mid-change — let ChangeTask hold the latch
-        if (Changing.isNannyChangeInProgress(ward.getUniqueId())) return -1;
+        if (Changing.isNannyChangeInProgress(little.getUniqueId())) return -1;
         // Already laid on a table — ChangeTask performs the change in place
-        // (with its table speed boost). Re-carrying a seated ward would re-mount
+        // (with its table speed boost). Re-carrying a seated little would re-mount
         // them while invisible and orphan the lie-down clone on the table.
         ChangingTableRegistry seated = registry();
-        if (seated != null && seated.isWardOnTable(ward.getUniqueId())) return -1;
+        if (seated != null && seated.isLittleOnTable(little.getUniqueId())) return -1;
         int thresh = data.getChangeThreshold();
         boolean dirty = stats.getDiaperWetness() > thresh
                      || stats.getDiaperFullness() > thresh;
@@ -55,13 +55,13 @@ public final class TableDestination implements CarryDestination {
     }
 
     @Override
-    public Target findNearest(Location origin, int radius, UUID wardId) {
+    public Target findNearest(Location origin, int radius, UUID littleId) {
         ChangingTableRegistry r = registry();
         if (r == null || origin == null) return null;
         ChangingTable t = r.findNearestAvailable(origin, radius);
         if (t == null) {
             if (plugin != null) plugin.getLogger().fine(
-                "[carry] no changing table within " + radius + " of ward " + wardId);
+                "[carry] no changing table within " + radius + " of little " + littleId);
             return null;
         }
         Location dest = new Location(origin.getWorld(),
@@ -70,7 +70,7 @@ public final class TableDestination implements CarryDestination {
     }
 
     @Override
-    public boolean deposit(NannyEntity nanny, Player ward, Target target) {
+    public boolean deposit(NannyEntity nanny, Player little, Target target) {
         ChangingTableRegistry r = registry();
         if (r == null || target == null) return false;
         UUID tableId = (UUID) target.opaqueId();
@@ -79,10 +79,10 @@ public final class TableDestination implements CarryDestination {
         // Route through the listener's shared seat path (LaydownPoseNpc clone,
         // sleeping pose, seat anchors, occupancy record with the correct null
         // armorStand UUID). Replicating the teleport here would leave the
-        // listener's per-ward maps unmanaged and break sneak-to-exit / release.
+        // listener's per-little maps unmanaged and break sneak-to-exit / release.
         com.storynook.furniture.changingtable.ChangingTableListener listener =
                 (plugin != null) ? plugin.getChangingTableListener() : null;
         if (listener == null) return false;
-        return listener.seatWardForCarry(ward, t, nanny.getData().getOwnerUUID());
+        return listener.seatLittleForCarry(little, t, nanny.getData().getOwnerUUID());
     }
 }

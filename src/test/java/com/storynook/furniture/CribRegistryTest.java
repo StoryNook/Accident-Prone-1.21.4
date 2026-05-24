@@ -82,29 +82,29 @@ public class CribRegistryTest {
     }
 
     @Test
-    public void wardContainmentReverseLookup() {
+    public void littleContainmentReverseLookup() {
         Crib c = makeCrib(0, 64, 0);
         registry.register(c);
-        UUID ward = UUID.randomUUID();
+        UUID little = UUID.randomUUID();
 
-        registry.containWard(ward, c.id());
-        assertEquals(c.id(), registry.cribIdForWard(ward));
+        registry.containLittle(little, c.id());
+        assertEquals(c.id(), registry.cribIdForLittle(little));
 
-        registry.releaseWard(ward);
-        assertNull(registry.cribIdForWard(ward));
+        registry.releaseLittle(little);
+        assertNull(registry.cribIdForLittle(little));
     }
 
     @Test
-    public void containedWardsIterable() {
+    public void containedLittlesIterable() {
         Crib c = makeCrib(0, 64, 0);
         registry.register(c);
         UUID ward1 = UUID.randomUUID();
         UUID ward2 = UUID.randomUUID();
 
-        registry.containWard(ward1, c.id());
-        registry.containWard(ward2, c.id());
-        assertEquals(2, registry.containedWards().size());
-        assertTrue(registry.containedWards().contains(ward1));
-        assertTrue(registry.containedWards().contains(ward2));
+        registry.containLittle(ward1, c.id());
+        registry.containLittle(ward2, c.id());
+        assertEquals(2, registry.containedLittles().size());
+        assertTrue(registry.containedLittles().contains(ward1));
+        assertTrue(registry.containedLittles().contains(ward2));
     }
 }

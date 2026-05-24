@@ -35,7 +35,7 @@ public class HandleAccident {
         PlayerStats triggerStats = plugin.getPlayerStats(player.getUniqueId());
         triggerStats.setUrgeToGo(0);
         // Potty-help: an involuntary accident is a "failed to make it" event;
-        // bump the ward's streak so the Nanny eventually starts escorting them.
+        // bump the little's streak so the Nanny eventually starts escorting them.
         // Voluntary messing (/pee or /poop into pants) is NOT a failure.
         if (!isVoluntary) {
             plugin.incrementPottyAccidentStreak(player.getUniqueId());
@@ -50,7 +50,7 @@ public class HandleAccident {
                     : mgr.getBehaviorScoreboard();
             if (mgr != null && sb != null) {
                 java.util.List<java.util.UUID> nannyIds =
-                        mgr.getWardToNannies().get(player.getUniqueId());
+                        mgr.getLittleToNannies().get(player.getUniqueId());
                 if (nannyIds != null) {
                     for (java.util.UUID nannyId : nannyIds) {
                         com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyId);
@@ -222,9 +222,9 @@ public class HandleAccident {
             if (mgr != null) {
                 java.util.UUID playerUUID = player.getUniqueId();
                 for (NannyData data : mgr.getAllNannies().values()) {
-                    boolean isWard = data.getOwnerUUID().equals(playerUUID)
-                            || data.getWards().contains(playerUUID);
-                    if (!isWard) continue;
+                    boolean isLittle = data.getOwnerUUID().equals(playerUUID)
+                            || data.getLittles().contains(playerUUID);
+                    if (!isLittle) continue;
                     NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                     if (log != null) {
                         log.log(NannyEventLog.NannyEventType.WARD_HAD_ACCIDENT,
@@ -233,7 +233,7 @@ public class HandleAccident {
                     }
                 }
                 // D2: mood-keyed reaction broadcast (bedwetting branch is its own category).
-                // Throttled per-(nanny, key, ward) inside speakIfNearby; this handles repeat
+                // Throttled per-(nanny, key, little) inside speakIfNearby; this handles repeat
                 // accidents in close succession without a separate cooldown here.
                 com.storynook.nanny.NannyChatEngine ce = mgr.getChatEngine();
                 if (ce != null) {

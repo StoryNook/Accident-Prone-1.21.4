@@ -19,12 +19,12 @@ public final class ToiletDestination implements CarryDestination {
 
     /** See {@link TableDestination} for the same init-order rationale. */
     private final Plugin plugin;
-    /** Test seam — production wires `wardId -> plugin.isOnToilet(wardId)`. */
-    private final Predicate<UUID> isWardOnToilet;
+    /** Test seam — production wires `littleId -> plugin.isOnToilet(littleId)`. */
+    private final Predicate<UUID> isLittleOnToilet;
 
-    public ToiletDestination(Plugin plugin, Predicate<UUID> isWardOnToilet) {
+    public ToiletDestination(Plugin plugin, Predicate<UUID> isLittleOnToilet) {
         this.plugin = plugin;
-        this.isWardOnToilet = (isWardOnToilet != null) ? isWardOnToilet : (id -> false);
+        this.isLittleOnToilet = (isLittleOnToilet != null) ? isLittleOnToilet : (id -> false);
     }
 
     private ToiletRegistry registry() {
@@ -38,50 +38,50 @@ public final class ToiletDestination implements CarryDestination {
     @Override public double arrivalDistSqSettled() { return 6.25; }  // 2.5 blocks
 
     @Override
-    public int priority(PlayerStats stats, NannyData data, Player ward) {
-        if (stats == null || data == null || ward == null || plugin == null) return -1;
+    public int priority(PlayerStats stats, NannyData data, Player little) {
+        if (stats == null || data == null || little == null || plugin == null) return -1;
         // Already on a toilet — nothing to escort.
-        if (isWardOnToilet.test(ward.getUniqueId())) return -1;
+        if (isLittleOnToilet.test(little.getUniqueId())) return -1;
         // Leggings that would block the seat are NOT a refusal anymore —
         // PantsStashService removes them in deposit(), the carry proceeds,
         // and they're put back on the rise step. See spec
         // docs/superpowers/specs/2026-05-19-nanny-pants-management-design.md.
-        // Mercy-break branch: ward in active diaper-punishment can earn a
+        // Mercy-break branch: little in active diaper-punishment can earn a
         // short escort if behavior has improved enough. The actual mercy-flag
         // marking happens in deposit(); priority just decides whether to offer.
         // Uses the pre-existing PlayerStats.diaperPunishmentScoreAtStart field
         // (populated by DiaperPunishment.start at the moment punishment began).
         boolean mercyGranted = false;
         if (stats.isDiaperPunishment()) {
-            int score    = data.getBehaviorScore().getOrDefault(ward.getUniqueId(), 0);
+            int score    = data.getBehaviorScore().getOrDefault(little.getUniqueId(), 0);
             int delta    = score - stats.getDiaperPunishmentScoreAtStart();
-            int pStreak  = data.getBehaviorStreak().getOrDefault(ward.getUniqueId(), 0);
+            int pStreak  = data.getBehaviorStreak().getOrDefault(little.getUniqueId(), 0);
             int mercyD   = configInt("Nanny_Punishment_Mercy_Score_Delta", 10);
             int mercyS   = configInt("Nanny_Punishment_Mercy_Streak_Threshold", 3);
             if (delta < mercyD && pStreak < mercyS) return -1;   // not earned yet
             // Eligible. The urge check below MUST bypass the punishment block —
-            // otherwise needsToiletRelief returns false (ward is blocked) and
+            // otherwise needsToiletRelief returns false (little is blocked) and
             // the escort never starts. mercyBreakActive (set in deposit) is too
             // late; mercyGranted carries the bypass into the urge check here.
             mercyGranted = true;
         }
-        // Defer to table carry when the ward's diaper is already past the change
+        // Defer to table carry when the little's diaper is already past the change
         // threshold — there's no value in escorting them to a toilet while
         // they're still wearing a soiled diaper that needs cleaning anyway.
         // TableDestination (95) wins over Toilet (100) only via this deferral;
-        // without it, dirty+warned wards would queue for the toilet and never
+        // without it, dirty+warned littles would queue for the toilet and never
         // get carried to the changing table.
         int thresh = data.getChangeThreshold();
         if (stats.getDiaperWetness() > thresh || stats.getDiaperFullness() > thresh) return -1;
         boolean playerOptIn = stats.getPottyHelp();
         boolean nannyEnable = data.isPottyEscort();
-        int streak = plugin.getPottyAccidentStreak(ward.getUniqueId());
+        int streak = plugin.getPottyAccidentStreak(little.getUniqueId());
         // Mercy is its own qualification (behavior delta/streak, checked above).
         // Don't ALSO require the potty-accident streak — pass threshold 0 so
         // PottyHelpPolicy's streak gate is satisfied for a granted mercy break.
         int threshold = mercyGranted ? 0 : configInt("Nanny_Potty_Help_After_Accidents", 3);
-        boolean bladderUrge = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, true, mercyGranted);
-        boolean bowelUrge   = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, ward, stats, false, mercyGranted);
+        boolean bladderUrge = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, little, stats, true, mercyGranted);
+        boolean bowelUrge   = com.storynook.Event_Listeners.Toilet.needsToiletRelief(plugin, little, stats, false, mercyGranted);
         return com.storynook.nanny.PottyHelpPolicy.escortPriority(playerOptIn, nannyEnable, streak, threshold,
                 bladderUrge, bowelUrge, stats.getBladder(), stats.getBowels());
     }
@@ -93,7 +93,7 @@ public final class ToiletDestination implements CarryDestination {
     }
 
     @Override
-    public Target findNearest(Location origin, int radius, UUID wardId) {
+    public Target findNearest(Location origin, int radius, UUID littleId) {
         ToiletRegistry r = registry();
         if (r == null || origin == null || origin.getWorld() == null) return null;
         ToiletEntry e = r.findNearestAvailable(origin, radius);
@@ -112,7 +112,7 @@ public final class ToiletDestination implements CarryDestination {
         }
         if (e == null) {
             if (plugin != null) plugin.getLogger().fine(
-                "[carry] no toilet within " + radius + " of ward " + wardId);
+                "[carry] no toilet within " + radius + " of little " + littleId);
             return null;
         }
         World w = Bukkit.getWorld(e.worldName());
@@ -171,7 +171,7 @@ public final class ToiletDestination implements CarryDestination {
     }
 
     @Override
-    public boolean deposit(NannyEntity nanny, Player ward, Target target) {
+    public boolean deposit(NannyEntity nanny, Player little, Target target) {
         ToiletRegistry r = registry();
         if (target == null) return false;
         ToiletEntry e = (ToiletEntry) target.opaqueId();
@@ -182,14 +182,14 @@ public final class ToiletDestination implements CarryDestination {
 
         if (plugin == null) {
             // No Plugin context — fall back to the bare seat path (test/dev).
-            return com.storynook.Event_Listeners.Toilet.seatWardForCarry(plugin, ward, cauldron);
+            return com.storynook.Event_Listeners.Toilet.seatLittleForCarry(plugin, little, cauldron);
         }
 
         // Determine stash reason BEFORE seating.
         com.storynook.nanny.pantsstash.StashedPants.Reason reason = null;
         com.storynook.PlayerStatsManagement.PlayerStats stats =
-                plugin.getPlayerStats(ward.getUniqueId());
-        if (com.storynook.Event_Listeners.Toilet.leggingsBlockToilet(ward)) {
+                plugin.getPlayerStats(little.getUniqueId());
+        if (com.storynook.Event_Listeners.Toilet.leggingsBlockToilet(little)) {
             reason = com.storynook.nanny.pantsstash.StashedPants.Reason.PANTS_BLOCK;
         }
         if (stats != null && stats.isDiaperPunishment()) {
@@ -199,26 +199,26 @@ public final class ToiletDestination implements CarryDestination {
         // Stash + mark mercy active if needed.
         if (reason != null) {
             com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
-            if (svc != null) svc.stash(ward, nanny.getData(), reason);
+            if (svc != null) svc.stash(little, nanny.getData(), reason);
             if (reason == com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK) {
-                plugin.markMercyBreak(ward.getUniqueId(), 30_000L);
+                plugin.markMercyBreak(little.getUniqueId(), 30_000L);
             }
         }
 
         // Now seat them on the toilet.
-        boolean seated = com.storynook.Event_Listeners.Toilet.seatWardForCarry(plugin, ward, cauldron);
+        boolean seated = com.storynook.Event_Listeners.Toilet.seatLittleForCarry(plugin, little, cauldron);
         if (!seated) {
             // Roll back the stash + mercy mark since the seat failed.
             if (reason != null) {
                 com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
                 if (svc != null) {
                     if (reason == com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK) {
-                        svc.restorePlain(ward);
+                        svc.restorePlain(little);
                     } else {
-                        svc.restore(ward, plugin);
+                        svc.restore(little, plugin);
                     }
                 }
-                plugin.clearMercyBreak(ward.getUniqueId());
+                plugin.clearMercyBreak(little.getUniqueId());
             }
             return false;
         }
@@ -229,22 +229,22 @@ public final class ToiletDestination implements CarryDestination {
                     "Nanny_Carry_Toilet_Sit_Duration_Ticks", 40)).intValue();
             final com.storynook.nanny.pantsstash.StashedPants.Reason finalReason = reason;
             org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!ward.isOnline()) {
-                    plugin.clearMercyBreak(ward.getUniqueId());
+                if (!little.isOnline()) {
+                    plugin.clearMercyBreak(little.getUniqueId());
                     com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
-                    if (svc != null) svc.clearWithoutRestore(ward.getUniqueId());
+                    if (svc != null) svc.clearWithoutRestore(little.getUniqueId());
                     return;
                 }
-                if (ward.isInsideVehicle()) ward.leaveVehicle();
+                if (little.isInsideVehicle()) little.leaveVehicle();
                 com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
                 if (svc != null) {
                     if (finalReason == com.storynook.nanny.pantsstash.StashedPants.Reason.MERCY_BREAK) {
-                        svc.restorePlain(ward);
+                        svc.restorePlain(little);
                     } else {
-                        svc.restore(ward, plugin);
+                        svc.restore(little, plugin);
                     }
                 }
-                plugin.clearMercyBreak(ward.getUniqueId());
+                plugin.clearMercyBreak(little.getUniqueId());
             }, delayTicks);
         }
 
@@ -252,29 +252,29 @@ public final class ToiletDestination implements CarryDestination {
         // removal at the same rise step. Mutually exclusive with PANTS_BLOCK /
         // MERCY_BREAK (a binding diaper can't also be plain pants or a punishment).
         if (reason == null
-                && com.storynook.nanny.pantsstash.PantsStashService.isNonPunishmentBindingDiaper(ward, plugin)) {
+                && com.storynook.nanny.pantsstash.PantsStashService.isNonPunishmentBindingDiaper(little, plugin)) {
             int delayTicks = ((Number) plugin.getGlobalConfig().getOrDefault(
                     "Nanny_Carry_Toilet_Sit_Duration_Ticks", 40)).intValue();
             final com.storynook.nanny.NannyData nannyData = nanny.getData();
             org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (!ward.isOnline()) return;
-                if (ward.isInsideVehicle()) ward.leaveVehicle();
+                if (!little.isOnline()) return;
+                if (little.isInsideVehicle()) little.leaveVehicle();
                 // Re-check at fire time — state may have changed during the sit.
                 if (!com.storynook.nanny.pantsstash.PantsStashService
-                        .isNonPunishmentBindingDiaper(ward, plugin)) return;
+                        .isNonPunishmentBindingDiaper(little, plugin)) return;
                 int chance = ((Number) plugin.getGlobalConfig().getOrDefault(
                         "Nanny_Punishment_Coin_Flip_Chance", 33)).intValue();
                 long cdSec = ((Number) plugin.getGlobalConfig().getOrDefault(
                         "Nanny_Punishment_Coin_Flip_Cooldown_Seconds", 1800)).longValue();
-                boolean onCd = plugin.isUnbindOnCooldown(ward.getUniqueId(), cdSec * 1000L);
-                int score = nannyData.getBehaviorScore().getOrDefault(ward.getUniqueId(), 0);
+                boolean onCd = plugin.isUnbindOnCooldown(little.getUniqueId(), cdSec * 1000L);
+                int score = nannyData.getBehaviorScore().getOrDefault(little.getUniqueId(), 0);
                 boolean free = com.storynook.nanny.pantsstash.BindingRemovalPolicy.shouldFree(
                         score, 0, chance, onCd,
                         () -> java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
-                plugin.recordUnbindRoll(ward.getUniqueId());   // stamp on every roll
+                plugin.recordUnbindRoll(little.getUniqueId());   // stamp on every roll
                 if (free) {
                     com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
-                    if (svc != null) svc.freeFromBinding(ward, nannyData, plugin, /*announce*/ true);
+                    if (svc != null) svc.freeFromBinding(little, nannyData, plugin, /*announce*/ true);
                 }
                 // fail → leave the diaper on, no line (quiet spontaneous miss)
             }, delayTicks);

@@ -39,7 +39,7 @@ public final class DisciplineTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (engine == null) return null;
         // AI tier handles discipline directly in chat replies via <PUNISH:...>
         // tags — skip the Java cascade.
@@ -54,17 +54,17 @@ public final class DisciplineTask implements NannyTask {
         // every action is in cooldown — so it is safe to return a low-priority
         // Candidate here and let act() defer the final decision. The Candidate
         // sits at priority 10 so it never preempts a real care task.
-        return new Candidate(10, ward, ward.getLocation(), "discipline");
+        return new Candidate(10, little, little.getLocation(), "discipline");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         // Defensive — gates should already have filtered, but a guard avoids
         // an NPE if the arbiter dispatched and the engine was torn down between.
         if (engine == null) return Result.DONE;
         DisciplineDispatcher dispatcher = engine.getManager().getDisciplineDispatcher();
         if (dispatcher == null) return Result.DONE;
-        dispatcher.pickAndEnactFromScore(data, ward);
+        dispatcher.pickAndEnactFromScore(data, little);
         return Result.DONE;
     }
 }

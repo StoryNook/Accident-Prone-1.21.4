@@ -49,9 +49,9 @@ public class CarryDropListener implements Listener {
         if (!carry.isCarrying(caregiver.getUniqueId())) return;
         if (caregiver.getInventory().getItemInMainHand().getType() != Material.AIR) return;
 
-        UUID wardUuid = carry.wardOf(caregiver.getUniqueId());
-        Player ward = Bukkit.getPlayer(wardUuid);
-        if (ward == null) return;
+        UUID littleUuid = carry.littleOf(caregiver.getUniqueId());
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (little == null) return;
 
         Crib targetCrib = null;
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null) {
@@ -69,7 +69,7 @@ public class CarryDropListener implements Listener {
             }
         }
 
-        startDropCountdown(caregiver, ward, targetCrib);
+        startDropCountdown(caregiver, little, targetCrib);
     }
 
     @EventHandler
@@ -82,15 +82,15 @@ public class CarryDropListener implements Listener {
         if (caregiver.getInventory().getItemInMainHand().getType() != Material.AIR) return;
         if (!(event.getRightClicked() instanceof Interaction interaction)) return;
         if (!interaction.getScoreboardTags().contains(CribPdcKeys.SCOREBOARD_TAG)) return;
-        UUID wardUuid = carry.wardOf(caregiver.getUniqueId());
-        Player ward = Bukkit.getPlayer(wardUuid);
-        if (ward == null) return;
+        UUID littleUuid = carry.littleOf(caregiver.getUniqueId());
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (little == null) return;
         Crib crib = Crib.fromPdc(interaction, keys);
         if (crib != null) crib = registry.findById(crib.id());
-        startDropCountdown(caregiver, ward, crib);
+        startDropCountdown(caregiver, little, crib);
     }
 
-    private void startDropCountdown(Player caregiver, Player ward, Crib targetCrib) {
+    private void startDropCountdown(Player caregiver, Player little, Crib targetCrib) {
         long now = System.currentTimeMillis();
         if (carry.isOnCooldown(caregiver.getUniqueId(), now)) {
             sendActionBar(caregiver, "Catch your breath.");
@@ -102,13 +102,13 @@ public class CarryDropListener implements Listener {
             @Override
             public void run() {
                 ticks++;
-                if (!caregiver.isOnline() || !ward.isOnline()) { cancelOut(); return; }
+                if (!caregiver.isOnline() || !little.isOnline()) { cancelOut(); return; }
                 if (!carry.isCarrying(caregiver.getUniqueId())) { cancelOut(); return; }
                 int progress = (int) Math.round(100.0 * ticks / COUNTDOWN_TICKS);
                 String label = (targetCrib != null) ? "Tucking into crib" : "Setting down";
                 sendActionBar(caregiver, label + ": " + progress + "%");
                 if (ticks >= COUNTDOWN_TICKS) {
-                    completeDrop(caregiver, ward, targetCrib);
+                    completeDrop(caregiver, little, targetCrib);
                     cancelOut();
                 }
             }
@@ -120,13 +120,13 @@ public class CarryDropListener implements Listener {
         }.runTaskTimer(plugin, 1L, 1L);
     }
 
-    private void completeDrop(Player caregiver, Player ward, Crib targetCrib) {
-        caregiver.removePassenger(ward);
+    private void completeDrop(Player caregiver, Player little, Crib targetCrib) {
+        caregiver.removePassenger(little);
         if (targetCrib != null) {
             org.bukkit.Location target = targetCrib.bedHeadLocation();
-            if (target != null) ward.teleport(target);
-            registry.containWard(ward.getUniqueId(), targetCrib.id());
-            var stats = plugin.getPlayerStats(ward.getUniqueId());
+            if (target != null) little.teleport(target);
+            registry.containLittle(little.getUniqueId(), targetCrib.id());
+            var stats = plugin.getPlayerStats(little.getUniqueId());
             if (stats != null) stats.setContainedInCribId(targetCrib.id());
         }
         carry.setCooldown(caregiver.getUniqueId(), System.currentTimeMillis() + COOLDOWN_MILLIS);
@@ -137,7 +137,7 @@ public class CarryDropListener implements Listener {
                 Map<String, Object> ctx = new HashMap<>();
                 ctx.put("dropped_in_crib", targetCrib != null);
                 ctx.put("crib_id", targetCrib != null ? targetCrib.id().toString() : null);
-                bus.fire(caregiver, ActionId.CARRY_DROP, ward, ctx);
+                bus.fire(caregiver, ActionId.CARRY_DROP, little, ctx);
             }
         } catch (Throwable t) {
             plugin.getLogger().warning("CARRY_DROP integration fire failed: " + t.getMessage());

@@ -16,7 +16,7 @@ All in `com.storynook.furniture.changingtable`:
 | Class | Role |
 |---|---|
 | `ChangingTable` | Immutable record — one placed table. Anchor cell + yaw; foot cell is *derived* from yaw, never stored. |
-| `ChangingTableRegistry` | Static color registry (16 colors → CMD) + per-world live-table index (`byBarrierBlock`, ward occupancy). |
+| `ChangingTableRegistry` | Static color registry (16 colors → CMD) + per-world live-table index (`byBarrierBlock`, little occupancy). |
 | `ChangingTablePdcKeys` | `NamespacedKey` bundle for PDC + the `accidentprone.changing_table` scoreboard tag. |
 | `ChangingTableListener` | All Bukkit event handlers — placement, right-click dispatch, break, explosion/chunk handling, lay-down seating, movement lock. |
 | `ChangingTablePlacementService` | Pure-Java placement math: `footOffset(yaw)`, the validation predicate. |
@@ -58,7 +58,7 @@ The model rotation is `(180 - yaw)` around +Y — correct for all four cardinal 
 
 - **Carpet in hand** → recolor (swap the `ItemDisplay`'s item, rewrite PDC on both interactions, return the old carpet). Same color = silent no-op.
 - **Top face, empty hand** → self lay-down.
-- **Top face, carrying a ward** → caregiver lay-down (the carried ward is laid; saddle returned to caregiver).
+- **Top face, carrying a little** → caregiver lay-down (the carried little is laid; saddle returned to caregiver).
 - **Any other face** → open the storage inventory.
 
 ### Interaction hitbox
@@ -77,7 +77,7 @@ Key implementation details (all NMS via reflection, so the plugin still builds a
 - **Triple teleport** — `ClientboundTeleportEntityPacket` is sent in the spawn bundle and again at tick+1 and tick+2, to out-shout the client's `LivingEntity` tick that re-snaps the entity to `sleepingPos`. Without this the body clips in and out.
 - **Per-tick maintenance** (`perTick()`, driven by a 1-tick `BukkitTask`):
   - re-broadcasts an empty-equipment packet for the real (invisible) player so Paper's auto-resync doesn't make their gear reappear,
-  - mirrors the real player's **live** equipment onto the clone (`broadcastNpcEquipment` — all 6 slots; removing the ward's leggings mid-laydown clears them from the clone within a tick),
+  - mirrors the real player's **live** equipment onto the clone (`broadcastNpcEquipment` — all 6 slots; removing the little's leggings mid-laydown clears them from the clone within a tick),
   - re-asserts `setInvisible(true)` on the real player.
 - **Nameplate hide** — the clone's random profile name (`ld_<uuid8>`) is added to a packet-only NMS `PlayerTeam` with `NameTagVisibility.NEVER`, broadcast per-viewer in the spawn bundle. Bukkit's main-scoreboard auto-sync proved unreliable for this.
 - **Body alignment** — `LAY_Y_OFFSET` (vertical) and `LAY_XZ_OFFSET` (along the bed-facing axis) tune where the body lands on the mat.
@@ -96,7 +96,7 @@ Release is triggered by sneak, teleport, death, world-change, or quit. `onJoinSt
 - **`onLeftClickBarrier`** — fallback `LEFT_CLICK_BLOCK` path (still reachable from some angles / for the explosion + WorldEdit cases).
 - **`onBarrierBreak`** (MONITOR `BlockBreakEvent`), **explosions**, **chunk load** orphan-cleanup.
 
-Teardown releases any ward on the table, drops + deletes the inventory YAML, removes the `ItemDisplay` and **both** `Interaction` entities (found by scanning the two barrier cells, since only one UUID is stored in the record), clears the barriers, and drops the table item.
+Teardown releases any little on the table, drops + deletes the inventory YAML, removes the `ItemDisplay` and **both** `Interaction` entities (found by scanning the two barrier cells, since only one UUID is stored in the record), clears the barriers, and drops the table item.
 
 ## Bug-prone areas
 

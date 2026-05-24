@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Care task: equip a diaper or pull-up on a ward who has no absorbent
+ * Care task: equip a diaper or pull-up on a little who has no absorbent
  * undergarment (underwearType == 0, i.e. plain non-absorbent underwear).
  *
  * <p>Extracted from {@code NannyCareEngine.doEquipDiaper}. Priority 65 —
@@ -45,33 +45,33 @@ public final class EquipDiaperTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
-        PlayerStats stats = statsLookup.apply(ward.getUniqueId());
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
+        PlayerStats stats = statsLookup.apply(little.getUniqueId());
         if (stats == null) return null;
         if (stats.getUnderwearType() != 0) return null;
-        return new Candidate(65, ward, ward.getLocation(), "equip");
+        return new Candidate(65, little, little.getLocation(), "equip");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
         ItemStack diaper = inv.takeOne(data, NannyInventoryManager::isCleanDiaper);
         if (diaper == null) {
             diaper = inv.tryCraftDiaper(data);
             if (diaper == null) {
-                engine.warnLowSupplies(data, ward, "diapers");
+                engine.warnLowSupplies(data, little, "diapers");
                 return Result.FAIL_RETRY;
             }
         }
-        EquipArmor.applyEquip(ward, diaper);
-        nanny.faceLocation(ward.getEyeLocation());
+        EquipArmor.applyEquip(little, diaper);
+        nanny.faceLocation(little.getEyeLocation());
         NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
         if (log != null) {
-            log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, ward.getUniqueId(),
+            log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(),
                     "cmd=" + (diaper.getItemMeta() != null && diaper.getItemMeta().hasCustomModelData()
                             ? diaper.getItemMeta().getCustomModelData() : 0));
         }
-        engine.speakPostAction(ward, "equipped_diaper");
+        engine.speakPostAction(little, "equipped_diaper");
         return Result.DONE;
     }
 }

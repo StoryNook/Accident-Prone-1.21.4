@@ -4,7 +4,7 @@ import java.util.UUID;
 import java.util.function.LongSupplier;
 
 /**
- * Per-(Nanny, ward) behavior score and streak management.
+ * Per-(Nanny, little) behavior score and streak management.
  *
  * <p>Score is bidirectional in [-100, +100]; streak is bidirectional in [-50, +50].
  * Streak halves every real-time minute (lazy on access). Score decay (1 per Minecraft
@@ -38,7 +38,7 @@ public class BehaviorScoreboard {
      */
     public static final long SCORE_DRIFT_INTERVAL_MS = 20L * 60_000L;
 
-    /** Per-ward last-drift timestamp. Not persisted — resets to "now" on plugin restart. */
+    /** Per-little last-drift timestamp. Not persisted — resets to "now" on plugin restart. */
     private final java.util.Map<UUID, Long> scoreDriftLastTs = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final LongSupplier nowSupplier;
@@ -56,15 +56,15 @@ public class BehaviorScoreboard {
      * any sycophancy dampening, then updates both score and streak.
      *
      * @param data       the Nanny whose perspective this is from
-     * @param ward       the ward being scored
+     * @param little       the little being scored
      * @param signal     informational tag (logged, not stored)
      * @param rawDelta   the unmodified delta; positive = nice, negative = naughty
      */
-    public void record(NannyData data, UUID ward, String signal, int rawDelta) {
-        applyStreakDecay(data, ward);
-        applyScoreDrift(data, ward);
-        int score = data.getBehaviorScore().getOrDefault(ward, 0);
-        int streak = data.getBehaviorStreak().getOrDefault(ward, 0);
+    public void record(NannyData data, UUID little, String signal, int rawDelta) {
+        applyStreakDecay(data, little);
+        applyScoreDrift(data, little);
+        int score = data.getBehaviorScore().getOrDefault(little, 0);
+        int streak = data.getBehaviorStreak().getOrDefault(little, 0);
 
         // Reset streak to 0 when direction flips (positive↔negative), so streak
         // tracks *recent* intent rather than being offset by prior opposite behavior.
@@ -76,7 +76,7 @@ public class BehaviorScoreboard {
         // reflects recent enthusiasm regardless of whether score dampening fires.
         int newStreak = clamp(streak + rawDelta, STREAK_FLOOR, STREAK_CEIL);
 
-        // Sycophancy gate: dampen positive score delta when the ward is not yet in
+        // Sycophancy gate: dampen positive score delta when the little is not yet in
         // positive territory (score < 0) but has been piling on positives fast enough
         // to exceed the streak threshold. Prevents farming score from a naughty hole
         // via rapid-fire compliments.
@@ -89,22 +89,22 @@ public class BehaviorScoreboard {
 
         int newScore = clamp(score + effectiveDelta, SCORE_FLOOR, SCORE_CEIL);
 
-        data.getBehaviorScore().put(ward, newScore);
-        data.getBehaviorStreak().put(ward, newStreak);
+        data.getBehaviorScore().put(little, newScore);
+        data.getBehaviorStreak().put(little, newStreak);
     }
 
     /**
      * Records an earned score change that bypasses the sycophancy gate.
      * Use for explicit milestone credits (e.g. serving out a diaper punishment)
-     * where the ward genuinely earned the points and dampening would feel like
+     * where the little genuinely earned the points and dampening would feel like
      * the system reneging on the reward. Still applies streak decay/drift and
      * still clamps to the score floor/ceiling; only the dampen step is skipped.
      */
-    public void recordRaw(NannyData data, UUID ward, String signal, int rawDelta) {
-        applyStreakDecay(data, ward);
-        applyScoreDrift(data, ward);
-        int score = data.getBehaviorScore().getOrDefault(ward, 0);
-        int streak = data.getBehaviorStreak().getOrDefault(ward, 0);
+    public void recordRaw(NannyData data, UUID little, String signal, int rawDelta) {
+        applyStreakDecay(data, little);
+        applyScoreDrift(data, little);
+        int score = data.getBehaviorScore().getOrDefault(little, 0);
+        int streak = data.getBehaviorStreak().getOrDefault(little, 0);
 
         if ((rawDelta > 0 && streak < 0) || (rawDelta < 0 && streak > 0)) {
             streak = 0;
@@ -112,70 +112,70 @@ public class BehaviorScoreboard {
         int newStreak = clamp(streak + rawDelta, STREAK_FLOOR, STREAK_CEIL);
         int newScore = clamp(score + rawDelta, SCORE_FLOOR, SCORE_CEIL);
 
-        data.getBehaviorScore().put(ward, newScore);
-        data.getBehaviorStreak().put(ward, newStreak);
+        data.getBehaviorScore().put(little, newScore);
+        data.getBehaviorStreak().put(little, newStreak);
     }
 
-    public int getScore(NannyData data, UUID ward) {
-        applyStreakDecay(data, ward);
-        applyScoreDrift(data, ward);
-        return data.getBehaviorScore().getOrDefault(ward, 0);
+    public int getScore(NannyData data, UUID little) {
+        applyStreakDecay(data, little);
+        applyScoreDrift(data, little);
+        return data.getBehaviorScore().getOrDefault(little, 0);
     }
 
-    public int getStreak(NannyData data, UUID ward) {
-        applyStreakDecay(data, ward);
-        return data.getBehaviorStreak().getOrDefault(ward, 0);
+    public int getStreak(NannyData data, UUID little) {
+        applyStreakDecay(data, little);
+        return data.getBehaviorStreak().getOrDefault(little, 0);
     }
 
     /**
-     * Drift the per-ward score 1 step toward 0 for every elapsed
+     * Drift the per-little score 1 step toward 0 for every elapsed
      * {@link #SCORE_DRIFT_INTERVAL_MS} of real time since the last drift tick.
      * No-op when the score is already 0. Lazy on access; idempotent under no
      * elapsed time.
      */
-    private void applyScoreDrift(NannyData data, UUID ward) {
+    private void applyScoreDrift(NannyData data, UUID little) {
         long now = nowSupplier.getAsLong();
-        Long last = scoreDriftLastTs.get(ward);
+        Long last = scoreDriftLastTs.get(little);
         if (last == null) {
-            scoreDriftLastTs.put(ward, now);
+            scoreDriftLastTs.put(little, now);
             return;
         }
         long elapsed = now - last;
         if (elapsed < SCORE_DRIFT_INTERVAL_MS) return;
 
         int ticks = (int) (elapsed / SCORE_DRIFT_INTERVAL_MS);
-        int score = data.getBehaviorScore().getOrDefault(ward, 0);
+        int score = data.getBehaviorScore().getOrDefault(little, 0);
         int sign = Integer.signum(score);
         int magnitude = Math.abs(score);
         int newMagnitude = Math.max(0, magnitude - ticks);
         int newScore = sign * newMagnitude;
         if (newScore != score) {
-            data.getBehaviorScore().put(ward, newScore);
+            data.getBehaviorScore().put(little, newScore);
         }
-        scoreDriftLastTs.put(ward, last + (long) ticks * SCORE_DRIFT_INTERVAL_MS);
+        scoreDriftLastTs.put(little, last + (long) ticks * SCORE_DRIFT_INTERVAL_MS);
     }
 
     /**
      * Halves the streak for every elapsed minute since last decay tick. Lazy:
      * called from {@link #record} and the getters so we never need a scheduler.
      */
-    private void applyStreakDecay(NannyData data, UUID ward) {
-        Long last = data.getBehaviorLastDecay().get(ward);
+    private void applyStreakDecay(NannyData data, UUID little) {
+        Long last = data.getBehaviorLastDecay().get(little);
         long now = nowSupplier.getAsLong();
         if (last == null) {
-            data.getBehaviorLastDecay().put(ward, now);
+            data.getBehaviorLastDecay().put(little, now);
             return;
         }
         long elapsed = now - last;
         if (elapsed < STREAK_HALF_LIFE_MS) return;
 
         int halvings = (int) (elapsed / STREAK_HALF_LIFE_MS);
-        int streak = data.getBehaviorStreak().getOrDefault(ward, 0);
+        int streak = data.getBehaviorStreak().getOrDefault(little, 0);
         for (int i = 0; i < halvings && streak != 0; i++) {
             streak = streak / 2;  // integer division — drifts toward 0
         }
-        data.getBehaviorStreak().put(ward, streak);
-        data.getBehaviorLastDecay().put(ward, last + (long) halvings * STREAK_HALF_LIFE_MS);
+        data.getBehaviorStreak().put(little, streak);
+        data.getBehaviorLastDecay().put(little, last + (long) halvings * STREAK_HALF_LIFE_MS);
     }
 
     private static int clamp(int v, int lo, int hi) {

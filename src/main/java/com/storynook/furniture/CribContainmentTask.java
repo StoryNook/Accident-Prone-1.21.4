@@ -10,7 +10,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import com.storynook.Plugin;
 
 /**
- * Soft-containment loop. Runs every 2 ticks. For each contained ward:
+ * Soft-containment loop. Runs every 2 ticks. For each contained little:
  * release if knockback'd, exempt if creative/spectator, snap back if
  * outside the crib's bounding box.
  */
@@ -47,44 +47,44 @@ public class CribContainmentTask extends BukkitRunnable {
             pruneCounter = 0L;
         }
 
-        for (UUID wardUuid : registry.containedWards()) {
-            UUID cribId = registry.cribIdForWard(wardUuid);
+        for (UUID littleUuid : registry.containedLittles()) {
+            UUID cribId = registry.cribIdForLittle(littleUuid);
             if (cribId == null) continue;
 
-            Player ward = Bukkit.getPlayer(wardUuid);
-            if (ward == null) continue;        // offline; will resync on join
+            Player little = Bukkit.getPlayer(littleUuid);
+            if (little == null) continue;        // offline; will resync on join
 
             Crib crib = registry.findById(cribId);
             if (crib == null) {
-                releaseWard(wardUuid, ward);
+                releaseLittle(littleUuid, little);
                 continue;
             }
             if (!crib.hasBed()) {
-                releaseWard(wardUuid, ward);
+                releaseLittle(littleUuid, little);
                 continue;
             }
 
-            if (ward.getGameMode() == GameMode.CREATIVE) continue;
-            if (ward.getGameMode() == GameMode.SPECTATOR) continue;
+            if (little.getGameMode() == GameMode.CREATIVE) continue;
+            if (little.getGameMode() == GameMode.SPECTATOR) continue;
 
-            if ((nowMillis - knockback.lastDamageTick(wardUuid)) <= KNOCKBACK_GRACE_MILLIS) {
-                releaseWard(wardUuid, ward);
+            if ((nowMillis - knockback.lastDamageTick(littleUuid)) <= KNOCKBACK_GRACE_MILLIS) {
+                releaseLittle(littleUuid, little);
                 continue;
             }
 
             org.bukkit.util.BoundingBox box = crib.containmentBox();
-            Location loc = ward.getLocation();
+            Location loc = little.getLocation();
             if (box.contains(loc.getX(), loc.getY(), loc.getZ())) continue;
 
             // Outside the box — snap back
             Location target = crib.bedHeadLocation();
-            if (target != null) ward.teleport(target);
+            if (target != null) little.teleport(target);
         }
     }
 
-    private void releaseWard(UUID wardUuid, Player ward) {
-        registry.releaseWard(wardUuid);
-        var stats = plugin.getPlayerStats(wardUuid);
+    private void releaseLittle(UUID littleUuid, Player little) {
+        registry.releaseLittle(littleUuid);
+        var stats = plugin.getPlayerStats(littleUuid);
         if (stats != null) stats.setContainedInCribId(null);
     }
 }

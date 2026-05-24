@@ -60,7 +60,7 @@ public class NannyTaskArbiterTest {
         List<NannyTaskArbiter.ScoredCandidate> sorted =
                 arbiter.buildAndSortCandidates(null, null, java.util.Collections.singletonList((Player) null));
 
-        // null-tolerant: tasks evaluate without crashing on null ward
+        // null-tolerant: tasks evaluate without crashing on null little
         assertEquals(3, sorted.size());
         assertEquals("high", sorted.get(0).task().id());
         assertEquals("mid", sorted.get(1).task().id());
@@ -68,7 +68,7 @@ public class NannyTaskArbiterTest {
     }
 
     @Test
-    public void tieBreak_ownerWardWinsOverNonOwner() {
+    public void tieBreak_ownerLittleWinsOverNonOwner() {
         PlayerMock owner = server.addPlayer();
         PlayerMock other = server.addPlayer();
         // NannyData ctor in this branch is (UUID nannyUUID, UUID ownerUUID, String name, Plugin plugin).
@@ -83,11 +83,11 @@ public class NannyTaskArbiterTest {
 
         // Both tasks evaluate to priority 50. Owner-tie-break should put owner-target first.
         assertEquals(2, sorted.size());
-        assertEquals(owner.getUniqueId(), sorted.get(0).ward().getUniqueId());
+        assertEquals(owner.getUniqueId(), sorted.get(0).little().getUniqueId());
     }
 
     @Test
-    public void tieBreak_closerTargetWinsWhenWardAndPriorityTie() {
+    public void tieBreak_closerTargetWinsWhenLittleAndPriorityTie() {
         PlayerMock owner = server.addPlayer();
         World world = server.addSimpleWorld("test");
         NannyData data = new NannyData(UUID.randomUUID(), owner.getUniqueId(), "TestNanny", null);
@@ -95,7 +95,7 @@ public class NannyTaskArbiterTest {
         Location nannyLoc = new Location(world, 0, 64, 0);
 
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        // Two tasks with same priority + same ward but different target distances
+        // Two tasks with same priority + same little but different target distances
         arbiter.register(new FixedTargetTask("far", 50, owner, new Location(world, 100, 64, 0)));
         arbiter.register(new FixedTargetTask("near", 50, owner, new Location(world, 10, 64, 0)));
 
@@ -109,14 +109,14 @@ public class NannyTaskArbiterTest {
     static class FixedTargetTask implements NannyTask {
         private final String id;
         private final int priority;
-        private final Player wardOverride;
+        private final Player littleOverride;
         private final Location target;
-        FixedTargetTask(String id, int priority, Player ward, Location target) {
-            this.id = id; this.priority = priority; this.wardOverride = ward; this.target = target;
+        FixedTargetTask(String id, int priority, Player little, Location target) {
+            this.id = id; this.priority = priority; this.littleOverride = little; this.target = target;
         }
         @Override public String id() { return id; }
         @Override public Candidate evaluate(NannyEntity n, NannyData d, Player w) {
-            return new Candidate(priority, wardOverride, target, "test");
+            return new Candidate(priority, littleOverride, target, "test");
         }
         @Override public Result act(NannyEntity n, NannyData d, Player w) { return Result.DONE; }
     }
@@ -145,8 +145,8 @@ public class NannyTaskArbiterTest {
 
     @Test
     public void latch_preemptOnHigherPriority() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TestNanny", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TestNanny", null);
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
 
         NannyTask low = new FixedPriorityTask("low", 30);
@@ -154,21 +154,21 @@ public class NannyTaskArbiterTest {
         arbiter.register(low);
 
         // Tick 1: only "low" is registered → it becomes activeTask
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("low", arbiter.activeTaskId());
 
         // Add "high" mid-run
         arbiter.register(high);
 
         // Tick 2: high preempts low
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("high", arbiter.activeTaskId());
     }
 
     @Test
     public void latch_falsesIncumbentIfNoLongerEligible() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TestNanny", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TestNanny", null);
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
 
         // Use a toggleable task — eligible on first tick, not on second
@@ -177,11 +177,11 @@ public class NannyTaskArbiterTest {
         arbiter.register(change);
         arbiter.register(feed);
 
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("change", arbiter.activeTaskId());
 
         change.setEligible(false);
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("feed", arbiter.activeTaskId());
     }
 
@@ -201,10 +201,10 @@ public class NannyTaskArbiterTest {
     @Test
     public void applyActResult_DONE_clearsActiveTask() {
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         arbiter.register(new FixedPriorityTask("x", 50));
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("x", arbiter.activeTaskId());
         arbiter.applyActResult(Result.DONE);
         assertNull(arbiter.activeTaskId());
@@ -213,10 +213,10 @@ public class NannyTaskArbiterTest {
     @Test
     public void applyActResult_CONTINUE_keepsActiveTask() {
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         arbiter.register(new FixedPriorityTask("x", 50));
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         arbiter.applyActResult(Result.CONTINUE);
         assertEquals("x", arbiter.activeTaskId());
     }
@@ -224,10 +224,10 @@ public class NannyTaskArbiterTest {
     @Test
     public void applyActResult_FAIL_GIVEUP_clearsAndSetsCooldown() {
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         arbiter.register(new FixedPriorityTask("x", 50));
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         arbiter.applyActResult(Result.FAIL_GIVEUP);
         assertNull(arbiter.activeTaskId());
         // The (taskId, target=null) tuple should now be on cooldown — verified in Task 10 test.
@@ -236,48 +236,48 @@ public class NannyTaskArbiterTest {
     @Test
     public void cooldown_excludesTaskAfterFailGiveup() {
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         arbiter.register(new FixedPriorityTask("a", 50));
         arbiter.register(new FixedPriorityTask("b", 30));
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
 
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("a", arbiter.activeTaskId());
         arbiter.applyActResult(Result.FAIL_GIVEUP);
 
         // Next tick: "a" should be on cooldown, "b" should win
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("b", arbiter.activeTaskId());
     }
 
     @Test
     public void transient_eligibleForTTLThenDropped() {
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
 
         // Inject a transient task with TTL = 2 ticks
         arbiter.injectReactive(new FixedPriorityTask("transient", 100), 2);
 
         // Tick 1: should win (priority 100)
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("transient", arbiter.activeTaskId());
         arbiter.tickTransientTTL();
 
         // Tick 2: still eligible
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("transient", arbiter.activeTaskId());
         arbiter.tickTransientTTL();
 
         // Tick 3: dropped
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertNull(arbiter.activeTaskId());
     }
 
     @Test
     public void latch_sameTaskSameTargetLowerPriority_doesNotRegressPriority() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
 
         // Same id + same target (null), priority drops from 95 → 50 across ticks.
@@ -285,18 +285,18 @@ public class NannyTaskArbiterTest {
         arbiter.register(varTask);
 
         // Tick 1: var evaluates to 95 → activeTask priority=95
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("var", arbiter.activeTaskId());
 
         // Tick 2: var evaluates to 50 (same id+target) → rule 4 fires. Stored priority must
         // stay 95, otherwise a priority-60 challenger could preempt.
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("var", arbiter.activeTaskId());
 
         // Tick 3: register a priority-60 task. If rule 4 had regressed activeTask.priority to 50,
         // the new task would preempt. With the fix, "var" (still stored at 95) holds the latch.
         arbiter.register(new FixedPriorityTask("challenger60", 60));
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("var", arbiter.activeTaskId());
     }
 
@@ -321,14 +321,14 @@ public class NannyTaskArbiterTest {
     @Test
     public void cooldown_expiredEntriesAreSweptOnTickTransientTTL() throws InterruptedException {
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
 
         // Task with a very short failure cooldown (20ms) so we can sleep past it cheaply.
         arbiter.register(new ShortCooldownTask("flaky", 50, 20L));
 
         // Tick 1: pick "flaky" as activeTask, then FAIL_GIVEUP → entry lands in cooldown map.
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("flaky", arbiter.activeTaskId());
         arbiter.applyActResult(Result.FAIL_GIVEUP);
         assertEquals(1, arbiter.failureCooldownSize());
@@ -359,23 +359,23 @@ public class NannyTaskArbiterTest {
     }
 
     @Test
-    public void latch_sameTaskSameWardNewTarget_refreshesTarget() {
-        PlayerMock ward = server.addPlayer();
+    public void latch_sameTaskSameLittleNewTarget_refreshesTarget() {
+        PlayerMock little = server.addPlayer();
         World world = server.addSimpleWorld("test");
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
 
         Location target1 = new Location(world, 0, 64, 0);
         Location target2 = new Location(world, 20, 64, 0);
-        MovableTargetTask movable = new MovableTargetTask("movable", 50, ward, target1, target2);
+        MovableTargetTask movable = new MovableTargetTask("movable", 50, little, target1, target2);
         arbiter.register(movable);
-        // Add a second task with the same priority + same ward but different target so the
+        // Add a second task with the same priority + same little but different target so the
         // incumbent has to win rule 5 (rule 4 is gated on same-target).
-        arbiter.register(new FixedTargetTask("decoy", 50, ward, new Location(world, 50, 64, 0)));
+        arbiter.register(new FixedTargetTask("decoy", 50, little, new Location(world, 50, 64, 0)));
 
         // Tick 1: movable evaluates to target1 (priority 50). It will win or tie; in case of
         // tie, the latch will still pick one as activeTask.
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         // Force movable to be the activeTask by clearing and re-running deterministically:
         // We'll just verify whichever wins and then for the next tick assert the right state.
         // To keep this test deterministic, we re-set: if activeTask isn't "movable", switch
@@ -383,49 +383,49 @@ public class NannyTaskArbiterTest {
         if (!"movable".equals(arbiter.activeTaskId())) {
             // Re-register movable at higher priority so it preempts.
             arbiter = new NannyTaskArbiter();
-            movable = new MovableTargetTask("movable", 80, ward, target1, target2);
+            movable = new MovableTargetTask("movable", 80, little, target1, target2);
             arbiter.register(movable);
-            arbiter.register(new FixedTargetTask("decoy", 50, ward, new Location(world, 50, 64, 0)));
-            arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+            arbiter.register(new FixedTargetTask("decoy", 50, little, new Location(world, 50, 64, 0)));
+            arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         }
         assertEquals("movable", arbiter.activeTaskId());
         assertEquals(target1.getBlockX(), arbiter.getActiveTarget().getBlockX());
         assertEquals(target1.getBlockZ(), arbiter.getActiveTarget().getBlockZ());
         int priorityAfterTick1 = arbiter.getActivePriority();
 
-        // Tick 2: movable now reports target2. Same id + same ward → rule 5 should fire.
+        // Tick 2: movable now reports target2. Same id + same little → rule 5 should fire.
         // Target must be refreshed; priority must be preserved.
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("movable", arbiter.activeTaskId());
         assertEquals(target2.getBlockX(), arbiter.getActiveTarget().getBlockX());
         assertEquals(target2.getBlockZ(), arbiter.getActiveTarget().getBlockZ());
         assertEquals(priorityAfterTick1, arbiter.getActivePriority());
     }
 
-    /** Test fixture: same id + same ward, but target moves between ticks. */
+    /** Test fixture: same id + same little, but target moves between ticks. */
     static class MovableTargetTask implements NannyTask {
         private final String id;
         private final int priority;
-        private final Player wardOverride;
+        private final Player littleOverride;
         private final Location[] targets;
         private int tick = 0;
-        MovableTargetTask(String id, int priority, Player ward, Location... targets) {
-            this.id = id; this.priority = priority; this.wardOverride = ward; this.targets = targets;
+        MovableTargetTask(String id, int priority, Player little, Location... targets) {
+            this.id = id; this.priority = priority; this.littleOverride = little; this.targets = targets;
         }
         @Override public String id() { return id; }
         @Override public Candidate evaluate(NannyEntity n, NannyData d, Player w) {
             Location t = targets[Math.min(tick, targets.length - 1)];
             tick++;
-            return new Candidate(priority, wardOverride, t, "test");
+            return new Candidate(priority, littleOverride, t, "test");
         }
         @Override public Result act(NannyEntity n, NannyData d, Player w) { return Result.DONE; }
     }
 
     @Test
     public void cooldown_isPerTargetNotPerTaskId_failedTargetExcludedOthersEligible() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         World world = server.addSimpleWorld("test");
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         Location nannyLoc = new Location(world, 0, 64, 0);
 
         // Two task instances sharing the same id ("laundry_load") + same priority but
@@ -434,12 +434,12 @@ public class NannyTaskArbiterTest {
         Location washerA = new Location(world, 0, 64, 0);
         Location washerB = new Location(world, 50, 64, 0);
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
-        arbiter.register(new FixedTargetTask("laundry_load", 50, ward, washerA));
-        arbiter.register(new FixedTargetTask("laundry_load", 50, ward, washerB));
+        arbiter.register(new FixedTargetTask("laundry_load", 50, little, washerA));
+        arbiter.register(new FixedTargetTask("laundry_load", 50, little, washerB));
 
         // Tick 1: distance tie-break picks washerA (closer to nannyLoc).
         arbiter.applyLatch(
-                arbiter.buildAndSortCandidatesAt(nannyLoc, null, data, List.of((Player) ward)));
+                arbiter.buildAndSortCandidatesAt(nannyLoc, null, data, List.of((Player) little)));
         assertEquals("laundry_load", arbiter.activeTaskId());
         assertEquals(washerA.getBlockX(), arbiter.getActiveTarget().getBlockX());
 
@@ -450,7 +450,7 @@ public class NannyTaskArbiterTest {
         // Tick 2: washerA is on cooldown, washerB candidate remains. The Washer B instance
         // must still win arbitration — proves cooldown is per-target, not per-taskId.
         arbiter.applyLatch(
-                arbiter.buildAndSortCandidatesAt(nannyLoc, null, data, List.of((Player) ward)));
+                arbiter.buildAndSortCandidatesAt(nannyLoc, null, data, List.of((Player) little)));
         assertEquals("laundry_load", arbiter.activeTaskId());
         assertEquals(washerB.getBlockX(), arbiter.getActiveTarget().getBlockX());
     }
@@ -487,11 +487,11 @@ public class NannyTaskArbiterTest {
     @Test
     public void withinActionRange_targetlessActiveTask_returnsTrue() {
         // Targetless tasks (e.g. inventory-routing) act immediately regardless of nanny location.
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         NannyTaskArbiter arbiter = new NannyTaskArbiter();
         arbiter.register(new FixedPriorityTask("targetless", 50));  // FixedPriorityTask targets null
-        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) ward)));
+        arbiter.applyLatch(arbiter.buildAndSortCandidates(null, data, List.of((Player) little)));
         assertEquals("targetless", arbiter.activeTaskId());
         // Even with nanny=null, targetless task is in range.
         assertTrue(arbiter.withinActionRange(null));

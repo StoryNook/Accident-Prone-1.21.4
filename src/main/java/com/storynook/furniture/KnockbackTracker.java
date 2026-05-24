@@ -9,7 +9,7 @@ import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 
 /**
  * Per-player "last knockback tick" map. The soft-containment task
- * reads this to release wards whose recent damage was the kind that
+ * reads this to release littles whose recent damage was the kind that
  * physically launches them.
  *
  * <p>Note: DamageCause.WIND_CHARGE is not present in the Spigot 1.21.4

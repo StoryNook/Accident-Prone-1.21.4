@@ -676,11 +676,11 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     sender.sendMessage("Highchair system not initialised.");
                     return true;
                 }
-                if (hr.highchairIdForWard(target.getUniqueId()) == null) {
+                if (hr.highchairIdForLittle(target.getUniqueId()) == null) {
                     sender.sendMessage("Player isn't in a highchair.");
                     return true;
                 }
-                hl.releaseWard(target.getUniqueId());
+                hl.releaseLittle(target.getUniqueId());
                 sender.sendMessage("Released " + target.getName() + " from highchair.");
                 return true;
             }
@@ -732,7 +732,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
                 com.storynook.nanny.BehaviorScoreboard sb = (mgr == null) ? null : mgr.getBehaviorScoreboard();
                 if (mgr == null || sb == null) { sender.sendMessage("Nanny behavior system not available."); return true; }
-                java.util.List<java.util.UUID> nannyIds = mgr.getWardToNannies().get(target.getUniqueId());
+                java.util.List<java.util.UUID> nannyIds = mgr.getLittleToNannies().get(target.getUniqueId());
                 if (nannyIds == null || nannyIds.isEmpty()) { sender.sendMessage("That player has no Nanny watching them."); return true; }
                 for (java.util.UUID nannyId : nannyIds) {
                     com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyId);
@@ -758,7 +758,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 if (target == null) { sender.sendMessage("Player not found."); return true; }
                 com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
                 if (mgr == null || plugin.getDiaperPunishment() == null) { sender.sendMessage("Nanny punishment system not available."); return true; }
-                java.util.List<java.util.UUID> nannyIds = mgr.getWardToNannies().get(target.getUniqueId());
+                java.util.List<java.util.UUID> nannyIds = mgr.getLittleToNannies().get(target.getUniqueId());
                 if (nannyIds == null || nannyIds.isEmpty()) { sender.sendMessage("That player has no Nanny watching them."); return true; }
                 com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyIds.get(0));
                 if (nd == null) { sender.sendMessage("Nanny data not found."); return true; }
@@ -1080,7 +1080,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     com.storynook.furniture.highchair.HighchairRegistry hr = plugin.getHighchairRegistry();
                     java.util.List<String> contained = new java.util.ArrayList<>();
                     if (hr != null) {
-                        for (java.util.UUID u : hr.containedWards()) {
+                        for (java.util.UUID u : hr.containedLittles()) {
                             org.bukkit.entity.Player p = plugin.getServer().getPlayer(u);
                             if (p != null) contained.add(p.getName());
                         }

@@ -53,9 +53,9 @@ public class HighchairListener implements Listener {
     private final HighchairRegistry registry;
     private final HighchairPdcKeys keys;
 
-    /** ward UUID → seat ArmorStand UUID (session-only). */
-    private final Map<UUID, UUID> wardToSeat = new ConcurrentHashMap<>();
-    /** ward UUID → millis of last action-bar bounce, for rate-limiting LOCKED sneak rejections. */
+    /** little UUID → seat ArmorStand UUID (session-only). */
+    private final Map<UUID, UUID> littleToSeat = new ConcurrentHashMap<>();
+    /** little UUID → millis of last action-bar bounce, for rate-limiting LOCKED sneak rejections. */
     private final Map<UUID, Long> lockedSneakWarnAt = new ConcurrentHashMap<>();
 
     /** caregiver UUID + highchair UUID → active placement task. */
@@ -87,12 +87,12 @@ public class HighchairListener implements Listener {
 
     /**
      * Spawns the invisible-marker seat ArmorStand at the highchair's seat
-     * anchor, mounts the ward as a passenger, and records bookkeeping. The
+     * anchor, mounts the little as a passenger, and records bookkeeping. The
      * caller is responsible for {@code registry.recordSeating(...)}.
      */
-    void spawnSeatAndMount(Highchair h, Player ward) {
+    void spawnSeatAndMount(Highchair h, Player little) {
         if (h.world() == null) return;
-        // The barrier sits at originY..originY+1; we want the ward's butt on top
+        // The barrier sits at originY..originY+1; we want the little's butt on top
         // of the barrier (= top of the seat). A marker ArmorStand has zero
         // mount-point offset, so placing it at originY+1 puts the player at the
         // barrier's top surface.
@@ -107,13 +107,13 @@ public class HighchairListener implements Listener {
             asm.setCustomName("HighchairSeat");
             asm.setPersistent(false);
         });
-        seat.addPassenger(ward);
-        wardToSeat.put(ward.getUniqueId(), seat.getUniqueId());
+        seat.addPassenger(little);
+        littleToSeat.put(little.getUniqueId(), seat.getUniqueId());
     }
 
-    /** Dismounts the ward, despawns the seat ArmorStand, clears bookkeeping. */
-    public void releaseWard(UUID wardUuid) {
-        UUID seatUuid = wardToSeat.remove(wardUuid);
+    /** Dismounts the little, despawns the seat ArmorStand, clears bookkeeping. */
+    public void releaseLittle(UUID littleUuid) {
+        UUID seatUuid = littleToSeat.remove(littleUuid);
         if (seatUuid != null) {
             org.bukkit.entity.Entity seat = Bukkit.getEntity(seatUuid);
             if (seat != null) {
@@ -121,7 +121,7 @@ public class HighchairListener implements Listener {
                 seat.remove();
             }
         }
-        registry.clearSeating(wardUuid);
+        registry.clearSeating(littleUuid);
     }
 
     @EventHandler
@@ -240,14 +240,14 @@ public class HighchairListener implements Listener {
     }
 
     /**
-     * Tears down a highchair: frees any contained ward, despawns paired entities,
+     * Tears down a highchair: frees any contained little, despawns paired entities,
      * sets the barrier to AIR, optionally drops the item, unregisters.
      */
     private void teardown(Highchair h, boolean dropItem) {
-        // Free any contained ward — despawn seat ArmorStand + clear bookkeeping.
-        for (UUID ward : new HashSet<>(registry.containedWards())) {
-            if (h.id().equals(registry.highchairIdForWard(ward))) {
-                releaseWard(ward);
+        // Free any contained little — despawn seat ArmorStand + clear bookkeeping.
+        for (UUID little : new HashSet<>(registry.containedLittles())) {
+            if (h.id().equals(registry.highchairIdForLittle(little))) {
+                releaseLittle(little);
             }
         }
 
@@ -338,11 +338,11 @@ public class HighchairListener implements Listener {
         String worldName = event.getWorld().getName();
         int cx = event.getChunk().getX();
         int cz = event.getChunk().getZ();
-        // Release any wards seated in highchairs in this chunk.
+        // Release any littles seated in highchairs in this chunk.
         for (Highchair h : registry.findByChunk(worldName, cx, cz)) {
-            for (UUID ward : new HashSet<>(registry.containedWards())) {
-                if (h.id().equals(registry.highchairIdForWard(ward))) {
-                    releaseWard(ward);
+            for (UUID little : new HashSet<>(registry.containedLittles())) {
+                if (h.id().equals(registry.highchairIdForLittle(little))) {
+                    releaseLittle(little);
                 }
             }
         }
@@ -368,8 +368,8 @@ public class HighchairListener implements Listener {
         }
 
         // Already someone in this chair?
-        for (UUID w : registry.containedWards()) {
-            if (h.id().equals(registry.highchairIdForWard(w))) {
+        for (UUID w : registry.containedLittles()) {
+            if (h.id().equals(registry.highchairIdForLittle(w))) {
                 clicker.spigot().sendMessage(ChatMessageType.ACTION_BAR,
                     new TextComponent("Someone's already sitting here."));
                 event.setCancelled(true);
@@ -377,7 +377,7 @@ public class HighchairListener implements Listener {
             }
         }
         // Already seated elsewhere?
-        if (registry.highchairIdForWard(clicker.getUniqueId()) != null) {
+        if (registry.highchairIdForLittle(clicker.getUniqueId()) != null) {
             clicker.spigot().sendMessage(ChatMessageType.ACTION_BAR,
                 new TextComponent("You're already sitting somewhere."));
             event.setCancelled(true);
@@ -392,17 +392,17 @@ public class HighchairListener implements Listener {
     @EventHandler
     public void onDismount(EntityDismountEvent event) {
         if (!nurseryEnabled()) return;
-        if (!(event.getEntity() instanceof Player ward)) return;
-        UUID wardUuid = ward.getUniqueId();
-        UUID seatUuid = wardToSeat.get(wardUuid);
+        if (!(event.getEntity() instanceof Player little)) return;
+        UUID littleUuid = little.getUniqueId();
+        UUID seatUuid = littleToSeat.get(littleUuid);
         if (seatUuid == null) return;
         if (!event.getDismounted().getUniqueId().equals(seatUuid)) return;
 
-        HighchairRegistry.LockMode mode = registry.lockModeForWard(wardUuid);
+        HighchairRegistry.LockMode mode = registry.lockModeForLittle(littleUuid);
         if (mode == HighchairRegistry.LockMode.SELF) {
             // Allow + clean up bookkeeping after the dismount completes.
-            wardToSeat.remove(wardUuid);
-            registry.clearSeating(wardUuid);
+            littleToSeat.remove(littleUuid);
+            registry.clearSeating(littleUuid);
             org.bukkit.entity.Entity seat = Bukkit.getEntity(seatUuid);
             if (seat != null) {
                 Bukkit.getScheduler().runTaskLater(plugin, seat::remove, 1L);
@@ -412,10 +412,10 @@ public class HighchairListener implements Listener {
         if (mode == HighchairRegistry.LockMode.LOCKED) {
             event.setCancelled(true);
             long now = System.currentTimeMillis();
-            Long last = lockedSneakWarnAt.get(wardUuid);
+            Long last = lockedSneakWarnAt.get(littleUuid);
             if (last == null || now - last > 2000L) {
-                lockedSneakWarnAt.put(wardUuid, now);
-                ward.spigot().sendMessage(ChatMessageType.ACTION_BAR,
+                lockedSneakWarnAt.put(littleUuid, now);
+                little.spigot().sendMessage(ChatMessageType.ACTION_BAR,
                     new TextComponent("Ask your caregiver to let you out."));
             }
         }
@@ -425,8 +425,8 @@ public class HighchairListener implements Listener {
     public void onTeleport(PlayerTeleportEvent event) {
         if (!nurseryEnabled()) return;
         UUID id = event.getPlayer().getUniqueId();
-        if (registry.highchairIdForWard(id) != null) {
-            releaseWard(id);
+        if (registry.highchairIdForLittle(id) != null) {
+            releaseLittle(id);
         }
     }
 
@@ -434,8 +434,8 @@ public class HighchairListener implements Listener {
     public void onDeath(PlayerDeathEvent event) {
         if (!nurseryEnabled()) return;
         UUID id = event.getEntity().getUniqueId();
-        if (registry.highchairIdForWard(id) != null) {
-            releaseWard(id);
+        if (registry.highchairIdForLittle(id) != null) {
+            releaseLittle(id);
         }
     }
 
@@ -443,18 +443,18 @@ public class HighchairListener implements Listener {
     public void onWorldChange(PlayerChangedWorldEvent event) {
         if (!nurseryEnabled()) return;
         UUID id = event.getPlayer().getUniqueId();
-        if (registry.highchairIdForWard(id) != null) {
-            releaseWard(id);
+        if (registry.highchairIdForLittle(id) != null) {
+            releaseLittle(id);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         // Do NOT gate on nurseryEnabled — even if the flag flips off
-        // mid-session, a contained ward should be released cleanly on quit.
+        // mid-session, a contained little should be released cleanly on quit.
         UUID id = event.getPlayer().getUniqueId();
-        if (registry.highchairIdForWard(id) != null) {
-            releaseWard(id);
+        if (registry.highchairIdForLittle(id) != null) {
+            releaseLittle(id);
         }
         lockedSneakWarnAt.remove(id);
     }
@@ -462,18 +462,18 @@ public class HighchairListener implements Listener {
     private void startCarryPlaceTimer(Player caregiver, Highchair h) {
         com.storynook.furniture.carry.CarryManager carry = plugin.getCarryManager();
         if (carry == null) return;
-        UUID wardUuid = carry.wardOf(caregiver.getUniqueId());
-        if (wardUuid == null) return;
-        Player ward = Bukkit.getPlayer(wardUuid);
-        if (ward == null) return;
+        UUID littleUuid = carry.littleOf(caregiver.getUniqueId());
+        if (littleUuid == null) return;
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (little == null) return;
 
         // No double-start
         String key = timerKey(caregiver.getUniqueId(), h.id());
         if (activeTimers.containsKey(key)) return;
 
         // Already someone in this chair?
-        for (UUID w : registry.containedWards()) {
-            if (h.id().equals(registry.highchairIdForWard(w))) {
+        for (UUID w : registry.containedLittles()) {
+            if (h.id().equals(registry.highchairIdForLittle(w))) {
                 caregiver.spigot().sendMessage(ChatMessageType.ACTION_BAR,
                     new TextComponent("Someone's already sitting here."));
                 return;
@@ -491,12 +491,12 @@ public class HighchairListener implements Listener {
                 elapsed += 2; // we run every 2 ticks
                 // Cancellation conditions
                 Player cg = Bukkit.getPlayer(caregiver.getUniqueId());
-                Player wd = Bukkit.getPlayer(wardUuid);
+                Player wd = Bukkit.getPlayer(littleUuid);
                 if (cg == null || wd == null) {
                     cancelWithMessage(caregiver, "Placement cancelled.");
                     return;
                 }
-                if (!carry.isCarrying(cg.getUniqueId()) || !wardUuid.equals(carry.wardOf(cg.getUniqueId()))) {
+                if (!carry.isCarrying(cg.getUniqueId()) || !littleUuid.equals(carry.littleOf(cg.getUniqueId()))) {
                     cancelWithMessage(cg, "Placement cancelled.");
                     return;
                 }
@@ -541,18 +541,18 @@ public class HighchairListener implements Listener {
         activeTimers.put(key, task);
     }
 
-    private void completePlacement(Player caregiver, Player ward, Highchair h) {
+    private void completePlacement(Player caregiver, Player little, Highchair h) {
         // Drop carry. CarryManager.clearCarry takes the caregiver UUID.
         com.storynook.furniture.carry.CarryManager carry = plugin.getCarryManager();
         if (carry != null) carry.clearCarry(caregiver.getUniqueId());
 
-        registry.recordSeating(ward.getUniqueId(), h.id(),
+        registry.recordSeating(little.getUniqueId(), h.id(),
             HighchairRegistry.LockMode.LOCKED, caregiver.getUniqueId());
-        spawnSeatAndMount(h, ward);
+        spawnSeatAndMount(h, little);
 
         // Integration fire
         if (plugin.getIntegrationsBus() != null) {
-            plugin.getIntegrationsBus().fire(caregiver, ActionId.HIGHCHAIR_PLACE, ward, new HashMap<>());
+            plugin.getIntegrationsBus().fire(caregiver, ActionId.HIGHCHAIR_PLACE, little, new HashMap<>());
         }
     }
 }

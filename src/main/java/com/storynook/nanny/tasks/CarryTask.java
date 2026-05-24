@@ -24,7 +24,7 @@ import org.bukkit.entity.Player;
  *
  * <p>Reuses {@link com.storynook.furniture.carry.CarryManager} — after a
  * successful addPassenger, calls {@code recordCarry} so the existing
- * dismount listener fires {@code ActionId.CARRY_DROP} when the ward leaves
+ * dismount listener fires {@code ActionId.CARRY_DROP} when the little leaves
  * the carrier.
  *
  * <p>Per-Nanny state lives in {@link #activeByNanny}; in-memory only,
@@ -38,7 +38,7 @@ public final class CarryTask implements NannyTask {
     /** Per-Nanny carry state. */
     private final Map<UUID /* nannyUUID */, ActiveCarry> activeByNanny = new ConcurrentHashMap<>();
 
-    /** Per-(ward, destination) retry-not-before millis. */
+    /** Per-(little, destination) retry-not-before millis. */
     private final Map<String, Long> cooldownUntil = new ConcurrentHashMap<>();
 
     public CarryTask(Plugin plugin, List<CarryDestination> destinations) {
@@ -51,17 +51,17 @@ public final class CarryTask implements NannyTask {
     /** Test helper. Null when no carry is active for this Nanny. */
     public ActiveCarry activeFor(UUID nannyUUID) { return activeByNanny.get(nannyUUID); }
 
-    private static String cooldownKey(UUID wardId, String destId) {
-        return wardId + ":" + destId;
+    private static String cooldownKey(UUID littleId, String destId) {
+        return littleId + ":" + destId;
     }
 
-    private boolean isOnCooldown(UUID wardId, String destId) {
-        Long until = cooldownUntil.get(cooldownKey(wardId, destId));
+    private boolean isOnCooldown(UUID littleId, String destId) {
+        Long until = cooldownUntil.get(cooldownKey(littleId, destId));
         return until != null && until > System.currentTimeMillis();
     }
 
-    private void putCooldown(UUID wardId, String destId, long seconds) {
-        cooldownUntil.put(cooldownKey(wardId, destId),
+    private void putCooldown(UUID littleId, String destId, long seconds) {
+        cooldownUntil.put(cooldownKey(littleId, destId),
                 System.currentTimeMillis() + seconds * 1000L);
     }
 
@@ -72,45 +72,45 @@ public final class CarryTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (plugin != null && Boolean.FALSE.equals(
                 plugin.getGlobalConfig().getOrDefault("Nanny_Carry_enabled", true))) {
             return null;
         }
-        if (ward == null || data == null) return null;
+        if (little == null || data == null) return null;
 
         // Active carry holds the latch at high priority
         ActiveCarry active = activeByNanny.get(data.getNannyUUID());
-        if (active != null && active.wardUUID.equals(ward.getUniqueId())) {
-            return new Candidate(115, ward, ward.getLocation(), "carry:" + active.destination.id());
+        if (active != null && active.littleUUID.equals(little.getUniqueId())) {
+            return new Candidate(115, little, little.getLocation(), "carry:" + active.destination.id());
         }
 
-        PlayerStats stats = (plugin != null) ? plugin.getPlayerStats(ward.getUniqueId()) : null;
+        PlayerStats stats = (plugin != null) ? plugin.getPlayerStats(little.getUniqueId()) : null;
         if (stats == null) return null;
 
-        CarryDestination chosen = pickDestinationFor(stats, data, ward);
+        CarryDestination chosen = pickDestinationFor(stats, data, little);
         if (chosen == null) return null;
-        int p = chosen.priority(stats, data, ward);
-        return new Candidate(p, ward, ward.getLocation(), "carry:" + chosen.id());
+        int p = chosen.priority(stats, data, little);
+        return new Candidate(p, little, little.getLocation(), "carry:" + chosen.id());
     }
 
-    private CarryDestination pickDestinationFor(PlayerStats stats, NannyData data, Player ward) {
+    private CarryDestination pickDestinationFor(PlayerStats stats, NannyData data, Player little) {
         int bestPriority = -1;
         CarryDestination best = null;
         for (CarryDestination d : destinations) {
             if (!NannyPolicy.allows(data, d.requiredCapability())) continue;
-            if (isOnCooldown(ward.getUniqueId(), d.id())) continue;
-            int p = d.priority(stats, data, ward);
+            if (isOnCooldown(little.getUniqueId(), d.id())) continue;
+            int p = d.priority(stats, data, little);
             if (p > bestPriority) { bestPriority = p; best = d; }
         }
         return (bestPriority < 0) ? null : best;
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         UUID nannyId = data.getNannyUUID();
-        if (ward == null || !ward.isOnline() || ward.isDead()) {
-            cleanup(nannyId, ward, "ward_offline");
+        if (little == null || !little.isOnline() || little.isDead()) {
+            cleanup(nannyId, little, "ward_offline");
             return Result.DONE;
         }
 
@@ -118,18 +118,18 @@ public final class CarryTask implements NannyTask {
 
         // (1) No active carry yet — start in SEEKING_WARD
         if (active == null) {
-            PlayerStats stats = (plugin != null) ? plugin.getPlayerStats(ward.getUniqueId()) : null;
+            PlayerStats stats = (plugin != null) ? plugin.getPlayerStats(little.getUniqueId()) : null;
             if (stats == null) return Result.FAIL_RETRY;
-            CarryDestination chosen = pickDestinationFor(stats, data, ward);
+            CarryDestination chosen = pickDestinationFor(stats, data, little);
             if (chosen == null) return Result.FAIL_GIVEUP;
             int radius = (data.getHomeRadius() > 0) ? data.getHomeRadius() : 50;
             CarryDestination.Target target = chosen.findNearest(
-                    ward.getLocation(), radius, ward.getUniqueId());
+                    little.getLocation(), radius, little.getUniqueId());
             if (target == null) return Result.FAIL_GIVEUP;
-            active = new ActiveCarry(ward.getUniqueId(), chosen, target,
+            active = new ActiveCarry(little.getUniqueId(), chosen, target,
                     System.currentTimeMillis());
             activeByNanny.put(nannyId, active);
-            if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
+            if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
                     + " carry STARTED dest=" + chosen.id()
                     + " target=" + fmt(target.location()) + " (SEEKING_WARD)");
             return Result.CONTINUE;
@@ -138,43 +138,43 @@ public final class CarryTask implements NannyTask {
         // (2) Wall-clock safety cap
         int maxSec = configInt("Nanny_Carry_Max_carry_seconds", 60);
         if (System.currentTimeMillis() - active.startedAtMillis > maxSec * 1000L) {
-            cleanup(nannyId, ward, "timeout");
-            putCooldown(ward.getUniqueId(), active.destination.id(), 30);
+            cleanup(nannyId, little, "timeout");
+            putCooldown(little.getUniqueId(), active.destination.id(), 30);
             return Result.FAIL_GIVEUP;
         }
 
         switch (active.phase) {
             case SEEKING_WARD: {
-                double wardDistSq = nanny.getLocation().distanceSquared(ward.getLocation());
-                if (wardDistSq > 9.0) {
+                double littleDistSq = nanny.getLocation().distanceSquared(little.getLocation());
+                if (littleDistSq > 9.0) {
                     // Out of action range — arbiter handles navigation.
                     long nowSeek = System.currentTimeMillis();
                     int recheck = configInt("Nanny_Carry_Recheck_target_ticks", 20);
                     if (plugin != null && nowSeek - active.lastMountedLogMillis > recheck * 50L) {
                         plugin.getLogger().fine(String.format(
-                                "[carry] %s SEEKING_WARD distToWardSq=%.1f (arbiter navigating to ward)",
-                                ward.getName(), wardDistSq));
+                                "[carry] %s SEEKING_WARD distToLittleSq=%.1f (arbiter navigating to little)",
+                                little.getName(), littleDistSq));
                         active.lastMountedLogMillis = nowSeek;
                     }
                     return Result.CONTINUE;
                 }
-                boolean ok = mountWard(nanny, ward);
+                boolean ok = mountLittle(nanny, little);
                 if (!ok) return Result.FAIL_RETRY;
                 active.phase = CarryPhase.MOUNTED;
-                if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
+                if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
                         + " mounted, heading to " + active.destination.id()
                         + " at " + fmt(active.target.location()));
                 return Result.CONTINUE;
             }
             case MOUNTED: {
                 // Shift-dismount detection
-                if (!isMounted(nanny, ward)) {
+                if (!isMounted(nanny, little)) {
                     active.regrabCount++;
                     int limit = configInt("Nanny_Carry_Re_grab_limit", 3);
                     if (active.regrabCount >= limit) {
                         int cooldown = configInt("Nanny_Carry_Re_grab_cooldown_seconds", 300);
-                        cleanup(nannyId, ward, "regrab_limit");
-                        putCooldown(ward.getUniqueId(), active.destination.id(), cooldown);
+                        cleanup(nannyId, little, "regrab_limit");
+                        putCooldown(little.getUniqueId(), active.destination.id(), cooldown);
                         return Result.FAIL_GIVEUP;
                     }
                     active.phase = CarryPhase.SEEKING_WARD;
@@ -186,16 +186,16 @@ public final class CarryTask implements NannyTask {
                 if (now - active.lastTargetRecheckMillis > recheckTicks * 50L) {
                     int radius = (data.getHomeRadius() > 0) ? data.getHomeRadius() : 50;
                     CarryDestination.Target fresh = active.destination.findNearest(
-                            ward.getLocation(), radius, ward.getUniqueId());
+                            little.getLocation(), radius, little.getUniqueId());
                     if (fresh == null) {
-                        cleanup(nannyId, ward, "target_unavailable");
+                        cleanup(nannyId, little, "target_unavailable");
                         return Result.FAIL_GIVEUP;
                     }
                     active.target = fresh;
                     active.lastTargetRecheckMillis = now;
                 }
                 // Steer to the destination. The arbiter won't navigate while the
-                // ward is mounted — its action target tracks ward.getLocation(),
+                // little is mounted — its action target tracks little.getLocation(),
                 // which equals the Nanny's own position once mounted, so it always
                 // reads "in range" and calls act() instead of navigating. CarryTask
                 // therefore owns navigation during MOUNTED.
@@ -223,13 +223,13 @@ public final class CarryTask implements NannyTask {
                 if (plugin != null && now - active.lastMountedLogMillis > recheckTicks * 50L) {
                     plugin.getLogger().fine(String.format(
                             "[carry] %s MOUNTED dest=%s distSq=%.1f navigating=%b strict=%.2f settled=%.2f",
-                            ward.getName(), active.destination.id(), distSq, navigating, strict, settled));
+                            little.getName(), active.destination.id(), distSq, navigating, strict, settled));
                     active.lastMountedLogMillis = now;
                 }
                 if (arrived) {
                     if (nav != null) nav.cancelNavigation();
                     active.phase = CarryPhase.DEPOSITING;
-                    if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
+                    if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
                             + " arrived (distSq=" + String.format("%.1f", distSq) + "), depositing at "
                             + active.destination.id());
                     return Result.CONTINUE;
@@ -242,17 +242,17 @@ public final class CarryTask implements NannyTask {
             }
             case DEPOSITING: {
                 try {
-                    if (isMounted(nanny, ward)) ward.leaveVehicle();
+                    if (isMounted(nanny, little)) little.leaveVehicle();
                 } catch (Throwable ignored) {}
-                boolean ok = active.destination.deposit(nanny, ward, active.target);
-                if (plugin != null) plugin.getLogger().fine("[carry] " + ward.getName()
+                boolean ok = active.destination.deposit(nanny, little, active.target);
+                if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
                         + " deposit " + active.destination.id() + " -> " + ok);
                 if (!ok) {
-                    cleanup(nannyId, ward, "deposit_failed");
+                    cleanup(nannyId, little, "deposit_failed");
                     return Result.FAIL_GIVEUP;
                 }
-                logCarriedTo(data, ward, active.destination.id());
-                speakCarriedTo(ward, active.destination.id());
+                logCarriedTo(data, little, active.destination.id());
+                speakCarriedTo(little, active.destination.id());
                 nanny.setLookClose(true);   // restore after carry
                 activeByNanny.remove(nannyId);
                 return Result.DONE;
@@ -261,23 +261,23 @@ public final class CarryTask implements NannyTask {
         return Result.FAIL_RETRY;
     }
 
-    private boolean mountWard(NannyEntity nanny, Player ward) {
+    private boolean mountLittle(NannyEntity nanny, Player little) {
         org.bukkit.entity.Entity ent = nanny.getNpcEntity();
         if (ent == null) return false;
         try {
-            boolean added = ent.addPassenger(ward);
+            boolean added = ent.addPassenger(little);
             if (added) {
-                // Stop the Nanny craning up to stare at the head-mounted ward.
+                // Stop the Nanny craning up to stare at the head-mounted little.
                 nanny.setLookClose(false);
             }
             if (added && plugin != null && plugin.getCarryManager() != null) {
                 plugin.getCarryManager().recordCarry(nanny.getData().getNannyUUID(),
-                        ward.getUniqueId());
+                        little.getUniqueId());
                 if (plugin.getIntegrationsBus() != null) {
                     Player owner = Bukkit.getPlayer(nanny.getData().getOwnerUUID());
                     plugin.getIntegrationsBus().fire(owner,
                             com.storynook.Integrations.events.ActionId.CARRY_PICKUP,
-                            ward, java.util.Map.of("source", "nanny"));
+                            little, java.util.Map.of("source", "nanny"));
                 }
             }
             return added;
@@ -286,10 +286,10 @@ public final class CarryTask implements NannyTask {
         }
     }
 
-    private boolean isMounted(NannyEntity nanny, Player ward) {
+    private boolean isMounted(NannyEntity nanny, Player little) {
         org.bukkit.entity.Entity ent = nanny.getNpcEntity();
         if (ent == null) return false;
-        return ent.getPassengers().contains(ward);
+        return ent.getPassengers().contains(little);
     }
 
     /** Compact "world x,y,z" for diagnostic logs. */
@@ -299,14 +299,14 @@ public final class CarryTask implements NannyTask {
                 + " " + l.getBlockX() + "," + l.getBlockY() + "," + l.getBlockZ();
     }
 
-    private void cleanup(UUID nannyId, Player ward, String reason) {
+    private void cleanup(UUID nannyId, Player little, String reason) {
         ActiveCarry active = activeByNanny.remove(nannyId);
         if (active == null) return;
         if (plugin != null) plugin.getLogger().fine("[carry] "
-                + (ward != null ? ward.getName() : "?") + " aborted: " + reason
+                + (little != null ? little.getName() : "?") + " aborted: " + reason
                 + " (dest=" + active.destination.id() + ")");
-        if (ward != null) {
-            try { if (ward.isInsideVehicle()) ward.leaveVehicle(); } catch (Throwable ignored) {}
+        if (little != null) {
+            try { if (little.isInsideVehicle()) little.leaveVehicle(); } catch (Throwable ignored) {}
         }
         if (plugin != null && plugin.getCarryManager() != null) {
             plugin.getCarryManager().clearCarry(nannyId);
@@ -319,13 +319,13 @@ public final class CarryTask implements NannyTask {
             NannyEventLog log = mgr.getEventLog(nannyId);
             if (log != null) {
                 log.log(NannyEventLog.NannyEventType.CARRY_ABORTED,
-                        ward != null ? ward.getUniqueId() : null,
+                        little != null ? little.getUniqueId() : null,
                         "reason=" + reason + " dest=" + active.destination.id());
             }
         }
     }
 
-    private void logCarriedTo(NannyData data, Player ward, String destId) {
+    private void logCarriedTo(NannyData data, Player little, String destId) {
         NannyManager mgr = (plugin != null) ? plugin.getNannyManager() : null;
         if (mgr == null) return;
         NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
@@ -336,7 +336,7 @@ public final class CarryTask implements NannyTask {
             case "toilet" -> NannyEventLog.NannyEventType.CARRIED_TO_TOILET;
             default       -> NannyEventLog.NannyEventType.CARRY_ABORTED;
         };
-        log.log(type, ward.getUniqueId(), "");
+        log.log(type, little.getUniqueId(), "");
     }
 
     /**
@@ -346,7 +346,7 @@ public final class CarryTask implements NannyTask {
      * The matching categories (carried_to_table / carried_to_crib /
      * carried_to_toilet) were added by the carry feature's config task.
      */
-    private void speakCarriedTo(Player ward, String destId) {
+    private void speakCarriedTo(Player little, String destId) {
         com.storynook.nanny.NannyManager mgr = (plugin != null) ? plugin.getNannyManager() : null;
         if (mgr == null) return;
         com.storynook.nanny.NannyCareEngine engine = mgr.getCareEngine();
@@ -357,12 +357,12 @@ public final class CarryTask implements NannyTask {
             case "toilet" -> "carried_to_toilet";
             default       -> null;
         };
-        if (category != null) engine.speakPostAction(ward, category);
+        if (category != null) engine.speakPostAction(little, category);
     }
 
     /** Test seam — bootstraps an ActiveCarry without going through Plugin/destination selection. */
-    public void startCarryForTest(UUID nannyId, UUID wardId, CarryDestination dest, CarryDestination.Target target) {
-        ActiveCarry ac = new ActiveCarry(wardId, dest, target, System.currentTimeMillis());
+    public void startCarryForTest(UUID nannyId, UUID littleId, CarryDestination dest, CarryDestination.Target target) {
+        ActiveCarry ac = new ActiveCarry(littleId, dest, target, System.currentTimeMillis());
         activeByNanny.put(nannyId, ac);
     }
 }

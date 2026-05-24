@@ -14,11 +14,11 @@ import org.bukkit.inventory.ItemStack;
 import com.storynook.Plugin;
 
 /**
- * Cancels leggings-slot inventory interactions for wards whose armor is
+ * Cancels leggings-slot inventory interactions for littles whose armor is
  * locked by a Nanny with {@link Capability#ARMOR_LOCK} permission.
  *
  * <p>Locked state lives on {@link NannyData#getLockedArmor()} —
- * {@code wardUUID → true}. {@link NannyCareEngine} unlocks around its own
+ * {@code littleUUID → true}. {@link NannyCareEngine} unlocks around its own
  * change action and re-locks afterwards so the Nanny can do her job.
  */
 public class ArmorLockListener implements Listener {
@@ -47,15 +47,15 @@ public class ArmorLockListener implements Listener {
         event.setCancelled(true);
     }
 
-    private boolean isArmorLocked(UUID wardUUID) {
+    private boolean isArmorLocked(UUID littleUUID) {
         NannyManager mgr = plugin.getNannyManager();
         if (mgr == null) return false;
         for (NannyData data : mgr.getAllNannies().values()) {
-            boolean isWard = data.getOwnerUUID().equals(wardUUID)
-                    || data.getWards().contains(wardUUID);
-            if (!isWard) continue;
+            boolean isLittle = data.getOwnerUUID().equals(littleUUID)
+                    || data.getLittles().contains(littleUUID);
+            if (!isLittle) continue;
             if (!NannyPolicy.allows(data, Capability.ARMOR_LOCK)) continue;
-            Boolean locked = data.getLockedArmor().get(wardUUID);
+            Boolean locked = data.getLockedArmor().get(littleUUID);
             if (locked != null && locked) return true;
         }
         return false;

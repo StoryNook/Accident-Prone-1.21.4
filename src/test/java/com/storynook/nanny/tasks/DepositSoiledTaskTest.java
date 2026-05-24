@@ -36,11 +36,11 @@ public class DepositSoiledTaskTest {
 
     @Test
     public void evaluate_returnsNullWhenNannyIsNull() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         DepositSoiledTask task = new DepositSoiledTask(null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNull(c, "evaluate must return null when nanny entity unavailable");
     }
 

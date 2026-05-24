@@ -18,11 +18,11 @@ import com.storynook.Integrations.events.ActionId;
 /**
  * Diaper-punishment subsystem.
  *
- * <p>Owns the per-ward timer (target = absolute world tick), violation counting,
+ * <p>Owns the per-little timer (target = absolute world tick), violation counting,
  * cursed-pants escalation, and expiration cleanup. Public API:
  *
  * <ul>
- *   <li>{@link #start(NannyData, Player, int)} — enact a new diaper-punishment on a ward.</li>
+ *   <li>{@link #start(NannyData, Player, int)} — enact a new diaper-punishment on a little.</li>
  *   <li>{@link #isBlocked(Player)} — query for Toilet.canRelieveOnToilet / pee+poop commands.</li>
  *   <li>{@link #recordViolation(Player)} — called by toilet block path.</li>
  *   <li>{@link #tick()} — internal scheduler tick (every 1200 ticks). Checks timer expiration.</li>
@@ -40,9 +40,9 @@ public class DiaperPunishment {
         this.plugin = plugin;
     }
 
-    public void start(NannyData data, Player ward, int requestedDays) {
+    public void start(NannyData data, Player little, int requestedDays) {
         if (!Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Behavior_enabled"))) return;
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null) return;
         if (stats.isDiaperPunishment()) return; // already punished
 
@@ -50,7 +50,7 @@ public class DiaperPunishment {
         int max = configInt("Nanny_Behavior_Diaper_Punishment_Max_Days", 30);
         int days = clampDays(requestedDays, min, max);
 
-        World w = ward.getWorld();
+        World w = little.getWorld();
         long target = w.getFullTime() + daysToTicks(days);
 
         stats.setDiaperPunishment(true);
@@ -61,7 +61,7 @@ public class DiaperPunishment {
         stats.setDiaperPunishmentRemainingViolations(strikes);
         BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
         if (sb != null) {
-            stats.setDiaperPunishmentScoreAtStart(sb.getScore(data, ward.getUniqueId()));
+            stats.setDiaperPunishmentScoreAtStart(sb.getScore(data, little.getUniqueId()));
         }
         stats.setDiaperPunishmentNannyUUID(data.getNannyUUID());
         stats.setDiaperPunishmentEscalated(false);
@@ -70,21 +70,21 @@ public class DiaperPunishment {
         // (which synthesizes a stats-typed diaper from the registry and would
         // not equip our specific cursed item). Drop existing leggings on the floor.
         ItemStack dia = buildBindingThickDiaper();
-        ItemStack existing = ward.getInventory().getLeggings();
+        ItemStack existing = little.getInventory().getLeggings();
         if (existing != null && existing.getType() != Material.AIR) {
-            ward.getWorld().dropItemNaturally(ward.getLocation(), existing);
+            little.getWorld().dropItemNaturally(little.getLocation(), existing);
         }
-        ward.getInventory().setLeggings(dia);
+        little.getInventory().setLeggings(dia);
         stats.setUnderwearType(3);
         stats.setLayers(4);
-        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(ward);
+        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
 
-        plugin.getIntegrationsBus().fire(ward, ActionId.DIAPER_PUNISHMENT_STARTED, ward,
+        plugin.getIntegrationsBus().fire(little, ActionId.DIAPER_PUNISHMENT_STARTED, little,
                 java.util.Map.of("days", days, "nanny", data.getNannyUUID().toString()));
         NannyEventLog startLog = plugin.getNannyManager().getEventLog(data.getNannyUUID());
         if (startLog != null) startLog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_STARTED,
-                ward.getUniqueId(), "days=" + days);
-        plugin.getLogger().info("[DiaperPunishment] started " + days + "d on " + ward.getName());
+                little.getUniqueId(), "days=" + days);
+        plugin.getLogger().info("[DiaperPunishment] started " + days + "d on " + little.getName());
     }
 
     public boolean isBlocked(Player p) {
@@ -93,8 +93,8 @@ public class DiaperPunishment {
         return stats != null && stats.isDiaperPunishment();
     }
 
-    public void recordViolation(Player ward) {
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+    public void recordViolation(Player little) {
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null || !stats.isDiaperPunishment()) return;
 
         int remaining = stats.getDiaperPunishmentRemainingViolations() - 1;
@@ -106,45 +106,45 @@ public class DiaperPunishment {
         if (nid != null) {
             data = plugin.getNannyManager().getAllNannies().get(nid);
             if (data != null && sb != null) {
-                sb.record(data, ward.getUniqueId(), "diaper_punishment_violated", -10);
+                sb.record(data, little.getUniqueId(), "diaper_punishment_violated", -10);
             }
         }
 
-        plugin.getIntegrationsBus().fire(ward, ActionId.DIAPER_PUNISHMENT_VIOLATED, ward,
+        plugin.getIntegrationsBus().fire(little, ActionId.DIAPER_PUNISHMENT_VIOLATED, little,
                 java.util.Map.of("remaining", remaining));
         if (data != null) {
             NannyEventLog violLog = plugin.getNannyManager().getEventLog(data.getNannyUUID());
             if (violLog != null) violLog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_VIOLATED,
-                    ward.getUniqueId(), "remaining=" + remaining);
+                    little.getUniqueId(), "remaining=" + remaining);
         }
 
         int score = -1;
-        if (data != null && sb != null) score = sb.getScore(data, ward.getUniqueId());
+        if (data != null && sb != null) score = sb.getScore(data, little.getUniqueId());
         int floor = configInt("Nanny_Behavior_Score_Floor", -100);
-        if (shouldEscalate(remaining, score, floor)) escalate(ward);
-        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(ward);
+        if (shouldEscalate(remaining, score, floor)) escalate(little);
+        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
     }
 
-    private void escalate(Player ward) {
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+    private void escalate(Player little) {
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null || stats.isDiaperPunishmentEscalated()) return;
 
         // Cursed pants — bypass Changing.applyChange (which would synthesize a
         // stats-typed diaper instead of equipping our specific cursed item).
         // Drop any existing leggings on the floor before force-equipping.
         ItemStack pants = buildCursedPants();
-        ItemStack current = ward.getInventory().getLeggings();
+        ItemStack current = little.getInventory().getLeggings();
         if (current != null && current.getType() != Material.AIR) {
-            ward.getWorld().dropItemNaturally(ward.getLocation(), current);
+            little.getWorld().dropItemNaturally(little.getLocation(), current);
         }
-        ward.getInventory().setLeggings(pants);
+        little.getInventory().setLeggings(pants);
         stats.setUnderwearType(0);
         stats.setLayers(0);
         stats.setDiaperPunishmentEscalated(true);
 
-        plugin.getIntegrationsBus().fire(ward, ActionId.CURSED_PANTS_EQUIPPED, ward,
+        plugin.getIntegrationsBus().fire(little, ActionId.CURSED_PANTS_EQUIPPED, little,
                 java.util.Map.of("reason", "violation_escalation"));
-        plugin.getIntegrationsBus().fire(ward, ActionId.DIAPER_PUNISHMENT_ESCALATED, ward,
+        plugin.getIntegrationsBus().fire(little, ActionId.DIAPER_PUNISHMENT_ESCALATED, little,
                 java.util.Map.of());
         UUID escalateNid = stats.getDiaperPunishmentNannyUUID();
         if (escalateNid != null) {
@@ -152,10 +152,10 @@ public class DiaperPunishment {
             if (escalateData != null) {
                 NannyEventLog escalateLog = plugin.getNannyManager().getEventLog(escalateData.getNannyUUID());
                 if (escalateLog != null) escalateLog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_ESCALATED,
-                        ward.getUniqueId(), "");
+                        little.getUniqueId(), "");
             }
         }
-        plugin.getLogger().info("[DiaperPunishment] ESCALATED to cursed pants for " + ward.getName());
+        plugin.getLogger().info("[DiaperPunishment] ESCALATED to cursed pants for " + little.getName());
     }
 
     /**
@@ -163,13 +163,13 @@ public class DiaperPunishment {
      * Same end-state as {@link #expire} but no +10 score credit — being forgiven is
      * leniency, not earned by serving time. Logs a distinct event.
      */
-    public void forgive(Player ward) {
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+    public void forgive(Player little) {
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null || !stats.isDiaperPunishment()) return;
 
-        ItemStack leggings = ward.getInventory().getLeggings();
+        ItemStack leggings = little.getInventory().getLeggings();
         if (isPunishmentLeggings(leggings)) {
-            ward.getInventory().setLeggings(null);
+            little.getInventory().setLeggings(null);
         }
 
         UUID nid = stats.getDiaperPunishmentNannyUUID();
@@ -180,32 +180,32 @@ public class DiaperPunishment {
         stats.setDiaperPunishmentNannyUUID(null);
         stats.setDiaperPunishmentEscalated(false);
 
-        plugin.getIntegrationsBus().fire(ward, ActionId.DIAPER_PUNISHMENT_EXPIRED, ward,
+        plugin.getIntegrationsBus().fire(little, ActionId.DIAPER_PUNISHMENT_EXPIRED, little,
                 java.util.Map.of("reason", "forgive"));
         if (nid != null) {
             NannyData fd = plugin.getNannyManager().getAllNannies().get(nid);
             if (fd != null) {
-                clearActivePersistent(fd, ward.getUniqueId(), "DIAPER_PUNISHMENT");
+                clearActivePersistent(fd, little.getUniqueId(), "DIAPER_PUNISHMENT");
                 NannyEventLog flog = plugin.getNannyManager().getEventLog(fd.getNannyUUID());
                 if (flog != null) flog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_EXPIRED,
-                        ward.getUniqueId(), "forgive");
+                        little.getUniqueId(), "forgive");
             }
         }
-        plugin.getLogger().info("[DiaperPunishment] forgiven for " + ward.getName());
-        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(ward);
+        plugin.getLogger().info("[DiaperPunishment] forgiven for " + little.getName());
+        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
     }
 
-    private void expire(Player ward) {
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+    private void expire(Player little) {
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null || !stats.isDiaperPunishment()) return;
 
         // Strip cursed pants if equipped
-        ItemStack leggings = ward.getInventory().getLeggings();
+        ItemStack leggings = little.getInventory().getLeggings();
         if (isPunishmentLeggings(leggings)) {
-            ward.getInventory().setLeggings(null);
+            little.getInventory().setLeggings(null);
         }
 
-        // Score credit — bypasses sycophancy gate. The ward earned this by
+        // Score credit — bypasses sycophancy gate. The little earned this by
         // serving out the full sentence; halving it would feel like the
         // system reneging on the reward.
         UUID nid = stats.getDiaperPunishmentNannyUUID();
@@ -213,7 +213,7 @@ public class DiaperPunishment {
             NannyData data = plugin.getNannyManager().getAllNannies().get(nid);
             BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
             if (data != null && sb != null) {
-                sb.recordRaw(data, ward.getUniqueId(), "diaper_punishment_expired", +50);
+                sb.recordRaw(data, little.getUniqueId(), "diaper_punishment_expired", +50);
             }
         }
 
@@ -224,33 +224,33 @@ public class DiaperPunishment {
         stats.setDiaperPunishmentNannyUUID(null);
         stats.setDiaperPunishmentEscalated(false);
 
-        plugin.getIntegrationsBus().fire(ward, ActionId.DIAPER_PUNISHMENT_EXPIRED, ward, java.util.Map.of());
+        plugin.getIntegrationsBus().fire(little, ActionId.DIAPER_PUNISHMENT_EXPIRED, little, java.util.Map.of());
         if (nid != null) {
             NannyData expireData = plugin.getNannyManager().getAllNannies().get(nid);
             if (expireData != null) {
-                clearActivePersistent(expireData, ward.getUniqueId(), "DIAPER_PUNISHMENT");
+                clearActivePersistent(expireData, little.getUniqueId(), "DIAPER_PUNISHMENT");
                 NannyEventLog expireLog = plugin.getNannyManager().getEventLog(expireData.getNannyUUID());
                 if (expireLog != null) expireLog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_EXPIRED,
-                        ward.getUniqueId(), "");
+                        little.getUniqueId(), "");
             }
         }
-        plugin.getLogger().info("[DiaperPunishment] expired for " + ward.getName());
-        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(ward);
+        plugin.getLogger().info("[DiaperPunishment] expired for " + little.getName());
+        com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
     }
 
     /**
-     * Removes {@code capName} from the Nanny's per-ward persistent-punishment list
+     * Removes {@code capName} from the Nanny's per-little persistent-punishment list
      * and persists the YAML. Without this, expire/forgive clears the player stats
      * but leaves the Nanny's memory of the punishment intact — the AI prompt at
-     * {@code NannyChatEngine.behaviorSection} keeps telling the model the ward is
+     * {@code NannyChatEngine.behaviorSection} keeps telling the model the little is
      * still wearing a binding diaper, and the persistent-slot cap in
      * {@code DisciplineDispatcher.pickAndEnactFromScore} stays full forever.
      */
-    private void clearActivePersistent(NannyData data, UUID wardId, String capName) {
-        java.util.List<String> active = data.getActivePersistentPunishments().get(wardId);
+    private void clearActivePersistent(NannyData data, UUID littleId, String capName) {
+        java.util.List<String> active = data.getActivePersistentPunishments().get(littleId);
         if (active == null || !active.contains(capName)) return;
         active.remove(capName);
-        if (active.isEmpty()) data.getActivePersistentPunishments().remove(wardId);
+        if (active.isEmpty()) data.getActivePersistentPunishments().remove(littleId);
         data.save(plugin.getDataFolder());
     }
 
@@ -275,7 +275,7 @@ public class DiaperPunishment {
     /**
      * Returns true if auto-forgive fired (caller should skip the gear-equip step).
      */
-    private boolean tickAutoForgive(Player ward, PlayerStats stats) {
+    private boolean tickAutoForgive(Player little, PlayerStats stats) {
         UUID nid = stats.getDiaperPunishmentNannyUUID();
         if (nid == null) return false;
         NannyData data = plugin.getNannyManager().getAllNannies().get(nid);
@@ -285,29 +285,29 @@ public class DiaperPunishment {
         if (threshold >= 101) return false;   // any value past the +100 ceiling = effectively off
         BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
         if (sb == null) return false;
-        int score = sb.getScore(data, ward.getUniqueId());
+        int score = sb.getScore(data, little.getUniqueId());
         if (score < threshold) return false;
         NannyEventLog log = plugin.getNannyManager().getEventLog(data.getNannyUUID());
         if (log != null) log.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_FORGIVEN,
-                ward.getUniqueId(), "auto:score=" + score);
-        forgive(ward);
+                little.getUniqueId(), "auto:score=" + score);
+        forgive(little);
         NannyChatEngine ce = plugin.getNannyManager().getChatEngine();
-        if (ce != null) ce.speakIfNearby(ward, "punishment_auto_forgiven",
+        if (ce != null) ce.speakIfNearby(little, "punishment_auto_forgiven",
                 "punish:autoforgive", 0L, NannyChatEngine.PRI_DISCIPLINE);
         return true;
     }
 
     /**
-     * Re-equip cursed pants or binding diaper if the ward isn't currently wearing
+     * Re-equip cursed pants or binding diaper if the little isn't currently wearing
      * the appropriate punishment gear. Covers cases where the equip silently
      * failed earlier (e.g., during plugin upgrades) or the player somehow
      * removed it via dispenser, command, or another plugin.
      */
-    private void ensurePunishmentGearEquipped(Player ward, PlayerStats stats) {
+    private void ensurePunishmentGearEquipped(Player little, PlayerStats stats) {
         // Mercy-break suspends enforcement so the Nanny's carry can keep the
         // binding diaper off briefly. The carry's rise step puts it back.
-        if (plugin.isMercyBreakActive(ward.getUniqueId())) return;
-        ItemStack current = ward.getInventory().getLeggings();
+        if (plugin.isMercyBreakActive(little.getUniqueId())) return;
+        ItemStack current = little.getInventory().getLeggings();
         // Cursed pants progress through CMDs 626015..626018 as wetness/fullness
         // climb (HandleAccident.changeLeggingsModel preserves meta on the swap).
         // We accept the full range so overflow visuals aren't reset by this tick.
@@ -340,18 +340,18 @@ public class DiaperPunishment {
         if (stats.isDiaperPunishmentEscalated()) {
             if (!wearingCursedPants) {
                 if (current != null && current.getType() != Material.AIR) {
-                    ward.getWorld().dropItemNaturally(ward.getLocation(), current);
+                    little.getWorld().dropItemNaturally(little.getLocation(), current);
                 }
-                ward.getInventory().setLeggings(buildCursedPants());
-                plugin.getLogger().info("[DiaperPunishment] re-equipped cursed pants for " + ward.getName());
+                little.getInventory().setLeggings(buildCursedPants());
+                plugin.getLogger().info("[DiaperPunishment] re-equipped cursed pants for " + little.getName());
             }
         } else {
             if (!wearingBindingDiaper) {
                 if (current != null && current.getType() != Material.AIR) {
-                    ward.getWorld().dropItemNaturally(ward.getLocation(), current);
+                    little.getWorld().dropItemNaturally(little.getLocation(), current);
                 }
-                ward.getInventory().setLeggings(buildBindingThickDiaper());
-                plugin.getLogger().info("[DiaperPunishment] re-equipped binding diaper for " + ward.getName());
+                little.getInventory().setLeggings(buildBindingThickDiaper());
+                plugin.getLogger().info("[DiaperPunishment] re-equipped binding diaper for " + little.getName());
             }
         }
     }
@@ -384,7 +384,7 @@ public class DiaperPunishment {
     /**
      * True if {@code stack} is a punishment leggings — either the cursed pants
      * (Unbreakable) or the binding thick diaper (BINDING_CURSE). Used by
-     * {@link #expire} and {@link #forgive} to strip whichever variant the ward
+     * {@link #expire} and {@link #forgive} to strip whichever variant the little
      * is currently wearing. Plain dyed/enchanted leather leggings that happen
      * to carry BINDING_CURSE from a curse-of-binding chestplate scenario are
      * not removed because we additionally require the CMD to be in the

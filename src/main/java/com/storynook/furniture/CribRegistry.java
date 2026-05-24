@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * In-memory index of all currently-loaded (new-system) cribs, plus the
- * reverse map of "which crib is each ward contained in." Source of truth
+ * reverse map of "which crib is each little contained in." Source of truth
  * for crib data lives on the Interaction entity's PDC; this registry is
  * a session-only cache rebuilt from chunk-load events.
  */
@@ -24,7 +24,7 @@ public class CribRegistry {
     private final Map<String, Crib> byFloorBlockKey = new ConcurrentHashMap<>();
     private final Map<String, Set<UUID>> byChunkKey = new ConcurrentHashMap<>();
 
-    private final Map<UUID, UUID> wardToCrib = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> littleToCrib = new ConcurrentHashMap<>();
 
     public void register(Crib c) {
         Objects.requireNonNull(c, "crib");
@@ -47,7 +47,7 @@ public class CribRegistry {
                 byChunkKey.remove(chunkKey(c.worldName(), c.originX() >> 4, c.originZ() >> 4));
             }
         }
-        wardToCrib.entrySet().removeIf(e -> e.getValue().equals(cribId));
+        littleToCrib.entrySet().removeIf(e -> e.getValue().equals(cribId));
     }
 
     public Crib findById(UUID cribId) {
@@ -80,24 +80,24 @@ public class CribRegistry {
         }
     }
 
-    public void containWard(UUID wardUuid, UUID cribId) {
-        wardToCrib.put(wardUuid, cribId);
+    public void containLittle(UUID littleUuid, UUID cribId) {
+        littleToCrib.put(littleUuid, cribId);
     }
 
-    public void releaseWard(UUID wardUuid) {
-        wardToCrib.remove(wardUuid);
+    public void releaseLittle(UUID littleUuid) {
+        littleToCrib.remove(littleUuid);
     }
 
-    public UUID cribIdForWard(UUID wardUuid) {
-        return wardToCrib.get(wardUuid);
+    public UUID cribIdForLittle(UUID littleUuid) {
+        return littleToCrib.get(littleUuid);
     }
 
-    public Set<UUID> containedWards() {
-        return new HashSet<>(wardToCrib.keySet());
+    public Set<UUID> containedLittles() {
+        return new HashSet<>(littleToCrib.keySet());
     }
 
     public Map<UUID, UUID> containmentSnapshot() {
-        return new HashMap<>(wardToCrib);
+        return new HashMap<>(littleToCrib);
     }
 
     public int size() {
@@ -129,7 +129,7 @@ public class CribRegistry {
 
     /**
      * Find the nearest registered new-system crib within {@code radius} blocks of
-     * {@code origin} whose ward slot is currently empty. Returns null if none.
+     * {@code origin} whose little slot is currently empty. Returns null if none.
      *
      * <p>Used by the Nanny's CarryTask to pick a carry destination. Same world only.
      * Does NOT verify {@link Crib#hasBed()} — that block-data check is expensive
@@ -139,7 +139,7 @@ public class CribRegistry {
     public Crib findNearestAvailableCrib(org.bukkit.Location origin, double radius) {
         if (origin == null || origin.getWorld() == null) return null;
         String worldName = origin.getWorld().getName();
-        Set<UUID> occupied = new HashSet<>(wardToCrib.values());
+        Set<UUID> occupied = new HashSet<>(littleToCrib.values());
         Crib best = null;
         double bestSq = radius * radius;
         for (Crib c : byId.values()) {

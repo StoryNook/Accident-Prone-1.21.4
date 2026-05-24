@@ -53,7 +53,7 @@ public record Crib(
         return Bukkit.getWorld(worldName);
     }
 
-    /** Bed head Bukkit Location with +0.5 centering, used for teleporting wards. */
+    /** Bed head Bukkit Location with +0.5 centering, used for teleporting littles. */
     public Location bedHeadLocation() {
         World w = world();
         if (w == null) return null;
@@ -74,7 +74,7 @@ public record Crib(
 
     /**
      * Bounding box covering both bed cells with a small horizontal expansion,
-     * used by the soft-containment task to detect "ward outside the crib."
+     * used by the soft-containment task to detect "little outside the crib."
      * Roughly 1.4w × 2h × 1.9L oriented to the crib yaw.
      */
     public BoundingBox containmentBox() {

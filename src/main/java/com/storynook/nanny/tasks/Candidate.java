@@ -8,4 +8,4 @@ import org.bukkit.entity.Player;
  * urgent), target is null for tasks with no spatial target (e.g.
  * RecycleCursedPantsTask — pure inventory routing).
  */
-public record Candidate(int priority, Player ward, Location target, String reasonTag) {}
+public record Candidate(int priority, Player little, Location target, String reasonTag) {}

@@ -12,7 +12,7 @@ public class NannyTaskInterfaceTest {
         // Location and Player are Bukkit types — we'll use nulls here just to verify the record shape.
         Candidate c = new Candidate(90, null, null, "test");
         assertEquals(90, c.priority());
-        assertNull(c.ward());
+        assertNull(c.little());
         assertEquals("test", c.reasonTag());
     }
 

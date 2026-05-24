@@ -39,29 +39,29 @@ public class EquipDiaperTaskTest {
 
     @Test
     public void evaluate_returnsCandidateWhenUnderwearTypeZero() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setUnderwearType(0);
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         EquipDiaperTask task = new EquipDiaperTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(65, c.priority());
     }
 
     @Test
     public void evaluate_returnsNullWhenAlreadyInDiaper() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setUnderwearType(2); // pull-up
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         EquipDiaperTask task = new EquipDiaperTask(statsMap::get, null, null);
 
-        assertNull(task.evaluate(null, data, ward));
+        assertNull(task.evaluate(null, data, little));
     }
 }

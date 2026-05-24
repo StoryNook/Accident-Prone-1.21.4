@@ -172,7 +172,7 @@ public class BehaviorSignals implements Listener {
         for (NannyEntity nanny : nannyManager.getActiveNannies().values()) {
             if (!npcEntity.equals(nanny.getNpcEntity())) continue;
             NannyData data = nanny.getData();
-            // BASIC threat discharge — if an ArmedThreat is set for this ward and not
+            // BASIC threat discharge — if an ArmedThreat is set for this little and not
             // expired, enact it now and discharge instead of picking a punch line.
             NannyData.ArmedThreat threat = data.getArmedThreats().get(puncher.getUniqueId());
             if (threat != null && threat.expiresAtMs > System.currentTimeMillis()
@@ -234,7 +234,7 @@ public class BehaviorSignals implements Listener {
                     if (data.getChatTier() == NannyData.ChatTier.AI) {
                         chat.fireTriggers(puncher, "*just punched you in the face*");
                     } else {
-                        // BASIC tier — pick a line; threat-flagged picks arm a threat for the ward.
+                        // BASIC tier — pick a line; threat-flagged picks arm a threat for the little.
                         boolean flagOn = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_Basic_Threat_Detection"));
                         boolean customLax   = data.getCustomSettings().getOrDefault("FORCE_FEED_LAXATIVE", false);
                         boolean customLeash = data.getCustomSettings().getOrDefault("LEASH_WARD", false);
@@ -314,7 +314,7 @@ public class BehaviorSignals implements Listener {
             if (here.distanceSquared(speaker.getLocation()) > (double) radius * radius) continue;
             NannyData data = nanny.getData();
             // Speaker relationship gate. Now that VentureChat routing means the
-            // Nanny hears chat from anyone in local range (not just owner+wards),
+            // Nanny hears chat from anyone in local range (not just owner+littles),
             // we must not score visitors against this Nanny — they aren't her
             // little, and a behavior record for a non-little is meaningless.
             // Owner chat is also unscored: the owner commands the Nanny, the
@@ -369,7 +369,7 @@ public class BehaviorSignals implements Listener {
         for (NannyEntity nanny : nannyManager.getActiveNannies().values()) {
             NannyData data = nanny.getData();
             if (!data.getOwnerUUID().equals(p.getUniqueId())
-                    && !data.getWards().contains(p.getUniqueId())) continue;
+                    && !data.getLittles().contains(p.getUniqueId())) continue;
             scoreboard.record(data, p.getUniqueId(), "proactive_consume", +1);
             plugin.getIntegrationsBus().fire(p, ActionId.BEHAVIOR_NICE, p,
                     java.util.Map.of("delta", 1, "reason", "consume"));

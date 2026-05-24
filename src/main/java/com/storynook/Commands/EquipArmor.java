@@ -22,7 +22,7 @@ public class EquipArmor {
      * Equips a clean diaper / underwear / pull-up leggings ItemStack onto
      * {@code target} without caregiver-auth, distance, or sender-mainhand
      * checks. Used by NannyCareEngine when the Nanny equips a diaper on a
-     * ward whose underwearType is 0.
+     * little whose underwearType is 0.
      *
      * Delegates to {@link Changing#applyChange(Player, ItemStack)}, which
      * sets the leggings slot, derives the new underwearType from the

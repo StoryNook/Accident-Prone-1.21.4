@@ -108,9 +108,9 @@ public final class HighchairRegistry {
     private final Map<String, Highchair> byOriginBlockKey = new ConcurrentHashMap<>();
     private final Map<String, Set<UUID>> byChunkKey = new ConcurrentHashMap<>();
 
-    private final Map<UUID, UUID> wardToHighchair = new ConcurrentHashMap<>();
-    private final Map<UUID, LockMode> wardToLockMode = new ConcurrentHashMap<>();
-    private final Map<UUID, UUID> wardToPlacer = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> littleToHighchair = new ConcurrentHashMap<>();
+    private final Map<UUID, LockMode> littleToLockMode = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> littleToPlacer = new ConcurrentHashMap<>();
 
     public void register(Highchair h) {
         Objects.requireNonNull(h, "highchair");
@@ -133,11 +133,11 @@ public final class HighchairRegistry {
                 byChunkKey.remove(chunkKey(h.worldName(), h.originX() >> 4, h.originZ() >> 4));
             }
         }
-        // Clear any seated wards in this highchair
-        wardToHighchair.entrySet().removeIf(e -> {
+        // Clear any seated littles in this highchair
+        littleToHighchair.entrySet().removeIf(e -> {
             if (highchairId.equals(e.getValue())) {
-                wardToLockMode.remove(e.getKey());
-                wardToPlacer.remove(e.getKey());
+                littleToLockMode.remove(e.getKey());
+                littleToPlacer.remove(e.getKey());
                 return true;
             }
             return false;
@@ -170,10 +170,10 @@ public final class HighchairRegistry {
             Highchair h = byId.remove(id);
             if (h != null) {
                 byOriginBlockKey.remove(originKey(h.worldName(), h.originX(), h.originY(), h.originZ()));
-                wardToHighchair.entrySet().removeIf(e -> {
+                littleToHighchair.entrySet().removeIf(e -> {
                     if (id.equals(e.getValue())) {
-                        wardToLockMode.remove(e.getKey());
-                        wardToPlacer.remove(e.getKey());
+                        littleToLockMode.remove(e.getKey());
+                        littleToPlacer.remove(e.getKey());
                         return true;
                     }
                     return false;
@@ -183,37 +183,37 @@ public final class HighchairRegistry {
     }
 
     /**
-     * Records that {@code wardUuid} is now seated in {@code highchairId} with the
+     * Records that {@code littleUuid} is now seated in {@code highchairId} with the
      * given lock mode and (for LOCKED) the placer's UUID. Pure bookkeeping —
      * does NOT spawn the seat ArmorStand or fire integration events; the listener
      * does that. {@code placerUuid} may be null for SELF mode.
      */
-    public void recordSeating(UUID wardUuid, UUID highchairId, LockMode mode, UUID placerUuid) {
-        wardToHighchair.put(wardUuid, highchairId);
-        wardToLockMode.put(wardUuid, mode);
-        if (placerUuid != null) wardToPlacer.put(wardUuid, placerUuid);
+    public void recordSeating(UUID littleUuid, UUID highchairId, LockMode mode, UUID placerUuid) {
+        littleToHighchair.put(littleUuid, highchairId);
+        littleToLockMode.put(littleUuid, mode);
+        if (placerUuid != null) littleToPlacer.put(littleUuid, placerUuid);
     }
 
-    public void clearSeating(UUID wardUuid) {
-        wardToHighchair.remove(wardUuid);
-        wardToLockMode.remove(wardUuid);
-        wardToPlacer.remove(wardUuid);
+    public void clearSeating(UUID littleUuid) {
+        littleToHighchair.remove(littleUuid);
+        littleToLockMode.remove(littleUuid);
+        littleToPlacer.remove(littleUuid);
     }
 
-    public UUID highchairIdForWard(UUID wardUuid) {
-        return wardToHighchair.get(wardUuid);
+    public UUID highchairIdForLittle(UUID littleUuid) {
+        return littleToHighchair.get(littleUuid);
     }
 
-    public LockMode lockModeForWard(UUID wardUuid) {
-        return wardToLockMode.get(wardUuid);
+    public LockMode lockModeForLittle(UUID littleUuid) {
+        return littleToLockMode.get(littleUuid);
     }
 
-    public UUID placerForWard(UUID wardUuid) {
-        return wardToPlacer.get(wardUuid);
+    public UUID placerForLittle(UUID littleUuid) {
+        return littleToPlacer.get(littleUuid);
     }
 
-    public Set<UUID> containedWards() {
-        return new HashSet<>(wardToHighchair.keySet());
+    public Set<UUID> containedLittles() {
+        return new HashSet<>(littleToHighchair.keySet());
     }
 
     public int size() {

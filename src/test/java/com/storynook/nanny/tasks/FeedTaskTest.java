@@ -39,41 +39,41 @@ public class FeedTaskTest {
 
     @Test
     public void evaluate_returnsCandidateWhenFoodBelowThreshold() {
-        PlayerMock ward = server.addPlayer();
-        ward.setFoodLevel(10);
-        statsMap.put(ward.getUniqueId(), new PlayerStats());
+        PlayerMock little = server.addPlayer();
+        little.setFoodLevel(10);
+        statsMap.put(little.getUniqueId(), new PlayerStats());
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         FeedTask task = new FeedTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(75, c.priority());
     }
 
     @Test
     public void evaluate_returnsCandidateWithSeverityBonusWhenFoodAt4OrBelow() {
-        PlayerMock ward = server.addPlayer();
-        ward.setFoodLevel(4);
-        statsMap.put(ward.getUniqueId(), new PlayerStats());
+        PlayerMock little = server.addPlayer();
+        little.setFoodLevel(4);
+        statsMap.put(little.getUniqueId(), new PlayerStats());
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         FeedTask task = new FeedTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(85, c.priority()); // 75 + 10 severity
     }
 
     @Test
     public void evaluate_returnsNullWhenFoodAtOrAboveThreshold() {
-        PlayerMock ward = server.addPlayer();
-        ward.setFoodLevel(20);
-        statsMap.put(ward.getUniqueId(), new PlayerStats());
+        PlayerMock little = server.addPlayer();
+        little.setFoodLevel(20);
+        statsMap.put(little.getUniqueId(), new PlayerStats());
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         FeedTask task = new FeedTask(statsMap::get, null, null);
 
-        assertNull(task.evaluate(null, data, ward));
+        assertNull(task.evaluate(null, data, little));
     }
 }

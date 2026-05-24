@@ -39,44 +39,44 @@ public class HydrateTaskTest {
 
     @Test
     public void evaluate_returnsCandidateWhenHydrationLow() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setHydration(25);
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         HydrateTask task = new HydrateTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(70, c.priority());
     }
 
     @Test
     public void evaluate_returnsCandidateWithSeverityBonusWhenHydrationVeryLow() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setHydration(5);
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         HydrateTask task = new HydrateTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(75, c.priority()); // 70 + 5 severity
     }
 
     @Test
     public void evaluate_returnsNullWhenHydrated() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setHydration(90);
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         HydrateTask task = new HydrateTask(statsMap::get, null, null);
 
-        assertNull(task.evaluate(null, data, ward));
+        assertNull(task.evaluate(null, data, little));
     }
 }

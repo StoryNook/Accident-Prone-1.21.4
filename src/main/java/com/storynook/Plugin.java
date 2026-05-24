@@ -158,14 +158,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void markOnToilet(UUID id)  { playersOnToilet.add(id); }
   public void clearOnToilet(UUID id) { playersOnToilet.remove(id); }
 
-  /** Session-only per-ward consecutive-accident streak for potty-help escort. */
+  /** Session-only per-little consecutive-accident streak for potty-help escort. */
   private final java.util.Map<java.util.UUID, Integer> pottyAccidentStreak = new ConcurrentHashMap<>();
   public int getPottyAccidentStreak(java.util.UUID id) { return pottyAccidentStreak.getOrDefault(id, 0); }
   public void incrementPottyAccidentStreak(java.util.UUID id) { pottyAccidentStreak.merge(id, 1, Integer::sum); }
   public void resetPottyAccidentStreak(java.util.UUID id) { pottyAccidentStreak.remove(id); }
 
   /**
-   * Session-only per-ward "mercy break in progress" set with TTL. Used by:
+   * Session-only per-little "mercy break in progress" set with TTL. Used by:
    * - Toilet.needsToiletRelief: skips the isBlocked gate while a mercy carry is in flight.
    * - DiaperPunishment.ensurePunishmentGearEquipped: skips re-equipping during the window.
    * Cleared by the carry's restore step.
@@ -183,7 +183,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void clearMercyBreak(java.util.UUID id) { mercyBreakActive.remove(id); }
 
   /**
-   * Session-only per-ward last-coin-flip timestamp. Prevents the coin-flip-to-punish
+   * Session-only per-little last-coin-flip timestamp. Prevents the coin-flip-to-punish
    * decision in PantsStashService.restore from firing back-to-back across rapid carries.
    */
   private final java.util.Map<java.util.UUID, Long> lastCoinFlipMillis = new ConcurrentHashMap<>();
@@ -194,7 +194,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void recordCoinFlip(java.util.UUID id) { lastCoinFlipMillis.put(id, System.currentTimeMillis()); }
 
   private final java.util.Map<java.util.UUID, Long> lastUnbindRollMillis = new ConcurrentHashMap<>();
-  /** Session-only per-ward cooldown for binding-diaper-removal rolls (potty-escort channel). */
+  /** Session-only per-little cooldown for binding-diaper-removal rolls (potty-escort channel). */
   public boolean isUnbindOnCooldown(java.util.UUID id, long cooldownMillis) {
       Long last = lastUnbindRollMillis.get(id);
       return last != null && (System.currentTimeMillis() - last) < cooldownMillis;

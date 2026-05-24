@@ -30,7 +30,7 @@ import java.util.logging.Logger;
  * step fails, the helper is a no-op for the rest of the JVM's lifetime and
  * logs once.
  *
- * <p>One instance per ward. {@link #spawn} must be called exactly once;
+ * <p>One instance per little. {@link #spawn} must be called exactly once;
  * {@link #despawn} must be called exactly once and only after a successful
  * spawn. {@link #refreshViewers} is safe to call repeatedly.
  */
@@ -447,7 +447,7 @@ public final class LaydownPoseNpc {
      *  the NPC clone's entity id, mirroring the REAL player's live equipment
      *  (helmet/paci, chestplate, leggings, boots, main-hand, off-hand). Called
      *  every tick from {@link #perTick()}, so equipment changes mid-laydown —
-     *  e.g. a caregiver removing the ward's leggings — propagate to the clone
+     *  e.g. a caregiver removing the little's leggings — propagate to the clone
      *  within a tick. Empty slots send ItemStack.EMPTY, so removed gear clears. */
     private void broadcastNpcEquipment() {
         try {

@@ -74,7 +74,7 @@ public class NannyTaskArbiter {
     /**
      * Decrement all transient TTLs by 1; remove expired. Also sweep expired entries from
      * the failure-cooldown map (otherwise entries for targets that stopped producing
-     * candidates — e.g. ward walked away, washer broken — would sit forever). Call once
+     * candidates — e.g. little walked away, washer broken — would sit forever). Call once
      * per arbiter tick.
      */
     public void tickTransientTTL() {
@@ -102,7 +102,7 @@ public class NannyTaskArbiter {
      * restart, which is correct (don't try to resume a half-walked path that
      * may no longer be reachable).
      */
-    public record ActiveTaskRef(NannyTask task, Player ward, Location target, int priority) {}
+    public record ActiveTaskRef(NannyTask task, Player little, Location target, int priority) {}
 
     private ActiveTaskRef activeTask;
 
@@ -142,25 +142,25 @@ public class NannyTaskArbiter {
         }
         // Same task & same target as activeTask → stay. Do NOT overwrite activeTask with the
         // winner's (possibly lower) priority — that would weaken the preemption barrier for
-        // the next tick. Only refresh the ward reference if it has changed.
+        // the next tick. Only refresh the little reference if it has changed.
         if (winner.task().id().equals(activeTask.task().id())
                 && sameTarget(winner.candidate().target(), activeTask.target())) {
-            Player winnerWard = winner.ward();
-            if (winnerWard != activeTask.ward()) {
+            Player winnerLittle = winner.little();
+            if (winnerLittle != activeTask.little()) {
                 activeTask = new ActiveTaskRef(
-                        activeTask.task(), winnerWard, activeTask.target(), activeTask.priority());
+                        activeTask.task(), winnerLittle, activeTask.target(), activeTask.priority());
             }
             return;
         }
         // Incumbent still present in the sorted list → stay (refreshing target only).
         // The matching candidate may have a different target than activeTask.target (e.g.
-        // ward walked to a different ChangingTable); preserve priority + ward but refresh
+        // little walked to a different ChangingTable); preserve priority + little but refresh
         // target so navigation points at the current intended block.
         for (ScoredCandidate sc : sorted) {
             if (sc.task().id().equals(activeTask.task().id())
-                    && (activeTask.ward() == null
-                        || (sc.ward() != null && sc.ward().getUniqueId().equals(activeTask.ward().getUniqueId())))) {
-                activeTask = new ActiveTaskRef(activeTask.task(), activeTask.ward(),
+                    && (activeTask.little() == null
+                        || (sc.little() != null && sc.little().getUniqueId().equals(activeTask.little().getUniqueId())))) {
+                activeTask = new ActiveTaskRef(activeTask.task(), activeTask.little(),
                         sc.candidate().target(), activeTask.priority());
                 return;
             }
@@ -170,7 +170,7 @@ public class NannyTaskArbiter {
     }
 
     private ActiveTaskRef toActive(ScoredCandidate sc) {
-        return new ActiveTaskRef(sc.task(), sc.ward(), sc.candidate().target(), sc.priority());
+        return new ActiveTaskRef(sc.task(), sc.little(), sc.candidate().target(), sc.priority());
     }
 
     private static boolean sameTarget(Location a, Location b) {
@@ -212,17 +212,17 @@ public class NannyTaskArbiter {
      */
     public record ScoredCandidate(NannyTask task, Candidate candidate) {
         public int priority() { return candidate.priority(); }
-        public Player ward() { return candidate.ward(); }
+        public Player little() { return candidate.little(); }
     }
 
     /** Caller-provided origin (Nanny location) for distance tie-break. */
     public List<ScoredCandidate> buildAndSortCandidatesAt(
-            Location nannyLoc, NannyEntity nanny, NannyData data, List<Player> wards) {
+            Location nannyLoc, NannyEntity nanny, NannyData data, List<Player> littles) {
         List<ScoredCandidate> out = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (Player ward : wards) {
+        for (Player little : littles) {
             for (NannyTask task : registered) {
-                Candidate c = task.evaluate(nanny, data, ward);
+                Candidate c = task.evaluate(nanny, data, little);
                 if (c == null) continue;
                 Long expiry = failureCooldown.get(cooldownKey(task.id(), c.target()));
                 if (expiry != null && expiry > now) continue;  // on cooldown
@@ -231,9 +231,9 @@ public class NannyTaskArbiter {
             }
         }
         // Transient (event-injected) tasks
-        for (Player ward : wards) {
+        for (Player little : littles) {
             for (TransientTask t : transients) {
-                Candidate c = t.task().evaluate(nanny, data, ward);
+                Candidate c = t.task().evaluate(nanny, data, little);
                 if (c == null) continue;
                 Long expiry = failureCooldown.get(cooldownKey(t.task().id(), c.target()));
                 if (expiry != null && expiry > now) continue;
@@ -244,8 +244,8 @@ public class NannyTaskArbiter {
         out.sort(Comparator
                 .comparingInt(ScoredCandidate::priority).reversed()
                 .thenComparingInt((ScoredCandidate sc) -> {
-                    if (ownerUUID == null || sc.ward() == null) return 1;
-                    return sc.ward().getUniqueId().equals(ownerUUID) ? 0 : 1;
+                    if (ownerUUID == null || sc.little() == null) return 1;
+                    return sc.little().getUniqueId().equals(ownerUUID) ? 0 : 1;
                 })
                 .thenComparingDouble((ScoredCandidate sc) -> {
                     Location t = sc.candidate().target();
@@ -258,7 +258,7 @@ public class NannyTaskArbiter {
 
     /** Convenience overload for tests that don't need distance tie-break. Delegates with null origin. */
     public List<ScoredCandidate> buildAndSortCandidates(
-            NannyEntity nanny, NannyData data, List<Player> wards) {
-        return buildAndSortCandidatesAt(null, nanny, data, wards);
+            NannyEntity nanny, NannyData data, List<Player> littles) {
+        return buildAndSortCandidatesAt(null, nanny, data, littles);
     }
 }

@@ -106,7 +106,7 @@ Nanny:
   Default_Mood: CARING
   Default_Chest_Mode: INVENTORY_ONLY
   Default_Crafting_Mode: BASIC
-  # Care thresholds — when to act on each ward
+  # Care thresholds — when to act on each little
   Default_Change_Threshold: 70   # diaper wetness/fullness % at which Nanny initiates a change
   Default_Feed_Threshold: 14     # food level (0-20) below which Nanny feeds
   Default_Hydration_Threshold: 30  # hydration (0-100) below which Nanny gives a melon slice
@@ -120,17 +120,17 @@ Nanny:
   # from toilet_reaction_discouraging. Defaults true so existing servers don't
   # suddenly get mocking lines on potty use without explicit admin opt-in.
   Default_Potty_Encouragement: true
-  # Leash discipline — when the Nanny "leashes" a wandering ward she
+  # Leash discipline — when the Nanny "leashes" a wandering little she
   # teleports them to her home and keeps them inside the home radius for
   # this duration, with Slowness II applied. Requires the owner to have
   # explicitly set the home (/nanny sethome); auto-default spawn coords
-  # do NOT qualify, so a misplaced Nanny can't snap a ward to world-origin.
+  # do NOT qualify, so a misplaced Nanny can't snap a little to world-origin.
   # The leash auto-releases on this timer (safety release if home was set
   # somewhere dangerous by accident). Owner can also force release with
   # /nanny release [<player>].
   Leash:
     Duration_Minutes: 10
-  # Carry-to-furniture: the Nanny physically transports a ward to a changing
+  # Carry-to-furniture: the Nanny physically transports a little to a changing
   # table / crib / toilet instead of teleporting them. enabled: false
   # disables the new behaviour entirely (legacy in-place change still works
   # via ChangeTask).
@@ -142,30 +142,30 @@ Nanny:
     Max_carry_seconds: 60           # hard cap from start to deposit
     Recheck_target_ticks: 20        # target availability re-poll cadence during MOUNTED
     Toilet_Sit_Duration_Ticks: 40   # 2-second sit-and-rise delay before restore
-  # Potty-help escort: when a ward is about to have an accident, the Nanny
-  # carries them to a nearby toilet. Requires the ward to opt in (/pottyhelp)
+  # Potty-help escort: when a little is about to have an accident, the Nanny
+  # carries them to a nearby toilet. Requires the little to opt in (/pottyhelp)
   # AND the Nanny owner to enable Potty Escort in the Nanny menu.
   Potty_Help:
     # Consecutive accidents before escort kicks in. 0 = escort on every active
-    # warning (no streak gate). The streak resets when the ward relieves on a
+    # warning (no streak gate). The streak resets when the little relieves on a
     # toilet (carried or on their own).
     After_Accidents: 3
     # Block-scan radius used when no cached toilet is nearby. Capped at 16.
     Toilet_Scan_Radius: 12
   # Punishment-related tunables for the pants-management + mercy-break features.
   Punishment:
-    # Mercy potty-break trigger (OR semantics). When the ward is in active
+    # Mercy potty-break trigger (OR semantics). When the little is in active
     # diaper-punishment AND either of these is true, the Nanny grants escort.
     # Tracked against the score recorded at DiaperPunishment.start.
     Mercy_Score_Delta: 10           # behaviorScore - punishmentStartScore >= this
     Mercy_Streak_Threshold: 3       # OR behaviorStreak >= this
     # Coin-flip-to-punish on restore. When the Nanny is putting normal pants
-    # back on a ward whose behavior is low, she may swap them for a fresh
+    # back on a little whose behavior is low, she may swap them for a fresh
     # binding-diaper punishment instead. Only eligible at this score floor or
-    # below, with a per-ward cooldown to prevent rapid-fire escalation.
+    # below, with a per-little cooldown to prevent rapid-fire escalation.
     Coin_Flip_Score_Floor: -40      # behaviorScore <= this is eligible
     Coin_Flip_Chance: 33            # percent chance per restore when eligible
-    Coin_Flip_Cooldown_Seconds: 1800 # 30 minutes; per-ward gap between rolls
+    Coin_Flip_Cooldown_Seconds: 1800 # 30 minutes; per-little gap between rolls
   Membership:
     enabled: false
     Allow_Linking: true
@@ -214,7 +214,7 @@ Nanny:
     # VentureChat channel name used for Nanny output when VentureChat is present.
     # Must be a *local* channel (i.e. one with a configured distance in VentureChat).
     # If the named channel does not exist or has no distance configured, Nanny
-    # falls back to direct-message routing (owner + wards + primary speaker).
+    # falls back to direct-message routing (owner + littles + primary speaker).
     VC_Channel_Name: Local
     # Color code prefixed to the Nanny's name when her line is rendered into the
     # VentureChat channel format. Substituted in for the channel format's
@@ -253,7 +253,7 @@ Nanny:
       # Empty disables the AI tier entirely.
       Endpoint: ""
       # Optional extra instructions appended to the auto-generated system prompt.
-      # The auto prompt already encodes the Nanny's name, mood, and current ward
+      # The auto prompt already encodes the Nanny's name, mood, and current little
       # context (biome, time-of-day, wet/hungry/thirsty state). Use this for
       # server-wide style notes ("no foul language", "lean wholesome", etc.).
       System_Prompt: ""
@@ -272,7 +272,7 @@ Nanny:
     Score_Threshold_Serious: -65
     Score_Threshold_Severe: -90
     Score_Floor: -100
-    # Per-(Nanny, ward, action) cooldown after enacting any discipline.
+    # Per-(Nanny, little, action) cooldown after enacting any discipline.
     Discipline_Cooldown_Minutes: 5
     # Diaper-punishment duration range. AI chooses within these; BASIC
     # picks random within these.

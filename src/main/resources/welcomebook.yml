@@ -230,10 +230,10 @@ sections:
     heading: "Carrying & Cribs"
     requires: Caregivers
     body: |
-      A caregiver can carry their assigned ward like a baby.
+      A caregiver can carry their assigned little like a baby.
 
       To pick up: hold a saddle in your main hand, then right-click your
-      assigned ward and hold for 3 seconds. They'll climb onto your
+      assigned little and hold for 3 seconds. They'll climb onto your
       shoulders and the saddle is consumed.
 
       To put down: empty hand, right-click any block (3 seconds). To put
@@ -243,13 +243,13 @@ sections:
       Place a vanilla bed inside your crib for it to be usable. Without
       a bed, the crib is just a frame.
 
-      A ward in a crib is held in by a soft enclosure: walking, sneaking,
+      A little in a crib is held in by a soft enclosure: walking, sneaking,
       and jumping out are all blocked. Knockback (mob hit, TNT) frees
       them, as does an ender pearl out, switching to creative, or a
       teleport.
 
-      The ward can struggle (sneak-spam or jump-spam) which slows the
-      caregiver, makes the ward hungry, and tends to make accidents
+      The little can struggle (sneak-spam or jump-spam) which slows the
+      caregiver, makes the little hungry, and tends to make accidents
       happen sooner. If the caregiver is on a horse, both get bucked off.
 
       The saddle is always returned when the carry ends — drop, dismount,
@@ -275,9 +275,9 @@ sections:
     heading: "Nanny NPC"
     requires: Nanny
     body: |
-      Your Nanny is a personal NPC caregiver bonded to you. When this feature is enabled, an admin can grant you a Nanny Egg. Right-click on the ground to summon her, then use /nanny settings to configure her name, appearance, and the wards she looks after.
+      Your Nanny is a personal NPC caregiver bonded to you. When this feature is enabled, an admin can grant you a Nanny Egg. Right-click on the ground to summon her, then use /nanny settings to configure her name, appearance, and the littles she looks after.
 
-      She follows you when asked, returns home when you're away, and stays available for the players you list as wards.
+      She follows you when asked, returns home when you're away, and stays available for the players you list as littles.
 
   toilet_awareness:
     requires: Nanny_Toilet_Awareness_enabled

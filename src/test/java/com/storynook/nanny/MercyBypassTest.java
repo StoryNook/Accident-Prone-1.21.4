@@ -56,18 +56,18 @@ public class MercyBypassTest {
 
     @Test public void markedActive_isActive_untilCleared() {
         MercyMap m = new MercyMap();
-        UUID ward = UUID.randomUUID();
-        m.mark(ward, 30_000L);
-        assertTrue(m.isActive(ward));
-        m.clear(ward);
-        assertFalse(m.isActive(ward));
+        UUID little = UUID.randomUUID();
+        m.mark(little, 30_000L);
+        assertTrue(m.isActive(little));
+        m.clear(little);
+        assertFalse(m.isActive(little));
     }
 
     @Test public void expiresAutomatically() {
         MercyMap m = new MercyMap();
-        UUID ward = UUID.randomUUID();
-        m.mark(ward, 1L);   // 1ms TTL
+        UUID little = UUID.randomUUID();
+        m.mark(little, 1L);   // 1ms TTL
         try { Thread.sleep(5L); } catch (InterruptedException ignored) {}
-        assertFalse(m.isActive(ward));
+        assertFalse(m.isActive(little));
     }
 }

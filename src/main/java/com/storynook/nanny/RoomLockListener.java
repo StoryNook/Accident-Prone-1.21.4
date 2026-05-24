@@ -15,7 +15,7 @@ import com.storynook.Plugin;
 
 /**
  * Cancels door/lever interactions and block breaks on locked-room blocks
- * for any ward whose Nanny has {@link Capability#ROOM_LOCKDOWN} permission
+ * for any little whose Nanny has {@link Capability#ROOM_LOCKDOWN} permission
  * AND the block is in {@code data.getLockedRoomBlocks()}.
  *
  * <p>Block keys are stored as {@code "world,x,y,z"} strings.
@@ -50,9 +50,9 @@ public class RoomLockListener implements Listener {
         if (mgr == null) return false;
         String key = blockKey(block);
         for (NannyData data : mgr.getAllNannies().values()) {
-            boolean isWard = data.getOwnerUUID().equals(playerUUID)
-                    || data.getWards().contains(playerUUID);
-            if (!isWard) continue;
+            boolean isLittle = data.getOwnerUUID().equals(playerUUID)
+                    || data.getLittles().contains(playerUUID);
+            if (!isLittle) continue;
             if (!NannyPolicy.allows(data, Capability.ROOM_LOCKDOWN)) continue;
             if (data.getLockedRoomBlocks().contains(key)) return true;
         }

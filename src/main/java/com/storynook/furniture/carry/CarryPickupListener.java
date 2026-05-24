@@ -37,24 +37,24 @@ public class CarryPickupListener implements Listener {
         if (!(cgFlag instanceof Boolean) || !((Boolean) cgFlag)) return;
 
         if (event.getHand() != EquipmentSlot.HAND) return;
-        if (!(event.getRightClicked() instanceof Player ward)) return;
+        if (!(event.getRightClicked() instanceof Player little)) return;
         Player caregiver = event.getPlayer();
         ItemStack inHand = caregiver.getInventory().getItemInMainHand();
         if (inHand.getType() != Material.SADDLE) return;
 
-        PlayerStats wardStats = plugin.getPlayerStats(ward.getUniqueId());
-        if (wardStats == null) return;
-        if (wardStats.getCaregivers() == null || !wardStats.getCaregivers().contains(caregiver.getUniqueId())) {
+        PlayerStats littleStats = plugin.getPlayerStats(little.getUniqueId());
+        if (littleStats == null) return;
+        if (littleStats.getCaregivers() == null || !littleStats.getCaregivers().contains(caregiver.getUniqueId())) {
             sendActionBar(caregiver, "You're not their caregiver.");
             return;
         }
-        if (caregiver.getLocation().distance(ward.getLocation()) > RANGE) {
+        if (caregiver.getLocation().distance(little.getLocation()) > RANGE) {
             sendActionBar(caregiver, "Get closer.");
             return;
         }
         if (carry.isCarrying(caregiver.getUniqueId())) return;
-        if (carry.isBeingCarried(ward.getUniqueId())) return;
-        if (wardStats.getContainedInCribId() != null) return;
+        if (carry.isBeingCarried(little.getUniqueId())) return;
+        if (littleStats.getContainedInCribId() != null) return;
 
         long now = System.currentTimeMillis();
         if (carry.isOnCooldown(caregiver.getUniqueId(), now)) {
@@ -72,18 +72,18 @@ public class CarryPickupListener implements Listener {
             @Override
             public void run() {
                 ticks++;
-                if (!caregiver.isOnline() || !ward.isOnline()) { cancelOut(); return; }
-                if (caregiver.getLocation().distance(ward.getLocation()) > RANGE) { cancelOut(); return; }
+                if (!caregiver.isOnline() || !little.isOnline()) { cancelOut(); return; }
+                if (caregiver.getLocation().distance(little.getLocation()) > RANGE) { cancelOut(); return; }
                 if (caregiver.getInventory().getItemInMainHand().getType() != Material.SADDLE) { cancelOut(); return; }
-                if (wardStats.getContainedInCribId() != null) { cancelOut(); return; }
+                if (littleStats.getContainedInCribId() != null) { cancelOut(); return; }
                 if (carry.isCarrying(caregiver.getUniqueId())) { cancelOut(); return; }
 
                 int progress = (int) Math.round(100.0 * ticks / COUNTDOWN_TICKS);
-                sendActionBar(caregiver, "Picking up " + ward.getName() + ": " + progress + "%");
-                sendActionBar(ward, "Being picked up by " + caregiver.getName());
+                sendActionBar(caregiver, "Picking up " + little.getName() + ": " + progress + "%");
+                sendActionBar(little, "Being picked up by " + caregiver.getName());
 
                 if (ticks >= COUNTDOWN_TICKS) {
-                    completePickup(caregiver, ward, saddleSnapshot);
+                    completePickup(caregiver, little, saddleSnapshot);
                     cancelOut();
                 }
             }
@@ -95,18 +95,18 @@ public class CarryPickupListener implements Listener {
         }.runTaskTimer(plugin, 1L, 1L);
     }
 
-    private void completePickup(Player caregiver, Player ward, ItemStack saddleInHand) {
+    private void completePickup(Player caregiver, Player little, ItemStack saddleInHand) {
         if (saddleInHand.getAmount() > 1) {
             saddleInHand.setAmount(saddleInHand.getAmount() - 1);
         } else {
             caregiver.getInventory().setItemInMainHand(null);
         }
-        caregiver.addPassenger(ward);
-        carry.recordCarry(caregiver.getUniqueId(), ward.getUniqueId());
+        caregiver.addPassenger(little);
+        carry.recordCarry(caregiver.getUniqueId(), little.getUniqueId());
         carry.setCooldown(caregiver.getUniqueId(), System.currentTimeMillis() + COOLDOWN_MILLIS);
 
         try {
-            fireIntegration(caregiver, ward);
+            fireIntegration(caregiver, little);
         } catch (Throwable t) {
             plugin.getLogger().warning("CARRY_PICKUP integration fire failed: " + t.getMessage());
         }
@@ -116,11 +116,11 @@ public class CarryPickupListener implements Listener {
      * Fires the CARRY_PICKUP integration action.
      * Signature: bus.fire(Player worker, String actionId, Player target, Map&lt;String,Object&gt; ctx)
      */
-    private void fireIntegration(Player caregiver, Player ward) {
+    private void fireIntegration(Player caregiver, Player little) {
         com.storynook.Integrations.IntegrationsBus bus = plugin.getIntegrationsBus();
         if (bus == null) return;
         Map<String, Object> ctx = new HashMap<>();
-        bus.fire(caregiver, ActionId.CARRY_PICKUP, ward, ctx);
+        bus.fire(caregiver, ActionId.CARRY_PICKUP, little, ctx);
     }
 
     private static void sendActionBar(Player player, String text) {

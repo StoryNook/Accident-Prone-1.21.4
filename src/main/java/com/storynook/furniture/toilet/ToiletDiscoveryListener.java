@@ -16,7 +16,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
  * <p>Deliberately does NOT scan on chunk-load — that would walk every water
  * cauldron in every loaded chunk on every load. The lazy register-on-
  * interact path is sufficient: the Nanny only needs to know about toilets
- * that are actually being used, and on a server restart the first ward to
+ * that are actually being used, and on a server restart the first little to
  * sit on a toilet re-registers it.
  */
 public final class ToiletDiscoveryListener implements Listener {

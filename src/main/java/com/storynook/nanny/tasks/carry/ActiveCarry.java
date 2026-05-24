@@ -9,7 +9,7 @@ import java.util.UUID;
  */
 public final class ActiveCarry {
 
-    public final UUID wardUUID;
+    public final UUID littleUUID;
     public final CarryDestination destination;
     public final long startedAtMillis;
 
@@ -20,9 +20,9 @@ public final class ActiveCarry {
     /** Throttle marker for the MOUNTED-phase diagnostic log line. */
     public long lastMountedLogMillis;
 
-    public ActiveCarry(UUID wardUUID, CarryDestination destination,
+    public ActiveCarry(UUID littleUUID, CarryDestination destination,
                        CarryDestination.Target target, long startedAtMillis) {
-        this.wardUUID = wardUUID;
+        this.littleUUID = littleUUID;
         this.destination = destination;
         this.target = target;
         this.startedAtMillis = startedAtMillis;

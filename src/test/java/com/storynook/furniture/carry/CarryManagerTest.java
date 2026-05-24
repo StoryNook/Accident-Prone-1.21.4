@@ -24,7 +24,7 @@ public class CarryManagerTest {
         UUID w = UUID.randomUUID();
         assertFalse(carry.isCarrying(c));
         assertFalse(carry.isBeingCarried(w));
-        assertNull(carry.wardOf(c));
+        assertNull(carry.littleOf(c));
         assertNull(carry.caregiverOf(w));
     }
 
@@ -35,7 +35,7 @@ public class CarryManagerTest {
         carry.recordCarry(c, w);
         assertTrue(carry.isCarrying(c));
         assertTrue(carry.isBeingCarried(w));
-        assertEquals(w, carry.wardOf(c));
+        assertEquals(w, carry.littleOf(c));
         assertEquals(c, carry.caregiverOf(w));
     }
 
@@ -50,11 +50,11 @@ public class CarryManagerTest {
     }
 
     @Test
-    public void clearByWard() {
+    public void clearByLittle() {
         UUID c = UUID.randomUUID();
         UUID w = UUID.randomUUID();
         carry.recordCarry(c, w);
-        carry.clearCarryByWard(w);
+        carry.clearCarryByLittle(w);
         assertFalse(carry.isCarrying(c));
         assertFalse(carry.isBeingCarried(w));
     }

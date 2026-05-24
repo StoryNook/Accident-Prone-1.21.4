@@ -20,13 +20,13 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 public class PantsStashServiceTest {
 
     private ServerMock server;
-    private PlayerMock ward;
+    private PlayerMock little;
     private NannyData nanny;
 
     @BeforeEach
     public void setUp() {
         server = MockBukkit.mock();
-        ward = server.addPlayer();
+        little = server.addPlayer();
         nanny = new NannyData();
         nanny.setNannyUUID(UUID.randomUUID());
     }
@@ -37,51 +37,51 @@ public class PantsStashServiceTest {
     @Test public void stash_storesAndRemovesLeggings() {
         PantsStashService svc = new PantsStashService();
         ItemStack pants = new ItemStack(Material.LEATHER_LEGGINGS);
-        ward.getInventory().setLeggings(pants);
+        little.getInventory().setLeggings(pants);
 
-        assertTrue(svc.stash(ward, nanny, StashedPants.Reason.PANTS_BLOCK));
-        assertTrue(svc.has(ward.getUniqueId()));
-        assertNull(ward.getInventory().getLeggings());
-        assertNotNull(svc.peek(ward.getUniqueId()).original());
+        assertTrue(svc.stash(little, nanny, StashedPants.Reason.PANTS_BLOCK));
+        assertTrue(svc.has(little.getUniqueId()));
+        assertNull(little.getInventory().getLeggings());
+        assertNotNull(svc.peek(little.getUniqueId()).original());
     }
 
     @Test public void stash_doubleStashRefuses() {
         PantsStashService svc = new PantsStashService();
-        ward.getInventory().setLeggings(new ItemStack(Material.LEATHER_LEGGINGS));
-        assertTrue(svc.stash(ward, nanny, StashedPants.Reason.PANTS_BLOCK));
-        assertFalse(svc.stash(ward, nanny, StashedPants.Reason.PANTS_BLOCK));
+        little.getInventory().setLeggings(new ItemStack(Material.LEATHER_LEGGINGS));
+        assertTrue(svc.stash(little, nanny, StashedPants.Reason.PANTS_BLOCK));
+        assertFalse(svc.stash(little, nanny, StashedPants.Reason.PANTS_BLOCK));
     }
 
     @Test public void clearWithoutRestore_drops_doesNotEquip() {
         PantsStashService svc = new PantsStashService();
-        ward.getInventory().setLeggings(new ItemStack(Material.LEATHER_LEGGINGS));
-        svc.stash(ward, nanny, StashedPants.Reason.PANTS_BLOCK);
+        little.getInventory().setLeggings(new ItemStack(Material.LEATHER_LEGGINGS));
+        svc.stash(little, nanny, StashedPants.Reason.PANTS_BLOCK);
 
-        svc.clearWithoutRestore(ward.getUniqueId());
-        assertFalse(svc.has(ward.getUniqueId()));
-        assertNull(ward.getInventory().getLeggings());   // NOT restored
+        svc.clearWithoutRestore(little.getUniqueId());
+        assertFalse(svc.has(little.getUniqueId()));
+        assertNull(little.getInventory().getLeggings());   // NOT restored
     }
 
     @Test public void restorePlain_mercyBreak_putsBindingBack() {
         PantsStashService svc = new PantsStashService();
         ItemStack binding = new ItemStack(Material.LEATHER_LEGGINGS);
-        ward.getInventory().setLeggings(binding);
-        svc.stash(ward, nanny, StashedPants.Reason.MERCY_BREAK);
-        assertNull(ward.getInventory().getLeggings());   // stash removed it
+        little.getInventory().setLeggings(binding);
+        svc.stash(little, nanny, StashedPants.Reason.MERCY_BREAK);
+        assertNull(little.getInventory().getLeggings());   // stash removed it
 
-        svc.restorePlain(ward);
-        assertNotNull(ward.getInventory().getLeggings());
-        assertFalse(svc.has(ward.getUniqueId()));
+        svc.restorePlain(little);
+        assertNotNull(little.getInventory().getLeggings());
+        assertFalse(svc.has(little.getUniqueId()));
     }
 
     @Test public void restorePlain_pantsBlock_putsOriginalBack() {
         PantsStashService svc = new PantsStashService();
         ItemStack pants = new ItemStack(Material.LEATHER_LEGGINGS);
-        ward.getInventory().setLeggings(pants);
-        svc.stash(ward, nanny, StashedPants.Reason.PANTS_BLOCK);
+        little.getInventory().setLeggings(pants);
+        svc.stash(little, nanny, StashedPants.Reason.PANTS_BLOCK);
 
-        svc.restorePlain(ward);
-        assertNotNull(ward.getInventory().getLeggings());
-        assertFalse(svc.has(ward.getUniqueId()));
+        svc.restorePlain(little);
+        assertNotNull(little.getInventory().getLeggings());
+        assertFalse(svc.has(little.getUniqueId()));
     }
 }

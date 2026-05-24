@@ -44,7 +44,7 @@ public final class DepositSoiledTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (nanny == null || engine == null) return null;
         NannyInventoryManager inv = engine.getInventoryManager();
         if (inv == null) return null;
@@ -52,24 +52,24 @@ public final class DepositSoiledTask implements NannyTask {
 
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || nannyLoc.getWorld() == null) return null;
-        if (!nannyLoc.getWorld().equals(ward.getWorld())) return null;
+        if (!nannyLoc.getWorld().equals(little.getWorld())) return null;
         double homeR = data.getHomeRadius();
-        if (nannyLoc.distanceSquared(ward.getLocation()) > homeR * homeR) return null;
+        if (nannyLoc.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
         Location pail = engine.findNearestPail(nannyLoc, homeR);
         if (pail == null) return null;
 
-        return new Candidate(45, ward, pail, "deposit");
+        return new Candidate(45, little, pail, "deposit");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
         int soiledCount = inv.countAvailable(data, NannyInventoryManager::isSoiledDiaper);
         if (soiledCount <= 0) return Result.DONE;
 
         Location nannyLoc = nanny.getLocation();
-        if (nannyLoc == null || !nannyLoc.getWorld().equals(ward.getWorld())) return Result.FAIL_RETRY;
+        if (nannyLoc == null || !nannyLoc.getWorld().equals(little.getWorld())) return Result.FAIL_RETRY;
 
         double homeR = data.getHomeRadius();
         Location pail = engine.findNearestPail(nannyLoc, homeR);
@@ -98,10 +98,10 @@ public final class DepositSoiledTask implements NannyTask {
             return Result.FAIL_RETRY;
         }
 
-        // After deposit, re-engage follow so she returns to the ward.
+        // After deposit, re-engage follow so she returns to the little.
         if (data.isFollowMode()) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
-            if (nav != null) nav.setFollowTarget(ward);
+            if (nav != null) nav.setFollowTarget(little);
         }
 
         // CONTINUE while more soiled items remain; DONE when empty.

@@ -30,7 +30,7 @@ import com.storynook.nanny.tasks.Result;
  * Per-tick polling loop that drives autonomous Nanny care actions.
  *
  * <p>Runs at 40 ticks (matching {@code UpdateStats}). For each active Nanny ×
- * each online ward, builds a candidate list from every registered
+ * each online little, builds a candidate list from every registered
  * {@link com.storynook.nanny.tasks.NannyTask} and dispatches the winning task
  * via {@link NannyTaskArbiter}. The four care behaviors (change, equip, feed,
  * hydrate) are registered as task classes under {@code com.storynook.nanny.tasks}.
@@ -56,11 +56,11 @@ public class NannyCareEngine {
      * are stateless).
      */
     private HydrateTask hydrateTask;
-    /** wardUUID → epoch millis of last hypnotize attempt; throttle to once per 5 min. */
+    /** littleUUID → epoch millis of last hypnotize attempt; throttle to once per 5 min. */
     private final java.util.Map<java.util.UUID, Long> lastHypnotize = new java.util.HashMap<>();
-    /** wardUUID → epoch millis of last punishment-mode water overdose. */
+    /** littleUUID → epoch millis of last punishment-mode water overdose. */
     private final java.util.Map<java.util.UUID, Long> lastOverdoseWater = new java.util.HashMap<>();
-    /** wardUUID → epoch millis of last punishment-mode laxative overdose. */
+    /** littleUUID → epoch millis of last punishment-mode laxative overdose. */
     private final java.util.Map<java.util.UUID, Long> lastOverdoseLax   = new java.util.HashMap<>();
     private static final long OVERDOSE_WATER_COOLDOWN_MS = 20_000L;
     private static final long OVERDOSE_LAX_COOLDOWN_MS   = 60_000L;
@@ -99,7 +99,7 @@ public class NannyCareEngine {
             new com.storynook.nanny.tasks.carry.TableDestination(plugin),
             new com.storynook.nanny.tasks.carry.CribDestination(plugin),
             new com.storynook.nanny.tasks.carry.ToiletDestination(
-                plugin, wardId -> plugin.isOnToilet(wardId)));
+                plugin, littleId -> plugin.isOnToilet(littleId)));
         arbiter.register(new com.storynook.nanny.tasks.CarryTask(plugin, carryDests));
         // Phase C Task 21: passive discipline pulse at lowest priority.
         arbiter.register(new DisciplineTask(plugin, this));
@@ -135,24 +135,24 @@ public class NannyCareEngine {
     // Public adapters for DisciplineDispatcher
     // ---------------------------------------------------------------
 
-    public void publicForceFeedLaxative(NannyData data, org.bukkit.entity.Player ward) {
+    public void publicForceFeedLaxative(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
-        if (e != null) doForceFeedLaxative(e, data, ward);
+        if (e != null) doForceFeedLaxative(e, data, little);
     }
 
-    public void publicLeash(NannyData data, org.bukkit.entity.Player ward) {
+    public void publicLeash(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
-        if (e != null) doLeash(e, data, ward);
+        if (e != null) doLeash(e, data, little);
     }
 
-    public void publicEquipBindingLeggings(NannyData data, org.bukkit.entity.Player ward) {
+    public void publicEquipBindingLeggings(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
-        if (e != null) doEquipBindingLeggings(e, data, ward);
+        if (e != null) doEquipBindingLeggings(e, data, little);
     }
 
-    public void publicHypnotize(NannyData data, org.bukkit.entity.Player ward) {
+    public void publicHypnotize(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
-        if (e != null) doHypnotize(e, data, ward);
+        if (e != null) doHypnotize(e, data, little);
     }
 
     // ---------------------------------------------------------------
@@ -167,22 +167,22 @@ public class NannyCareEngine {
             checkHomeEnforcement(entity, data);
             checkFollowBoundary(entity, data);
 
-            for (UUID wardUUID : data.getWards()) {
-                Player ward = Bukkit.getPlayer(wardUUID);
-                if (ward == null || !ward.isOnline()) continue;
-                tickLeashMaintenance(entity, data, ward);
-                evaluateAndAct(entity, data, ward);
+            for (UUID littleUUID : data.getLittles()) {
+                Player little = Bukkit.getPlayer(littleUUID);
+                if (little == null || !little.isOnline()) continue;
+                tickLeashMaintenance(entity, data, little);
+                evaluateAndAct(entity, data, little);
             }
             Player owner = Bukkit.getPlayer(data.getOwnerUUID());
-            if (owner != null && owner.isOnline() && !data.getWards().contains(owner.getUniqueId())) {
+            if (owner != null && owner.isOnline() && !data.getLittles().contains(owner.getUniqueId())) {
                 tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
             }
         }
     }
 
-    private void evaluateAndAct(NannyEntity entity, NannyData data, Player ward) {
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+    private void evaluateAndAct(NannyEntity entity, NannyData data, Player little) {
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null) return;
 
         // Bind the per-Nanny navigator to the arbiter (idempotent — set every
@@ -196,13 +196,13 @@ public class NannyCareEngine {
         // Build candidates across all registered tasks. Any registered task winning
         // means we dispatch through the arbiter — no per-task whitelist needed.
         java.util.List<NannyTaskArbiter.ScoredCandidate> sorted =
-                arbiter.buildAndSortCandidatesAt(entity.getLocation(), entity, data, java.util.List.of(ward));
+                arbiter.buildAndSortCandidatesAt(entity.getLocation(), entity, data, java.util.List.of(little));
         arbiter.applyLatch(sorted);
 
         NannyTaskArbiter.ActiveTaskRef active = arbiter.getActiveTask();
         if (active != null) {
             if (arbiter.withinActionRange(entity)) {
-                Result r = active.task().act(entity, data, ward);
+                Result r = active.task().act(entity, data, little);
                 arbiter.applyActResult(r);
             } else {
                 arbiter.navigateToActiveTarget();
@@ -211,16 +211,16 @@ public class NannyCareEngine {
         arbiter.tickTransientTTL();
 
         // Side-effects (not arbitrated): seek-arrival check + chat-tag scans.
-        checkSeekArrival(entity, data, ward);
-        tryReactiveScans(entity, data, ward);
-        tryOreSpotting(entity, data, ward);
+        checkSeekArrival(entity, data, little);
+        tryReactiveScans(entity, data, little);
+        tryOreSpotting(entity, data, little);
     }
 
     // ---------------------------------------------------------------
     // Action methods
     // ---------------------------------------------------------------
 
-    private void doForceFeedLaxative(NannyEntity entity, NannyData data, Player ward) {
+    private void doForceFeedLaxative(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
         // Cascade: craft → ephemeral spawn. Punishment items are never warned
         // about ("low on laxative" would tip the player off) and the spawned
@@ -229,15 +229,15 @@ public class NannyCareEngine {
         ItemStack lax = inventoryManager.tryCraftLaxative(data);
         if (lax == null) lax = spawnLaxative();
         if (lax == null) return;
-        speakDiscipline(ward, "force_fed_lax");
-        FeedingAction.applyFeed(ward, lax);
+        speakDiscipline(little, "force_fed_lax");
+        FeedingAction.applyFeed(little, lax);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-        if (log != null) log.log(NannyEventLog.NannyEventType.FORCE_FED, ward.getUniqueId(), "laxative");
+        if (log != null) log.log(NannyEventLog.NannyEventType.FORCE_FED, little.getUniqueId(), "laxative");
     }
 
-    private void doEquipBindingLeggings(NannyEntity entity, NannyData data, Player ward) {
+    private void doEquipBindingLeggings(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) return;
-        ItemStack current = ward.getInventory().getLeggings();
+        ItemStack current = little.getInventory().getLeggings();
         if (current != null && current.getItemMeta() != null
                 && current.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) {
             return; // already cursed
@@ -254,17 +254,17 @@ public class NannyCareEngine {
             meta.addEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1, true);
             diaper.setItemMeta(meta);
         }
-        speakDiscipline(ward, "bound_in_diaper");
-        EquipArmor.applyEquip(ward, diaper);
+        speakDiscipline(little, "bound_in_diaper");
+        EquipArmor.applyEquip(little, diaper);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-        if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, ward.getUniqueId(), "binding");
+        if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(), "binding");
     }
 
     /**
      * Leash discipline. Bukkit doesn't allow leashing Players via
      * {@code Player.setLeashHolder(...)} — it throws {@code
      * IllegalArgumentException} — so the discipline instead teleports the
-     * ward to the Nanny's home, records a leash-until timestamp, and uses
+     * little to the Nanny's home, records a leash-until timestamp, and uses
      * {@link #tickLeashMaintenance} to keep them inside the home radius +
      * apply Slowness II for the duration.
      *
@@ -273,18 +273,18 @@ public class NannyCareEngine {
      * NOT qualify — refusing here protects players from being snapped to
      * world-origin if a Nanny is created in unfamiliar territory.
      */
-    private void doLeash(NannyEntity entity, NannyData data, Player ward) {
+    private void doLeash(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.LEASH_WARD)) return;
-        if (data.isLeashed(ward.getUniqueId())) return; // already on the leash
+        if (data.isLeashed(little.getUniqueId())) return; // already on the leash
 
         if (!data.isHomeSet()) {
-            speakDiscipline(ward, "no_home_for_leash");
+            speakDiscipline(little, "no_home_for_leash");
             return;
         }
         org.bukkit.World homeWorld = (data.getHomeWorld() != null && !data.getHomeWorld().isEmpty())
                 ? Bukkit.getWorld(data.getHomeWorld()) : null;
         if (homeWorld == null) {
-            speakDiscipline(ward, "no_home_for_leash");
+            speakDiscipline(little, "no_home_for_leash");
             return;
         }
         Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
@@ -295,83 +295,83 @@ public class NannyCareEngine {
         int durationMin = (durObj instanceof Number) ? ((Number) durObj).intValue() : 10;
         long until = System.currentTimeMillis() + Math.max(1L, durationMin) * 60_000L;
 
-        speakDiscipline(ward, "leashed_ward");
-        ward.teleport(home);
-        ward.addPotionEffect(new org.bukkit.potion.PotionEffect(
+        speakDiscipline(little, "leashed_ward");
+        little.teleport(home);
+        little.addPotionEffect(new org.bukkit.potion.PotionEffect(
                 org.bukkit.potion.PotionEffectType.SLOWNESS,
                 Math.max(20, durationMin * 60 * 20),
                 1, // amplifier 1 = Slowness II
                 false, true, true));
-        data.getLeashedUntil().put(ward.getUniqueId(), until);
+        data.getLeashedUntil().put(little.getUniqueId(), until);
         data.save(plugin.getDataFolder());
 
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-        if (log != null) log.log(NannyEventLog.NannyEventType.LEASHED_WARD, ward.getUniqueId(),
+        if (log != null) log.log(NannyEventLog.NannyEventType.LEASHED_WARD, little.getUniqueId(),
                 "duration_min=" + durationMin);
     }
 
     /**
-     * Per-tick leash enforcement, called from {@link #tick} for each ward.
-     * Cheap: only does work when the ward is currently leashed.
+     * Per-tick leash enforcement, called from {@link #tick} for each little.
+     * Cheap: only does work when the little is currently leashed.
      *
      * <ul>
      *   <li>Auto-release when the timer expires.</li>
-     *   <li>If the ward strays outside the home radius (or to a different
+     *   <li>If the little strays outside the home radius (or to a different
      *       world), teleport back to home.</li>
      *   <li>Re-apply Slowness II if the effect lapsed.</li>
-     *   <li>Visible chain particles between the Nanny and ward when in the
+     *   <li>Visible chain particles between the Nanny and little when in the
      *       same world, so the leash is legible to nearby observers.</li>
      * </ul>
      */
-    private void tickLeashMaintenance(NannyEntity entity, NannyData data, Player ward) {
-        UUID wardId = ward.getUniqueId();
-        Long until = data.getLeashedUntil().get(wardId);
+    private void tickLeashMaintenance(NannyEntity entity, NannyData data, Player little) {
+        UUID littleId = little.getUniqueId();
+        Long until = data.getLeashedUntil().get(littleId);
         if (until == null || until == 0L) return;
 
         if (System.currentTimeMillis() >= until) {
-            manager.releaseLeash(data.getNannyUUID(), wardId);
+            manager.releaseLeash(data.getNannyUUID(), littleId);
             return;
         }
         if (!data.isHomeSet() || data.getHomeWorld() == null || data.getHomeWorld().isEmpty()) {
             // Home was cleared while leash was active — release rather than
-            // strand the ward at stale coords.
-            manager.releaseLeash(data.getNannyUUID(), wardId);
+            // strand the little at stale coords.
+            manager.releaseLeash(data.getNannyUUID(), littleId);
             return;
         }
         org.bukkit.World homeWorld = Bukkit.getWorld(data.getHomeWorld());
         if (homeWorld == null) {
-            manager.releaseLeash(data.getNannyUUID(), wardId);
+            manager.releaseLeash(data.getNannyUUID(), littleId);
             return;
         }
         Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
-        boolean wrongWorld = !ward.getWorld().equals(homeWorld);
+        boolean wrongWorld = !little.getWorld().equals(homeWorld);
         boolean outOfRange = !wrongWorld &&
-                ward.getLocation().distanceSquared(home) > (double) data.getHomeRadius() * data.getHomeRadius();
+                little.getLocation().distanceSquared(home) > (double) data.getHomeRadius() * data.getHomeRadius();
         if (wrongWorld || outOfRange) {
-            ward.teleport(home);
+            little.teleport(home);
         }
-        if (!ward.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS)) {
-            ward.addPotionEffect(new org.bukkit.potion.PotionEffect(
+        if (!little.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS)) {
+            little.addPotionEffect(new org.bukkit.potion.PotionEffect(
                     org.bukkit.potion.PotionEffectType.SLOWNESS,
                     20 * 60, 1, false, true, true));
         }
         org.bukkit.entity.Entity npcEntity = entity.getNpcEntity();
         if (npcEntity != null && npcEntity.isValid()
-                && npcEntity.getWorld().equals(ward.getWorld())) {
+                && npcEntity.getWorld().equals(little.getWorld())) {
             Location a = npcEntity.getLocation().add(0, 1.0, 0);
-            Location b = ward.getLocation().add(0, 1.0, 0);
+            Location b = little.getLocation().add(0, 1.0, 0);
             org.bukkit.util.Vector delta = b.toVector().subtract(a.toVector());
             int steps = Math.max(2, (int) Math.ceil(delta.length()));
             org.bukkit.util.Vector step = delta.clone().multiply(1.0 / steps);
             Location p = a.clone();
             for (int i = 0; i < steps; i++) {
-                ward.getWorld().spawnParticle(org.bukkit.Particle.CRIT, p, 1, 0, 0, 0, 0);
+                little.getWorld().spawnParticle(org.bukkit.Particle.CRIT, p, 1, 0, 0, 0, 0);
                 p.add(step);
             }
         }
     }
 
-    private void doHypnotize(NannyEntity entity, NannyData data, Player ward) {
+    private void doHypnotize(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)) return;
         // Cascade: inventory → ephemeral spawn. The spawned clock is used
         // in-process only and never added back to the Nanny's persistent
@@ -386,13 +386,13 @@ public class NannyCareEngine {
         boolean fromInventory = clock != null;
         if (clock == null) clock = spawnHypnoClock();
         if (clock == null) return;
-        speakDiscipline(ward, "hypnotized_ward");
-        boolean fired = com.storynook.Event_Listeners.Hypno.applyHypnosis(ward, clock);
+        speakDiscipline(little, "hypnotized_ward");
+        boolean fired = com.storynook.Event_Listeners.Hypno.applyHypnosis(little, clock);
         // Return the clock to inventory only if it came from there.
         if (fromInventory) inventoryManager.addToPersonalInventory(data, clock);
         if (fired) {
             NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-            if (log != null) log.log(NannyEventLog.NannyEventType.HYPNOTIZED_WARD, ward.getUniqueId(),
+            if (log != null) log.log(NannyEventLog.NannyEventType.HYPNOTIZED_WARD, little.getUniqueId(),
                     fromInventory ? "clock" : "spawned");
         }
     }
@@ -459,15 +459,15 @@ public class NannyCareEngine {
      * that category has no lines for the Nanny's tier, MIN_LINE_GAP_MS isn't
      * tripped and the generic discipline call fills in.
      */
-    private void speakDiscipline(Player ward, String specificCategory) {
-        if (ward == null) return;
+    private void speakDiscipline(Player little, String specificCategory) {
+        if (little == null) return;
         NannyChatEngine ce = manager.getChatEngine();
         if (ce == null) return;
         if (specificCategory != null) {
-            ce.speakIfNearby(ward, specificCategory, "discipline:" + specificCategory,
+            ce.speakIfNearby(little, specificCategory, "discipline:" + specificCategory,
                     30_000L, NannyChatEngine.PRI_DISCIPLINE);
         }
-        ce.speakIfNearby(ward, "discipline", "discipline:generic", 30_000L,
+        ce.speakIfNearby(little, "discipline", "discipline:generic", 30_000L,
                 NannyChatEngine.PRI_DISCIPLINE);
     }
 
@@ -477,11 +477,11 @@ public class NannyCareEngine {
      * <p>Public so extracted *Task classes can call it after a successful act().
      * Task 24 (Phase F) reviews whether this can be re-privatised.
      */
-    public void speakPostAction(Player ward, String category) {
-        if (ward == null || category == null) return;
+    public void speakPostAction(Player little, String category) {
+        if (little == null || category == null) return;
         NannyChatEngine ce = manager.getChatEngine();
         if (ce != null) {
-            ce.speakIfNearby(ward, category, "care:" + category, 30_000L,
+            ce.speakIfNearby(little, category, "care:" + category, 30_000L,
                     NannyChatEngine.PRI_CARE);
         }
     }
@@ -495,45 +495,45 @@ public class NannyCareEngine {
     /** Per-vein lava throttle keyed by world,x,y,z. */
     private final java.util.Map<String, Long> lavaWarningThrottle = new java.util.HashMap<>();
 
-    private void tryReactiveScans(NannyEntity entity, NannyData data, Player ward) {
-        if (!isWithinActionRange(entity, ward)) return; // Nanny isn't here to react
+    private void tryReactiveScans(NannyEntity entity, NannyData data, Player little) {
+        if (!isWithinActionRange(entity, little)) return; // Nanny isn't here to react
 
         // ward_low_health: HP below 6 (3 hearts)
-        if (ward.getHealth() < 6.0) {
+        if (little.getHealth() < 6.0) {
             NannyChatEngine ce = manager.getChatEngine();
             if (ce != null) {
-                ce.speakIfNearby(ward, "ward_low_health",
+                ce.speakIfNearby(little, "ward_low_health",
                         "reactive:low_hp", 60_000L,
                         NannyChatEngine.PRI_ACCIDENT);
             }
         }
 
         // night_warning: outdoors AND world time = night. 1-hour throttle = at most once per game-day-ish.
-        org.bukkit.World world = ward.getWorld();
+        org.bukkit.World world = little.getWorld();
         if (world != null) {
             long t = world.getTime();
             boolean isNight = t >= 13000 && t < 23000;
-            boolean isOutdoors = ward.getLocation().getBlock().getLightFromSky() > 8;
+            boolean isOutdoors = little.getLocation().getBlock().getLightFromSky() > 8;
             if (isNight && isOutdoors) {
                 NannyChatEngine ce = manager.getChatEngine();
                 if (ce != null) {
-                    ce.speakIfNearby(ward, "night_warning",
+                    ce.speakIfNearby(little, "night_warning",
                             "reactive:night", 60L * 60L * 1000L,
                             NannyChatEngine.PRI_LIFECYCLE);
                 }
             }
         }
 
-        // change_refused_idle: remind the ward every 5 minutes while the Nanny is
+        // change_refused_idle: remind the little every 5 minutes while the Nanny is
         // refusing to change them (awaiting the unlock condition to be met).
-        if (Boolean.TRUE.equals(data.getInChangeRefusal().get(ward.getUniqueId()))) {
+        if (Boolean.TRUE.equals(data.getInChangeRefusal().get(little.getUniqueId()))) {
             NannyChatEngine ce = manager.getChatEngine();
-            if (ce != null) ce.speakIfNearby(ward, "change_refused_idle",
+            if (ce != null) ce.speakIfNearby(little, "change_refused_idle",
                     "change:refused:idle", 300_000L, NannyChatEngine.PRI_DISCOVERY);
         }
 
-        // lava_warning: any LAVA block within 4-block cube around ward
-        org.bukkit.block.Block lava = findNearbyLava(ward.getLocation(), 4);
+        // lava_warning: any LAVA block within 4-block cube around little
+        org.bukkit.block.Block lava = findNearbyLava(little.getLocation(), 4);
         if (lava != null) {
             String veinKey = lava.getWorld().getName() + "," + lava.getX() + ","
                     + lava.getY() + "," + lava.getZ();
@@ -543,7 +543,7 @@ public class NannyCareEngine {
                 lavaWarningThrottle.put(veinKey, now);
                 NannyChatEngine ce = manager.getChatEngine();
                 if (ce != null) {
-                    ce.speakIfNearby(ward, "lava_warning",
+                    ce.speakIfNearby(little, "lava_warning",
                             "reactive:lava", 30_000L,
                             NannyChatEngine.PRI_MOB);
                 }
@@ -551,8 +551,8 @@ public class NannyCareEngine {
         }
 
         // mob_warning: SWEET/CARING tiers only (STRICT/WARDEN's empty list no-ops).
-        // Creeper override: 12-block radius regardless of ward-busy state.
-        // Standard hostiles: 8-block radius AND (ward inventory open OR low light).
+        // Creeper override: 12-block radius regardless of little-busy state.
+        // Standard hostiles: 8-block radius AND (little inventory open OR low light).
         NannyData.MoodTier tier = data.getMoodTier();
         boolean tierWarns = (tier == NannyData.MoodTier.SWEET
                 || tier == NannyData.MoodTier.CARING
@@ -562,9 +562,9 @@ public class NannyCareEngine {
         org.bukkit.entity.Entity nearest = null;
         double bestDistSq = Double.MAX_VALUE;
         boolean creeper = false;
-        for (org.bukkit.entity.Entity e : ward.getNearbyEntities(12, 8, 12)) {
+        for (org.bukkit.entity.Entity e : little.getNearbyEntities(12, 8, 12)) {
             if (!isHostile(e)) continue;
-            double d = e.getLocation().distanceSquared(ward.getLocation());
+            double d = e.getLocation().distanceSquared(little.getLocation());
             boolean isCreeper = e instanceof org.bukkit.entity.Creeper;
             // Creepers always count within 12 blocks; others only count within 8
             if (!isCreeper && d > 64.0) continue;
@@ -582,11 +582,11 @@ public class NannyCareEngine {
         if (mobLast != null && (now - mobLast) < 5L * 60L * 1000L) return;
 
         if (!creeper) {
-            // Non-creeper requires the ward to be busy (not paying attention)
+            // Non-creeper requires the little to be busy (not paying attention)
             boolean inventoryOpen = false;
             NannyReactiveListener rl = manager.getReactiveListener();
-            if (rl != null) inventoryOpen = rl.isInventoryOpen(ward.getUniqueId());
-            boolean lowLight = ward.getLocation().getBlock().getLightLevel() < 8;
+            if (rl != null) inventoryOpen = rl.isInventoryOpen(little.getUniqueId());
+            boolean lowLight = little.getLocation().getBlock().getLightLevel() < 8;
             if (!inventoryOpen && !lowLight) return;
         }
 
@@ -594,7 +594,7 @@ public class NannyCareEngine {
         String category = creeper ? "mob_warning_creeper" : "mob_warning";
         NannyChatEngine ce = manager.getChatEngine();
         if (ce != null) {
-            ce.speakIfNearby(ward, category,
+            ce.speakIfNearby(little, category,
                     "reactive:mob", 60_000L,
                     NannyChatEngine.PRI_MOB);
         }
@@ -623,12 +623,12 @@ public class NannyCareEngine {
 
     private static final long ORE_VEIN_TTL_MS = 30L * 60L * 1000L;
 
-    private void tryOreSpotting(NannyEntity entity, NannyData data, Player ward) {
+    private void tryOreSpotting(NannyEntity entity, NannyData data, Player little) {
         if (!data.isFollowMode()) return;
         // Spec: only narrate when Nanny is following THE spotter (the owner in practice)
-        if (!ward.getUniqueId().equals(data.getOwnerUUID())) return;
+        if (!little.getUniqueId().equals(data.getOwnerUUID())) return;
 
-        org.bukkit.Location loc = ward.getLocation();
+        org.bukkit.Location loc = little.getLocation();
         if (loc == null || loc.getWorld() == null) return;
         org.bukkit.World w = loc.getWorld();
         int cx = loc.getBlockX(), cy = loc.getBlockY(), cz = loc.getBlockZ();
@@ -668,7 +668,7 @@ public class NannyCareEngine {
 
         NannyChatEngine ce = manager.getChatEngine();
         if (ce != null) {
-            ce.speakIfNearby(ward, category,
+            ce.speakIfNearby(little, category,
                     "discovery:" + category, 30_000L,
                     NannyChatEngine.PRI_DISCOVERY);
         }
@@ -750,10 +750,10 @@ public class NannyCareEngine {
 
     /**
      * Punishment-mode overdose, triggered by a misbehavior signal (punch /
-     * naughty chat) from a ward who is currently serving a diaper-punishment
+     * naughty chat) from a little who is currently serving a diaper-punishment
      * sentence. Pushes one water bottle and one laxative per call, each gated
      * by their own cooldown so rapid-fire signals don't cascade into dozens of
-     * doses. No-op when the ward isn't in punishment, the Nanny isn't in
+     * doses. No-op when the little isn't in punishment, the Nanny isn't in
      * range, or the cooldown is active. Returns true if anything fired.
      */
     /**
@@ -769,14 +769,14 @@ public class NannyCareEngine {
      * The cooldown stamp is written by doseOnce on each fire; the final stamp is
      * what matters for the next external call.
      */
-    public void triggerPunishmentOverdose(NannyData data, Player ward) {
+    public void triggerPunishmentOverdose(NannyData data, Player little) {
         try {
-            if (ward == null || data == null) return;
-            PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+            if (little == null || data == null) return;
+            PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
             if (stats == null || !stats.isDiaperPunishment()) return;
             NannyEntity entity = manager.getActiveNannies().get(data.getNannyUUID());
             if (entity == null || !entity.isSpawned()) return;
-            if (!isWithinActionRange(entity, ward)) return;
+            if (!isWithinActionRange(entity, little)) return;
 
             NannyData.MoodTier tier = data.getMoodTier() == null ? NannyData.MoodTier.STRICT : data.getMoodTier();
             double multiplier = MoodLookup.readDouble(plugin.getGlobalConfig(), tier,
@@ -785,12 +785,12 @@ public class NannyCareEngine {
 
             NannyChatEngine ce = manager.getChatEngine();
             if (doses == 0) {
-                if (ce != null) ce.speakIfNearby(ward, "punishment_sympathy",
+                if (ce != null) ce.speakIfNearby(little, "punishment_sympathy",
                         "punish:sympathy", 60_000L, NannyChatEngine.PRI_CARE);
                 return;
             }
             if (doses >= 2 && ce != null) {
-                ce.speakIfNearby(ward, "punishment_gloat", "punish:gloat",
+                ce.speakIfNearby(little, "punishment_gloat", "punish:gloat",
                         60_000L, NannyChatEngine.PRI_DISCIPLINE);
             }
 
@@ -798,24 +798,24 @@ public class NannyCareEngine {
             // still on cooldown is simply skipped for every iteration; a type that is
             // clear runs doses times inside doseOnce (no re-check there).
             long now = System.currentTimeMillis();
-            boolean waterReady = isWaterOffCooldown(ward, now);
-            boolean laxReady   = isLaxOffCooldown(ward, now);
+            boolean waterReady = isWaterOffCooldown(little, now);
+            boolean laxReady   = isLaxOffCooldown(little, now);
 
             for (int i = 0; i < doses; i++) {
-                doseOnce(entity, data, ward, waterReady, laxReady);
+                doseOnce(entity, data, little, waterReady, laxReady);
             }
         } catch (Throwable t) {
             plugin.getLogger().warning("[overdose] " + t.getClass().getSimpleName() + ": " + t.getMessage());
         }
     }
 
-    private boolean isWaterOffCooldown(Player ward, long now) {
-        Long last = lastOverdoseWater.get(ward.getUniqueId());
+    private boolean isWaterOffCooldown(Player little, long now) {
+        Long last = lastOverdoseWater.get(little.getUniqueId());
         return last == null || now - last >= OVERDOSE_WATER_COOLDOWN_MS;
     }
 
-    private boolean isLaxOffCooldown(Player ward, long now) {
-        Long last = lastOverdoseLax.get(ward.getUniqueId());
+    private boolean isLaxOffCooldown(Player little, long now) {
+        Long last = lastOverdoseLax.get(little.getUniqueId());
         return last == null || now - last >= OVERDOSE_LAX_COOLDOWN_MS;
     }
 
@@ -827,7 +827,7 @@ public class NannyCareEngine {
      * The cooldown stamp is still written here on every successful fire so that the
      * next external trigger sees the correct last-fired time.
      */
-    private void doseOnce(NannyEntity entity, NannyData data, Player ward,
+    private void doseOnce(NannyEntity entity, NannyData data, Player little,
                           boolean waterReady, boolean laxReady) {
         long now = System.currentTimeMillis();
 
@@ -837,15 +837,15 @@ public class NannyCareEngine {
             if (bottles > 0 || melons > 0) {
                 // Punishment overdose ignores the threshold gate — call act() directly
                 // rather than re-routing through the arbiter.
-                hydrateTask.act(entity, data, ward);
-                lastOverdoseWater.put(ward.getUniqueId(), now);
+                hydrateTask.act(entity, data, little);
+                lastOverdoseWater.put(little.getUniqueId(), now);
             }
         }
 
         if (laxReady) {
             if (NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) {
-                doForceFeedLaxative(entity, data, ward);
-                lastOverdoseLax.put(ward.getUniqueId(), now);
+                doForceFeedLaxative(entity, data, little);
+                lastOverdoseLax.put(little.getUniqueId(), now);
             }
         }
     }
@@ -909,16 +909,16 @@ public class NannyCareEngine {
     }
 
     /**
-     * Mood-keyed local broadcast warning the ward and owner that the Nanny ran out
+     * Mood-keyed local broadcast warning the little and owner that the Nanny ran out
      * of something. Public so extracted *Task classes can call it when their act()
      * bails for lack of supplies. Task 24 (Phase F) reviews whether this can be
      * re-privatised.
      */
-    public void warnLowSupplies(NannyData data, Player ward, String missing) {
-        // Mood-keyed local broadcast (throttled per-(nanny, missing, ward) inside speakIfNearby)
+    public void warnLowSupplies(NannyData data, Player little, String missing) {
+        // Mood-keyed local broadcast (throttled per-(nanny, missing, little) inside speakIfNearby)
         NannyChatEngine ce = manager.getChatEngine();
-        if (ce != null && ward != null) {
-            ce.speakIfNearby(ward, "low_supplies",
+        if (ce != null && little != null) {
+            ce.speakIfNearby(little, "low_supplies",
                     "low_supplies:" + missing,
                     LOW_SUPPLY_COOLDOWN_MS,
                     NannyChatEngine.PRI_LIFECYCLE);
@@ -932,20 +932,20 @@ public class NannyCareEngine {
         lastLowSupplyWarn.put(key, now);
 
         Player owner = Bukkit.getPlayer(data.getOwnerUUID());
-        if (owner != null && owner.isOnline() && (ward == null || !owner.equals(ward))) {
+        if (owner != null && owner.isOnline() && (little == null || !owner.equals(little))) {
             owner.sendMessage(ChatColor.YELLOW + "[" + data.getName() + "] running low on " + missing + ".");
         }
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) {
             log.log(NannyEventLog.NannyEventType.LOW_SUPPLIES,
-                    ward != null ? ward.getUniqueId() : null,
+                    little != null ? little.getUniqueId() : null,
                     "missing=" + missing);
         }
     }
 
 
     /**
-     * Returns true if the Nanny is within 3 blocks of the ward (close enough
+     * Returns true if the Nanny is within 3 blocks of the little (close enough
      * to act without moving). Returns true when Citizens2 is absent.
      *
      * <p>Kept for reaction-side-effect handlers (triggerPunishmentOverdose,
@@ -953,12 +953,12 @@ public class NannyCareEngine {
      * going through the arbiter. Task-driven range checks should use
      * {@link NannyTaskArbiter#withinActionRange(NannyEntity)} instead.
      */
-    private boolean isWithinActionRange(NannyEntity entity, Player ward) {
+    private boolean isWithinActionRange(NannyEntity entity, Player little) {
         if (!plugin.citizensEnabled) return true;
         Location here = entity.getLocation();
         if (here == null) return true;
-        if (!here.getWorld().equals(ward.getWorld())) return false;
-        return here.distanceSquared(ward.getLocation()) <= 9.0;
+        if (!here.getWorld().equals(little.getWorld())) return false;
+        return here.distanceSquared(little.getLocation()) <= 9.0;
     }
 
     private void checkHomeEnforcement(NannyEntity entity, NannyData data) {
@@ -1019,34 +1019,34 @@ public class NannyCareEngine {
         }
     }
 
-    private void checkSeekArrival(NannyEntity entity, NannyData data, Player ward) {
+    private void checkSeekArrival(NannyEntity entity, NannyData data, Player little) {
         NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
         if (navigator == null) return;
-        if (!ward.getUniqueId().equals(navigator.getSeekingWardUUID())) return;
+        if (!little.getUniqueId().equals(navigator.getSeekingLittleUUID())) return;
 
         Location here = entity.getLocation();
         if (here == null) return;
 
-        if (here.getWorld().equals(ward.getWorld())
-                && here.distanceSquared(ward.getLocation()) < 9.0) {
+        if (here.getWorld().equals(little.getWorld())
+                && here.distanceSquared(little.getLocation()) < 9.0) {
             NannyChatEngine ce = manager.getChatEngine();
             if (ce != null) {
-                ce.speakIfNearby(ward, "found_ward",
+                ce.speakIfNearby(little, "found_ward",
                         "lifecycle_found_ward", 60_000L,
                         NannyChatEngine.PRI_LIFECYCLE);
             }
-            navigator.clearSeekingWard();
+            navigator.clearSeekingLittle();
             NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-            if (log != null) log.log(NannyEventLog.NannyEventType.FOUND_WARD, ward.getUniqueId(), "seek_arrival");
+            if (log != null) log.log(NannyEventLog.NannyEventType.FOUND_WARD, little.getUniqueId(), "seek_arrival");
         } else if (!navigator.isNavigating()) {
             // Don't cross-world teleport from the tick — PlayerChangedWorldEvent handles that.
-            if (!here.getWorld().equals(ward.getWorld())) return;
-            navigator.seekTo(ward);
+            if (!here.getWorld().equals(little.getWorld())) return;
+            navigator.seekTo(little);
         }
     }
 
     // ---------------------------------------------------------------
-    // Refusal gate: change eligibility honoring per-ward refusal state
+    // Refusal gate: change eligibility honoring per-little refusal state
     // ---------------------------------------------------------------
 
     /**
@@ -1057,22 +1057,22 @@ public class NannyCareEngine {
      * <p>Called by {@link com.storynook.nanny.tasks.ChangeTask#evaluate} so the
      * arbiter sees the same gating as the rest of the care pipeline.
      */
-    public boolean shouldChangeWard(NannyData data, PlayerStats stats, Player ward) {
+    public boolean shouldChangeLittle(NannyData data, PlayerStats stats, Player little) {
         boolean needs = stats.getDiaperWetness() >= data.getChangeThreshold()
                      || stats.getDiaperFullness() >= data.getChangeThreshold();
         if (!needs) return false;
 
-        Boolean refusing = data.getInChangeRefusal().get(ward.getUniqueId());
+        Boolean refusing = data.getInChangeRefusal().get(little.getUniqueId());
         if (refusing == null || !refusing) return true;
 
         String unlockMode = unlockModeForMood(data);
         if (NannyAwarenessHelper.isRefusalUnlocked(stats.getDiaperWetness(),
                                                    stats.getDiaperFullness(),
                                                    unlockMode)) {
-            data.getInChangeRefusal().put(ward.getUniqueId(), false);
+            data.getInChangeRefusal().put(little.getUniqueId(), false);
             data.save(plugin.getDataFolder());
             NannyChatEngine ce = manager.getChatEngine();
-            if (ce != null) ce.speakIfNearby(ward, "change_refused_exiting",
+            if (ce != null) ce.speakIfNearby(little, "change_refused_exiting",
                     "change:refused:exit", 60_000L, NannyChatEngine.PRI_CARE);
             return true;
         }

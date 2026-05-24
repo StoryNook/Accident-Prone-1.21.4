@@ -106,10 +106,10 @@ public final class ChangingTableRegistry {
     private final Map<UUID, ChangingTable> byId = new ConcurrentHashMap<>();
     private final Map<String, Set<UUID>> byChunk = new ConcurrentHashMap<>();          // "world|cx|cz" → tableIds
     private final Map<String, UUID> byBarrierBlock = new ConcurrentHashMap<>();        // "world|x|y|z" → tableId
-    private final Map<UUID, UUID> wardToTable = new ConcurrentHashMap<>();             // ward → table
-    private final Map<UUID, UUID> wardToPlacer = new ConcurrentHashMap<>();            // ward → caregiver (nullable)
-    private final Map<UUID, UUID> wardToArmorStand = new ConcurrentHashMap<>();        // ward → seat AS
-    private final Map<UUID, UUID> armorStandToWard = new ConcurrentHashMap<>();        // seat AS → ward (reverse)
+    private final Map<UUID, UUID> littleToTable = new ConcurrentHashMap<>();             // little → table
+    private final Map<UUID, UUID> littleToPlacer = new ConcurrentHashMap<>();            // little → caregiver (nullable)
+    private final Map<UUID, UUID> littleToArmorStand = new ConcurrentHashMap<>();        // little → seat AS
+    private final Map<UUID, UUID> armorStandToLittle = new ConcurrentHashMap<>();        // seat AS → little (reverse)
 
     public void register(ChangingTable table) {
         byId.put(table.id(), table);
@@ -138,7 +138,7 @@ public final class ChangingTableRegistry {
 
     /**
      * Find the nearest registered changing table within {@code radius} blocks of
-     * {@code origin} whose ward slot is currently empty. Returns null if none.
+     * {@code origin} whose little slot is currently empty. Returns null if none.
      *
      * <p>Used by the Nanny's CarryTask to pick a carry destination. Same world only.
      */
@@ -147,7 +147,7 @@ public final class ChangingTableRegistry {
         String worldName = origin.getWorld().getName();
         double radiusSq = (double) radius * radius;
         // Build the set of currently-occupied table ids once so the inner loop is cheap.
-        Set<UUID> occupied = new HashSet<>(wardToTable.values());
+        Set<UUID> occupied = new HashSet<>(littleToTable.values());
         ChangingTable best = null;
         double bestSq = Double.MAX_VALUE;
         for (ChangingTable t : byId.values()) {
@@ -181,50 +181,50 @@ public final class ChangingTableRegistry {
 
     // ---- Occupancy ----
 
-    public boolean isWardOnTable(UUID wardUuid) {
-        return wardToTable.containsKey(wardUuid);
+    public boolean isLittleOnTable(UUID littleUuid) {
+        return littleToTable.containsKey(littleUuid);
     }
 
-    public UUID tableIdForWard(UUID wardUuid) {
-        return wardToTable.get(wardUuid);
+    public UUID tableIdForLittle(UUID littleUuid) {
+        return littleToTable.get(littleUuid);
     }
 
-    public UUID armorStandForWard(UUID wardUuid) {
-        return wardToArmorStand.get(wardUuid);
+    public UUID armorStandForLittle(UUID littleUuid) {
+        return littleToArmorStand.get(littleUuid);
     }
 
-    public UUID wardForArmorStand(UUID armorStandUuid) {
-        return armorStandToWard.get(armorStandUuid);
+    public UUID littleForArmorStand(UUID armorStandUuid) {
+        return armorStandToLittle.get(armorStandUuid);
     }
 
-    public Set<UUID> occupiedWards() {
-        return Set.copyOf(wardToTable.keySet());
+    public Set<UUID> occupiedLittles() {
+        return Set.copyOf(littleToTable.keySet());
     }
 
-    public void recordOccupancy(UUID wardUuid, UUID tableId, UUID placerUuid, UUID armorStandUuid) {
-        wardToTable.put(wardUuid, tableId);
-        if (placerUuid != null) wardToPlacer.put(wardUuid, placerUuid);
+    public void recordOccupancy(UUID littleUuid, UUID tableId, UUID placerUuid, UUID armorStandUuid) {
+        littleToTable.put(littleUuid, tableId);
+        if (placerUuid != null) littleToPlacer.put(littleUuid, placerUuid);
         if (armorStandUuid != null) {
-            wardToArmorStand.put(wardUuid, armorStandUuid);
-            armorStandToWard.put(armorStandUuid, wardUuid);
+            littleToArmorStand.put(littleUuid, armorStandUuid);
+            armorStandToLittle.put(armorStandUuid, littleUuid);
         }
     }
 
-    public void clearOccupancy(UUID wardUuid) {
-        UUID as = wardToArmorStand.remove(wardUuid);
-        wardToTable.remove(wardUuid);
-        wardToPlacer.remove(wardUuid);
-        if (as != null) armorStandToWard.remove(as);
+    public void clearOccupancy(UUID littleUuid) {
+        UUID as = littleToArmorStand.remove(littleUuid);
+        littleToTable.remove(littleUuid);
+        littleToPlacer.remove(littleUuid);
+        if (as != null) armorStandToLittle.remove(as);
     }
 
-    /** Release a ward: despawn their seat ArmorStand and clear all occupancy entries. */
-    public void releaseWard(UUID wardUuid) {
-        UUID as = wardToArmorStand.get(wardUuid);
+    /** Release a little: despawn their seat ArmorStand and clear all occupancy entries. */
+    public void releaseLittle(UUID littleUuid) {
+        UUID as = littleToArmorStand.get(littleUuid);
         if (as != null) {
             org.bukkit.entity.Entity asEntity = org.bukkit.Bukkit.getEntity(as);
             if (asEntity != null) asEntity.remove();
         }
-        clearOccupancy(wardUuid);
+        clearOccupancy(littleUuid);
     }
 
     // ---- Helpers ----

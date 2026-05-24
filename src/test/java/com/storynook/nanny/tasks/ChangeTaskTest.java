@@ -44,46 +44,46 @@ public class ChangeTaskTest {
     }
 
     @Test
-    public void evaluate_returnsCandidateWhenWardWetnessAboveThreshold() {
-        PlayerMock ward = server.addPlayer();
+    public void evaluate_returnsCandidateWhenLittleWetnessAboveThreshold() {
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setDiaperWetness(85); // above default changeThreshold of 70
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         ChangeTask task = new ChangeTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
-        assertEquals(ward.getUniqueId(), c.ward().getUniqueId());
+        assertEquals(little.getUniqueId(), c.little().getUniqueId());
         // Priority 90 base; no severity bonus because wetness < 100
         assertEquals(90, c.priority());
     }
 
     @Test
-    public void evaluate_returnsNullWhenWardBelowThreshold() {
-        PlayerMock ward = server.addPlayer();
+    public void evaluate_returnsNullWhenLittleBelowThreshold() {
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setDiaperWetness(20);
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         ChangeTask task = new ChangeTask(statsMap::get, null, null);
 
-        assertNull(task.evaluate(null, data, ward));
+        assertNull(task.evaluate(null, data, little));
     }
 
     @Test
     public void evaluate_emergencyPriorityWhenWetnessAt100() {
-        PlayerMock ward = server.addPlayer();
+        PlayerMock little = server.addPlayer();
         PlayerStats stats = new PlayerStats();
         stats.setDiaperWetness(100);
-        statsMap.put(ward.getUniqueId(), stats);
+        statsMap.put(little.getUniqueId(), stats);
 
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         ChangeTask task = new ChangeTask(statsMap::get, null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(110, c.priority()); // 90 + 20 severity
     }

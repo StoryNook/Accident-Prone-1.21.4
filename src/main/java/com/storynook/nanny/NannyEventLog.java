@@ -90,19 +90,19 @@ public class NannyEventLog {
     /**
      * Log an event to the in-memory list and schedule async YAML write.
      *
-     * Format: "[yyyy-MM-dd HH:mm:ss] TYPE | ward:UUID | details"
-     * wardUUID may be null — uses "null" string in that case.
+     * Format: "[yyyy-MM-dd HH:mm:ss] TYPE | little:UUID | details"
+     * littleUUID may be null — uses "null" string in that case.
      *
      * @param type      The event type
-     * @param wardUUID  The UUID of the affected ward (may be null)
+     * @param littleUUID  The UUID of the affected little (may be null)
      * @param details   Additional details
      */
-    public void log(NannyEventType type, UUID wardUUID, String details) {
+    public void log(NannyEventType type, UUID littleUUID, String details) {
         // Build the log entry
         String timestamp = LocalDateTime.now().format(DATE_FMT);
-        String wardStr = (wardUUID != null) ? wardUUID.toString() : "null";
-        String entry = String.format("[%s] %s | ward:%s | %s",
-                timestamp, type.name(), wardStr, details);
+        String littleStr = (littleUUID != null) ? littleUUID.toString() : "null";
+        String entry = String.format("[%s] %s | little:%s | %s",
+                timestamp, type.name(), littleStr, details);
 
         // Add to in-memory list
         eventLog.add(entry);

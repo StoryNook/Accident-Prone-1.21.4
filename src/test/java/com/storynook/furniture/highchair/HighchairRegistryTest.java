@@ -81,37 +81,37 @@ public class HighchairRegistryTest {
     }
 
     @Test
-    public void seatThenReleaseWard_clearsOccupancy() {
+    public void seatThenReleaseLittle_clearsOccupancy() {
         HighchairRegistry reg = new HighchairRegistry();
         Highchair h = sample(0, 64, 0);
         reg.register(h);
-        UUID ward = UUID.randomUUID();
+        UUID little = UUID.randomUUID();
         UUID placer = UUID.randomUUID();
-        reg.recordSeating(ward, h.id(), HighchairRegistry.LockMode.LOCKED, placer);
+        reg.recordSeating(little, h.id(), HighchairRegistry.LockMode.LOCKED, placer);
 
-        assertEquals(h.id(), reg.highchairIdForWard(ward));
-        assertEquals(HighchairRegistry.LockMode.LOCKED, reg.lockModeForWard(ward));
-        assertEquals(placer, reg.placerForWard(ward));
-        assertTrue(reg.containedWards().contains(ward));
+        assertEquals(h.id(), reg.highchairIdForLittle(little));
+        assertEquals(HighchairRegistry.LockMode.LOCKED, reg.lockModeForLittle(little));
+        assertEquals(placer, reg.placerForLittle(little));
+        assertTrue(reg.containedLittles().contains(little));
 
-        reg.clearSeating(ward);
+        reg.clearSeating(little);
 
-        assertNull(reg.highchairIdForWard(ward));
-        assertNull(reg.lockModeForWard(ward));
-        assertNull(reg.placerForWard(ward));
-        assertFalse(reg.containedWards().contains(ward));
+        assertNull(reg.highchairIdForLittle(little));
+        assertNull(reg.lockModeForLittle(little));
+        assertNull(reg.placerForLittle(little));
+        assertFalse(reg.containedLittles().contains(little));
     }
 
     @Test
-    public void unregisterHighchair_clearsOccupancyOfWardsInIt() {
+    public void unregisterHighchair_clearsOccupancyOfLittlesInIt() {
         HighchairRegistry reg = new HighchairRegistry();
         Highchair h = sample(0, 64, 0);
         reg.register(h);
-        UUID ward = UUID.randomUUID();
-        reg.recordSeating(ward, h.id(), HighchairRegistry.LockMode.SELF, null);
+        UUID little = UUID.randomUUID();
+        reg.recordSeating(little, h.id(), HighchairRegistry.LockMode.SELF, null);
 
         reg.unregister(h.id());
 
-        assertNull(reg.highchairIdForWard(ward));
+        assertNull(reg.highchairIdForLittle(little));
     }
 }

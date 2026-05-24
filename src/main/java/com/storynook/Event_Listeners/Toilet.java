@@ -311,7 +311,7 @@ public class Toilet implements Listener{
      * @param ignorePunishmentBlock when true, skip the diaper-punishment
      *        {@code isBlocked} gate. Used by the mercy-escort decision in
      *        {@code ToiletDestination.priority}: once the Nanny has decided a
-     *        mercy break is earned, the urge must evaluate as if the ward
+     *        mercy break is earned, the urge must evaluate as if the little
      *        weren't blocked — otherwise the escort can never start (the
      *        mercyBreakActive bypass flag is only set later, inside deposit,
      *        creating a chicken-and-egg deadlock).
@@ -364,14 +364,14 @@ public class Toilet implements Listener{
     /**
      * Programmatic seat used by the Nanny carry flow ({@code ToiletDestination}).
      * Mirrors the player-side {@link #interactWithCauldron} seating: validates
-     * trapdoor + leggings, spawns the hidden ArmorStand, makes the ward ride it,
+     * trapdoor + leggings, spawns the hidden ArmorStand, makes the little ride it,
      * marks them on-toilet, and schedules the same dismount-cleanup task.
      *
      * <p>Does NOT auto-relieve — the existing on-toilet path (right-click cauldron,
-     * /pee, /poop) handles that once the ward is seated. The Nanny just makes
-     * sure the ward is on the seat.
+     * /pee, /poop) handles that once the little is seated. The Nanny just makes
+     * sure the little is on the seat.
      *
-     * @return true if the ward was seated; false on validation failure
+     * @return true if the little was seated; false on validation failure
      *         (trapdoor closed, non-diaper leather leggings present, etc.)
      */
     /**
@@ -387,8 +387,8 @@ public class Toilet implements Listener{
      *
      * <p>Three callers agree on this rule: the player right-click handler
      * ({@link #interactWithCauldron}), the Nanny seating path
-     * ({@link #seatWardForCarry}), and the carry-escort gate
-     * ({@code ToiletDestination.priority}) which refuses to escort wards
+     * ({@link #seatLittleForCarry}), and the carry-escort gate
+     * ({@code ToiletDestination.priority}) which refuses to escort littles
      * whose pants would block the seat anyway.
      */
     public static boolean leggingsBlockToilet(Player player) {
@@ -401,13 +401,13 @@ public class Toilet implements Listener{
         return true;   // non-leather leggings always block
     }
 
-    public static boolean seatWardForCarry(Plugin plugin, Player ward, Block cauldronBlock) {
-        if (plugin == null || ward == null || cauldronBlock == null) return false;
+    public static boolean seatLittleForCarry(Plugin plugin, Player little, Block cauldronBlock) {
+        if (plugin == null || little == null || cauldronBlock == null) return false;
         // CAULDRON only — a WATER_CAULDRON is NOT a toilet. The player-side
         // sit handler (onToiletInteract / processCauldronInteraction) matches
         // CAULDRON exclusively; if a player fills the cauldron with water the
         // toilet stops working, so the carry must refuse a water-filled seat
-        // too (the ward would be placed but couldn't relieve from it).
+        // too (the little would be placed but couldn't relieve from it).
         if (cauldronBlock.getType() != Material.CAULDRON) return false;
 
         Block trapdoorBlock = cauldronBlock.getLocation().add(0, 1, 0).getBlock();
@@ -417,26 +417,26 @@ public class Toilet implements Listener{
 
         // Leggings gate — matches the player-side seating rule via the canonical
         // helper. Nanny can't bypass without breaking the player-side invariant.
-        if (leggingsBlockToilet(ward)) return false;
+        if (leggingsBlockToilet(little)) return false;
 
         Location armorStandLocation = cauldronBlock.getLocation().add(0.5, 1.0, 0.5);
-        ArmorStand armorStand = ward.getWorld().spawn(armorStandLocation, ArmorStand.class, asm -> {
+        ArmorStand armorStand = little.getWorld().spawn(armorStandLocation, ArmorStand.class, asm -> {
             asm.setVisible(false);
             asm.setMarker(true);
             asm.setGravity(false);
             asm.setCustomName("ToiletArmor");
         });
-        armorStand.addPassenger(ward);
-        plugin.markOnToilet(ward.getUniqueId());
+        armorStand.addPassenger(little);
+        plugin.markOnToilet(little.getUniqueId());
 
         // Auto-relieve on seating — mirrors the player-side onToiletInteract
-        // path so a ward carried inside the relief window doesn't have to
+        // path so a little carried inside the relief window doesn't have to
         // remember to /pee or /poop manually. Same gates as that path:
         // fill > 10 + needsToiletRelief. Fires TOILET_RELIEF integration and
         // resets the potty-help streak on success, just like the player path.
-        PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats != null) {
-            if (stats.getBladder() > 10 && needsToiletRelief(plugin, ward, stats, true)) {
+            if (stats.getBladder() > 10 && needsToiletRelief(plugin, little, stats, true)) {
                 int preBladder = (int) stats.getBladder();
                 relieveOnToilet(stats, true);
                 plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
@@ -445,13 +445,13 @@ public class Toilet implements Listener{
                     ctx.put("bladder", preBladder);
                     ctx.put("bowels", (int) stats.getBowels());
                     ctx.put("stat", "bladder");
-                    plugin.getIntegrationsBus().fire(ward,
+                    plugin.getIntegrationsBus().fire(little,
                             com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                 }
-                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, ward, true);
+                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, little, true);
             }
             if (stats.getMessing() && stats.getBowels() > 10
-                    && needsToiletRelief(plugin, ward, stats, false)) {
+                    && needsToiletRelief(plugin, little, stats, false)) {
                 int preBowels = (int) stats.getBowels();
                 relieveOnToilet(stats, false);
                 plugin.resetPottyAccidentStreak(stats.getPlayerUUID());
@@ -460,24 +460,24 @@ public class Toilet implements Listener{
                     ctx.put("bladder", (int) stats.getBladder());
                     ctx.put("bowels", preBowels);
                     ctx.put("stat", "bowels");
-                    plugin.getIntegrationsBus().fire(ward,
+                    plugin.getIntegrationsBus().fire(little,
                             com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                 }
-                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, ward, false);
+                com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, little, false);
             }
         }
 
-        // Cleanup task — same shape as interactWithCauldron: when the ward
+        // Cleanup task — same shape as interactWithCauldron: when the little
         // dismounts (sneaks off / leaves vehicle), remove the stand and
         // clear the on-toilet mark.
         BukkitTask[] taskId = new BukkitTask[1];
         taskId[0] = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
             @Override
             public void run() {
-                if (!armorStand.getPassengers().contains(ward)) {
-                    PlaySounds.playsounds(ward, "flush", 10, 0.5, 0.05, true);
+                if (!armorStand.getPassengers().contains(little)) {
+                    PlaySounds.playsounds(little, "flush", 10, 0.5, 0.05, true);
                     armorStand.remove();
-                    plugin.clearOnToilet(ward.getUniqueId());
+                    plugin.clearOnToilet(little.getUniqueId());
                     taskId[0].cancel();
                 }
             }

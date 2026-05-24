@@ -64,7 +64,7 @@ public class CribRegistryFindNearestAvailableTest {
         Crib far  = crib(40, 64, 0);
         registry.register(near);
         registry.register(far);
-        registry.containWard(UUID.randomUUID(), near.id());
+        registry.containLittle(UUID.randomUUID(), near.id());
 
         Crib hit = registry.findNearestAvailableCrib(new Location(world, 0, 64, 0), 50.0);
         assertEquals(far.id(), hit.id());
