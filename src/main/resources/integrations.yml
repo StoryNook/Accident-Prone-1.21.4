@@ -66,6 +66,7 @@ Jobs:
     "accidentprone:toilet_blocked": ""
     "accidentprone:change_interrupted": ""
     "accidentprone:nanny_threat_bound": ""
+    "accidentprone:binding_removed": ""
 
 BeautyQuests:
   enabled: false
@@ -106,3 +107,4 @@ BeautyQuests:
     "accidentprone:toilet_blocked": ""
     "accidentprone:change_interrupted": ""
     "accidentprone:nanny_threat_bound": ""
+    "accidentprone:binding_removed": ""

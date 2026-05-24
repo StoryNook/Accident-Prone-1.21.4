@@ -99,6 +99,8 @@ public class IntegrationsBus {
         TABLE.put(ActionId.NANNY_THREAT_BOUND, new Descriptor("Caregivers", false,
             null, "nanny_threat_bound", "worker"));
 
+        TABLE.put(ActionId.BINDING_REMOVED, new Descriptor("Binding_Diapers", false, null, null, "worker"));
+
         TABLE.put(ActionId.ACCIDENT_HANDLED, new Descriptor("Accidents", false,
             new StatePredicate() {
                 public boolean test(Player w, Player t, Map<String, Object> c, Map<String, Object> i) {
