@@ -5,7 +5,7 @@ description: Phases 1–6 component reference for the Nanny NPC subsystem.
 
 # Nanny NPC system
 
-The largest feature in the plugin. Citizens2-backed NPC caregiver that watches over littles: changes their diapers, feeds them, navigates to find them, chats, applies discipline, refills water bottles, places tired littles in cribs, and (optionally) gates an AI chat tier behind Patreon/Subscribestar membership **or** a LuckPerms-assignable permission node. Phases 1–6 plus the post-Phase-6 work below are all shipped; the next unbuilt item is autonomous washer use (see *Pending work*).
+The largest feature in the plugin. Citizens2-backed NPC caregiver that watches over littles: changes their diapers, feeds them, navigates to find them, chats, applies discipline, refills water bottles, places tired littles in cribs, and (optionally) gates an AI chat tier behind Patreon/Subscribestar membership **or** a LuckPerms-assignable permission node. Phases 1–6 plus the post-Phase-6 work below — including autonomous washer use (laundry) — are all shipped; any remaining items are tracked under *Pending work*.
 
 **Design spec (read this first when starting any Nanny work):**
 `docs/superpowers/specs/2026-04-30-nanny-npc-design.md`
@@ -68,7 +68,7 @@ The legacy `tryApproachWard` / `tryDisciplineActions` / `tryRefillBottles` / `tr
 Two tasks close the pants-hygiene loop for cloth underwear. Both are silent (event-log only, no Nanny speech — matching the deposit/refill pattern), gated on the global `Diapers` flag, and ungated by follow/seek — the Nanny walks to the washer, not to the little.
 
 - **`LaundryRetrieveTask`** (priority **60**, between `EquipDiaperTask`/65 and `DepositSoiledTask`/45) — fires when the Nanny is at home and a washer Furnace within `homeRadius` has a finished wash in its result slot (clean pants CMD 626015 or clean undies CMD 626002). She navigates to the washer, takes the item into personal inventory, and logs `LAUNDRY_RETRIEVED`. This runs at higher priority than deposit so clean items are cleared before she loads more soiled ones.
-- **`LaundryLoadTask`** (priority **35**, between `RefillBottleTask`/40 and `CarryTask`/30) — fires when the Nanny has soiled pants (CMD 626016–626018) or soiled undies (CMD 626019–626021) in her personal inventory or home chests AND an idle washer is available within `homeRadius`. She navigates to the washer, loads one soiled item into the fuel slot, and adds coal if the furnace is unlit. If no coal is available she skips loading entirely — a soiled item is never left stranded cold — and logs `LAUNDRY_STARTED` only on a successful load.
+- **`LaundryLoadTask`** (priority **35**, between `RefillBottleTask`/40 and `CarryTask`/30) — fires when the Nanny has soiled pants (CMD 626016–626018) or soiled undies (CMD 626019–626021) in her personal inventory or home chests AND an idle washer is available within `homeRadius`. She navigates to the washer, loads one soiled item into the smelt (input) slot, and adds coal to the fuel slot if the furnace is unlit. If no coal is available she skips loading entirely — a soiled item is never left stranded cold — and logs `LAUNDRY_STARTED` only on a successful load.
 
 The washer is the existing player washer (a Furnace tagged with CustomModelData 626014). No new block type or registry is introduced. No Jobs/BeautyQuests integration action is fired because there is no player actor.
 
