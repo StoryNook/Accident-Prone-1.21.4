@@ -158,7 +158,7 @@ public class DisciplineDispatcher {
     // -------------------------------------------------------------------------
 
     /**
-     * @param tagAction one of: laxative, leash, binding, hypno, diaper, praise, forgive
+     * @param tagAction one of: laxative, leash, binding, hypno, diaper, praise, forgive, unbind
      * @param duration  for "diaper" only — days, clamped to configured min/max; ignored otherwise
      */
     public void enactFromTag(NannyData data, Player ward, String tagAction, Integer duration) {
@@ -193,9 +193,11 @@ public class DisciplineDispatcher {
                 if (com.storynook.nanny.pantsstash.PantsStashService
                         .isNonPunishmentBindingDiaper(ward, plugin)) {
                     com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
-                    if (svc != null) svc.freeFromBinding(ward, data, plugin, /*announce*/ false);
-                    plugin.getLogger().info("[Discipline] unbind — binding diaper removed for "
-                            + ward.getName());
+                    if (svc != null) {
+                        svc.freeFromBinding(ward, data, plugin, /*announce*/ false);
+                        plugin.getLogger().info("[Discipline] unbind — binding diaper removed for "
+                                + ward.getName());
+                    }
                 } else {
                     plugin.getLogger().info("[Discipline] unbind tag fired but ward has no "
                             + "non-punishment binding diaper");
