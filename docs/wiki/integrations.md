@@ -39,25 +39,25 @@ The 16 firing points, their preconditions, and the `ctx` keys each event carries
 | `accidentprone:toilet_relief` | Successful relief on a toilet (Toilet.java + CommandHandler /pee /poop on toilet) | bladder ≥ 50 OR bowels ≥ 50 | per-worker-and-stat, 90s | `bladder`, `bowels`, `stat` |
 | `accidentprone:accident_handled` | Involuntary accident processed (HandleAccident.java) | underwearType > 0; `isVoluntary == false` | per-worker, 180s | `isVoluntary`, `underwearType`, `isBladder` |
 | `accidentprone:hydrate_threshold` | Drinking pushes hydration over threshold (PlayerEventListener.onPlayerDrink) | hydration ≥ Hydrate_Threshold | per-worker, 600s | `hydration` |
-| `accidentprone:carry_pickup` | Caregiver successfully picks up their explicitly-listed ward (3s saddle gesture) | `target.isCaregiver(worker, true)` | per-pair, 10s | — |
-| `accidentprone:carry_drop` | Caregiver drops a carried ward (in crib or in place) | `target.isCaregiver(worker, true)` | per-pair, 10s | `dropped_in_crib`, `crib_id` |
+| `accidentprone:carry_pickup` | Caregiver successfully picks up their explicitly-listed little (3s saddle gesture) | `target.isCaregiver(worker, true)` | per-pair, 10s | — |
+| `accidentprone:carry_drop` | Caregiver drops a carried little (in crib or in place) | `target.isCaregiver(worker, true)` | per-pair, 10s | `dropped_in_crib`, `crib_id` |
 | `accidentprone:nanny_assaulted` | A player damages a Nanny NPC (BehaviorSignals.onEntityDamageByEntity) | — | none | `nanny` |
 | `accidentprone:behavior_naughty` | Naughty chat phrase or behavior signal detected (BehaviorSignals) | — | per-speaker, 30s throttle | `delta` |
 | `accidentprone:behavior_nice` | Nice chat phrase or proactive water/food consumption (BehaviorSignals) | — | per-speaker, 60s throttle | `delta`, `reason` |
-| `accidentprone:summon_complied` | Ward came to a Nanny summon (within range or chat acknowledgement) | — | none | — |
-| `accidentprone:accepted_change` | Ward accepted a change without resistance | — | none | — |
-| `accidentprone:diaper_punishment_started` | A Nanny imposes diaper-punishment on a ward (DiaperPunishment.start) | — | none | `days`, `nanny` |
-| `accidentprone:diaper_punishment_violated` | Ward tried to use toilet during active diaper-punishment | — | none | `remaining` |
+| `accidentprone:summon_complied` | Little came to a Nanny summon (within range or chat acknowledgement) | — | none | — |
+| `accidentprone:accepted_change` | Little accepted a change without resistance | — | none | — |
+| `accidentprone:diaper_punishment_started` | A Nanny imposes diaper-punishment on a little (DiaperPunishment.start) | — | none | `days`, `nanny` |
+| `accidentprone:diaper_punishment_violated` | Little tried to use toilet during active diaper-punishment | — | none | `remaining` |
 | `accidentprone:diaper_punishment_escalated` | Diaper-punishment escalated to cursed pants (3 strikes or score floor) | — | none | — |
 | `accidentprone:diaper_punishment_expired` | Diaper-punishment timer ran out naturally | — | none | — |
-| `accidentprone:cursed_pants_equipped` | Cursed indestructible pants force-equipped on ward | — | none | `reason` |
-| `accidentprone:behavior_score_changed` | (reserved) Behavior score changed for a ward — not yet wired | — | none | — |
+| `accidentprone:cursed_pants_equipped` | Cursed indestructible pants force-equipped on little | — | none | `reason` |
+| `accidentprone:behavior_score_changed` | (reserved) Behavior score changed for a little — not yet wired | — | none | — |
 | `accidentprone:hypermess_triggered` | Player wearing a diaper (type 2 or 3) crosses `Secret_Menu.Hypermess_Threshold` (HypermessManager.tick) | — (gating happens in `shouldTrigger` before firing) | per-worker, configurable via `Cooldown_Hypermess_Triggered_Seconds` | `fullness`, `threshold`, `underwearType` |
 | `accidentprone:hypermess_resolved` | Stuck player gets a successful change (Changing.applyChange → HypermessManager.unstick) | — | per-pair, configurable via `Cooldown_Hypermess_Resolved_Seconds` | `self` |
-| `accidentprone:toilet_false_alarm` | Ward sat on toilet but neither stat needed relief (NannyAwarenessHelper → toilet_false_alarm signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, per-worker, 120s | — |
-| `accidentprone:toilet_blocked` | Ward attempted toilet use while serving an active diaper-punishment (NannyAwarenessHelper → toilet_blocked signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, none | `remaining` |
+| `accidentprone:toilet_false_alarm` | Little sat on toilet but neither stat needed relief (NannyAwarenessHelper → toilet_false_alarm signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, per-worker, 120s | — |
+| `accidentprone:toilet_blocked` | Little attempted toilet use while serving an active diaper-punishment (NannyAwarenessHelper → toilet_blocked signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, none | `remaining` |
 | `accidentprone:change_interrupted` | Nanny-driven timed change task was cancelled before completion (ChangeTask cancellation path) | Caregivers | scope=worker, none | — |
-| `accidentprone:nanny_threat_bound` | Nanny-threatened punishment landed on a ward (DisciplineDispatcher — AI-tag or BASIC-tier dispatch) | Caregivers | scope=worker, none | `days`, `nanny` |
+| `accidentprone:nanny_threat_bound` | Nanny-threatened punishment landed on a little (DisciplineDispatcher — AI-tag or BASIC-tier dispatch) | Caregivers | scope=worker, none | `days`, `nanny` |
 | `accidentprone:binding_removed` | Nanny removes a non-punishment binding diaper (potty-escort roll or `<REWARD:unbind>` chat tag) | — | scope=worker, none | `source` |
 
 Cooldowns and thresholds are tunable in `plugins/Accident-Prone/integrations.yml` under `Events.Caregiver`, `Events.Crafter`, and `Events.Little`.

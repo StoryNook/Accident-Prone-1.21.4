@@ -44,7 +44,7 @@ CMD range `627100–627126` is reserved for pacis; cribs occupy `627000–627010
 ## Commands
 
 - `/debug give <amount> <player> Paci <giveKey>` — only way to obtain a paci. Tab-completion lists all 27 giveKeys.
-- `/equiparmor <player>` — a caregiver holding a paci can equip it on a ward within 10 blocks. The ward's existing paci, if any, is returned to the caregiver's inventory (subject to the existing inventory-fit check).
+- `/equiparmor <player>` — a caregiver holding a paci can equip it on a little within 10 blocks. The little's existing paci, if any, is returned to the caregiver's inventory (subject to the existing inventory-fit check).
 
 ## Detection (for gameplay code)
 
