@@ -55,13 +55,22 @@ The largest feature in the plugin. Citizens2-backed NPC caregiver that watches o
 
 ## Task dispatch (2026-05-16) — supersedes the implicit cascade
 
-As of [the task-dispatch design](../superpowers/specs/2026-05-16-nanny-task-dispatch-design.md), the Nanny's autonomous behavior loop is driven by `NannyTaskArbiter` + 10 first-class `NannyTask` classes under `src/main/java/com/storynook/nanny/tasks/`: `ChangeTask`, `EquipDiaperTask`, `FeedTask`, `HydrateTask`, `RefillBottleTask`, `DepositSoiledTask`, `CarryTask` (replaces `CribPlacementTask` as of 2026-05-17), `DisciplineTask`, `ReactiveDisciplineTask`, and the future laundry task reserved for a follow-up PR. The arbiter builds a candidate list across (registered + transient) tasks × littles each tick, sorts by `(priority desc, owner-tie-break, distance asc)`, applies a hybrid latch (incumbent wins ties; only strictly-higher priority preempts; ineligible incumbent falls through), and is the **single** caller of `NannyNavigator.navigateTo` for task-driven nav.
+As of [the task-dispatch design](../superpowers/specs/2026-05-16-nanny-task-dispatch-design.md), the Nanny's autonomous behavior loop is driven by `NannyTaskArbiter` + 12 first-class `NannyTask` classes under `src/main/java/com/storynook/nanny/tasks/`: `ChangeTask`, `EquipDiaperTask`, `FeedTask`, `HydrateTask`, `LaundryRetrieveTask`, `RefillBottleTask`, `DepositSoiledTask`, `LaundryLoadTask`, `CarryTask` (replaces `CribPlacementTask` as of 2026-05-17), `DisciplineTask`, `ReactiveDisciplineTask`. The arbiter builds a candidate list across (registered + transient) tasks × littles each tick, sorts by `(priority desc, owner-tie-break, distance asc)`, applies a hybrid latch (incumbent wins ties; only strictly-higher priority preempts; ineligible incumbent falls through), and is the **single** caller of `NannyNavigator.navigateTo` for task-driven nav.
 
 This fixes the long-standing bug where multiple background passes (refill, deposit, approach-little) all called `setTarget` on the same tick and overwrote each other's paths — leaving the Nanny standing still in re-plan mode. With the arbiter as the only caller, only one nav goal is set per tick.
 
 The legacy `tryApproachWard` / `tryDisciplineActions` / `tryRefillBottles` / `tryDepositSoiled` / `doPlaceInCrib` methods in `NannyCareEngine` are gone; the four `doChange/doEquipDiaper/doFeed/doHydrate` bodies moved into their respective task classes. The `evaluateAndAct` body is now ~25 lines: bind navigator → build candidates → applyLatch → act-or-navigate → tickTransientTTL → side-effects (chat scans). See the spec for the per-task priority table and gating rules.
 
 `ReactiveDisciplineTask` (transient, priority 100 + mood) is injected by `BehaviorSignals.applyPunchScore` whenever a little punches a Nanny — TTL 3 ticks, mood modifier scales from `SWEET` (-15) through `WARDEN` (+10).
+
+### Laundry tasks (priority 60 + 35)
+
+Two tasks close the pants-hygiene loop for cloth underwear. Both are silent (event-log only, no Nanny speech — matching the deposit/refill pattern), gated on the global `Diapers` flag, and ungated by follow/seek — the Nanny walks to the washer, not to the little.
+
+- **`LaundryRetrieveTask`** (priority **60**, between `EquipDiaperTask`/65 and `DepositSoiledTask`/45) — fires when the Nanny is at home and a washer Furnace within `homeRadius` has a finished wash in its result slot (clean pants CMD 626015 or clean undies CMD 626002). She navigates to the washer, takes the item into personal inventory, and logs `LAUNDRY_RETRIEVED`. This runs at higher priority than deposit so clean items are cleared before she loads more soiled ones.
+- **`LaundryLoadTask`** (priority **35**, between `RefillBottleTask`/40 and `CarryTask`/30) — fires when the Nanny has soiled pants (CMD 626016–626018) or soiled undies (CMD 626019–626021) in her personal inventory or home chests AND an idle washer is available within `homeRadius`. She navigates to the washer, loads one soiled item into the fuel slot, and adds coal if the furnace is unlit. If no coal is available she skips loading entirely — a soiled item is never left stranded cold — and logs `LAUNDRY_STARTED` only on a successful load.
+
+The washer is the existing player washer (a Furnace tagged with CustomModelData 626014). No new block type or registry is introduced. No Jobs/BeautyQuests integration action is fired because there is no player actor.
 
 Sections below are kept for historical context; line numbers may not match current code.
 
@@ -390,5 +399,4 @@ So spam-dosing during punishment now compounds — both longer AND harder each t
 
 ## Pending work
 
-- **Autonomous washer use** — spec `docs/superpowers/specs/2026-05-14-nanny-washer-design.md` (draft, **not yet implemented**). Would teach the Nanny to carry soiled cloth pants (`626015–626018`) to a player-placed washer, load it, top up coal fuel, and retrieve washed pants (`626022–626033`) — mirroring the existing `DiaperPail.deposit` flow for disposable diapers. Adds `NannyCareEngine.tryDoLaundry`, `NannyInventoryManager.isSoiledPants`, a `WasherRegistry`, and `LAUNDRY_STARTED` / `LAUNDRY_RETRIEVED` event types.
 - **Naughty/nice points + AI-mediated discipline** — see "Behavior scoring & discipline" section above. Per-(Nanny, little) behavior score, BASIC threshold ladder, AI tag emission, diaper-punishment subsystem with cursed-pants escalation. 11 new `AccidentProneActionEvent` action IDs.
