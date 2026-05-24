@@ -1951,3 +1951,17 @@ mercy_break_end:
     - "Bound again. Where you belong."
     - "Don't grow used to mercy, {ward}."
     - "Sealed in. Try to be grateful."
+
+binding_removed:
+  SWEET:
+    - "There we go, sweetheart — all free. You earned it."
+    - "Okay, little one, Nanny's taken it off. Be good now."
+  CARING:
+    - "Alright, {ward}. Out you come — you've been good."
+    - "There. Nanny trusts you for now."
+  STRICT:
+    - "Off it comes. Don't make me regret it, {ward}."
+    - "You've behaved. This time."
+  WARDEN:
+    - "Earned, not given. Don't squander it, {ward}."
+    - "Out. For now. Nanny is watching."
