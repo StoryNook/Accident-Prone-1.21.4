@@ -872,6 +872,45 @@ public class NannyCareEngine {
     }
 
     /**
+     * Finds the nearest "washer" — a Furnace block carrying PDC
+     * CustomModelData == 626014 (see {@link com.storynook.Event_Listeners.washer})
+     * — within {@code radius} blocks of {@code origin} for which {@code accept}
+     * returns true. Scans loaded-chunk tile entities (washers are blocks, not
+     * entities, so there is no entity scan like the diaper pail). Returns the
+     * furnace block's Location, or null if none match.
+     */
+    public Location findNearestWasher(Location origin, double radius,
+            java.util.function.Predicate<org.bukkit.block.Furnace> accept) {
+        if (origin == null || origin.getWorld() == null) return null;
+        org.bukkit.World world = origin.getWorld();
+        org.bukkit.NamespacedKey key = new org.bukkit.NamespacedKey(plugin, "CustomModelData");
+        int chunkR = (int) Math.ceil(radius / 16.0);
+        int baseCX = origin.getBlockX() >> 4;
+        int baseCZ = origin.getBlockZ() >> 4;
+        double bestSq = radius * radius;
+        Location best = null;
+        for (int dcx = -chunkR; dcx <= chunkR; dcx++) {
+            for (int dcz = -chunkR; dcz <= chunkR; dcz++) {
+                int cx = baseCX + dcx, cz = baseCZ + dcz;
+                if (!world.isChunkLoaded(cx, cz)) continue;
+                for (org.bukkit.block.BlockState bs : world.getChunkAt(cx, cz).getTileEntities()) {
+                    if (!(bs instanceof org.bukkit.block.Furnace)) continue;
+                    org.bukkit.block.Furnace furnace = (org.bukkit.block.Furnace) bs;
+                    Integer cmd = furnace.getPersistentDataContainer()
+                            .get(key, org.bukkit.persistence.PersistentDataType.INTEGER);
+                    if (cmd == null || cmd != 626014) continue;
+                    double d = bs.getLocation().distanceSquared(origin);
+                    if (d > bestSq) continue;
+                    if (!accept.test(furnace)) continue;
+                    bestSq = d;
+                    best = bs.getLocation();
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
      * Finds a walkable block adjacent to a water source. Walkable = the candidate
      * block is air or passable, the block above it is air or passable, and the
      * block below it is solid (so she has somewhere to stand). Returns null when
