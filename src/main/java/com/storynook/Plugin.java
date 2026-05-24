@@ -194,7 +194,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void recordCoinFlip(java.util.UUID id) { lastCoinFlipMillis.put(id, System.currentTimeMillis()); }
 
   private final java.util.Map<java.util.UUID, Long> lastUnbindRollMillis = new ConcurrentHashMap<>();
-  /** Session-only per-ward cooldown for binding-diaper-removal rolls (escort + /nanny unbind). */
+  /** Session-only per-ward cooldown for binding-diaper-removal rolls (potty-escort channel). */
   public boolean isUnbindOnCooldown(java.util.UUID id, long cooldownMillis) {
       Long last = lastUnbindRollMillis.get(id);
       return last != null && (System.currentTimeMillis() - last) < cooldownMillis;
