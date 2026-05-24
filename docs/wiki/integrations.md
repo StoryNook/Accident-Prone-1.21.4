@@ -58,7 +58,7 @@ The 16 firing points, their preconditions, and the `ctx` keys each event carries
 | `accidentprone:toilet_blocked` | Ward attempted toilet use while serving an active diaper-punishment (NannyAwarenessHelper → toilet_blocked signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, none | `remaining` |
 | `accidentprone:change_interrupted` | Nanny-driven timed change task was cancelled before completion (ChangeTask cancellation path) | Caregivers | scope=worker, none | — |
 | `accidentprone:nanny_threat_bound` | Nanny-threatened punishment landed on a ward (DisciplineDispatcher — AI-tag or BASIC-tier dispatch) | Caregivers | scope=worker, none | `days`, `nanny` |
-| `accidentprone:binding_removed` | Nanny removes a non-punishment binding diaper (potty-escort roll or `<REWARD:unbind>` chat tag). | Binding_Diapers | scope=worker, none | — |
+| `accidentprone:binding_removed` | Nanny removes a non-punishment binding diaper (potty-escort roll or `<REWARD:unbind>` chat tag) | — | scope=worker, none | `source` |
 
 Cooldowns and thresholds are tunable in `plugins/Accident-Prone/integrations.yml` under `Events.Caregiver`, `Events.Crafter`, and `Events.Little`.
 
