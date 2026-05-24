@@ -18,7 +18,7 @@ import org.bukkit.inventory.ItemStack;
  *
  * <p>Extracted from {@code NannyCareEngine.tryRefillBottles}. Scans within 4
  * blocks of the Nanny for WATER_CAULDRON or WATER blocks (toilet cauldrons
- * excluded). Stays within {@code data.getHomeRadius()} of the ward so she
+ * excluded). Stays within {@code data.getHomeRadius()} of the little so she
  * doesn't wander off — refill is opportunistic, not a quest.
  *
  * <p>act() handles both the navigation issue and the fill itself: when not at
@@ -50,7 +50,7 @@ public final class RefillBottleTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (nanny == null || engine == null) return null;
         NannyInventoryManager inv = engine.getInventoryManager();
         if (inv == null) return null;
@@ -58,9 +58,9 @@ public final class RefillBottleTask implements NannyTask {
 
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || nannyLoc.getWorld() == null) return null;
-        if (!nannyLoc.getWorld().equals(ward.getWorld())) return null;
+        if (!nannyLoc.getWorld().equals(little.getWorld())) return null;
         double homeR = data.getHomeRadius();
-        if (nannyLoc.distanceSquared(ward.getLocation()) > homeR * homeR) return null;
+        if (nannyLoc.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
         // Direct fill if she's literally standing in water (handles flowing water
         // the source-only scan would miss).
@@ -89,18 +89,18 @@ public final class RefillBottleTask implements NannyTask {
         } else {
             target = water.getLocation().add(0.5, 0, 0.5);
         }
-        if (target.distanceSquared(ward.getLocation()) > homeR * homeR) return null;
+        if (target.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
-        return new Candidate(40, ward, target, "refill");
+        return new Candidate(40, little, target, "refill");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
         if (inv.countAvailable(data, NannyInventoryManager::isEmptyGlassBottle) <= 0) return Result.DONE;
 
         Location nannyLoc = nanny.getLocation();
-        if (nannyLoc == null || !nannyLoc.getWorld().equals(ward.getWorld())) return Result.FAIL_RETRY;
+        if (nannyLoc == null || !nannyLoc.getWorld().equals(little.getWorld())) return Result.FAIL_RETRY;
 
         // Re-scan: water can vanish between ticks.
         Block atFeet = nannyLoc.getBlock();
@@ -128,7 +128,7 @@ public final class RefillBottleTask implements NannyTask {
                 target = water.getLocation().add(0.5, 0, 0.5);
             }
             double homeR = data.getHomeRadius();
-            if (target.distanceSquared(ward.getLocation()) > homeR * homeR) return Result.DONE;
+            if (target.distanceSquared(little.getLocation()) > homeR * homeR) return Result.DONE;
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav == null) return Result.FAIL_RETRY;
             if (!nav.isNavigatingToward(target, 3.0)) {
@@ -160,11 +160,11 @@ public final class RefillBottleTask implements NannyTask {
         inv.addToPersonalInventory(data, waterBottle);
         nanny.faceLocation(water.getLocation().add(0.5, 0, 0.5));
 
-        // After filling, re-engage follow so she returns to the ward rather than
+        // After filling, re-engage follow so she returns to the little rather than
         // standing idle at the water source.
         if (data.isFollowMode()) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
-            if (nav != null) nav.setFollowTarget(ward);
+            if (nav != null) nav.setFollowTarget(little);
         }
 
         // CONTINUE if she still has empty bottles AND water remains; DONE otherwise.

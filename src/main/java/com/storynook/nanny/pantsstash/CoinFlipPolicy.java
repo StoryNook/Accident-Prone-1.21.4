@@ -12,10 +12,10 @@ public final class CoinFlipPolicy {
     private CoinFlipPolicy() {}
 
     /**
-     * @param score         current behaviorScore for the ward
+     * @param score         current behaviorScore for the little
      * @param floor         {@code Nanny_Punishment_Coin_Flip_Score_Floor} (e.g. -40)
      * @param chancePercent {@code Nanny_Punishment_Coin_Flip_Chance} (0-100)
-     * @param onCooldown    plugin.isCoinFlipOnCooldown result for this ward
+     * @param onCooldown    plugin.isCoinFlipOnCooldown result for this little
      * @param rng           returns 0-99 (production: ThreadLocalRandom.current().nextInt(100))
      * @return true when the swap should fire
      */

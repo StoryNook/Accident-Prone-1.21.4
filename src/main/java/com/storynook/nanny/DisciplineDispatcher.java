@@ -86,7 +86,7 @@ public class DisciplineDispatcher {
     }
 
     /**
-     * Returns the score band floor for a capability — used to push the ward's
+     * Returns the score band floor for a capability — used to push the little's
      * behavior score down when an AI threat lands (so BASIC's band ladder
      * agrees with the AI's action). Matches the table at nanny.md:299.
      */
@@ -111,18 +111,18 @@ public class DisciplineDispatcher {
     // BASIC entry point
     // -------------------------------------------------------------------------
 
-    public void pickAndEnactFromScore(NannyData data, Player ward) {
-        int score = scoreboard.getScore(data, ward.getUniqueId());
+    public void pickAndEnactFromScore(NannyData data, Player little) {
+        int score = scoreboard.getScore(data, little.getUniqueId());
         Band band = computeBand(score, thresholdsFromConfig());
         if (band == Band.NONE) return;
 
         // Praise grace check — recent AI <REWARD:praise> suppresses Java picks
-        Long graceUntil = data.getPraiseGraceUntil().get(ward.getUniqueId());
+        Long graceUntil = data.getPraiseGraceUntil().get(little.getUniqueId());
         if (graceUntil != null && graceUntil > System.currentTimeMillis()) return;
 
         int slotCap = persistentSlotCap(band);
         List<String> activePersistent = data.getActivePersistentPunishments()
-                .getOrDefault(ward.getUniqueId(), List.of());
+                .getOrDefault(little.getUniqueId(), List.of());
 
         // Persistent path
         if (activePersistent.size() < slotCap) {
@@ -130,12 +130,12 @@ public class DisciplineDispatcher {
             for (String act : PERSISTENT_ACTIONS) {
                 if (activePersistent.contains(act)) continue;
                 if (!isAllowed(data, act)) continue;
-                if (isInCooldown(data, ward, act)) continue;
+                if (isInCooldown(data, little, act)) continue;
                 candidates.add(act);
             }
             if (!candidates.isEmpty()) {
                 String pick = candidates.get(random.nextInt(candidates.size()));
-                enact(data, ward, pick, null);
+                enact(data, little, pick, null);
                 return;
             }
         }
@@ -144,12 +144,12 @@ public class DisciplineDispatcher {
         List<String> events = new ArrayList<>();
         for (String act : EVENT_ACTIONS) {
             if (!isAllowed(data, act)) continue;
-            if (isInCooldown(data, ward, act)) continue;
+            if (isInCooldown(data, little, act)) continue;
             events.add(act);
         }
         if (!events.isEmpty()) {
             String pick = events.get(random.nextInt(events.size()));
-            enact(data, ward, pick, null);
+            enact(data, little, pick, null);
         }
     }
 
@@ -161,26 +161,26 @@ public class DisciplineDispatcher {
      * @param tagAction one of: laxative, leash, binding, hypno, diaper, praise, forgive, unbind
      * @param duration  for "diaper" only — days, clamped to configured min/max; ignored otherwise
      */
-    public void enactFromTag(NannyData data, Player ward, String tagAction, Integer duration) {
+    public void enactFromTag(NannyData data, Player little, String tagAction, Integer duration) {
         String capName = mapTagToCapability(tagAction);
         if (capName == null) {
             if ("praise".equals(tagAction)) {
                 int seconds = configInt("Nanny_Behavior_Praise_Grace_Seconds", 300);
-                data.getPraiseGraceUntil().put(ward.getUniqueId(),
+                data.getPraiseGraceUntil().put(little.getUniqueId(),
                         System.currentTimeMillis() + seconds * 1000L);
                 plugin.getLogger().info("[Discipline] praise grace set for "
-                        + ward.getName() + " (" + seconds + "s)");
+                        + little.getName() + " (" + seconds + "s)");
                 return;
             }
             if ("forgive".equals(tagAction)) {
                 // Nanny-initiated removal of an active diaper-punishment.
                 com.storynook.nanny.DiaperPunishment dp = plugin.getDiaperPunishment();
                 com.storynook.PlayerStatsManagement.PlayerStats stats =
-                        plugin.getPlayerStats(ward.getUniqueId());
+                        plugin.getPlayerStats(little.getUniqueId());
                 if (dp != null && stats != null && stats.isDiaperPunishment()) {
-                    dp.forgive(ward);
+                    dp.forgive(little);
                     plugin.getLogger().info("[Discipline] forgive — diaper punishment lifted for "
-                            + ward.getName());
+                            + little.getName());
                 } else {
                     plugin.getLogger().info("[Discipline] forgive tag fired but no active punishment");
                 }
@@ -191,15 +191,15 @@ public class DisciplineDispatcher {
                 // discretion (no coin flip). For an ACTIVE punishment, "forgive" is
                 // the correct tag — this is a no-op in that case.
                 if (com.storynook.nanny.pantsstash.PantsStashService
-                        .isNonPunishmentBindingDiaper(ward, plugin)) {
+                        .isNonPunishmentBindingDiaper(little, plugin)) {
                     com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
                     if (svc != null) {
-                        svc.freeFromBinding(ward, data, plugin, /*announce*/ false);
+                        svc.freeFromBinding(little, data, plugin, /*announce*/ false);
                         plugin.getLogger().info("[Discipline] unbind — binding diaper removed for "
-                                + ward.getName());
+                                + little.getName());
                     }
                 } else {
-                    plugin.getLogger().info("[Discipline] unbind tag fired but ward has no "
+                    plugin.getLogger().info("[Discipline] unbind tag fired but little has no "
                             + "non-punishment binding diaper");
                 }
                 return;
@@ -211,42 +211,42 @@ public class DisciplineDispatcher {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " disallowed by policy");
             return;
         }
-        if (isInCooldown(data, ward, capName) && !bypassCooldown(ward, capName)) {
+        if (isInCooldown(data, little, capName) && !bypassCooldown(little, capName)) {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " on cooldown");
             return;
         }
-        // AI threats push the ward's behavior score down to the band floor of the
+        // AI threats push the little's behavior score down to the band floor of the
         // named capability, so BASIC's threshold ladder stays consistent with what
         // the AI actually enacted. recordRaw bypasses sycophancy dampening.
         if (Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_AI_Threats_Push_Score"))) {
             int floor = scoreFloorForCapability(capName);
             BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
             if (sb != null && floor < 0) {
-                int current = sb.getScore(data, ward.getUniqueId());
+                int current = sb.getScore(data, little.getUniqueId());
                 if (current > floor) {
-                    sb.recordRaw(data, ward.getUniqueId(), "ai_threat_landed", floor - current);
+                    sb.recordRaw(data, little.getUniqueId(), "ai_threat_landed", floor - current);
                 }
             }
-            plugin.getIntegrationsBus().fire(ward,
-                    com.storynook.Integrations.events.ActionId.NANNY_THREAT_BOUND, ward,
+            plugin.getIntegrationsBus().fire(little,
+                    com.storynook.Integrations.events.ActionId.NANNY_THREAT_BOUND, little,
                     java.util.Map.of("cap", capName, "source", "ai"));
         }
-        enact(data, ward, capName, duration);
+        enact(data, little, capName, duration);
     }
 
     /**
      * Per-action overrides on the standard discipline cooldown. While the
-     * ward is serving an active diaper-punishment:
+     * little is serving an active diaper-punishment:
      *   - FORCE_FEED_LAXATIVE is uncapped (the whole point of the sentence is
      *     to make them mess themselves; a 5-min throttle defeats it).
      *   - HYPNOSIS_USE is uncapped (lets the Nanny reach for the trigger word
-     *     when the ward is being defiant during their sentence).
+     *     when the little is being defiant during their sentence).
      */
-    private boolean bypassCooldown(Player ward, String capName) {
+    private boolean bypassCooldown(Player little, String capName) {
         // Existing rule: laxative + hypno during active diaper-punishment.
         if ("FORCE_FEED_LAXATIVE".equals(capName) || "HYPNOSIS_USE".equals(capName)) {
             com.storynook.PlayerStatsManagement.PlayerStats stats =
-                    plugin.getPlayerStats(ward.getUniqueId());
+                    plugin.getPlayerStats(little.getUniqueId());
             if (stats != null && stats.isDiaperPunishment()) return true;
         }
         // Blanket bypass when AI threats are configured to always land.
@@ -257,32 +257,32 @@ public class DisciplineDispatcher {
     // Enactment
     // -------------------------------------------------------------------------
 
-    private void enact(NannyData data, Player ward, String capName, Integer duration) {
+    private void enact(NannyData data, Player little, String capName, Integer duration) {
         boolean persistent = PERSISTENT_ACTIONS.contains(capName);
 
         // Apply cooldown immediately so concurrent enacts can't double-fire
         long cooldownMs = configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5) * 60_000L;
         data.getDisciplineCooldowns()
-                .computeIfAbsent(ward.getUniqueId(), k -> new HashMap<>())
+                .computeIfAbsent(little.getUniqueId(), k -> new HashMap<>())
                 .put(capName, System.currentTimeMillis() + cooldownMs);
 
         if (persistent) {
             data.getActivePersistentPunishments()
-                    .computeIfAbsent(ward.getUniqueId(), k -> new ArrayList<>())
+                    .computeIfAbsent(little.getUniqueId(), k -> new ArrayList<>())
                     .add(capName);
         }
 
         switch (capName) {
-            case "FORCE_FEED_LAXATIVE": careEngine.publicForceFeedLaxative(data, ward); break;
-            case "LEASH_WARD":          careEngine.publicLeash(data, ward); break;
-            case "BINDING_LEGGINGS":    careEngine.publicEquipBindingLeggings(data, ward); break;
-            case "HYPNOSIS_USE":        careEngine.publicHypnotize(data, ward); break;
+            case "FORCE_FEED_LAXATIVE": careEngine.publicForceFeedLaxative(data, little); break;
+            case "LEASH_WARD":          careEngine.publicLeash(data, little); break;
+            case "BINDING_LEGGINGS":    careEngine.publicEquipBindingLeggings(data, little); break;
+            case "HYPNOSIS_USE":        careEngine.publicHypnotize(data, little); break;
             case "DIAPER_PUNISHMENT":
                 int days = duration == null
                         ? randomDays()
                         : Math.max(configInt("Nanny_Behavior_Diaper_Punishment_Min_Days", 1),
                                    Math.min(configInt("Nanny_Behavior_Diaper_Punishment_Max_Days", 30), duration));
-                plugin.getDiaperPunishment().start(data, ward, days);
+                plugin.getDiaperPunishment().start(data, little, days);
                 break;
         }
     }
@@ -302,8 +302,8 @@ public class DisciplineDispatcher {
         }
     }
 
-    private boolean isInCooldown(NannyData data, Player ward, String capName) {
-        Map<String, Long> m = data.getDisciplineCooldowns().get(ward.getUniqueId());
+    private boolean isInCooldown(NannyData data, Player little, String capName) {
+        Map<String, Long> m = data.getDisciplineCooldowns().get(little.getUniqueId());
         if (m == null) return false;
         Long until = m.get(capName);
         return until != null && until > System.currentTimeMillis();

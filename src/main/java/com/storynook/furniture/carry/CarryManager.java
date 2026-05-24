@@ -19,14 +19,14 @@ import org.bukkit.potion.PotionEffectType;
 import com.storynook.Plugin;
 
 /**
- * Tracks active caregiver↔ward carry relationships. The
+ * Tracks active caregiver↔little carry relationships. The
  * {@link org.bukkit.event.entity.EntityDismountEvent} handler is the single chokepoint that
  * returns the saddle on any dismount cause.
  */
 public class CarryManager implements Listener {
 
-    private final Map<UUID, UUID> caregiverToWard = new ConcurrentHashMap<>();
-    private final Map<UUID, UUID> wardToCaregiver = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> caregiverToLittle = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> littleToCaregiver = new ConcurrentHashMap<>();
     private final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
     private final Map<UUID, StruggleState> struggleStates = new ConcurrentHashMap<>();
 
@@ -42,26 +42,26 @@ public class CarryManager implements Listener {
         this.plugin = null;
     }
 
-    public void recordCarry(UUID caregiver, UUID ward) {
-        caregiverToWard.put(caregiver, ward);
-        wardToCaregiver.put(ward, caregiver);
+    public void recordCarry(UUID caregiver, UUID little) {
+        caregiverToLittle.put(caregiver, little);
+        littleToCaregiver.put(little, caregiver);
     }
 
     public void clearCarry(UUID caregiver) {
-        UUID ward = caregiverToWard.remove(caregiver);
-        if (ward != null) wardToCaregiver.remove(ward);
+        UUID little = caregiverToLittle.remove(caregiver);
+        if (little != null) littleToCaregiver.remove(little);
     }
 
-    public void clearCarryByWard(UUID ward) {
-        UUID caregiver = wardToCaregiver.remove(ward);
-        if (caregiver != null) caregiverToWard.remove(caregiver);
+    public void clearCarryByLittle(UUID little) {
+        UUID caregiver = littleToCaregiver.remove(little);
+        if (caregiver != null) caregiverToLittle.remove(caregiver);
     }
 
-    public boolean isCarrying(UUID caregiver) { return caregiverToWard.containsKey(caregiver); }
-    public boolean isBeingCarried(UUID ward)  { return wardToCaregiver.containsKey(ward); }
+    public boolean isCarrying(UUID caregiver) { return caregiverToLittle.containsKey(caregiver); }
+    public boolean isBeingCarried(UUID little)  { return littleToCaregiver.containsKey(little); }
 
-    public UUID wardOf(UUID caregiver) { return caregiverToWard.get(caregiver); }
-    public UUID caregiverOf(UUID ward) { return wardToCaregiver.get(ward); }
+    public UUID littleOf(UUID caregiver) { return caregiverToLittle.get(caregiver); }
+    public UUID caregiverOf(UUID little) { return littleToCaregiver.get(little); }
 
     public void setCooldown(UUID caregiver, long endTick) {
         cooldowns.put(caregiver, endTick);
@@ -73,7 +73,7 @@ public class CarryManager implements Listener {
     }
 
     public Map<UUID, UUID> activeCarries() {
-        return new HashMap<>(caregiverToWard);
+        return new HashMap<>(caregiverToLittle);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -81,12 +81,12 @@ public class CarryManager implements Listener {
         if (plugin == null) return;
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
-        if (!(event.getEntity() instanceof Player ward)) return;
-        UUID caregiverUuid = wardToCaregiver.get(ward.getUniqueId());
+        if (!(event.getEntity() instanceof Player little)) return;
+        UUID caregiverUuid = littleToCaregiver.get(little.getUniqueId());
         if (caregiverUuid == null) return;
 
         Player caregiver = Bukkit.getPlayer(caregiverUuid);
-        clearCarryByWard(ward.getUniqueId());
+        clearCarryByLittle(little.getUniqueId());
 
         ItemStack saddle = new ItemStack(Material.SADDLE, 1);
         if (caregiver != null) {
@@ -103,21 +103,21 @@ public class CarryManager implements Listener {
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
         if (!(event.getEntered() instanceof Player caregiver)) return;
-        UUID wardUuid = caregiverToWard.get(caregiver.getUniqueId());
-        if (wardUuid == null) return;
-        Player ward = Bukkit.getPlayer(wardUuid);
-        if (ward == null) return;
+        UUID littleUuid = caregiverToLittle.get(caregiver.getUniqueId());
+        if (littleUuid == null) return;
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (little == null) return;
 
-        // Vanilla will dismount the ward when caregiver mounts. Re-add one tick later.
+        // Vanilla will dismount the little when caregiver mounts. Re-add one tick later.
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (caregiver.isOnline() && ward.isOnline()) {
-                caregiver.addPassenger(ward);
+            if (caregiver.isOnline() && little.isOnline()) {
+                caregiver.addPassenger(little);
             }
         }, 1L);
     }
 
-    public StruggleState struggleStateFor(UUID ward) {
-        return struggleStates.computeIfAbsent(ward, k -> new StruggleState());
+    public StruggleState struggleStateFor(UUID little) {
+        return struggleStates.computeIfAbsent(little, k -> new StruggleState());
     }
 
     @EventHandler
@@ -136,23 +136,23 @@ public class CarryManager implements Listener {
         }
     }
 
-    private void onStruggleInput(Player ward) {
+    private void onStruggleInput(Player little) {
         if (plugin == null) return;
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
-        if (!isBeingCarried(ward.getUniqueId())) return;
-        UUID caregiverUuid = wardToCaregiver.get(ward.getUniqueId());
+        if (!isBeingCarried(little.getUniqueId())) return;
+        UUID caregiverUuid = littleToCaregiver.get(little.getUniqueId());
         Player caregiver = Bukkit.getPlayer(caregiverUuid);
         if (caregiver == null) return;
 
-        StruggleState s = struggleStateFor(ward.getUniqueId());
+        StruggleState s = struggleStateFor(little.getUniqueId());
         long now = System.currentTimeMillis() / 50L;   // approximate ticks (50ms/tick)
         if (s.recordEvent(now)) {
-            applyStruggleBurst(caregiver, ward);
+            applyStruggleBurst(caregiver, little);
         }
     }
 
-    private void applyStruggleBurst(Player caregiver, Player ward) {
+    private void applyStruggleBurst(Player caregiver, Player little) {
         caregiver.addPotionEffect(new PotionEffect(
             PotionEffectType.SLOWNESS, 100, 1, true, true, true));
         if (caregiver.getVehicle() != null && !(caregiver.getVehicle() instanceof Player)) {
@@ -164,9 +164,9 @@ public class CarryManager implements Listener {
             public void run() {
                 ticks += 20;
                 if (ticks > 100) { cancel(); return; }
-                if (!ward.isOnline()) { cancel(); return; }
-                ward.setExhaustion(ward.getExhaustion() + 0.5f);
-                var stats = plugin.getPlayerStats(ward.getUniqueId());
+                if (!little.isOnline()) { cancel(); return; }
+                little.setExhaustion(little.getExhaustion() + 0.5f);
+                var stats = plugin.getPlayerStats(little.getUniqueId());
                 if (stats != null) {
                     stats.setBladder(Math.min(10.0, stats.getBladder() + 0.1));
                     Object messing = plugin.getGlobalConfig().get("Messing");

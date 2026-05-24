@@ -15,8 +15,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Care task: change a ward's diaper when wetness or fullness exceeds the
- * change threshold (or both at 100/100 when the ward is under diaper
+ * Care task: change a little's diaper when wetness or fullness exceeds the
+ * change threshold (or both at 100/100 when the little is under diaper
  * punishment). Priority 90 + 20 severity bonus when at 100/100.
  *
  * <p>Extracted from {@code NannyCareEngine.doChange}. See spec
@@ -51,16 +51,16 @@ public final class ChangeTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         // Keep the latch alive while a timed change is in flight so the
-        // arbiter doesn't drop us mid-change for the same ward. The boost
+        // arbiter doesn't drop us mid-change for the same little. The boost
         // is large enough to win against the post-change "clean" state of
         // the same task on the next tick.
-        if (Changing.isNannyChangeInProgress(ward.getUniqueId())) {
-            return new Candidate(115, ward, ward.getLocation(), "change");
+        if (Changing.isNannyChangeInProgress(little.getUniqueId())) {
+            return new Candidate(115, little, little.getLocation(), "change");
         }
 
-        PlayerStats stats = statsLookup.apply(ward.getUniqueId());
+        PlayerStats stats = statsLookup.apply(little.getUniqueId());
         if (stats == null) return null;
 
         boolean needsChange;
@@ -70,26 +70,26 @@ public final class ChangeTask implements NannyTask {
             // Test-only path: engine not wired; fall back to bare threshold check.
             needsChange = stats.getDiaperWetness() >= 70 || stats.getDiaperFullness() >= 70;
         } else {
-            // Refusal gate: honors per-ward refusal state and mood-configured unlock condition.
-            needsChange = engine.shouldChangeWard(data, stats, ward);
+            // Refusal gate: honors per-little refusal state and mood-configured unlock condition.
+            needsChange = engine.shouldChangeLittle(data, stats, little);
         }
         if (!needsChange) return null;
 
         int priority = 90;
         if (stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100) priority += 20;
 
-        return new Candidate(priority, ward, ward.getLocation(), "change");
+        return new Candidate(priority, little, little.getLocation(), "change");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
-        // Already running for this ward — keep the latch, wait for the
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
+        // Already running for this little — keep the latch, wait for the
         // timer callback to finish the work.
-        if (Changing.isNannyChangeInProgress(ward.getUniqueId())) {
+        if (Changing.isNannyChangeInProgress(little.getUniqueId())) {
             return Result.CONTINUE;
         }
 
-        PlayerStats stats = statsLookup.apply(ward.getUniqueId());
+        PlayerStats stats = statsLookup.apply(little.getUniqueId());
         if (stats == null) return Result.FAIL_RETRY;
 
         com.storynook.nanny.NannyInventoryManager inv = engine.getInventoryManager();
@@ -97,14 +97,14 @@ public final class ChangeTask implements NannyTask {
         if (cleanDiaper == null) {
             cleanDiaper = inv.tryCraftDiaper(data);
             if (cleanDiaper == null) {
-                engine.warnLowSupplies(data, ward, "diapers");
+                engine.warnLowSupplies(data, little, "diapers");
                 return Result.FAIL_RETRY;
             }
         }
 
         // Snapshot pre-change state for the soiled-pail item and the event
         // log. Captured BEFORE the timer starts so the soiled stand-in
-        // reflects what the ward was wearing when the change began.
+        // reflects what the little was wearing when the change began.
         final int preType = stats.getUnderwearType();
         final int preWet  = (int) stats.getDiaperWetness();
         final int preMess = (int) stats.getDiaperFullness();
@@ -114,61 +114,61 @@ public final class ChangeTask implements NannyTask {
         // leggings-slot mutation don't trip ArmorLockListener. Relock in
         // both the success and cancel callbacks — the unlock should be
         // reverted whether or not the change completed.
-        final Boolean wasLocked = data.getLockedArmor().get(ward.getUniqueId());
+        final Boolean wasLocked = data.getLockedArmor().get(little.getUniqueId());
         final boolean armorLockingActive = NannyPolicy.allows(data, Capability.ARMOR_LOCK)
                 && wasLocked != null && wasLocked;
         if (armorLockingActive) {
-            data.getLockedArmor().put(ward.getUniqueId(), false);
+            data.getLockedArmor().put(little.getUniqueId(), false);
         }
 
         final com.storynook.nanny.NannyInventoryManager invFinal = inv;
         final ItemStack cleanDiaperFinal = cleanDiaper;
 
         Runnable onSuccess = () -> {
-            ItemStack soiled = Changing.createDirtyDiaperItem(ward, preType, preWet, preMess, preRash);
+            ItemStack soiled = Changing.createDirtyDiaperItem(little, preType, preWet, preMess, preRash);
             if (soiled != null) {
                 invFinal.addToPersonalInventory(data, soiled);
                 if (soiled.getAmount() > 0) {
-                    boolean pailed = DiaperPail.deposit(ward.getLocation(), 30.0, soiled);
+                    boolean pailed = DiaperPail.deposit(little.getLocation(), 30.0, soiled);
                     if (!pailed) {
-                        java.util.Map<Integer, ItemStack> leftover = ward.getInventory().addItem(soiled);
+                        java.util.Map<Integer, ItemStack> leftover = little.getInventory().addItem(soiled);
                         for (ItemStack drop : leftover.values()) {
-                            ward.getWorld().dropItemNaturally(ward.getLocation(), drop);
+                            little.getWorld().dropItemNaturally(little.getLocation(), drop);
                         }
                     }
                 }
             }
-            nanny.faceLocation(ward.getEyeLocation());
+            nanny.faceLocation(little.getEyeLocation());
             if (armorLockingActive) {
-                data.getLockedArmor().put(ward.getUniqueId(), true);
+                data.getLockedArmor().put(little.getUniqueId(), true);
                 data.save(plugin.getDataFolder());
             }
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
             if (log != null) {
-                log.log(NannyEventLog.NannyEventType.CHANGED_WARD, ward.getUniqueId(),
+                log.log(NannyEventLog.NannyEventType.CHANGED_WARD, little.getUniqueId(),
                         "wetness=" + preWet + " fullness=" + preMess);
             }
-            engine.speakPostAction(ward, "changed_ward");
-            NannyAwarenessHelper.onChangeSucceeded(plugin, data, ward.getUniqueId());
+            engine.speakPostAction(little, "changed_ward");
+            NannyAwarenessHelper.onChangeSucceeded(plugin, data, little.getUniqueId());
         };
 
         Runnable onCancel = () -> {
             // Return the unused clean diaper so it isn't lost.
             invFinal.addToPersonalInventory(data, cleanDiaperFinal);
             if (armorLockingActive) {
-                data.getLockedArmor().put(ward.getUniqueId(), true);
+                data.getLockedArmor().put(little.getUniqueId(), true);
             }
-            NannyAwarenessHelper.onChangeInterrupted(plugin, data, ward);
+            NannyAwarenessHelper.onChangeInterrupted(plugin, data, little);
         };
 
         boolean started = Changing.startNannyTimedChange(
-                nanny.getNpcEntity(), ward, cleanDiaperFinal, onSuccess, onCancel);
+                nanny.getNpcEntity(), little, cleanDiaperFinal, onSuccess, onCancel);
         if (!started) {
             // Race with another tick / another Nanny. Hand the diaper back
             // and let the in-flight timer run.
             invFinal.addToPersonalInventory(data, cleanDiaperFinal);
             if (armorLockingActive) {
-                data.getLockedArmor().put(ward.getUniqueId(), true);
+                data.getLockedArmor().put(little.getUniqueId(), true);
             }
         }
         return Result.CONTINUE;

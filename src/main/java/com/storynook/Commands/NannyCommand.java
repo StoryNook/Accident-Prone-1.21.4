@@ -125,7 +125,7 @@ public class NannyCommand {
                         ? ChatColor.GREEN + "active"
                         : ChatColor.GRAY + "offline");
             sender.sendMessage(ChatColor.GRAY + "- " + ChatColor.WHITE + data.getName()
-                    + ChatColor.GRAY + " (owner: " + ownerName + ", wards: " + data.getWards().size()
+                    + ChatColor.GRAY + " (owner: " + ownerName + ", littles: " + data.getLittles().size()
                     + ", " + status + ChatColor.GRAY + ")");
         }
         return true;
@@ -186,7 +186,7 @@ public class NannyCommand {
         }
         sender.sendMessage(ChatColor.GOLD + "=== " + data.getName() + " ===");
         sender.sendMessage(ChatColor.GRAY + "Owner: " + ChatColor.WHITE + lookupName);
-        sender.sendMessage(ChatColor.GRAY + "Wards: " + ChatColor.WHITE + data.getWards().size());
+        sender.sendMessage(ChatColor.GRAY + "Littles: " + ChatColor.WHITE + data.getLittles().size());
         sender.sendMessage(ChatColor.GRAY + "Mood: " + ChatColor.WHITE + data.getMoodTier().name());
         sender.sendMessage(ChatColor.GRAY + "Home: " + ChatColor.WHITE + data.getHomeWorld()
                 + " " + (int) data.getHomeX() + "," + (int) data.getHomeY() + "," + (int) data.getHomeZ());
@@ -215,7 +215,7 @@ public class NannyCommand {
         if (mgr == null) { p.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
         NannyData data = mgr.getNannyForOwner(p.getUniqueId());
         if (data == null) { p.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
-        if (mgr.isWardLeashedAnywhere(p.getUniqueId())) {
+        if (mgr.isLittleLeashedAnywhere(p.getUniqueId())) {
             p.sendMessage(ChatColor.RED + "You can't change your home while on a Nanny's leash.");
             return true;
         }
@@ -234,7 +234,7 @@ public class NannyCommand {
         if (mgr == null) { p.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
         NannyData data = mgr.getNannyForOwner(p.getUniqueId());
         if (data == null) { p.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
-        if (mgr.isWardLeashedAnywhere(p.getUniqueId())) {
+        if (mgr.isLittleLeashedAnywhere(p.getUniqueId())) {
             p.sendMessage(ChatColor.RED + "You can't clear your home while on a Nanny's leash.");
             return true;
         }
@@ -257,23 +257,23 @@ public class NannyCommand {
         if (mgr == null) { owner.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
         NannyData data = mgr.getNannyForOwner(owner.getUniqueId());
         if (data == null) { owner.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
-        UUID wardUUID;
+        UUID littleUUID;
         if (args.length >= 2) {
             OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
             if (target == null || target.getUniqueId() == null) {
                 owner.sendMessage(ChatColor.RED + "Unknown player: " + args[1]);
                 return true;
             }
-            wardUUID = target.getUniqueId();
+            littleUUID = target.getUniqueId();
         } else {
-            // Default to releasing self (owner == ward in the typical case)
-            wardUUID = owner.getUniqueId();
+            // Default to releasing self (owner == little in the typical case)
+            littleUUID = owner.getUniqueId();
         }
-        if (!data.isLeashed(wardUUID)) {
+        if (!data.isLeashed(littleUUID)) {
             owner.sendMessage(ChatColor.YELLOW + "That player isn't currently on your Nanny's leash.");
             return true;
         }
-        mgr.releaseLeash(data.getNannyUUID(), wardUUID);
+        mgr.releaseLeash(data.getNannyUUID(), littleUUID);
         owner.sendMessage(ChatColor.GREEN + "Released.");
         return true;
     }

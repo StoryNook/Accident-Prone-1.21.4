@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Care task: feed a hungry ward. Priority 75 + 10 severity bonus when food
+ * Care task: feed a hungry little. Priority 75 + 10 severity bonus when food
  * level is at or below 4 (one heart of hunger left).
  *
  * <p>Extracted from {@code NannyCareEngine.doFeed}. Test seam mirrors
@@ -43,32 +43,32 @@ public final class FeedTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
-        if (ward.getFoodLevel() >= data.getFeedThreshold()) return null;
-        int priority = 75 + (ward.getFoodLevel() <= 4 ? 10 : 0);
-        return new Candidate(priority, ward, ward.getLocation(), "feed");
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
+        if (little.getFoodLevel() >= data.getFeedThreshold()) return null;
+        int priority = 75 + (little.getFoodLevel() <= 4 ? 10 : 0);
+        return new Candidate(priority, little, little.getLocation(), "feed");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
         ItemStack food = inv.takeOne(data, NannyInventoryManager::isAnyFood);
         if (food == null) {
             ItemStack crafted = inv.tryCraftFood(data);
             if (crafted == null) {
-                engine.warnLowSupplies(data, ward, "food");
+                engine.warnLowSupplies(data, little, "food");
                 return Result.FAIL_RETRY;
             }
             food = crafted;
         }
-        FeedingAction.applyFeed(ward, food);
-        nanny.faceLocation(ward.getEyeLocation());
+        FeedingAction.applyFeed(little, food);
+        nanny.faceLocation(little.getEyeLocation());
         NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
         if (log != null) {
-            log.log(NannyEventLog.NannyEventType.FED_WARD, ward.getUniqueId(),
+            log.log(NannyEventLog.NannyEventType.FED_WARD, little.getUniqueId(),
                     "food=" + food.getType().name());
         }
-        engine.speakPostAction(ward, "fed_ward");
+        engine.speakPostAction(little, "fed_ward");
         return Result.DONE;
     }
 }

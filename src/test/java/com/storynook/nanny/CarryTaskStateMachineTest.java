@@ -26,7 +26,7 @@ public class CarryTaskStateMachineTest {
 
     private ServerMock server;
     private WorldMock world;
-    private PlayerMock ward;
+    private PlayerMock little;
     private PlayerMock nannyPlayer;
     private NannyData data;
     private CarryTask task;
@@ -39,8 +39,8 @@ public class CarryTaskStateMachineTest {
         world = new WorldMock();
         world.setName("world");
         server.addWorld(world);
-        ward = server.addPlayer();
-        ward.teleport(new Location(world, 0, 64, 0));
+        little = server.addPlayer();
+        little.teleport(new Location(world, 0, 64, 0));
         nannyPlayer = server.addPlayer();
         data = new NannyData();
         data.setNannyUUID(UUID.randomUUID());
@@ -56,26 +56,26 @@ public class CarryTaskStateMachineTest {
     @Test
     public void cleanRun_seekToMountToDepositToDone() {
         Location dest = new Location(world, 20, 64, 0);
-        task.startCarryForTest(data.getNannyUUID(), ward.getUniqueId(), fake,
+        task.startCarryForTest(data.getNannyUUID(), little.getUniqueId(), fake,
                 new CarryDestination.Target(dest, "t1"));
 
-        // First act: SEEKING_WARD — nanny at (10,64,0), ward at (0,64,0), >3 blocks → CONTINUE no-op
-        Result r1 = task.act(nanny, data, ward);
+        // First act: SEEKING_WARD — nanny at (10,64,0), little at (0,64,0), >3 blocks → CONTINUE no-op
+        Result r1 = task.act(nanny, data, little);
         assertEquals(Result.CONTINUE, r1);
         assertEquals(CarryPhase.SEEKING_WARD, task.activeFor(data.getNannyUUID()).phase);
 
         // Move nanny within action range (3 blocks)
         nanny.setLocation(new Location(world, 1, 64, 0));
-        Result r2 = task.act(nanny, data, ward);
+        Result r2 = task.act(nanny, data, little);
         assertEquals(Result.CONTINUE, r2);
         assertEquals(CarryPhase.MOUNTED, task.activeFor(data.getNannyUUID()).phase);
-        assertTrue(nannyPlayer.getPassengers().contains(ward));
+        assertTrue(nannyPlayer.getPassengers().contains(little));
 
         // Move nanny within deposit range of target (2 blocks)
         nanny.setLocation(new Location(world, 19, 64, 0));
-        Result r3 = task.act(nanny, data, ward);
+        Result r3 = task.act(nanny, data, little);
         // Phase transitions to DEPOSITING — next act() does the deposit
-        Result r4 = task.act(nanny, data, ward);
+        Result r4 = task.act(nanny, data, little);
         assertEquals(Result.DONE, r4);
         assertTrue(fake.depositedOnce);
         assertNull(task.activeFor(data.getNannyUUID()));
@@ -83,40 +83,40 @@ public class CarryTaskStateMachineTest {
 
     @Test
     public void shiftDismount_resetsToSeekingAndIncrementsRegrabCount() {
-        task.startCarryForTest(data.getNannyUUID(), ward.getUniqueId(), fake,
+        task.startCarryForTest(data.getNannyUUID(), little.getUniqueId(), fake,
                 new CarryDestination.Target(new Location(world, 20, 64, 0), "t1"));
         nanny.setLocation(new Location(world, 1, 64, 0));
-        task.act(nanny, data, ward); // mount
+        task.act(nanny, data, little); // mount
 
-        nannyPlayer.removePassenger(ward);
-        task.act(nanny, data, ward); // detect dismount
+        nannyPlayer.removePassenger(little);
+        task.act(nanny, data, little); // detect dismount
         assertEquals(CarryPhase.SEEKING_WARD, task.activeFor(data.getNannyUUID()).phase);
         assertEquals(1, task.activeFor(data.getNannyUUID()).regrabCount);
     }
 
     @Test
     public void regrabLimit_abortsCarry() {
-        task.startCarryForTest(data.getNannyUUID(), ward.getUniqueId(), fake,
+        task.startCarryForTest(data.getNannyUUID(), little.getUniqueId(), fake,
                 new CarryDestination.Target(new Location(world, 20, 64, 0), "t1"));
         nanny.setLocation(new Location(world, 1, 64, 0));
 
         for (int i = 0; i < 4; i++) {
-            task.act(nanny, data, ward); // mount
-            nannyPlayer.removePassenger(ward);
-            task.act(nanny, data, ward); // detect & re-seek
+            task.act(nanny, data, little); // mount
+            nannyPlayer.removePassenger(little);
+            task.act(nanny, data, little); // detect & re-seek
         }
         assertNull(task.activeFor(data.getNannyUUID()));
     }
 
     @Test
-    public void wardOffline_clearsActiveCarry() {
-        task.startCarryForTest(data.getNannyUUID(), ward.getUniqueId(), fake,
+    public void littleOffline_clearsActiveCarry() {
+        task.startCarryForTest(data.getNannyUUID(), little.getUniqueId(), fake,
                 new CarryDestination.Target(new Location(world, 20, 64, 0), "t1"));
         nanny.setLocation(new Location(world, 1, 64, 0));
-        task.act(nanny, data, ward); // mount
+        task.act(nanny, data, little); // mount
 
-        ward.disconnect();
-        task.act(nanny, data, ward);
+        little.disconnect();
+        task.act(nanny, data, little);
         assertNull(task.activeFor(data.getNannyUUID()));
     }
 

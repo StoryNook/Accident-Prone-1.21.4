@@ -110,16 +110,16 @@ public class NannyEntity {
     /**
      * Enables or disables follow mode for the NPC.
      *
-     * @param follow {@code true} to make the NPC follow {@code ward};
+     * @param follow {@code true} to make the NPC follow {@code little};
      *               {@code false} to cancel navigation
-     * @param ward   the player to follow (ignored when {@code follow} is false)
+     * @param little   the player to follow (ignored when {@code follow} is false)
      */
-    public void setFollowMode(boolean follow, Player ward) {
+    public void setFollowMode(boolean follow, Player little) {
         if (!plugin.citizensEnabled || npc == null || !npc.isSpawned()) {
             return;
         }
-        if (follow && ward != null) {
-            npc.getNavigator().setTarget(ward, false);
+        if (follow && little != null) {
+            npc.getNavigator().setTarget(little, false);
         } else if (!follow) {
             npc.getNavigator().cancelNavigation();
         }
@@ -165,8 +165,8 @@ public class NannyEntity {
 
     /**
      * Toggle the LookClose trait at runtime. Disabled during a carry so the
-     * Nanny doesn't crane her head up to stare at the ward riding on her
-     * shoulders (the mounted ward is the nearest player, so LookClose would
+     * Nanny doesn't crane her head up to stare at the little riding on her
+     * shoulders (the mounted little is the nearest player, so LookClose would
      * otherwise lock onto them). Re-enabled when the carry ends.
      */
     public void setLookClose(boolean enabled) {
@@ -181,7 +181,7 @@ public class NannyEntity {
 
     /**
      * Snaps the NPC's head/body to face the given location. Used for polish
-     * around care actions (e.g. face the ward you just changed).
+     * around care actions (e.g. face the little you just changed).
      */
     public void faceLocation(Location target) {
         if (!plugin.citizensEnabled || npc == null || !npc.isSpawned() || target == null) return;

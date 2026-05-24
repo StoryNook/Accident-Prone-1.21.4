@@ -13,7 +13,7 @@ public final class PottyHelpPolicy {
     /**
      * @param playerOptIn PlayerStats.pottyHelp
      * @param nannyEnable NannyData.pottyEscort
-     * @param streak      consecutive-accident count for the ward
+     * @param streak      consecutive-accident count for the little
      * @param threshold   Nanny_Potty_Help_After_Accidents (0 = no streak gate)
      * @param bladderUrge Toilet.needsToiletRelief(..., true)
      * @param bowelUrge   Toilet.needsToiletRelief(..., false)
@@ -24,7 +24,7 @@ public final class PottyHelpPolicy {
     /** Minimum fill for an urge to "count" — matches the player-side sit
      *  threshold in Toilet.interactWithCauldron (it only relieves when the
      *  stat is > 10). Without this, a recent warning timestamp keeps the
-     *  urge "active" even after the ward has been emptied. */
+     *  urge "active" even after the little has been emptied. */
     public static final int RELIEF_TARGET_MIN_FILL = 10;
 
     public static int escortPriority(boolean playerOptIn, boolean nannyEnable,
@@ -35,7 +35,7 @@ public final class PottyHelpPolicy {
         if (streak < threshold) return -1;          // threshold 0 always passes
         // An urge only counts if there's actually something to relieve — a
         // recent warning timestamp persists across /pee, so checking the
-        // warning alone would re-escort a just-relieved ward to the toilet.
+        // warning alone would re-escort a just-relieved little to the toilet.
         boolean realBladder = bladderUrge && bladder > RELIEF_TARGET_MIN_FILL;
         boolean realBowel   = bowelUrge   && bowels  > RELIEF_TARGET_MIN_FILL;
         if (!realBladder && !realBowel) return -1;

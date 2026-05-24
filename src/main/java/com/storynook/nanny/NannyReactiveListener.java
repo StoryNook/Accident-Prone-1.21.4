@@ -30,7 +30,7 @@ import com.storynook.Plugin;
  * D4: Event-driven Nanny dialogue triggers.
  *
  * <p>Routes Bukkit events to {@link NannyChatEngine#speakIfNearby}. Also
- * tracks "ward inventory open" state — read by
+ * tracks "little inventory open" state — read by
  * {@link NannyCareEngine}'s mob-warning scan to gate warnings on whether
  * the player is actually distracted.
  */
@@ -38,15 +38,15 @@ public class NannyReactiveListener implements Listener {
 
     private final Plugin plugin;
 
-    /** Wards currently looking at an inventory screen. Read by the heartbeat for mob_warning. */
-    private final Set<UUID> wardsWithInventoryOpen = new HashSet<>();
+    /** Littles currently looking at an inventory screen. Read by the heartbeat for mob_warning. */
+    private final Set<UUID> littlesWithInventoryOpen = new HashSet<>();
 
     public NannyReactiveListener(Plugin plugin) {
         this.plugin = plugin;
     }
 
-    public boolean isInventoryOpen(UUID wardUUID) {
-        return wardsWithInventoryOpen.contains(wardUUID);
+    public boolean isInventoryOpen(UUID littleUUID) {
+        return littlesWithInventoryOpen.contains(littleUUID);
     }
 
     private NannyChatEngine chat() {
@@ -165,19 +165,19 @@ public class NannyReactiveListener implements Listener {
         }
     }
 
-    // ----- ward inventory tracker (for mob_warning gate) -----
+    // ----- little inventory tracker (for mob_warning gate) -----
 
     @EventHandler
     public void onInventoryOpen(InventoryOpenEvent event) {
         if (event.getPlayer() instanceof Player) {
-            wardsWithInventoryOpen.add(event.getPlayer().getUniqueId());
+            littlesWithInventoryOpen.add(event.getPlayer().getUniqueId());
         }
     }
 
     @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (event.getPlayer() instanceof Player) {
-            wardsWithInventoryOpen.remove(event.getPlayer().getUniqueId());
+            littlesWithInventoryOpen.remove(event.getPlayer().getUniqueId());
         }
     }
 }

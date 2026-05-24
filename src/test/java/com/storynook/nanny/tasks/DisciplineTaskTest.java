@@ -44,29 +44,29 @@ public class DisciplineTaskTest {
 
     @Test
     public void evaluate_returnsNullWhenEngineIsNull() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         DisciplineTask task = new DisciplineTask(null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNull(c, "evaluate must return null when engine unavailable");
     }
 
     @Test
     public void evaluate_returnsNullWhenChatTierIsAI() throws Exception {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         setChatTier(data, NannyData.ChatTier.AI);
         // engine == null still short-circuits, so test AI gate by also setting
         // engine to null and verifying the null-guard hits first. To isolate the
         // AI-tier gate we use a non-null sentinel engine field and rely on the
         // chatTier check returning early. Since DisciplineTask only requires
-        // {@code engine != null} for the dispatcher lookup, an AI-tier ward
+        // {@code engine != null} for the dispatcher lookup, an AI-tier little
         // exits before the dispatcher is touched.
         DisciplineTask task = new DisciplineTask(null, null);
         // With engine null, the null-guard returns first — that is OK; this
         // documents the intended early-out order.
-        assertNull(task.evaluate(null, data, ward));
+        assertNull(task.evaluate(null, data, little));
     }
 
     @Test

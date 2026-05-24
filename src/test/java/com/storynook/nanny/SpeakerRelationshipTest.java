@@ -10,10 +10,10 @@ import org.junit.jupiter.api.Test;
 
 public class SpeakerRelationshipTest {
 
-    private NannyData makeData(UUID owner, List<UUID> wards) {
+    private NannyData makeData(UUID owner, List<UUID> littles) {
         NannyData d = new NannyData();
         d.setOwnerUUID(owner);
-        d.setWards(wards);
+        d.setLittles(littles);
         return d;
     }
 
@@ -25,22 +25,22 @@ public class SpeakerRelationshipTest {
     }
 
     @Test
-    public void wardUuidReturnsLittle() {
+    public void littleUuidReturnsLittle() {
         UUID owner = UUID.randomUUID();
-        UUID ward = UUID.randomUUID();
-        List<UUID> wards = new ArrayList<>();
-        wards.add(ward);
-        NannyData d = makeData(owner, wards);
-        assertEquals(SpeakerRelationship.LITTLE, d.relationshipOf(ward));
+        UUID little = UUID.randomUUID();
+        List<UUID> littles = new ArrayList<>();
+        littles.add(little);
+        NannyData d = makeData(owner, littles);
+        assertEquals(SpeakerRelationship.LITTLE, d.relationshipOf(little));
     }
 
     @Test
     public void unrelatedUuidReturnsVisitor() {
         UUID owner = UUID.randomUUID();
-        UUID ward = UUID.randomUUID();
-        List<UUID> wards = new ArrayList<>();
-        wards.add(ward);
-        NannyData d = makeData(owner, wards);
+        UUID little = UUID.randomUUID();
+        List<UUID> littles = new ArrayList<>();
+        littles.add(little);
+        NannyData d = makeData(owner, littles);
         assertEquals(SpeakerRelationship.VISITOR, d.relationshipOf(UUID.randomUUID()));
     }
 
@@ -51,11 +51,11 @@ public class SpeakerRelationshipTest {
     }
 
     @Test
-    public void nullWardsListTreatedAsEmpty() {
+    public void nullLittlesListTreatedAsEmpty() {
         UUID owner = UUID.randomUUID();
         NannyData d = new NannyData();
         d.setOwnerUUID(owner);
-        // Do not call setWards — leaves the field at its default.
+        // Do not call setLittles — leaves the field at its default.
         assertEquals(SpeakerRelationship.OWNER, d.relationshipOf(owner));
         assertEquals(SpeakerRelationship.VISITOR, d.relationshipOf(UUID.randomUUID()));
     }

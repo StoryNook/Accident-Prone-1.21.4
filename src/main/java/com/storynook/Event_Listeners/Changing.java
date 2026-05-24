@@ -276,14 +276,14 @@ public class Changing implements Listener{
                 if (mgr != null) {
                     java.util.UUID actorUUID = actor.getUniqueId();
                     for (NannyData data : mgr.getAllNannies().values()) {
-                        boolean isWard = data.getOwnerUUID().equals(target.getUniqueId())
-                                || data.getWards().contains(target.getUniqueId());
-                        if (!isWard) continue;
+                        boolean isLittle = data.getOwnerUUID().equals(target.getUniqueId())
+                                || data.getLittles().contains(target.getUniqueId());
+                        if (!isLittle) continue;
                         if (!NannyPolicy.allows(data, Capability.BLOCK_CAREGIVERS)) continue;
                         if (!data.getOwnerUUID().equals(actorUUID)) {
                             actor.sendMessage(org.bukkit.ChatColor.RED + "["
                                     + data.getName() + "] Only " + data.getName()
-                                    + " or her owner may change this ward.");
+                                    + " or her owner may change this little.");
                             return;
                         }
                     }
@@ -310,14 +310,14 @@ public class Changing implements Listener{
                 timeLeft = (int) Math.min(10, Math.max(5, stats.getDiaperFullness() * 0.1));
             }
 
-            // Speed boost: 33% faster when the ward is on a changing table.
-            UUID wardId = (isCaregiverInteraction && target != null)
+            // Speed boost: 33% faster when the little is on a changing table.
+            UUID littleId = (isCaregiverInteraction && target != null)
                 ? target.getUniqueId() : actor.getUniqueId();
             if (plugin.getChangingTableRegistry() != null
-                && plugin.getChangingTableRegistry().isWardOnTable(wardId)) {
+                && plugin.getChangingTableRegistry().isLittleOnTable(littleId)) {
                 timeLeft = (int) Math.max(1, Math.round(timeLeft * 0.667));
             }
-            // Hypermess slowdown: ward is mounted on a hypermess seat -> longer change.
+            // Hypermess slowdown: little is mounted on a hypermess seat -> longer change.
             Player slowdownTarget = (isCaregiverInteraction && target != null) ? target : actor;
             if (plugin.getHypermessManager() != null
                 && plugin.getHypermessManager().isStuck(slowdownTarget)) {
@@ -372,7 +372,7 @@ public class Changing implements Listener{
         timeLeft = stats.getDiaperFullness() > 50 ? 5 : 3;
 
         if (plugin.getChangingTableRegistry() != null
-            && plugin.getChangingTableRegistry().isWardOnTable(target.getUniqueId())) {
+            && plugin.getChangingTableRegistry().isLittleOnTable(target.getUniqueId())) {
             timeLeft = (int) Math.max(1, Math.round(timeLeft * 0.667));
         }
         if (plugin.getHypermessManager() != null
@@ -460,9 +460,9 @@ public class Changing implements Listener{
                 target.sendMessage(ChatColor.GREEN + "You were changed by: " + actor.getName() + " Be sure to thank them!");
             }
 
-            // Fire change_on_table integration if the ward is on a changing table.
+            // Fire change_on_table integration if the little is on a changing table.
             if (plugin.getChangingTableRegistry() != null
-                    && plugin.getChangingTableRegistry().isWardOnTable(target.getUniqueId())) {
+                    && plugin.getChangingTableRegistry().isLittleOnTable(target.getUniqueId())) {
                 java.util.Map<String, Object> ctx = new java.util.HashMap<>();
                 ctx.put("wetness",   preWetness);
                 ctx.put("fullness",  preFullness);
@@ -488,7 +488,7 @@ public class Changing implements Listener{
      * produce identical items — same CMD, same metadata (worn-by, soiling values,
      * rash points), same icon in inventory.
      *
-     * @param target       the ward who was just changed (used as the "owner"
+     * @param target       the little who was just changed (used as the "owner"
      *                     tag on the produced item)
      * @param underwearType pre-change underwear type (0=undies, 1=pull-up,
      *                     2=diaper, 3=thick diaper)
@@ -524,16 +524,16 @@ public class Changing implements Listener{
     }
 
     /**
-     * Tracks wards currently in a Nanny-driven timed change. Keyed by ward
-     * UUID — at most one Nanny may change a given ward at a time. Cleared
+     * Tracks littles currently in a Nanny-driven timed change. Keyed by little
+     * UUID — at most one Nanny may change a given little at a time. Cleared
      * by the timer on both success and cancellation paths.
      */
     private static final java.util.Set<UUID> nannyChangeInFlight =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** True if a Nanny-driven timed change is in progress for this ward. */
-    public static boolean isNannyChangeInProgress(UUID wardId) {
-        return wardId != null && nannyChangeInFlight.contains(wardId);
+    /** True if a Nanny-driven timed change is in progress for this little. */
+    public static boolean isNannyChangeInProgress(UUID littleId) {
+        return littleId != null && nannyChangeInFlight.contains(littleId);
     }
 
     /**
@@ -542,36 +542,36 @@ public class Changing implements Listener{
      * scaling + changing-table speed boost) but without an actor-held item —
      * the clean diaper is supplied directly from the Nanny's inventory.
      *
-     * <p>Cancels if the ward disconnects, dies, leaves the world, or walks
+     * <p>Cancels if the little disconnects, dies, leaves the world, or walks
      * &gt; 3 blocks from the Nanny during the timer. On completion calls
      * {@link #applyChange}; the supplied {@code onSuccess} runs immediately
      * after to handle soiled-item stash, armor relock, event logging, etc.
      *
-     * <p>The boss bar is shown to the ward (they're the one being changed),
-     * and the changing sound plays at the ward's position.
+     * <p>The boss bar is shown to the little (they're the one being changed),
+     * and the changing sound plays at the little's position.
      *
-     * @return false if a change was already in flight for this ward (caller
+     * @return false if a change was already in flight for this little (caller
      *         should treat as "still working" — onCancel will NOT run), true
      *         if the timer was started
      */
     public static boolean startNannyTimedChange(org.bukkit.entity.Entity nannyEntity,
-                                                Player ward,
+                                                Player little,
                                                 ItemStack cleanDiaper,
                                                 Runnable onSuccess,
                                                 Runnable onCancel) {
-        if (ward == null || cleanDiaper == null || plugin == null) return false;
-        UUID wardId = ward.getUniqueId();
-        if (!nannyChangeInFlight.add(wardId)) return false;
+        if (little == null || cleanDiaper == null || plugin == null) return false;
+        UUID littleId = little.getUniqueId();
+        if (!nannyChangeInFlight.add(littleId)) return false;
 
-        PlayerStats stats = plugin.getPlayerStats(wardId);
+        PlayerStats stats = plugin.getPlayerStats(littleId);
         if (stats == null) {
-            nannyChangeInFlight.remove(wardId);
+            nannyChangeInFlight.remove(littleId);
             return false;
         }
 
         // Nanny is the slowest of the three change paths (player self-change
         // is 5–10s, player caregiver is 3–5s). Messy (fullness) dominates the
-        // scaling — incentive for the Nanny to put the ward on a changing
+        // scaling — incentive for the Nanny to put the little on a changing
         // table, which collapses duration back to the caregiver range.
         //   base                = 8s (Nanny is just slower)
         //   + fullness * 0.10s  = 0..10s of extra "messy work"
@@ -584,23 +584,23 @@ public class Changing implements Listener{
         int timeLeft       = Math.min(25, baseSec + fullnessExtra + wetnessExtra);
 
         if (plugin.getChangingTableRegistry() != null
-                && plugin.getChangingTableRegistry().isWardOnTable(wardId)) {
+                && plugin.getChangingTableRegistry().isLittleOnTable(littleId)) {
             timeLeft = (int) Math.max(3, Math.round(timeLeft * 0.33));
         }
 
         BossBar bossBar = Bukkit.createBossBar(
                 ChatColor.LIGHT_PURPLE + "Being changed", BarColor.PINK, BarStyle.SOLID);
-        bossBar.addPlayer(ward);
+        bossBar.addPlayer(little);
         bossBar.setProgress(0.0);
 
-        PlaySounds.playsounds(ward, "changing", 5, 1.0, 0.2, true);
+        PlaySounds.playsounds(little, "changing", 5, 1.0, 0.2, true);
 
         final int totalTicks = 20 * timeLeft;
         new BukkitRunnable() {
             private int ticksLeft = totalTicks;
             @Override
             public void run() {
-                if (!ward.isOnline() || ward.isDead()) {
+                if (!little.isOnline() || little.isDead()) {
                     cancelChange();
                     return;
                 }
@@ -608,8 +608,8 @@ public class Changing implements Listener{
                     cancelChange();
                     return;
                 }
-                if (!ward.getWorld().equals(nannyEntity.getWorld())
-                        || ward.getLocation().distanceSquared(nannyEntity.getLocation()) > 9.0) {
+                if (!little.getWorld().equals(nannyEntity.getWorld())
+                        || little.getLocation().distanceSquared(nannyEntity.getLocation()) > 9.0) {
                     cancelChange();
                     return;
                 }
@@ -622,35 +622,35 @@ public class Changing implements Listener{
             }
             private void completeChange() {
                 cleanupUI();
-                nannyChangeInFlight.remove(wardId);
-                applyChange(ward, cleanDiaper);
+                nannyChangeInFlight.remove(littleId);
+                applyChange(little, cleanDiaper);
                 if (onSuccess != null) onSuccess.run();
                 releaseFromTableIfSeated();
                 this.cancel();
             }
             private void cancelChange() {
                 cleanupUI();
-                nannyChangeInFlight.remove(wardId);
+                nannyChangeInFlight.remove(littleId);
                 if (onCancel != null) onCancel.run();
                 releaseFromTableIfSeated();
                 this.cancel();
             }
             /**
-             * If the ward was laid on a changing table for this Nanny change,
+             * If the little was laid on a changing table for this Nanny change,
              * stand them back up now. Only the Nanny path calls
              * startNannyTimedChange, so player-side lay-downs (which release on
              * sneak-exit) are unaffected.
              */
             private void releaseFromTableIfSeated() {
                 if (plugin.getChangingTableRegistry() != null
-                        && plugin.getChangingTableRegistry().isWardOnTable(wardId)
+                        && plugin.getChangingTableRegistry().isLittleOnTable(littleId)
                         && plugin.getChangingTableListener() != null) {
-                    plugin.getChangingTableListener().releaseWardFromTable(ward);
+                    plugin.getChangingTableListener().releaseLittleFromTable(little);
                 }
             }
             private void cleanupUI() {
-                try { bossBar.removePlayer(ward); } catch (Throwable ignored) {}
-                try { PlaySounds.stopSounds(ward); } catch (Throwable ignored) {}
+                try { bossBar.removePlayer(little); } catch (Throwable ignored) {}
+                try { PlaySounds.stopSounds(little); } catch (Throwable ignored) {}
             }
         }.runTaskTimer(plugin, 0L, 1L);
         return true;

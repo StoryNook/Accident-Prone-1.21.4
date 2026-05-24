@@ -139,7 +139,7 @@ public class NannyChatEngine implements Listener {
      *  post-action commentary) don't consume the AI cost throttle. */
     private final Map<UUID, Long> lastChatReply = new HashMap<>();
 
-    /** "{nannyUUID}:{throttleKey}:{wardUUID}" → epoch millis of last fire, per-trigger throttle. */
+    /** "{nannyUUID}:{throttleKey}:{littleUUID}" → epoch millis of last fire, per-trigger throttle. */
     private final Map<String, Long> triggerThrottle = new HashMap<>();
 
     /** nannyUUID → epoch millis when the next ambient line is allowed to fire. */
@@ -153,8 +153,8 @@ public class NannyChatEngine implements Listener {
     private final java.util.Set<String> warnedVcChannels = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     /**
-     * Rolling AI chat history per (nanny, ward) pair. Each entry is a 2-tuple of
-     * {role, content} where role is "user" (ward turn) or "assistant" (nanny turn).
+     * Rolling AI chat history per (nanny, little) pair. Each entry is a 2-tuple of
+     * {role, content} where role is "user" (little turn) or "assistant" (nanny turn).
      * Bounded to {@code Nanny_Chat_AI_Context_Chat_Count * 2} entries (one round
      * trip = one user + one assistant turn).
      *
@@ -366,7 +366,7 @@ public class NannyChatEngine implements Listener {
                 return id.equals(data.getOwnerUUID())
                         || (data.getChatListedPlayers() != null
                             && data.getChatListedPlayers().contains(id))
-                        || data.getWards().contains(id);
+                        || data.getLittles().contains(id);
             case ANYONE:
             default:
                 return true;
@@ -518,22 +518,22 @@ public class NannyChatEngine implements Listener {
      * and {@code {time}} placeholders in a YAML line. Lines without placeholders
      * pass through unchanged.
      */
-    private String applyPlaceholders(String line, Player ward, NannyData data) {
+    private String applyPlaceholders(String line, Player little, NannyData data) {
         if (line == null) return null;
         if (line.indexOf('{') < 0) return line;
-        String wardName = (ward != null && ward.getDisplayName() != null)
-                ? ward.getDisplayName() : "little one";
+        String littleName = (little != null && little.getDisplayName() != null)
+                ? little.getDisplayName() : "little one";
         String nannyName = (data != null && data.getName() != null)
                 ? data.getName() : "Nanny";
-        line = line.replace("{little}", wardName);
+        line = line.replace("{little}", littleName);
         line = line.replace("{you}", "you");
         line = line.replace("{nanny}", nannyName);
-        if (line.contains("{biome}") && ward != null && ward.getLocation() != null) {
-            org.bukkit.block.Biome b = ward.getLocation().getBlock().getBiome();
+        if (line.contains("{biome}") && little != null && little.getLocation() != null) {
+            org.bukkit.block.Biome b = little.getLocation().getBlock().getBiome();
             line = line.replace("{biome}", b.name().toLowerCase().replace('_', ' '));
         }
-        if (line.contains("{time}") && ward != null && ward.getWorld() != null) {
-            long t = ward.getWorld().getTime();
+        if (line.contains("{time}") && little != null && little.getWorld() != null) {
+            long t = little.getWorld().getTime();
             String tw;
             if (t < 6000) tw = "morning";
             else if (t < 12000) tw = "afternoon";
@@ -553,12 +553,12 @@ public class NannyChatEngine implements Listener {
      *
      * The single-String overload below delegates here with a constant resolver.
      */
-    public void speakIfNearby(Player ward,
+    public void speakIfNearby(Player little,
                               Function<NannyData, String> categoryResolver,
                               String throttleKey, long throttleMs, int priority) {
-        if (ward == null || categoryResolver == null) return;
+        if (little == null || categoryResolver == null) return;
         if (!plugin.citizensEnabled) return;
-        Location loc = ward.getLocation();
+        Location loc = little.getLocation();
         if (loc == null || loc.getWorld() == null) return;
 
         int radius = configInt("Nanny_Chat_Local_Radius", 30);
@@ -576,14 +576,14 @@ public class NannyChatEngine implements Listener {
             if (!here.getWorld().equals(loc.getWorld())) continue;
             if (here.distanceSquared(loc) > r2) continue;
 
-            if (!isAllowedSpeaker(ward, data)) continue;
+            if (!isAllowedSpeaker(little, data)) continue;
 
             // Per-Nanny min-gap: don't fire two lines back-to-back regardless of category
             Long lastAny = lastResponse.get(nannyUUID);
             if (lastAny != null && (now - lastAny) < MIN_LINE_GAP_MS) continue;
 
-            // Per-(nanny, throttleKey, ward) throttle
-            String tk = nannyUUID + ":" + throttleKey + ":" + ward.getUniqueId();
+            // Per-(nanny, throttleKey, little) throttle
+            String tk = nannyUUID + ":" + throttleKey + ":" + little.getUniqueId();
             Long last = triggerThrottle.get(tk);
             if (last != null && (now - last) < throttleMs) continue;
 
@@ -596,13 +596,13 @@ public class NannyChatEngine implements Listener {
             // AI tier: route through fireTriggers as a synthetic event so the
             // reaction is in-character and reflects current behavior context.
             if (data.getChatTier() == NannyData.ChatTier.AI) {
-                fireTriggers(ward, "*event: " + category + " — react briefly in character*");
+                fireTriggers(little, "*event: " + category + " — react briefly in character*");
                 continue;
             }
 
             String line = pickBasicLine(category, data);
             if (line == null) continue;
-            line = applyPlaceholders(line, ward, data);
+            line = applyPlaceholders(line, little, data);
             broadcast(nanny, data, line);
         }
     }
@@ -613,25 +613,25 @@ public class NannyChatEngine implements Listener {
      * the {@link #speakIfNearby(Player, Function, String, long, int) Function
      * overload} above. Both share the same gating + throttle logic.
      */
-    public void speakIfNearby(Player ward, String category,
+    public void speakIfNearby(Player little, String category,
                               String throttleKey, long throttleMs, int priority) {
-        speakIfNearby(ward, category, throttleKey, throttleMs, priority, false);
+        speakIfNearby(little, category, throttleKey, throttleMs, priority, false);
     }
 
     /**
      * Variant of {@link #speakIfNearby(Player, String, String, long, int)} that
      * optionally bypasses the per-Nanny MIN_LINE_GAP_MS floor. Use for lines
      * that are tied to a discrete player action and should fire every time the
-     * action occurs (e.g. change-interrupt comments when the ward runs away
-     * repeatedly). The per-(nanny, throttleKey, ward) throttle still applies,
+     * action occurs (e.g. change-interrupt comments when the little runs away
+     * repeatedly). The per-(nanny, throttleKey, little) throttle still applies,
      * so callers must vary the throttle key per unique event if they want
      * back-to-back firings.
      */
-    public void speakIfNearby(Player ward, String category, String throttleKey,
+    public void speakIfNearby(Player little, String category, String throttleKey,
                               long throttleMs, int priority, boolean bypassMinGap) {
-        if (ward == null || category == null) return;
+        if (little == null || category == null) return;
         if (!plugin.citizensEnabled) return;
-        Location loc = ward.getLocation();
+        Location loc = little.getLocation();
         if (loc == null || loc.getWorld() == null) return;
 
         int radius = configInt("Nanny_Chat_Local_Radius", 30);
@@ -649,7 +649,7 @@ public class NannyChatEngine implements Listener {
             if (!here.getWorld().equals(loc.getWorld())) continue;
             if (here.distanceSquared(loc) > r2) continue;
 
-            if (!isAllowedSpeaker(ward, data)) continue;
+            if (!isAllowedSpeaker(little, data)) continue;
 
             // Per-Nanny min-gap: don't fire two lines back-to-back regardless of category.
             // Can be bypassed for discrete player actions that should always earn a comment.
@@ -658,8 +658,8 @@ public class NannyChatEngine implements Listener {
                 if (lastAny != null && (now - lastAny) < MIN_LINE_GAP_MS) continue;
             }
 
-            // Per-(nanny, throttleKey, ward) throttle
-            String tk = nannyUUID + ":" + throttleKey + ":" + ward.getUniqueId();
+            // Per-(nanny, throttleKey, little) throttle
+            String tk = nannyUUID + ":" + throttleKey + ":" + little.getUniqueId();
             Long last = triggerThrottle.get(tk);
             if (last != null && (now - last) < throttleMs) continue;
 
@@ -669,13 +669,13 @@ public class NannyChatEngine implements Listener {
             // AI tier: route through fireTriggers as a synthetic event so the
             // reaction is in-character and reflects current behavior context.
             if (data.getChatTier() == NannyData.ChatTier.AI) {
-                fireTriggers(ward, "*event: " + category + " — react briefly in character*");
+                fireTriggers(little, "*event: " + category + " — react briefly in character*");
                 continue;
             }
 
             String line = pickBasicLine(category, data);
             if (line == null) continue;
-            line = applyPlaceholders(line, ward, data);
+            line = applyPlaceholders(line, little, data);
             broadcast(nanny, data, line);
         }
     }
@@ -698,11 +698,11 @@ public class NannyChatEngine implements Listener {
      *       {@link #ventureChatBroadcast}.</li>
      *   <li><b>Without VC</b>, or when VC declines (channel missing / not
      *       distance-bounded / API exception) → falls back to a tight recipient
-     *       set: owner + every ward within {@code Nanny_Chat_Local_Radius}, plus
+     *       set: owner + every little within {@code Nanny_Chat_Local_Radius}, plus
      *       the {@code primary} speaker. See {@link #directBroadcast}.</li>
      * </ul>
      * In both modes, {@code primary} is always delivered to (if online), so a
-     * non-ward speaker the Nanny is replying to never misses the response.
+     * non-little speaker the Nanny is replying to never misses the response.
      * Logging of {@code NANNY_CHAT} and the ambient-timer reset happen here once
      * regardless of routing path.
      */
@@ -748,7 +748,7 @@ public class NannyChatEngine implements Listener {
     }
 
     /**
-     * Today's recipient-set routing — owner + wards in range, plus the primary
+     * Today's recipient-set routing — owner + littles in range, plus the primary
      * speaker. Used directly when VentureChat is absent, and as the fallback
      * when {@link #ventureChatBroadcast} declines to deliver (channel missing,
      * not distance-bounded, API exception).
@@ -759,7 +759,7 @@ public class NannyChatEngine implements Listener {
 
         java.util.Set<UUID> recipients = new java.util.HashSet<>();
         if (data.getOwnerUUID() != null) recipients.add(data.getOwnerUUID());
-        if (data.getWards() != null) recipients.addAll(data.getWards());
+        if (data.getLittles() != null) recipients.addAll(data.getLittles());
         if (primary != null) recipients.add(primary.getUniqueId());
 
         for (UUID rid : recipients) {
@@ -903,18 +903,18 @@ public class NannyChatEngine implements Listener {
     //   Content-Type: application/json
     //   {"model": "...", "messages": [...], "temperature": 0.8, "max_tokens": 200}
     //
-    // The "messages" array is system prompt + per-(nanny, ward) rolling
+    // The "messages" array is system prompt + per-(nanny, little) rolling
     // history + current user turn. Response: choices[0].message.content.
     // -------------------------------------------------------------------
 
     private interface AiCallback { void onResult(String text); }
 
-    private void requestAiResponse(String endpoint, NannyData data, Player ward,
+    private void requestAiResponse(String endpoint, NannyData data, Player little,
                                    String userMessage, AiCallback callback) {
         final String model = configString("Nanny_Chat_AI_Model", "gpt-4o-mini");
         final String apiKey = configString("Nanny_Chat_AI_API_Key", "");
         final int historyTurns = configInt("Nanny_Chat_AI_Context_Chat_Count", 10);
-        final String body = buildOpenAiRequestBody(model, data, ward, userMessage, historyTurns);
+        final String body = buildOpenAiRequestBody(model, data, little, userMessage, historyTurns);
 
         aiExecutor.submit(() -> {
             String result = null;
@@ -977,7 +977,7 @@ public class NannyChatEngine implements Listener {
         });
     }
 
-    private String buildOpenAiRequestBody(String model, NannyData data, Player ward,
+    private String buildOpenAiRequestBody(String model, NannyData data, Player little,
                                           String userMessage, int historyTurns) {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
@@ -985,11 +985,11 @@ public class NannyChatEngine implements Listener {
         body.addProperty("max_tokens", configInt("Nanny_Chat_AI_Max_Tokens", 4000));
 
         JsonArray messages = new JsonArray();
-        messages.add(makeMessage("system", buildSystemPrompt(data, ward)));
+        messages.add(makeMessage("system", buildSystemPrompt(data, little)));
 
-        // Replay the rolling history for this (nanny, ward) pair. Capped to
+        // Replay the rolling history for this (nanny, little) pair. Capped to
         // historyTurns rounds (== historyTurns * 2 entries) by recordAiTurn.
-        Deque<String[]> hist = aiHistory.get(historyKey(data, ward));
+        Deque<String[]> hist = aiHistory.get(historyKey(data, little));
         if (hist != null) {
             for (String[] turn : hist) {
                 if (turn != null && turn.length == 2) {
@@ -1015,9 +1015,9 @@ public class NannyChatEngine implements Listener {
      * Assembles: identity → voice exemplars from nanny_messages.yml →
      * capability fragment block from nanny_personalities.yml (gated by
      * NannyPolicy or customSettings, then intersected with global feature flags)
-     * → world/ward context → admin override.
+     * → world/little context → admin override.
      */
-    private String buildSystemPrompt(NannyData data, Player ward) {
+    private String buildSystemPrompt(NannyData data, Player little) {
         String nannyName = (data == null || data.getName() == null) ? "Nanny" : data.getName();
         NannyData.MoodTier mood = (data == null || data.getMoodTier() == null)
                 ? NannyData.MoodTier.CARING : data.getMoodTier();
@@ -1025,17 +1025,17 @@ public class NannyChatEngine implements Listener {
         NannyData.MoodTier voiceTier = (mood == NannyData.MoodTier.CUSTOM)
                 ? data.getCustomTone() : mood;
         String moodLabel = voiceTier.name().toLowerCase();
-        SpeakerRelationship speakerRel = (data == null || ward == null)
+        SpeakerRelationship speakerRel = (data == null || little == null)
                 ? SpeakerRelationship.VISITOR
-                : data.relationshipOf(ward.getUniqueId());
-        String speakerName = (ward == null || ward.getDisplayName() == null)
-                ? "someone" : ward.getDisplayName();
+                : data.relationshipOf(little.getUniqueId());
+        String speakerName = (little == null || little.getDisplayName() == null)
+                ? "someone" : little.getDisplayName();
         // Kept for backward-compat with the existing prompt string that still
         // references "your little is named X". For VISITOR / OWNER we still
         // want a sensible name in that slot so the model has a handle on who
         // it's talking to; the relationship block below tells it how to treat
         // them.
-        String wardName = speakerName;
+        String littleName = speakerName;
 
         StringBuilder sb = new StringBuilder();
         // Hard rules first — these take priority over character.
@@ -1067,7 +1067,7 @@ public class NannyChatEngine implements Listener {
         sb.append("You are ").append(nannyName)
           .append(", a ").append(moodLabel)
           .append(" caregiver NPC in a Minecraft roleplay server. ");
-        sb.append("Your little is named \"").append(wardName).append("\". ");
+        sb.append("Your little is named \"").append(littleName).append("\". ");
         sb.append("Speak directly to them. Keep replies short — one or two ");
         sb.append("sentences, no roleplay actions in asterisks, no emoji. ");
         sb.append("Do not narrate or repeat back what they said. Do not break character. ");
@@ -1075,7 +1075,7 @@ public class NannyChatEngine implements Listener {
         sb.append("crafting, and inventory automatically. Speak only about what you would ");
         sb.append("say, not what you do.\n\n");
         // Relationship-aware addressing. The Nanny now hears chat from anyone
-        // within local-channel range, not just owner+wards. Tell the model who
+        // within local-channel range, not just owner+littles. Tell the model who
         // it is talking to so it picks the right register.
         sb.append("\nThe current speaker is: ").append(speakerName).append(".\n");
         sb.append("Their relationship to you: ").append(speakerRel.name()).append(".\n");
@@ -1115,12 +1115,12 @@ public class NannyChatEngine implements Listener {
         if (!samples.isEmpty()) {
             sb.append("\n\nSpeak in this style — here are example lines you have said before:");
             for (String line : samples) {
-                sb.append("\n- \"").append(applyPlaceholders(line, ward, data)).append("\"");
+                sb.append("\n- \"").append(applyPlaceholders(line, little, data)).append("\"");
             }
         }
 
         // --- Capability fragments ---
-        java.util.List<String> fragments = resolveFragmentList(data, mood, ward);
+        java.util.List<String> fragments = resolveFragmentList(data, mood, little);
         if (!fragments.isEmpty()) {
             sb.append("\n\nYour abilities:");
             for (String prose : fragments) {
@@ -1136,28 +1136,28 @@ public class NannyChatEngine implements Listener {
 
         // --- Behavior score + Tools + Tag instructions (AI tier only) ---
         if (data != null && data.getChatTier() == NannyData.ChatTier.AI) {
-            sb.append(summarizeBehavior(data, ward));
-            sb.append(summarizeTools(data, ward));
+            sb.append(summarizeBehavior(data, little));
+            sb.append(summarizeTools(data, little));
             sb.append(tagInstructions());
         }
 
-        // --- Dynamic world/ward context (existing behavior) ---
-        if (ward != null) {
+        // --- Dynamic world/little context (existing behavior) ---
+        if (little != null) {
             sb.append("\n\nCurrent context:");
-            if (ward.getWorld() != null) {
-                long t = ward.getWorld().getTime();
+            if (little.getWorld() != null) {
+                long t = little.getWorld().getTime();
                 String tw = (t < 6000) ? "morning" : (t < 12000) ? "afternoon"
                           : (t < 13000) ? "dusk" : "night";
                 sb.append(" Time: ").append(tw).append('.');
-                if (ward.getWorld().hasStorm()) sb.append(" Weather: raining.");
+                if (little.getWorld().hasStorm()) sb.append(" Weather: raining.");
             }
             com.storynook.PlayerStatsManagement.PlayerStats stats =
-                    plugin.getPlayerStats(ward.getUniqueId());
+                    plugin.getPlayerStats(little.getUniqueId());
             if (stats != null) {
                 if (stats.getDiaperWetness() > 50 || stats.getDiaperFullness() > 50) {
                     sb.append(" Your little's diaper is soiled.");
                 }
-                if (ward.getFoodLevel() < 10) sb.append(" Your little is hungry.");
+                if (little.getFoodLevel() < 10) sb.append(" Your little is hungry.");
                 if (stats.getHydration() < 30) sb.append(" Your little is thirsty.");
             }
         }
@@ -1228,15 +1228,15 @@ public class NannyChatEngine implements Listener {
         return s.toString();
     }
 
-    private String summarizeBehavior(NannyData data, Player ward) {
-        if (data == null || ward == null) return "";
+    private String summarizeBehavior(NannyData data, Player little) {
+        if (data == null || little == null) return "";
         BehaviorScoreboard sb = manager.getBehaviorScoreboard();
         if (sb == null) return "";
-        int score = sb.getScore(data, ward.getUniqueId());
-        int streak = sb.getStreak(data, ward.getUniqueId());
+        int score = sb.getScore(data, little.getUniqueId());
+        int streak = sb.getStreak(data, little.getUniqueId());
         String gloss = scoreGloss(score);
         StringBuilder s = new StringBuilder();
-        s.append("\nBehavior of \"").append(ward.getDisplayName() == null ? "little one" : ward.getDisplayName())
+        s.append("\nBehavior of \"").append(little.getDisplayName() == null ? "little one" : little.getDisplayName())
          .append("\" toward you:\n");
         s.append("  Score: ").append(score).append(" (").append(gloss).append(")\n");
         s.append("  Recent trend: ").append(streak > 0 ? "+" : "").append(streak);
@@ -1252,7 +1252,7 @@ public class NannyChatEngine implements Listener {
         return "deeply naughty, the maximum tools are appropriate";
     }
 
-    private String summarizeTools(NannyData data, Player ward) {
+    private String summarizeTools(NannyData data, Player little) {
         if (data == null) return "";
         StringBuilder s = new StringBuilder();
         s.append("\n\nTools you are currently permitted to use:");
@@ -1267,8 +1267,8 @@ public class NannyChatEngine implements Listener {
             s.append("\n  - ").append(cap.name());
             if (cap == Capability.HYPNOSIS_USE) {
                 String triggers = "(none)";
-                if (ward != null) {
-                    com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+                if (little != null) {
+                    com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
                     if (stats != null && stats.getHypnoTriggers() != null) {
                         triggers = resolveHypnoTriggers(stats.getHypnoTriggers());
                     }
@@ -1284,19 +1284,19 @@ public class NannyChatEngine implements Listener {
         }
         // Active persistent punishments — framed as actions YOU took, with state details
         // so the AI doesn't generic-reply ("what punishment?") when asked about them.
-        if (ward != null) {
+        if (little != null) {
             java.util.List<String> active = data.getActivePersistentPunishments()
-                    .getOrDefault(ward.getUniqueId(), java.util.List.of());
+                    .getOrDefault(little.getUniqueId(), java.util.List.of());
             if (!active.isEmpty()) {
                 s.append("\n\nActive punishments YOU imposed on this little one (remember these — they happened, you did them, the player cannot remove them):");
                 for (String a : active) {
                     s.append("\n  - ").append(a);
                     if ("DIAPER_PUNISHMENT".equals(a)) {
                         com.storynook.PlayerStatsManagement.PlayerStats st =
-                                plugin.getPlayerStats(ward.getUniqueId());
+                                plugin.getPlayerStats(little.getUniqueId());
                         if (st != null && st.isDiaperPunishment()) {
                             long ticksLeft = st.getDiaperPunishmentExpiresAtTick()
-                                    - ward.getWorld().getFullTime();
+                                    - little.getWorld().getFullTime();
                             long daysLeft = Math.max(0, ticksLeft / 24000L);
                             int violationsLeft = st.getDiaperPunishmentRemainingViolations();
                             boolean escalated = st.isDiaperPunishmentEscalated();
@@ -1345,7 +1345,7 @@ public class NannyChatEngine implements Listener {
              + "  <PUNISH:diaper:Nd>          - diaper-punishment for N Minecraft days (1-30)\n"
              + "  <REWARD:praise>             - suppress your next queued punishment for 5 minutes\n"
              + "  <REWARD:forgive>            - LIFT an ACTIVE diaper-punishment (only if you decide they've learned)\n"
-             + "  <REWARD:unbind>             - remove a NON-punishment binding diaper the ward asked\n"
+             + "  <REWARD:unbind>             - remove a NON-punishment binding diaper the little asked\n"
              + "                                to be let out of, POLITELY, and only if they've behaved.\n"
              + "                                NOT for an active diaper-punishment (use <REWARD:forgive>).\n"
              + "                                A rude DEMAND earns a negative SCORE and no tag.\n\n"
@@ -1368,20 +1368,20 @@ public class NannyChatEngine implements Listener {
              + "Vague warnings ('watch yourself', 'I'm losing patience', 'stop or else') do\n"
              + "NOT require a PUNISH tag — only specific named consequences do.\n\n"
              + "INVOLUNTARY ACCIDENTS — scoring guidance:\n"
-             + "- An involuntary accident (the ward's diaper or pants fill against\n"
-             + "  their will) is NOT naughtiness. The ward couldn't make it; they're\n"
+             + "- An involuntary accident (the little's diaper or pants fill against\n"
+             + "  their will) is NOT naughtiness. The little couldn't make it; they're\n"
              + "  not being rude. Default scoring: <SCORE:+0> (neutral). Your mood-tier\n"
              + "  may still comment on it in character, but the SCORE tag itself should\n"
              + "  be neutral for the accident event alone.\n"
              + "- DURING ACTIVE DIAPER-PUNISHMENT, an involuntary accident is GOOD\n"
-             + "  behavior: the binding diaper exists for the ward to mess in, and\n"
+             + "  behavior: the binding diaper exists for the little to mess in, and\n"
              + "  using it is cooperation with the punishment. Score these as\n"
              + "  <SCORE:+1> or <SCORE:+2>. Fighting the punishment (holding it in\n"
              + "  to spite you) is the disobedience, not the messing.\n"
-             + "- Voluntary acts (the ward typing /pee or /poop into their pants on\n"
+             + "- Voluntary acts (the little typing /pee or /poop into their pants on\n"
              + "  purpose, when they have toilet access) are a separate category — you\n"
              + "  can score those as defiance if it fits the situation.\n\n"
-             + "DURING ACTIVE DIAPER-PUNISHMENT: the ward is sentenced to mess themselves\n"
+             + "DURING ACTIVE DIAPER-PUNISHMENT: the little is sentenced to mess themselves\n"
              + "until their diaper is full to the brim. The normal 5-minute cooldowns on\n"
              + "<PUNISH:laxative> and <PUNISH:hypno> are LIFTED while punishment is\n"
              + "active. You may issue laxatives liberally to drive their bowels, and you\n"
@@ -1431,7 +1431,7 @@ public class NannyChatEngine implements Listener {
      * </ol>
      */
     private java.util.List<String> resolveFragmentList(
-            NannyData data, NannyData.MoodTier mood, Player ward) {
+            NannyData data, NannyData.MoodTier mood, Player little) {
         java.util.List<String> result = new java.util.ArrayList<>();
         if (personalities.isEmpty()) return result;
 
@@ -1441,7 +1441,7 @@ public class NannyChatEngine implements Listener {
         for (String key : alwaysOnKeys) {
             String prose = personalities.get(key);
             if (prose != null) {
-                result.add(interpolateFragment(prose, ward, data));
+                result.add(interpolateFragment(prose, little, data));
                 alreadyAdded.add(key);
             }
         }
@@ -1458,7 +1458,7 @@ public class NannyChatEngine implements Listener {
             if (!granted) continue;
             if (!isFeatureGloballyEnabled(cap)) continue;
             String prose = personalities.get(cap.name());
-            if (prose != null) result.add(interpolateFragment(prose, ward, data));
+            if (prose != null) result.add(interpolateFragment(prose, little, data));
         }
         return result;
     }
@@ -1490,35 +1490,35 @@ public class NannyChatEngine implements Listener {
     }
 
     /** Applies {hypno_triggers} + standard placeholders to a fragment. */
-    private String interpolateFragment(String prose, Player ward, NannyData data) {
+    private String interpolateFragment(String prose, Player little, NannyData data) {
         if (prose == null) return "";
         if (prose.contains("{hypno_triggers}")) {
             java.util.List<com.storynook.PlayerStatsManagement.HypnoTrigger> triggers = null;
-            if (ward != null) {
+            if (little != null) {
                 com.storynook.PlayerStatsManagement.PlayerStats stats =
-                        plugin.getPlayerStats(ward.getUniqueId());
+                        plugin.getPlayerStats(little.getUniqueId());
                 if (stats != null) triggers = stats.getHypnoTriggers();
             }
             prose = prose.replace("{hypno_triggers}", resolveHypnoTriggers(triggers));
         }
-        return applyPlaceholders(prose, ward, data);
+        return applyPlaceholders(prose, little, data);
     }
 
     /**
      * Records one turn of an AI conversation. Bounded ring buffer per
-     * (nanny, ward) pair; oldest entries fall off when the cap is reached.
+     * (nanny, little) pair; oldest entries fall off when the cap is reached.
      */
-    private void recordAiTurn(NannyData data, Player ward, String role, String content) {
-        if (data == null || ward == null || role == null || content == null) return;
-        String key = historyKey(data, ward);
+    private void recordAiTurn(NannyData data, Player little, String role, String content) {
+        if (data == null || little == null || role == null || content == null) return;
+        String key = historyKey(data, little);
         Deque<String[]> hist = aiHistory.computeIfAbsent(key, k -> new ArrayDeque<>());
         hist.addLast(new String[]{role, content});
         int maxEntries = Math.max(1, configInt("Nanny_Chat_AI_Context_Chat_Count", 10)) * 2;
         while (hist.size() > maxEntries) hist.removeFirst();
     }
 
-    private String historyKey(NannyData data, Player ward) {
-        return data.getNannyUUID() + ":" + ward.getUniqueId();
+    private String historyKey(NannyData data, Player little) {
+        return data.getNannyUUID() + ":" + little.getUniqueId();
     }
 
     /**
@@ -1786,9 +1786,9 @@ public class NannyChatEngine implements Listener {
                 && owner.getLocation().distanceSquared(here) <= r2) {
             return owner;
         }
-        // Otherwise any ward in range
-        for (UUID wardUUID : data.getWards()) {
-            Player p = Bukkit.getPlayer(wardUUID);
+        // Otherwise any little in range
+        for (UUID littleUUID : data.getLittles()) {
+            Player p = Bukkit.getPlayer(littleUUID);
             if (p == null || !p.isOnline()) continue;
             if (!p.getWorld().equals(here.getWorld())) continue;
             if (p.getLocation().distanceSquared(here) > r2) continue;
@@ -1822,7 +1822,7 @@ public class NannyChatEngine implements Listener {
     /**
      * Starts the 60-second potty-reminder loop. For each active Nanny with
      * {@link Capability#POTTY_REMINDERS}, broadcasts a random
-     * {@code care_reminder} line when a nearby ward's bladder OR bowels
+     * {@code care_reminder} line when a nearby little's bladder OR bowels
      * exceed the urgency threshold (>= 70). Throttled by the existing
      * per-Nanny {@code lastResponse} map.
      */
@@ -1860,12 +1860,12 @@ public class NannyChatEngine implements Listener {
 
             Player target = null;
             double r2 = radius * radius;
-            for (UUID wardUUID : data.getWards()) {
-                Player p = Bukkit.getPlayer(wardUUID);
+            for (UUID littleUUID : data.getLittles()) {
+                Player p = Bukkit.getPlayer(littleUUID);
                 if (p == null || !p.isOnline()) continue;
                 if (!p.getWorld().equals(here.getWorld())) continue;
                 if (p.getLocation().distanceSquared(here) > r2) continue;
-                com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(wardUUID);
+                com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(littleUUID);
                 if (stats == null) continue;
                 if (stats.getBladder() >= 70 || stats.getBowels() >= 70) {
                     target = p;

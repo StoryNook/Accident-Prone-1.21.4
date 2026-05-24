@@ -35,17 +35,17 @@ import net.md_5.bungee.api.ChatColor;
 public class NannyMenu implements Listener {
 
     private static final String TITLE_GENERAL  = "Nanny Settings";
-    private static final String TITLE_WARDS    = "Nanny Wards";
+    private static final String TITLE_LITTLES    = "Nanny Littles";
     private static final String TITLE_BEHAVIOR = "Nanny Behavior";
     private static final String TITLE_SUPPLIES = "Nanny Supplies";
     private static final String TITLE_ADVANCED = "Nanny Advanced";
 
     private final Plugin plugin;
 
-    // Per-player paging for wards tab
-    private static final Map<UUID, Integer> wardsPage = new HashMap<>();
-    // Maps player-head display name -> target UUID for wards tab clicks
-    private static final Map<String, UUID> wardHeadMap = new HashMap<>();
+    // Per-player paging for littles tab
+    private static final Map<UUID, Integer> littlesPage = new HashMap<>();
+    // Maps player-head display name -> target UUID for littles tab clicks
+    private static final Map<String, UUID> littleHeadMap = new HashMap<>();
 
     public NannyMenu(Plugin plugin) {
         this.plugin = plugin;
@@ -91,31 +91,31 @@ public class NannyMenu implements Listener {
     static {
         CAP_INFO.put(Capability.POTTY_REMINDERS, new String[] {
             "Potty Reminders",
-            "Sends in-chat reminders when a ward's bladder",
+            "Sends in-chat reminders when a little's bladder",
             "or bowels get high.",
             "Heads-up only - never forces an action."
         });
         CAP_INFO.put(Capability.ARMOR_LOCK, new String[] {
             "Armor Lock",
-            "Prevents the ward from removing their pants",
+            "Prevents the little from removing their pants",
             "or diaper armor on their own.",
             "Nanny / caregiver must unlock to change them."
         });
         CAP_INFO.put(Capability.CRIB_PLACEMENT, new String[] {
             "Crib Placement",
-            "When a ward gets tired the Nanny walks them",
+            "When a little gets tired the Nanny walks them",
             "to the nearest 'Crib' armor stand and seats them.",
-            "Auto-disables once the ward sleeps it off."
+            "Auto-disables once the little sleeps it off."
         });
         CAP_INFO.put(Capability.BLOCK_CAREGIVERS, new String[] {
             "Block Other Caregivers",
             "Other players' caregiver actions are denied",
-            "on this Nanny's wards.",
+            "on this Nanny's littles.",
             "Useful when you want exclusive control."
         });
         CAP_INFO.put(Capability.FORCE_FEED_LAXATIVE, new String[] {
             "Force-Feed Laxative",
-            "Nanny may give a ward a laxative when their",
+            "Nanny may give a little a laxative when their",
             "bowels stay too low for too long.",
             "Bowels feature must be enabled."
         });
@@ -126,20 +126,20 @@ public class NannyMenu implements Listener {
             "Requires the Binding Diapers global flag."
         });
         CAP_INFO.put(Capability.LEASH_WARD, new String[] {
-            "Leash Ward",
-            "Nanny can attach a lead to a ward and walk",
+            "Leash Little",
+            "Nanny can attach a lead to a little and walk",
             "them around the world.",
-            "Ward cannot detach the lead themselves."
+            "Little cannot detach the lead themselves."
         });
         CAP_INFO.put(Capability.HYPNOSIS_USE, new String[] {
             "Hypnosis Use",
-            "Nanny can use the hypnosis clock on a ward",
+            "Nanny can use the hypnosis clock on a little",
             "to apply trigger words.",
             "Requires the Hypnosis global flag."
         });
         CAP_INFO.put(Capability.ROOM_LOCKDOWN, new String[] {
             "Room Lockdown",
-            "Nanny can mark a room and prevent the ward",
+            "Nanny can mark a room and prevent the little",
             "from leaving the area until released.",
             "Cancels on disconnect / Nanny death."
         });
@@ -151,7 +151,7 @@ public class NannyMenu implements Listener {
         });
         CAP_INFO.put(Capability.DIAPER_PUNISHMENT, new String[] {
             "Diaper Punishment",
-            "Lock the ward into a binding diaper, block their",
+            "Lock the little into a binding diaper, block their",
             "toilet use for 1-30 Minecraft days. 3 violations",
             "escalate to cursed indestructible pants."
         });
@@ -182,7 +182,7 @@ public class NannyMenu implements Listener {
             };
             case STRICT: return new String[] {
                 "Enforces armor lock + crib placement.",
-                "Tired wards get walked to a crib."
+                "Tired littles get walked to a crib."
             };
             case WARDEN: return new String[] {
                 "Full enforcement: blocks other caregivers,",
@@ -306,12 +306,12 @@ public class NannyMenu implements Listener {
                 java.util.List<String> lore = new java.util.ArrayList<>();
                 BehaviorScoreboard sb = plugin.getNannyManager() == null ? null
                         : plugin.getNannyManager().getBehaviorScoreboard();
-                java.util.List<UUID> wardsAndOwner = new java.util.ArrayList<>(data.getWards());
-                if (!wardsAndOwner.contains(data.getOwnerUUID())) wardsAndOwner.add(data.getOwnerUUID());
-                if (sb == null || wardsAndOwner.isEmpty()) {
-                    lore.add(ChatColor.GRAY + "(no wards yet)");
+                java.util.List<UUID> littlesAndOwner = new java.util.ArrayList<>(data.getLittles());
+                if (!littlesAndOwner.contains(data.getOwnerUUID())) littlesAndOwner.add(data.getOwnerUUID());
+                if (sb == null || littlesAndOwner.isEmpty()) {
+                    lore.add(ChatColor.GRAY + "(no littles yet)");
                 } else {
-                    for (UUID w : wardsAndOwner) {
+                    for (UUID w : littlesAndOwner) {
                         org.bukkit.OfflinePlayer op = Bukkit.getOfflinePlayer(w);
                         String pname = op.getName() == null ? w.toString().substring(0, 8) : op.getName();
                         int score = sb.getScore(data, w);
@@ -332,15 +332,15 @@ public class NannyMenu implements Listener {
         player.openInventory(menu);
     }
 
-    // ---------- Wards tab ----------
+    // ---------- Littles tab ----------
 
-    public static void openWards(Player player, Plugin plugin, int page) {
-        Inventory menu = Bukkit.createInventory(player, 9 * 6, TITLE_WARDS);
+    public static void openLittles(Player player, Plugin plugin, int page) {
+        Inventory menu = Bukkit.createInventory(player, 9 * 6, TITLE_LITTLES);
         NannyData data = getOwnedNanny(player, plugin);
 
         UUID playerUUID = player.getUniqueId();
-        wardsPage.put(playerUUID, page);
-        placeTabs(menu, "wards");
+        littlesPage.put(playerUUID, page);
+        placeTabs(menu, "littles");
 
         if (data == null) {
             ItemStack none = new ItemStack(Material.BARRIER);
@@ -356,7 +356,7 @@ public class NannyMenu implements Listener {
 
         List<Player> onlinePlayers = new ArrayList<>(Bukkit.getOnlinePlayers());
         // The owner is shown in the list so they can toggle themselves off.
-        // Owner is a ward by default (auto-added in NannyManager.createNanny);
+        // Owner is a little by default (auto-added in NannyManager.createNanny);
         // toggling off here removes them from the LITTLE classification.
 
         int perPage = 36; // slots 9..44
@@ -369,20 +369,20 @@ public class NannyMenu implements Listener {
             UUID otherUUID = other.getUniqueId();
             ItemStack head = new ItemStack(Material.PLAYER_HEAD, 1);
             SkullMeta hm = (SkullMeta) head.getItemMeta();
-            boolean isWard = data.getWards().contains(otherUUID);
+            boolean isLittle = data.getLittles().contains(otherUUID);
             if (hm != null) {
                 hm.setOwningPlayer(other);
-                hm.setDisplayName((isWard ? ChatColor.GREEN : ChatColor.GRAY) + other.getName());
+                hm.setDisplayName((isLittle ? ChatColor.GREEN : ChatColor.GRAY) + other.getName());
                 hm.setLore(Arrays.asList(
-                    isWard ? ChatColor.GREEN + "✔ Ward of this Nanny"
-                           : ChatColor.GRAY + "✘ Not a ward",
+                    isLittle ? ChatColor.GREEN + "✔ Little of this Nanny"
+                           : ChatColor.GRAY + "✘ Not a little",
                     ChatColor.YELLOW + "Click to toggle"
                 ));
                 head.setItemMeta(hm);
             }
-            if (isWard) glow(head);
+            if (isLittle) glow(head);
             menu.setItem(slot++, head);
-            wardHeadMap.put(other.getName(), otherUUID);
+            littleHeadMap.put(other.getName(), otherUUID);
         }
 
         if (page > 0) {
@@ -455,7 +455,7 @@ public class NannyMenu implements Listener {
             lore.add((rt == NannyData.ChatRespondTo.OWNER  ? BULLET_ON : BULLET_OFF)
                     + ChatColor.WHITE + "OWNER " + ChatColor.GRAY + "- only you");
             lore.add((rt == NannyData.ChatRespondTo.LISTED ? BULLET_ON : BULLET_OFF)
-                    + ChatColor.WHITE + "LISTED " + ChatColor.GRAY + "- you + your wards");
+                    + ChatColor.WHITE + "LISTED " + ChatColor.GRAY + "- you + your littles");
             lore.add((rt == NannyData.ChatRespondTo.ANYONE ? BULLET_ON : BULLET_OFF)
                     + ChatColor.WHITE + "ANYONE " + ChatColor.GRAY + "- any nearby player");
             lore.add(ChatColor.YELLOW + "Click to cycle");
@@ -524,16 +524,16 @@ public class NannyMenu implements Listener {
         if (alm != null) {
             alm.setDisplayName((anyLocked ? ChatColor.GREEN : ChatColor.GRAY) + "Armor Lock");
             List<String> lore = new ArrayList<>();
-            lore.add(anyLocked ? ChatColor.GREEN + "✔ Active on at least one ward"
-                               : ChatColor.GRAY + "✘ No wards locked");
-            lore.add(ChatColor.GRAY + "Wards can't take off pants / diaper");
+            lore.add(anyLocked ? ChatColor.GREEN + "✔ Active on at least one little"
+                               : ChatColor.GRAY + "✘ No littles locked");
+            lore.add(ChatColor.GRAY + "Littles can't take off pants / diaper");
             lore.add(ChatColor.GRAY + "armor on their own.");
             if (!armorLockAllowed) {
                 lore.add(ChatColor.RED + "Requires "
                         + com.storynook.nanny.NannyPolicy.minTier(Capability.ARMOR_LOCK).name()
                         + " mood tier");
             } else {
-                lore.add(ChatColor.YELLOW + "Click to toggle on all current wards");
+                lore.add(ChatColor.YELLOW + "Click to toggle on all current littles");
             }
             alm.setLore(lore);
             armorLockItem.setItemMeta(alm);
@@ -550,7 +550,7 @@ public class NannyMenu implements Listener {
             List<String> lore = new ArrayList<>();
             lore.add(cribAllowed ? ChatColor.GREEN + "✔ Active"
                                  : ChatColor.GRAY + "✘ Inactive");
-            lore.add(ChatColor.GRAY + "Tired wards are walked to the");
+            lore.add(ChatColor.GRAY + "Tired littles are walked to the");
             lore.add(ChatColor.GRAY + "nearest 'Crib' armor stand.");
             if (!cribAllowed) {
                 lore.add(ChatColor.RED + "Requires "
@@ -577,7 +577,7 @@ public class NannyMenu implements Listener {
             lore.add(blockOn ? ChatColor.GREEN + "✔ Enabled"
                              : ChatColor.GRAY + "✘ Disabled");
             lore.add(ChatColor.GRAY + "Other players' caregiver actions");
-            lore.add(ChatColor.GRAY + "are denied on this Nanny's wards.");
+            lore.add(ChatColor.GRAY + "are denied on this Nanny's littles.");
             if (!blockTierMet) {
                 lore.add(ChatColor.RED + "Requires " + tierMin.name() + " mood tier to take effect");
             } else {
@@ -654,10 +654,10 @@ public class NannyMenu implements Listener {
             List<String> lore = new ArrayList<>();
             lore.add(pottyEscort ? ChatColor.GREEN + "✔ Enabled"
                                  : ChatColor.GRAY + "✘ Disabled");
-            lore.add(ChatColor.GRAY + "When a ward is about to have an");
+            lore.add(ChatColor.GRAY + "When a little is about to have an");
             lore.add(ChatColor.GRAY + "accident, your Nanny carries them");
             lore.add(ChatColor.GRAY + "to the nearest toilet.");
-            lore.add(ChatColor.GRAY + "Each ward must also opt in via");
+            lore.add(ChatColor.GRAY + "Each little must also opt in via");
             lore.add(ChatColor.GRAY + "their own settings (/pottyhelp).");
             lore.add(ChatColor.YELLOW + "Click to toggle");
             peMeta.setLore(lore);
@@ -691,12 +691,12 @@ public class NannyMenu implements Listener {
 
     private static void placeTabs(Inventory menu, String activeTab) {
         ItemStack general  = tabItem(Material.BOOK,        "General",  activeTab.equals("general"));
-        ItemStack wards    = tabItem(Material.PLAYER_HEAD, "Wards",    activeTab.equals("wards"));
+        ItemStack littles    = tabItem(Material.PLAYER_HEAD, "Littles",    activeTab.equals("littles"));
         ItemStack beh      = tabItem(Material.CLOCK,       "Behavior", activeTab.equals("behavior"));
         ItemStack supplies = tabItem(Material.CHEST,       "Supplies", activeTab.equals("supplies"));
         ItemStack adv      = tabItem(Material.NETHER_STAR, "Advanced", activeTab.equals("advanced"));
         menu.setItem(0, general);
-        menu.setItem(1, wards);
+        menu.setItem(1, littles);
         menu.setItem(2, beh);
         menu.setItem(3, supplies);
         menu.setItem(4, adv);
@@ -903,7 +903,7 @@ public class NannyMenu implements Listener {
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
         String title = event.getView().getTitle();
-        if (!title.equals(TITLE_GENERAL) && !title.equals(TITLE_WARDS)
+        if (!title.equals(TITLE_GENERAL) && !title.equals(TITLE_LITTLES)
                 && !title.equals(TITLE_BEHAVIOR) && !title.equals(TITLE_SUPPLIES)
                 && !title.equals(TITLE_ADVANCED)) {
             return;
@@ -928,7 +928,7 @@ public class NannyMenu implements Listener {
 
         // Tab navigation (works from any tab)
         if (displayName.equals("Tab: General"))  { openGeneral(player, plugin); return; }
-        if (displayName.equals("Tab: Wards"))    { openWards(player, plugin, 0); return; }
+        if (displayName.equals("Tab: Littles"))    { openLittles(player, plugin, 0); return; }
         if (displayName.equals("Tab: Behavior")) { openBehavior(player, plugin); return; }
         if (displayName.equals("Tab: Supplies")) { openSupplies(player, plugin); return; }
         if (displayName.equals("Tab: Advanced")) { openAdvanced(player, plugin); return; }
@@ -941,8 +941,8 @@ public class NannyMenu implements Listener {
 
         if (title.equals(TITLE_GENERAL)) {
             handleGeneralClick(event, player, data, nannyUUID, mgr, displayName);
-        } else if (title.equals(TITLE_WARDS)) {
-            handleWardsClick(event, player, data, nannyUUID, mgr, clicked, displayName);
+        } else if (title.equals(TITLE_LITTLES)) {
+            handleLittlesClick(event, player, data, nannyUUID, mgr, clicked, displayName);
         } else if (title.equals(TITLE_BEHAVIOR)) {
             handleBehaviorClick(event, player, data, nannyUUID, mgr, displayName);
         } else if (title.equals(TITLE_SUPPLIES)) {
@@ -1065,26 +1065,26 @@ public class NannyMenu implements Listener {
         }
     }
 
-    private void handleWardsClick(InventoryClickEvent event, Player player, NannyData data,
+    private void handleLittlesClick(InventoryClickEvent event, Player player, NannyData data,
                                   UUID nannyUUID, NannyManager mgr, ItemStack clicked, String displayName) {
         Material type = clicked.getType();
-        int page = wardsPage.getOrDefault(player.getUniqueId(), 0);
+        int page = littlesPage.getOrDefault(player.getUniqueId(), 0);
 
         if (type == Material.RED_STAINED_GLASS_PANE) {
-            if (page > 0) openWards(player, plugin, page - 1);
+            if (page > 0) openLittles(player, plugin, page - 1);
         } else if (type == Material.GREEN_STAINED_GLASS_PANE) {
-            openWards(player, plugin, page + 1);
+            openLittles(player, plugin, page + 1);
         } else if (type == Material.PLAYER_HEAD) {
-            UUID targetUUID = wardHeadMap.get(displayName);
+            UUID targetUUID = littleHeadMap.get(displayName);
             if (targetUUID == null) return;
-            if (data.getWards().contains(targetUUID)) {
-                mgr.removeWard(nannyUUID, targetUUID);
-                player.sendMessage("Removed " + displayName + " as a ward.");
+            if (data.getLittles().contains(targetUUID)) {
+                mgr.removeLittle(nannyUUID, targetUUID);
+                player.sendMessage("Removed " + displayName + " as a little.");
             } else {
-                mgr.addWard(nannyUUID, targetUUID);
-                player.sendMessage("Added " + displayName + " as a ward.");
+                mgr.addLittle(nannyUUID, targetUUID);
+                player.sendMessage("Added " + displayName + " as a little.");
             }
-            openWards(player, plugin, page);
+            openLittles(player, plugin, page);
         }
     }
 
@@ -1155,7 +1155,7 @@ public class NannyMenu implements Listener {
             }
             boolean newState = !anyLocked;
             data.getLockedArmor().clear();
-            for (UUID ward : data.getWards()) data.getLockedArmor().put(ward, newState);
+            for (UUID little : data.getLittles()) data.getLockedArmor().put(little, newState);
             data.getLockedArmor().put(data.getOwnerUUID(), newState);
             data.save(plugin.getDataFolder());
             player.sendMessage("Armor lock: " + (newState ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));

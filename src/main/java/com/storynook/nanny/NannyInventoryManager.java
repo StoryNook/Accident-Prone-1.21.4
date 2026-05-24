@@ -37,7 +37,7 @@ public class NannyInventoryManager {
         626006, 626007, 626008, 626012, 626013      // diaper / stuffer / tape / parts
     ));
 
-    /** Vanilla materials the Nanny will use to feed wards. */
+    /** Vanilla materials the Nanny will use to feed littles. */
     private static final Set<Material> FOOD_WHITELIST = new HashSet<>(Arrays.asList(
         Material.BREAD, Material.COOKIE, Material.MELON_SLICE,
         Material.APPLE, Material.GOLDEN_APPLE, Material.COOKED_BEEF,
@@ -96,7 +96,7 @@ public class NannyInventoryManager {
     }
 
     /**
-     * A drink the Nanny can give the ward to restore hydration.
+     * A drink the Nanny can give the little to restore hydration.
      * Currently: water-type potion bottles (Material.POTION + PotionType.WATER).
      * Extend this when sippy cups / baby bottles are added — match by their
      * CustomModelData and route them through doHydrate the same way.
@@ -110,7 +110,7 @@ public class NannyInventoryManager {
     }
 
     /**
-     * The empty glass bottle left over after the Nanny gives the ward a drink.
+     * The empty glass bottle left over after the Nanny gives the little a drink.
      * Filled at a water cauldron / source block. Toilet cauldrons are excluded
      * by the refill scan — see NannyCareEngine.findWaterRefillSource.
      */

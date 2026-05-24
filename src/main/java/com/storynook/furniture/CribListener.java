@@ -220,7 +220,7 @@ public class CribListener implements Listener {
 
     /** Shared break path: "bed first" message when the bed is still present,
      *  otherwise despawn the paired entities, unregister, free any contained
-     *  ward, and drop the crib item. */
+     *  little, and drop the crib item. */
     private void attemptBreak(Player player, Crib crib, org.bukkit.World world) {
         if (crib.hasBed()) {
             player.spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
@@ -236,15 +236,15 @@ public class CribListener implements Listener {
 
         registry.unregister(crib.id());
 
-        // Defensive: if a ward was contained, free them
-        UUID containedWard = registry.containedWards().stream()
-            .filter(uuid -> crib.id().equals(registry.cribIdForWard(uuid)))
+        // Defensive: if a little was contained, free them
+        UUID containedLittle = registry.containedLittles().stream()
+            .filter(uuid -> crib.id().equals(registry.cribIdForLittle(uuid)))
             .findFirst().orElse(null);
-        if (containedWard != null) {
-            registry.releaseWard(containedWard);
-            Player ward = Bukkit.getPlayer(containedWard);
-            if (ward != null) {
-                var stats = plugin.getPlayerStats(ward.getUniqueId());
+        if (containedLittle != null) {
+            registry.releaseLittle(containedLittle);
+            Player little = Bukkit.getPlayer(containedLittle);
+            if (little != null) {
+                var stats = plugin.getPlayerStats(little.getUniqueId());
                 if (stats != null) stats.setContainedInCribId(null);
             }
         }
@@ -288,17 +288,17 @@ public class CribListener implements Listener {
         Crib bedCrib = findCribByBedCell(worldName, broken.getX(), broken.getY(), broken.getZ());
         if (bedCrib == null) return;
 
-        UUID containedWard = findContainedWardOf(bedCrib.id());
-        if (containedWard != null && containedWard.equals(event.getPlayer().getUniqueId())) {
+        UUID containedLittle = findContainedLittleOf(bedCrib.id());
+        if (containedLittle != null && containedLittle.equals(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
             event.getPlayer().spigot().sendMessage(net.md_5.bungee.api.ChatMessageType.ACTION_BAR,
                 new net.md_5.bungee.api.chat.TextComponent("You can't break your own crib's bed."));
             return;
         }
 
-        // Allowed; if a ward was contained, free them
-        if (containedWard != null) {
-            freeWard(containedWard);
+        // Allowed; if a little was contained, free them
+        if (containedLittle != null) {
+            freeLittle(containedLittle);
         }
     }
 
@@ -323,18 +323,18 @@ public class CribListener implements Listener {
         return all;
     }
 
-    private UUID findContainedWardOf(UUID cribId) {
-        for (UUID wardUuid : registry.containedWards()) {
-            if (cribId.equals(registry.cribIdForWard(wardUuid))) return wardUuid;
+    private UUID findContainedLittleOf(UUID cribId) {
+        for (UUID littleUuid : registry.containedLittles()) {
+            if (cribId.equals(registry.cribIdForLittle(littleUuid))) return littleUuid;
         }
         return null;
     }
 
-    private void freeWard(UUID wardUuid) {
-        registry.releaseWard(wardUuid);
-        Player ward = Bukkit.getPlayer(wardUuid);
-        if (ward != null) {
-            var stats = plugin.getPlayerStats(ward.getUniqueId());
+    private void freeLittle(UUID littleUuid) {
+        registry.releaseLittle(littleUuid);
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (little != null) {
+            var stats = plugin.getPlayerStats(little.getUniqueId());
             if (stats != null) stats.setContainedInCribId(null);
         }
     }
@@ -364,8 +364,8 @@ public class CribListener implements Listener {
         for (UUID cribId : cribsToRemove) {
             Crib c = registry.findById(cribId);
             if (c == null) continue;
-            UUID ward = findContainedWardOf(cribId);
-            if (ward != null) freeWard(ward);
+            UUID little = findContainedLittleOf(cribId);
+            if (little != null) freeLittle(little);
             org.bukkit.entity.Entity disp = Bukkit.getEntity(c.displayUuid());
             if (disp != null) disp.remove();
             org.bukkit.entity.Entity inter = Bukkit.getEntity(c.interactionUuid());
@@ -428,7 +428,7 @@ public class CribListener implements Listener {
                 stats.setContainedInCribId(null);
                 return;
             }
-            registry.containWard(player.getUniqueId(), cribId);
+            registry.containLittle(player.getUniqueId(), cribId);
             Location target = crib.bedHeadLocation();
             if (target != null) player.teleport(target);
         }, 1L);

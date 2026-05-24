@@ -17,7 +17,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 /**
  * Evaluate-only tests for {@link ReactiveDisciplineTask}. Verifies the
- * mood-modifier priority math and the boundWardUUID filter.
+ * mood-modifier priority math and the boundLittleUUID filter.
  */
 public class ReactiveDisciplineTaskTest {
 
@@ -34,23 +34,23 @@ public class ReactiveDisciplineTaskTest {
     }
 
     @Test
-    public void evaluate_returnsCandidateForBoundWard() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "Nanny", null);
+    public void evaluate_returnsCandidateForBoundLittle() {
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "Nanny", null);
         ReactiveDisciplineTask task = new ReactiveDisciplineTask(
-                null, null, ward.getUniqueId(),
+                null, null, little.getUniqueId(),
                 ReactiveDisciplineTask.Severity.MODERATE, "punched");
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         // CARING default mood → 100 - 10 = 90
         assertEquals(90, c.priority());
-        assertEquals(ward.getUniqueId(), c.ward().getUniqueId());
+        assertEquals(little.getUniqueId(), c.little().getUniqueId());
         assertEquals("punched", c.reasonTag());
     }
 
     @Test
-    public void evaluate_returnsNullForOtherWard() {
+    public void evaluate_returnsNullForOtherLittle() {
         PlayerMock bound = server.addPlayer();
         PlayerMock other = server.addPlayer();
         NannyData data = new NannyData(UUID.randomUUID(), bound.getUniqueId(), "Nanny", null);
@@ -95,15 +95,15 @@ public class ReactiveDisciplineTaskTest {
     }
 
     @Test
-    public void evaluate_wardenWardCanReach110() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "Nanny", null);
+    public void evaluate_wardenLittleCanReach110() {
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "Nanny", null);
         data.setMoodTier(MoodTier.WARDEN);
         ReactiveDisciplineTask task = new ReactiveDisciplineTask(
-                null, null, ward.getUniqueId(),
+                null, null, little.getUniqueId(),
                 ReactiveDisciplineTask.Severity.SEVERE, "punched");
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(110, c.priority());
     }

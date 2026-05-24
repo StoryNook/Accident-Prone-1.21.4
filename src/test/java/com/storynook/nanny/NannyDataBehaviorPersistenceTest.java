@@ -35,37 +35,37 @@ public class NannyDataBehaviorPersistenceTest {
     public void behaviorScoreRoundTrips() {
         UUID nid = UUID.randomUUID();
         UUID owner = UUID.randomUUID();
-        UUID wardA = UUID.randomUUID();
-        UUID wardB = UUID.randomUUID();
+        UUID littleA = UUID.randomUUID();
+        UUID littleB = UUID.randomUUID();
 
         NannyData data = new NannyData(nid, owner, "TestNanny", null);
-        data.getBehaviorScore().put(wardA, -42);
-        data.getBehaviorScore().put(wardB, 15);
-        data.getBehaviorStreak().put(wardA, -8);
+        data.getBehaviorScore().put(littleA, -42);
+        data.getBehaviorScore().put(littleB, 15);
+        data.getBehaviorStreak().put(littleA, -8);
         data.save(dataFolder);
 
         NannyData loaded = NannyData.load(nid, dataFolder, null);
         assertNotNull(loaded);
-        assertEquals(Integer.valueOf(-42), loaded.getBehaviorScore().get(wardA));
-        assertEquals(Integer.valueOf(15),  loaded.getBehaviorScore().get(wardB));
-        assertEquals(Integer.valueOf(-8),  loaded.getBehaviorStreak().get(wardA));
+        assertEquals(Integer.valueOf(-42), loaded.getBehaviorScore().get(littleA));
+        assertEquals(Integer.valueOf(15),  loaded.getBehaviorScore().get(littleB));
+        assertEquals(Integer.valueOf(-8),  loaded.getBehaviorStreak().get(littleA));
     }
 
     @Test
     public void disciplineCooldownsNestedRoundTrip() {
         UUID nid = UUID.randomUUID();
         UUID owner = UUID.randomUUID();
-        UUID ward = UUID.randomUUID();
+        UUID little = UUID.randomUUID();
 
         NannyData data = new NannyData(nid, owner, "TestNanny", null);
-        Map<String, Long> wardCooldowns = new HashMap<>();
-        wardCooldowns.put("LEASH_WARD", 1779999999000L);
-        wardCooldowns.put("FORCE_FEED_LAXATIVE", 1780000099000L);
-        data.getDisciplineCooldowns().put(ward, wardCooldowns);
+        Map<String, Long> littleCooldowns = new HashMap<>();
+        littleCooldowns.put("LEASH_WARD", 1779999999000L);
+        littleCooldowns.put("FORCE_FEED_LAXATIVE", 1780000099000L);
+        data.getDisciplineCooldowns().put(little, littleCooldowns);
         data.save(dataFolder);
 
         NannyData loaded = NannyData.load(nid, dataFolder, null);
-        Map<String, Long> got = loaded.getDisciplineCooldowns().get(ward);
+        Map<String, Long> got = loaded.getDisciplineCooldowns().get(little);
         assertNotNull(got);
         assertEquals(Long.valueOf(1779999999000L), got.get("LEASH_WARD"));
         assertEquals(Long.valueOf(1780000099000L), got.get("FORCE_FEED_LAXATIVE"));
@@ -75,15 +75,15 @@ public class NannyDataBehaviorPersistenceTest {
     public void activePersistentPunishmentsRoundTrip() {
         UUID nid = UUID.randomUUID();
         UUID owner = UUID.randomUUID();
-        UUID ward = UUID.randomUUID();
+        UUID little = UUID.randomUUID();
 
         NannyData data = new NannyData(nid, owner, "TestNanny", null);
         data.getActivePersistentPunishments()
-                .put(ward, new java.util.ArrayList<>(List.of("LEASH_WARD", "BINDING_LEGGINGS")));
+                .put(little, new java.util.ArrayList<>(List.of("LEASH_WARD", "BINDING_LEGGINGS")));
         data.save(dataFolder);
 
         NannyData loaded = NannyData.load(nid, dataFolder, null);
-        List<String> got = loaded.getActivePersistentPunishments().get(ward);
+        List<String> got = loaded.getActivePersistentPunishments().get(little);
         assertNotNull(got);
         assertEquals(2, got.size());
         assertEquals("LEASH_WARD", got.get(0));

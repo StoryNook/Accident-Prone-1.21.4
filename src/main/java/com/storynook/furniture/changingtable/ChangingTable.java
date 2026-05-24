@@ -49,7 +49,7 @@ public record ChangingTable(
         if (w == null) return null;
         double cx = (anchorX + footX()) / 2.0 + 0.5;
         double cz = (anchorZ + footZ()) / 2.0 + 0.5;
-        // Barriers occupy anchorY+1. Teleporting the ward to Y = anchorY+1
+        // Barriers occupy anchorY+1. Teleporting the little to Y = anchorY+1
         // puts feet INSIDE the barrier block, and Minecraft shoves them out
         // sideways ("standing off to the side" symptom). Y = anchorY+2 places
         // feet on TOP of the barriers and the SLEEPING body horizontally on

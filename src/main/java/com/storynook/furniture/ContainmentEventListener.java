@@ -13,7 +13,7 @@ import com.storynook.Plugin;
 /**
  * Wires Bukkit damage + teleport events into the soft-containment system.
  * EntityDamageEvent stamps {@link KnockbackTracker} for knockback-style
- * causes. PlayerTeleportEvent releases a contained ward when their
+ * causes. PlayerTeleportEvent releases a contained little when their
  * destination is outside the crib's bounding box (rule A from spec).
  */
 public class ContainmentEventListener implements Listener {
@@ -40,7 +40,7 @@ public class ContainmentEventListener implements Listener {
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
         Player p = event.getPlayer();
-        UUID cribId = registry.cribIdForWard(p.getUniqueId());
+        UUID cribId = registry.cribIdForLittle(p.getUniqueId());
         if (cribId == null) return;
         Crib crib = registry.findById(cribId);
         if (crib == null) return;
@@ -49,7 +49,7 @@ public class ContainmentEventListener implements Listener {
         var to = event.getTo();
         boolean inside = box.contains(to.getX(), to.getY(), to.getZ());
         if (!inside) {
-            registry.releaseWard(p.getUniqueId());
+            registry.releaseLittle(p.getUniqueId());
             var stats = plugin.getPlayerStats(p.getUniqueId());
             if (stats != null) stats.setContainedInCribId(null);
         }

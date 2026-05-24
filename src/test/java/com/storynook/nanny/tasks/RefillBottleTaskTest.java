@@ -19,7 +19,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
  * scan requires a {@link com.storynook.nanny.NannyEntity} (for the Nanny's
  * location), and constructing a real NannyEntity in unit tests is
  * impractical, evaluate() returns null when {@code nanny} is null. These
- * tests cover the cheap pre-checks: empty-bottle inventory and ward-world
+ * tests cover the cheap pre-checks: empty-bottle inventory and little-world
  * gating. The water-scan branch is exercised in live-server testing.
  *
  * <p>Priority constant verified at 40 per the design spec.
@@ -40,11 +40,11 @@ public class RefillBottleTaskTest {
 
     @Test
     public void evaluate_returnsNullWhenNannyIsNull() {
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         RefillBottleTask task = new RefillBottleTask(null, null);
 
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNull(c, "evaluate must return null when nanny entity unavailable");
     }
 
@@ -65,12 +65,12 @@ public class RefillBottleTaskTest {
     public void evaluate_returnsCandidateWithPriority40_whenWaterFoundInRange() {
         // Documents the priority constant; the actual water scan requires a real
         // NannyEntity in a Bukkit world and is exercised live.
-        PlayerMock ward = server.addPlayer();
-        NannyData data = new NannyData(UUID.randomUUID(), ward.getUniqueId(), "TN", null);
+        PlayerMock little = server.addPlayer();
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
         RefillBottleTask task = new RefillBottleTask(null, null);
         // With a null nanny we still expect null — this asserts the null-guard
         // does not throw and the priority constant matches the spec.
-        Candidate c = task.evaluate(null, data, ward);
+        Candidate c = task.evaluate(null, data, little);
         assertNull(c);
         // The priority constant is checked separately by direct inspection in
         // the implementation; this test reserves the slot for later expansion.

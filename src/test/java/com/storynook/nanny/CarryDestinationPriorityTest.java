@@ -16,14 +16,14 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 public class CarryDestinationPriorityTest {
 
     private ServerMock server;
-    private PlayerMock ward;
+    private PlayerMock little;
     private NannyData data;
     private PlayerStats stats;
 
     @BeforeEach
     public void setUp() {
         server = MockBukkit.mock();
-        ward = server.addPlayer();
+        little = server.addPlayer();
         data = new NannyData();
         data.setChangeThreshold(70);
         stats = new PlayerStats();
@@ -35,40 +35,40 @@ public class CarryDestinationPriorityTest {
     // -------- TableDestination ----------------------------------------------
 
     @Test
-    public void table_returnsMinusOne_whenWardClean() {
+    public void table_returnsMinusOne_whenLittleClean() {
         TableDestination d = new TableDestination(null);
         // stats default to 0/0 — under threshold 70
-        assertEquals(-1, d.priority(stats, data, ward));
+        assertEquals(-1, d.priority(stats, data, little));
     }
 
     @Test
     public void table_returnsBasePriority_whenDirtyPastThreshold() {
         TableDestination d = new TableDestination(null);
         stats.setDiaperFullness(80);
-        assertEquals(95, d.priority(stats, data, ward));
+        assertEquals(95, d.priority(stats, data, little));
     }
 
     @Test
     public void table_bumpsPriority_atFullCapacity() {
         TableDestination d = new TableDestination(null);
         stats.setDiaperFullness(100);
-        assertEquals(100, d.priority(stats, data, ward));
+        assertEquals(100, d.priority(stats, data, little));
     }
 
     // -------- CribDestination -----------------------------------------------
 
     @Test
-    public void crib_returnsMinusOne_whenWardWellFed() {
+    public void crib_returnsMinusOne_whenLittleWellFed() {
         CribDestination d = new CribDestination(null);
-        ward.setFoodLevel(20);
-        assertEquals(-1, d.priority(stats, data, ward));
+        little.setFoodLevel(20);
+        assertEquals(-1, d.priority(stats, data, little));
     }
 
     @Test
-    public void crib_returnsBasePriority_whenWardHungry() {
+    public void crib_returnsBasePriority_whenLittleHungry() {
         CribDestination d = new CribDestination(null);
-        ward.setFoodLevel(6);
-        assertEquals(60, d.priority(stats, data, ward));
+        little.setFoodLevel(6);
+        assertEquals(60, d.priority(stats, data, little));
     }
 
     // -------- ToiletDestination ---------------------------------------------
@@ -77,13 +77,13 @@ public class CarryDestinationPriorityTest {
     public void toilet_returnsMinusOne_whenPluginNull() {
         ToiletDestination d = new ToiletDestination((com.storynook.Plugin) null, id -> false);
         stats.setBladder(99);
-        assertEquals(-1, d.priority(stats, data, ward));
+        assertEquals(-1, d.priority(stats, data, little));
     }
 
     @Test
     public void toilet_returnsMinusOne_whenAlreadyOnToilet() {
         ToiletDestination d = new ToiletDestination((com.storynook.Plugin) null, id -> true);
         stats.setBladder(99);
-        assertEquals(-1, d.priority(stats, data, ward));
+        assertEquals(-1, d.priority(stats, data, little));
     }
 }

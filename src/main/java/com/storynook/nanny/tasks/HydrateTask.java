@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Care task: hydrate a thirsty ward. Priority 70 + 5 severity bonus when
+ * Care task: hydrate a thirsty little. Priority 70 + 5 severity bonus when
  * hydration is below 10. Prefers a water bottle (returns the empty glass
  * bottle to the Nanny's inventory for refill); falls back to a melon slice.
  *
@@ -46,49 +46,49 @@ public final class HydrateTask implements NannyTask {
     }
 
     @Override
-    public Candidate evaluate(NannyEntity nanny, NannyData data, Player ward) {
-        PlayerStats stats = statsLookup.apply(ward.getUniqueId());
+    public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
+        PlayerStats stats = statsLookup.apply(little.getUniqueId());
         if (stats == null) return null;
         if (stats.getHydration() >= data.getHydrationThreshold()) return null;
         int priority = 70 + (stats.getHydration() < 10 ? 5 : 0);
-        return new Candidate(priority, ward, ward.getLocation(), "hydrate");
+        return new Candidate(priority, little, little.getLocation(), "hydrate");
     }
 
     @Override
-    public Result act(NannyEntity nanny, NannyData data, Player ward) {
+    public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
-        // Preferred: water bottle. Consume it, hydrate the ward, return the empty
+        // Preferred: water bottle. Consume it, hydrate the little, return the empty
         // glass bottle to her inventory so she can refill at a water source.
         ItemStack waterBottle = inv.takeOne(data, NannyInventoryManager::isWaterBottle);
         if (waterBottle != null) {
-            PlayerStats wardStats = statsLookup.apply(ward.getUniqueId());
-            if (wardStats != null) {
-                wardStats.increaseHydration(30);
-                UpdateStats.HydrationSpike.put(ward.getUniqueId(), 10);
+            PlayerStats littleStats = statsLookup.apply(little.getUniqueId());
+            if (littleStats != null) {
+                littleStats.increaseHydration(30);
+                UpdateStats.HydrationSpike.put(little.getUniqueId(), 10);
             }
             inv.addToPersonalInventory(data, new ItemStack(Material.GLASS_BOTTLE, 1));
-            nanny.faceLocation(ward.getEyeLocation());
+            nanny.faceLocation(little.getEyeLocation());
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
             if (log != null) {
-                log.log(NannyEventLog.NannyEventType.FED_WARD, ward.getUniqueId(), "water_bottle");
+                log.log(NannyEventLog.NannyEventType.FED_WARD, little.getUniqueId(), "water_bottle");
             }
-            engine.speakPostAction(ward, "hydrated_ward");
+            engine.speakPostAction(little, "hydrated_ward");
             return Result.DONE;
         }
 
         // Fallback: melon slice (existing behavior)
         ItemStack melon = inv.takeOne(data, NannyInventoryManager::isMelonSlice);
         if (melon == null) {
-            engine.warnLowSupplies(data, ward, "water");
+            engine.warnLowSupplies(data, little, "water");
             return Result.FAIL_RETRY;
         }
-        FeedingAction.applyFeed(ward, melon); // melon-slice path triggers HydrationSpike
-        nanny.faceLocation(ward.getEyeLocation());
+        FeedingAction.applyFeed(little, melon); // melon-slice path triggers HydrationSpike
+        nanny.faceLocation(little.getEyeLocation());
         NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
         if (log != null) {
-            log.log(NannyEventLog.NannyEventType.FED_WARD, ward.getUniqueId(), "melon");
+            log.log(NannyEventLog.NannyEventType.FED_WARD, little.getUniqueId(), "melon");
         }
-        engine.speakPostAction(ward, "hydrated_ward");
+        engine.speakPostAction(little, "hydrated_ward");
         return Result.DONE;
     }
 }

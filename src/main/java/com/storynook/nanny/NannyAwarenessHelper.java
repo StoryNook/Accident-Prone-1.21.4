@@ -16,7 +16,7 @@ import com.storynook.Integrations.events.ActionId;
  * Single try/catch-wrapped entry point for the four awareness features.
  *
  * <p>Toilet hooks (onToiletSuccess / onToiletFalseAlarm / onToiletBlocked)
- * iterate every active Nanny watching the ward, fire the matching action ID,
+ * iterate every active Nanny watching the little, fire the matching action ID,
  * log to the per-Nanny event log, and broadcast a mood-keyed line.
  *
  * <p>Change hooks (onChangeInterrupted / onChangeSucceeded) operate on the
@@ -62,51 +62,51 @@ public final class NannyAwarenessHelper {
     // Toilet hooks
     // ------------------------------------------------------------------
 
-    public static void onToiletSuccess(Plugin plugin, Player ward, boolean isBladder) {
+    public static void onToiletSuccess(Plugin plugin, Player little, boolean isBladder) {
         try {
             if (!Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Toilet_Awareness_enabled"))) return;
             NannyManager mgr = plugin.getNannyManager();
             if (mgr == null) return;
-            for (NannyData data : eligibleNannies(plugin, ward)) {
+            for (NannyData data : eligibleNannies(plugin, little)) {
                 NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                 if (log != null) log.log(NannyEventLog.NannyEventType.WARD_USED_TOILET,
-                        ward.getUniqueId(), isBladder ? "bladder" : "bowels");
+                        little.getUniqueId(), isBladder ? "bladder" : "bowels");
                 NannyChatEngine ce = mgr.getChatEngine();
-                if (ce != null) ce.speakIfNearby(ward, "toilet_success", "toilet:success",
+                if (ce != null) ce.speakIfNearby(little, "toilet_success", "toilet:success",
                         60_000L, NannyChatEngine.PRI_CARE);
             }
         } catch (Throwable ignored) {}
     }
 
-    public static void onToiletFalseAlarm(Plugin plugin, Player ward) {
+    public static void onToiletFalseAlarm(Plugin plugin, Player little) {
         try {
-            plugin.getIntegrationsBus().fire(ward, ActionId.TOILET_FALSE_ALARM, ward, Map.of());
+            plugin.getIntegrationsBus().fire(little, ActionId.TOILET_FALSE_ALARM, little, Map.of());
             if (!Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Toilet_Awareness_enabled"))) return;
             NannyManager mgr = plugin.getNannyManager();
             if (mgr == null) return;
-            for (NannyData data : eligibleNannies(plugin, ward)) {
+            for (NannyData data : eligibleNannies(plugin, little)) {
                 NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                 if (log != null) log.log(NannyEventLog.NannyEventType.WARD_TOILET_FALSE_ALARM,
-                        ward.getUniqueId(), "");
+                        little.getUniqueId(), "");
                 NannyChatEngine ce = mgr.getChatEngine();
-                if (ce != null) ce.speakIfNearby(ward, "toilet_false_alarm", "toilet:falsealarm",
+                if (ce != null) ce.speakIfNearby(little, "toilet_false_alarm", "toilet:falsealarm",
                         120_000L, NannyChatEngine.PRI_CARE);
             }
         } catch (Throwable ignored) {}
     }
 
-    public static void onToiletBlocked(Plugin plugin, Player ward) {
+    public static void onToiletBlocked(Plugin plugin, Player little) {
         try {
-            plugin.getIntegrationsBus().fire(ward, ActionId.TOILET_BLOCKED, ward, Map.of());
+            plugin.getIntegrationsBus().fire(little, ActionId.TOILET_BLOCKED, little, Map.of());
             if (!Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Toilet_Awareness_enabled"))) return;
             NannyManager mgr = plugin.getNannyManager();
             if (mgr == null) return;
-            for (NannyData data : eligibleNannies(plugin, ward)) {
+            for (NannyData data : eligibleNannies(plugin, little)) {
                 NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                 if (log != null) log.log(NannyEventLog.NannyEventType.WARD_TOILET_BLOCKED,
-                        ward.getUniqueId(), "");
+                        little.getUniqueId(), "");
                 NannyChatEngine ce = mgr.getChatEngine();
-                if (ce != null) ce.speakIfNearby(ward, "toilet_blocked_punishment", "toilet:blocked",
+                if (ce != null) ce.speakIfNearby(little, "toilet_blocked_punishment", "toilet:blocked",
                         30_000L, NannyChatEngine.PRI_DISCIPLINE);
             }
         } catch (Throwable ignored) {}
@@ -116,46 +116,46 @@ public final class NannyAwarenessHelper {
     // Change hooks
     // ------------------------------------------------------------------
 
-    public static void onChangeSucceeded(Plugin plugin, NannyData data, UUID wardId) {
+    public static void onChangeSucceeded(Plugin plugin, NannyData data, UUID littleId) {
         try {
-            if (data == null || wardId == null) return;
-            data.getConsecutiveInterruptedChanges().remove(wardId);
-            data.getInChangeRefusal().remove(wardId);
+            if (data == null || littleId == null) return;
+            data.getConsecutiveInterruptedChanges().remove(littleId);
+            data.getInChangeRefusal().remove(littleId);
             data.save(plugin.getDataFolder());
         } catch (Throwable ignored) {}
     }
 
-    public static void onChangeInterrupted(Plugin plugin, NannyData data, Player ward) {
+    public static void onChangeInterrupted(Plugin plugin, NannyData data, Player little) {
         try {
-            if (data == null || ward == null) return;
-            UUID wardId = ward.getUniqueId();
-            int count = data.getConsecutiveInterruptedChanges().merge(wardId, 1, Integer::sum);
+            if (data == null || little == null) return;
+            UUID littleId = little.getUniqueId();
+            int count = data.getConsecutiveInterruptedChanges().merge(littleId, 1, Integer::sum);
 
-            plugin.getIntegrationsBus().fire(ward, ActionId.CHANGE_INTERRUPTED, ward,
+            plugin.getIntegrationsBus().fire(little, ActionId.CHANGE_INTERRUPTED, little,
                     Map.of("count", count));
             NannyManager mgr = plugin.getNannyManager();
             if (mgr != null) {
                 NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                 if (log != null) log.log(NannyEventLog.NannyEventType.CHANGE_INTERRUPTED,
-                        wardId, "count=" + count);
+                        littleId, "count=" + count);
             }
             int commentStart = ((Number) plugin.getGlobalConfig()
                     .getOrDefault("Nanny_Interrupted_Change_Comment_Start_At", 3)).intValue();
             if (count >= commentStart && mgr != null) {
                 NannyChatEngine ce = mgr.getChatEngine();
-                if (ce != null) ce.speakIfNearby(ward, "change_interrupted_comment",
+                if (ce != null) ce.speakIfNearby(little, "change_interrupted_comment",
                         "change:interrupted:" + count, 30_000L, NannyChatEngine.PRI_CARE,
                         /* bypassMinGap= */ true);
             }
 
             int moodThreshold = moodInterruptThreshold(plugin, data);
             if (count >= moodThreshold) {
-                Boolean already = data.getInChangeRefusal().get(wardId);
+                Boolean already = data.getInChangeRefusal().get(littleId);
                 if (already == null || !already) {
-                    data.getInChangeRefusal().put(wardId, true);
+                    data.getInChangeRefusal().put(littleId, true);
                     if (mgr != null) {
                         NannyChatEngine ce = mgr.getChatEngine();
-                        if (ce != null) ce.speakIfNearby(ward, "change_refused_entering",
+                        if (ce != null) ce.speakIfNearby(little, "change_refused_entering",
                                 "change:refused:enter", 0L, NannyChatEngine.PRI_DISCIPLINE);
                     }
                 }
@@ -178,7 +178,7 @@ public final class NannyAwarenessHelper {
         return (v instanceof Number) ? ((Number) v).intValue() : 999;
     }
 
-    private static List<NannyData> eligibleNannies(Plugin plugin, Player ward) {
+    private static List<NannyData> eligibleNannies(Plugin plugin, Player little) {
         List<NannyData> out = new ArrayList<>();
         NannyManager mgr = plugin.getNannyManager();
         if (mgr == null) return out;
@@ -188,13 +188,13 @@ public final class NannyAwarenessHelper {
         double radSq = (double) radius * radius;
         for (NannyEntity ent : mgr.getActiveNannies().values()) {
             NannyData d = ent.getData();
-            boolean watches = d.getOwnerUUID().equals(ward.getUniqueId())
-                    || d.getWards().contains(ward.getUniqueId());
+            boolean watches = d.getOwnerUUID().equals(little.getUniqueId())
+                    || d.getLittles().contains(little.getUniqueId());
             if (!watches) continue;
             Location here = ent.getLocation();
             if (here == null || here.getWorld() == null) continue;
-            if (!here.getWorld().equals(ward.getWorld())) continue;
-            if (here.distanceSquared(ward.getLocation()) > radSq) continue;
+            if (!here.getWorld().equals(little.getWorld())) continue;
+            if (here.distanceSquared(little.getLocation()) > radSq) continue;
             out.add(d);
         }
         return out;

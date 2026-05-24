@@ -4,7 +4,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 /**
- * Per-ward struggle detection: a ring buffer of recent sneak/jump
+ * Per-little struggle detection: a ring buffer of recent sneak/jump
  * timestamps. 4 events within 40 ticks fires a 100-tick burst with a
  * 100-tick post-burst cooldown.
  */

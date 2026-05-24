@@ -28,22 +28,22 @@ public final class CribDestination implements CarryDestination {
     @Override public Capability requiredCapability() { return Capability.CRIB_PLACEMENT; }
 
     @Override
-    public int priority(PlayerStats stats, NannyData data, Player ward) {
-        if (ward == null) return -1;
-        if (ward.getFoodLevel() > 6) return -1;
-        if (ward.isInsideVehicle()) return -1;
+    public int priority(PlayerStats stats, NannyData data, Player little) {
+        if (little == null) return -1;
+        if (little.getFoodLevel() > 6) return -1;
+        if (little.isInsideVehicle()) return -1;
         if (stats != null && stats.getContainedInCribId() != null) return -1;
         return 60;
     }
 
     @Override
-    public Target findNearest(Location origin, int radius, UUID wardId) {
+    public Target findNearest(Location origin, int radius, UUID littleId) {
         CribRegistry r = registry();
         if (r == null || origin == null) return null;
         Crib c = r.findNearestAvailableCrib(origin, radius);
         if (c == null) {
             if (plugin != null) plugin.getLogger().fine(
-                "[carry] no crib within " + radius + " of ward " + wardId);
+                "[carry] no crib within " + radius + " of little " + littleId);
             return null;
         }
         Location dest = c.bedHeadLocation();
@@ -52,7 +52,7 @@ public final class CribDestination implements CarryDestination {
     }
 
     @Override
-    public boolean deposit(NannyEntity nanny, Player ward, Target target) {
+    public boolean deposit(NannyEntity nanny, Player little, Target target) {
         CribRegistry r = registry();
         if (r == null || target == null) return false;
         UUID cribId = (UUID) target.opaqueId();
@@ -61,8 +61,8 @@ public final class CribDestination implements CarryDestination {
         if (!c.hasBed()) return false;
         Location dest = c.bedHeadLocation();
         if (dest == null) return false;
-        ward.teleport(dest);
-        r.containWard(ward.getUniqueId(), cribId);
+        little.teleport(dest);
+        r.containLittle(little.getUniqueId(), cribId);
         return true;
     }
 }

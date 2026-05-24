@@ -9,7 +9,7 @@ import org.bukkit.entity.Player;
  * state lives on world blocks, NannyData, or the arbiter's per-Nanny activeTask
  * reference.
  *
- * <p>evaluate() is called every tick × every ward × every registered task —
+ * <p>evaluate() is called every tick × every little × every registered task —
  * it MUST be cheap and side-effect-free. act() is called only when the arbiter
  * has selected this task as winner AND the Nanny is within action range.
  */
@@ -23,13 +23,13 @@ public interface NannyTask {
      * this tick. MUST be side-effect-free. Early-return on the cheapest
      * negative check first.
      */
-    Candidate evaluate(NannyEntity nanny, NannyData data, Player ward);
+    Candidate evaluate(NannyEntity nanny, NannyData data, Player little);
 
     /**
      * Run the task. Only called when the arbiter has selected this task AND the
      * Nanny is within action range of getTargetLocation() (or target is null).
      */
-    Result act(NannyEntity nanny, NannyData data, Player ward);
+    Result act(NannyEntity nanny, NannyData data, Player little);
 
     /** Action range in blocks. Default 3.0 matches the existing isWithinActionRange check. */
     default double actionRangeBlocks() { return 3.0; }

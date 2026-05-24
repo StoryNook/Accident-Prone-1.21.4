@@ -12,8 +12,8 @@ import org.mockbukkit.mockbukkit.ServerMock;
  * HandleAccident's full integration into BehaviorScoreboard requires a live
  * Plugin instance with NannyManager fully initialised — that's manual-e2e
  * territory. This test verifies the BehaviorScoreboard API shape used by C2
- * (recordRaw with a positive delta on a NannyData + ward UUID raises the
- * ward's score).
+ * (recordRaw with a positive delta on a NannyData + little UUID raises the
+ * little's score).
  */
 public class HandleAccidentBehaviorTest {
 
@@ -26,10 +26,10 @@ public class HandleAccidentBehaviorTest {
         BehaviorScoreboard sb = new BehaviorScoreboard();
         NannyData data = new NannyData();
         data.setNannyUUID(java.util.UUID.randomUUID());
-        java.util.UUID wardId = java.util.UUID.randomUUID();
-        int before = sb.getScore(data, wardId);
-        sb.recordRaw(data, wardId, "accident_during_punishment", +1);
-        int after = sb.getScore(data, wardId);
+        java.util.UUID littleId = java.util.UUID.randomUUID();
+        int before = sb.getScore(data, littleId);
+        sb.recordRaw(data, littleId, "accident_during_punishment", +1);
+        int after = sb.getScore(data, littleId);
         assertEquals(before + 1, after);
     }
 }

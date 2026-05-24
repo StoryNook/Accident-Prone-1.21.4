@@ -56,8 +56,8 @@ public class NannyManager implements Listener {
     /** nannyUUID → NannyEntity */
     private final Map<UUID, NannyEntity> activeNannies;
 
-    /** wardUUID → List of nannyUUIDs whose ward list (or owner) includes that player */
-    private final Map<UUID, List<UUID>> wardToNannies;
+    /** littleUUID → List of nannyUUIDs whose little list (or owner) includes that player */
+    private final Map<UUID, List<UUID>> littleToNannies;
 
     /**
      * Stores the spawn location chosen when a player uses an unnamed Nanny Egg.
@@ -94,7 +94,7 @@ public class NannyManager implements Listener {
         this.plugin = plugin;
         this.allNannies = new HashMap<>();
         this.activeNannies = new HashMap<>();
-        this.wardToNannies = new HashMap<>();
+        this.littleToNannies = new HashMap<>();
         this.pendingNannyCreations = new HashMap<>();
     }
 
@@ -104,7 +104,7 @@ public class NannyManager implements Listener {
 
     /**
      * Creates the {@code nannies/} data folder if needed, loads all persisted
-     * Nanny data files, and builds the ward-lookup index.
+     * Nanny data files, and builds the little-lookup index.
      */
     public void init() {
         File nanniesDir = new File(plugin.getDataFolder(), "nannies");
@@ -112,7 +112,7 @@ public class NannyManager implements Listener {
             nanniesDir.mkdirs();
         }
         loadAllNannies();
-        buildWardIndex();
+        buildLittleIndex();
         this.inventoryManager = new NannyInventoryManager(plugin);
         this.careEngine = new NannyCareEngine(plugin, this, this.inventoryManager);
         for (UUID id : allNannies.keySet()) {
@@ -149,13 +149,13 @@ public class NannyManager implements Listener {
             if (data != null) {
                 allNannies.put(nannyUUID, data);
                 // Backfill: the owner is the Nanny's little by default. Older
-                // Nannies created before this rule shipped have wards: [].
+                // Nannies created before this rule shipped have littles: [].
                 UUID ownerUUID = data.getOwnerUUID();
-                if (ownerUUID != null && !data.getWards().contains(ownerUUID)) {
-                    data.getWards().add(ownerUUID);
+                if (ownerUUID != null && !data.getLittles().contains(ownerUUID)) {
+                    data.getLittles().add(ownerUUID);
                     data.save(plugin.getDataFolder());
                     plugin.getLogger().info("[NannyManager] Backfilled owner "
-                            + ownerUUID + " as ward of " + data.getName());
+                            + ownerUUID + " as little of " + data.getName());
                 }
             }
         }
@@ -163,23 +163,23 @@ public class NannyManager implements Listener {
     }
 
     /**
-     * Clears and rebuilds {@link #wardToNannies} from the current
+     * Clears and rebuilds {@link #littleToNannies} from the current
      * {@link #allNannies} map.
      */
-    private void buildWardIndex() {
-        wardToNannies.clear();
+    private void buildLittleIndex() {
+        littleToNannies.clear();
         for (NannyData data : allNannies.values()) {
             UUID nannyUUID = data.getNannyUUID();
 
             // Index owner
-            wardToNannies
+            littleToNannies
                     .computeIfAbsent(data.getOwnerUUID(), k -> new ArrayList<>())
                     .add(nannyUUID);
 
-            // Index each ward
-            for (UUID wardUUID : data.getWards()) {
-                wardToNannies
-                        .computeIfAbsent(wardUUID, k -> new ArrayList<>())
+            // Index each little
+            for (UUID littleUUID : data.getLittles()) {
+                littleToNannies
+                        .computeIfAbsent(littleUUID, k -> new ArrayList<>())
                         .add(nannyUUID);
             }
         }
@@ -193,8 +193,8 @@ public class NannyManager implements Listener {
      * On player join:
      * <ol>
      *   <li>If the player is an owner, mark {@code lastOwnerSeen} and clear dormancy.</li>
-     *   <li>Spawn any non-dormant Nanny whose owner or ward list includes this player.</li>
-     *   <li>Notify the player of dormant Nannies where they are a ward (not owner)
+     *   <li>Spawn any non-dormant Nanny whose owner or little list includes this player.</li>
+     *   <li>Notify the player of dormant Nannies where they are a little (not owner)
      *       if the owner has been absent too long.</li>
      * </ol>
      */
@@ -209,7 +209,7 @@ public class NannyManager implements Listener {
 
         for (NannyData data : allNannies.values()) {
             boolean isOwner = data.getOwnerUUID().equals(playerUUID);
-            boolean isWard = data.getWards().contains(playerUUID);
+            boolean isLittle = data.getLittles().contains(playerUUID);
 
             // Step 1: Update owner presence and clear dormancy
             if (isOwner) {
@@ -218,8 +218,8 @@ public class NannyManager implements Listener {
                 data.save(plugin.getDataFolder());
             }
 
-            // Step 2: Spawn if the player is owner or ward and Nanny is not dormant
-            if ((isOwner || isWard) && !data.isDormant()) {
+            // Step 2: Spawn if the player is owner or little and Nanny is not dormant
+            if ((isOwner || isLittle) && !data.isDormant()) {
                 spawnNanny(data, resolveSpawnLocation(data, player));
 
                 UUID joinNannyUUID = data.getNannyUUID();
@@ -289,8 +289,8 @@ public class NannyManager implements Listener {
                 }
             }
 
-            // Step 3: Dormancy warning for wards (not owner)
-            if (isWard && !isOwner) {
+            // Step 3: Dormancy warning for littles (not owner)
+            if (isLittle && !isOwner) {
                 long daysSinceOwner = ChronoUnit.DAYS.between(
                         data.getLastOwnerSeen(), LocalDateTime.now());
                 if (daysSinceOwner > timeoutDays) {
@@ -339,8 +339,8 @@ public class NannyManager implements Listener {
         for (NannyData data : allNannies.values()) {
             if (data.isDormant()) continue;
             boolean isOwner = data.getOwnerUUID().equals(playerUUID);
-            boolean isWard = data.getWards().contains(playerUUID);
-            if (!isOwner && !isWard) continue;
+            boolean isLittle = data.getLittles().contains(playerUUID);
+            if (!isOwner && !isLittle) continue;
             if (!data.isFollowMode() && !data.isSeekEnabled()) continue;
 
             NannyEntity entity = activeNannies.get(data.getNannyUUID());
@@ -358,7 +358,7 @@ public class NannyManager implements Listener {
     }
 
     /**
-     * On player quit: despawn any active Nanny whose owner AND all wards are
+     * On player quit: despawn any active Nanny whose owner AND all littles are
      * now fully offline.
      */
     @EventHandler
@@ -389,10 +389,10 @@ public class NannyManager implements Listener {
                 anyRelevantOnline = true;
             }
 
-            // Check wards
+            // Check littles
             if (!anyRelevantOnline) {
-                for (UUID wardUUID : data.getWards()) {
-                    if (stillOnline.contains(wardUUID)) {
+                for (UUID littleUUID : data.getLittles()) {
+                    if (stillOnline.contains(littleUUID)) {
                         anyRelevantOnline = true;
                         break;
                     }
@@ -647,14 +647,14 @@ public class NannyManager implements Listener {
 
         // The owner is the Nanny's little by default — she exists to take care
         // of them. Owners who want to be a pure caregiver can toggle themselves
-        // off via the menu Wards tab.
-        data.getWards().add(owner.getUniqueId());
+        // off via the menu Littles tab.
+        data.getLittles().add(owner.getUniqueId());
 
         data.save(plugin.getDataFolder());
         allNannies.put(nannyUUID, data);
 
-        // Update ward index for owner
-        wardToNannies
+        // Update little index for owner
+        littleToNannies
                 .computeIfAbsent(owner.getUniqueId(), k -> new ArrayList<>())
                 .add(nannyUUID);
 
@@ -683,33 +683,33 @@ public class NannyManager implements Listener {
     }
 
     /**
-     * Adds a ward to the specified Nanny, updates the index, and saves.
+     * Adds a little to the specified Nanny, updates the index, and saves.
      */
-    public void addWard(UUID nannyUUID, UUID wardUUID) {
+    public void addLittle(UUID nannyUUID, UUID littleUUID) {
         NannyData data = allNannies.get(nannyUUID);
         if (data == null) {
             return;
         }
-        if (!data.getWards().contains(wardUUID)) {
-            data.getWards().add(wardUUID);
+        if (!data.getLittles().contains(littleUUID)) {
+            data.getLittles().add(littleUUID);
         }
-        wardToNannies
-                .computeIfAbsent(wardUUID, k -> new ArrayList<>())
+        littleToNannies
+                .computeIfAbsent(littleUUID, k -> new ArrayList<>())
                 .add(nannyUUID);
         data.save(plugin.getDataFolder());
     }
 
     /**
-     * Removes a ward from the specified Nanny, updates the index, and saves.
+     * Removes a little from the specified Nanny, updates the index, and saves.
      */
-    public void removeWard(UUID nannyUUID, UUID wardUUID) {
+    public void removeLittle(UUID nannyUUID, UUID littleUUID) {
         NannyData data = allNannies.get(nannyUUID);
         if (data == null) {
             return;
         }
-        data.getWards().remove(wardUUID);
+        data.getLittles().remove(littleUUID);
 
-        List<UUID> nannyList = wardToNannies.get(wardUUID);
+        List<UUID> nannyList = littleToNannies.get(littleUUID);
         if (nannyList != null) {
             nannyList.remove(nannyUUID);
         }
@@ -718,7 +718,7 @@ public class NannyManager implements Listener {
 
     /**
      * Despawns the Nanny, removes it from all in-memory maps, deletes its
-     * YAML file, and rebuilds the ward index.
+     * YAML file, and rebuilds the little index.
      */
     public void deleteNanny(UUID nannyUUID) {
         despawnNanny(nannyUUID);
@@ -730,24 +730,24 @@ public class NannyManager implements Listener {
                 nannyFile.delete();
             }
         }
-        buildWardIndex();
+        buildLittleIndex();
     }
 
     /**
      * Delegates to the active {@link NannyEntity} to enable or disable
-     * follow mode for the given ward.
+     * follow mode for the given little.
      */
-    public void setFollowMode(UUID nannyUUID, boolean follow, Player ward) {
+    public void setFollowMode(UUID nannyUUID, boolean follow, Player little) {
         NannyData data = allNannies.get(nannyUUID);
         NannyNavigator navigator = navigators.get(nannyUUID);
 
-        if (follow && ward != null && data != null && inventoryManager != null) {
+        if (follow && little != null && data != null && inventoryManager != null) {
             inventoryManager.prepareFollowSupplies(data);
         }
 
         if (navigator != null) {
-            if (follow && ward != null) {
-                navigator.setFollowTarget(ward);
+            if (follow && little != null) {
+                navigator.setFollowTarget(little);
             } else {
                 navigator.cancelNavigation();
             }
@@ -755,7 +755,7 @@ public class NannyManager implements Listener {
             // Fallback: Citizens2 absent or Nanny not yet spawned
             NannyEntity entity = activeNannies.get(nannyUUID);
             if (entity != null) {
-                entity.setFollowMode(follow, ward);
+                entity.setFollowMode(follow, little);
             }
         }
     }
@@ -828,34 +828,34 @@ public class NannyManager implements Listener {
     }
 
     /**
-     * Releases an active leash on the given ward held by the given Nanny.
+     * Releases an active leash on the given little held by the given Nanny.
      * Clears the Slowness II effect we applied, logs UNLEASHED_WARD, and
-     * persists. No-op if the ward isn't currently leashed by this Nanny.
+     * persists. No-op if the little isn't currently leashed by this Nanny.
      */
-    public void releaseLeash(UUID nannyUUID, UUID wardUUID) {
+    public void releaseLeash(UUID nannyUUID, UUID littleUUID) {
         NannyData data = allNannies.get(nannyUUID);
-        if (data == null || wardUUID == null) return;
-        Long until = data.getLeashedUntil().remove(wardUUID);
+        if (data == null || littleUUID == null) return;
+        Long until = data.getLeashedUntil().remove(littleUUID);
         if (until == null) return;
         data.save(plugin.getDataFolder());
-        Player ward = Bukkit.getPlayer(wardUUID);
-        if (ward != null && ward.isOnline()) {
-            ward.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
-            ward.sendMessage(org.bukkit.ChatColor.GREEN + "["
+        Player little = Bukkit.getPlayer(littleUUID);
+        if (little != null && little.isOnline()) {
+            little.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+            little.sendMessage(org.bukkit.ChatColor.GREEN + "["
                     + data.getName() + "] You may roam freely again.");
         }
         NannyEventLog log = getEventLog(nannyUUID);
-        if (log != null) log.log(NannyEventLog.NannyEventType.UNLEASHED_WARD, wardUUID, "released");
+        if (log != null) log.log(NannyEventLog.NannyEventType.UNLEASHED_WARD, littleUUID, "released");
     }
 
     /**
      * @return true if any Nanny on the server is currently holding an active
      *         (un-expired) leash on this player.
      */
-    public boolean isWardLeashedAnywhere(UUID wardUUID) {
-        if (wardUUID == null) return false;
+    public boolean isLittleLeashedAnywhere(UUID littleUUID) {
+        if (littleUUID == null) return false;
         for (NannyData d : allNannies.values()) {
-            if (d.isLeashed(wardUUID)) return true;
+            if (d.isLeashed(littleUUID)) return true;
         }
         return false;
     }
@@ -894,9 +894,9 @@ public class NannyManager implements Listener {
         return Collections.unmodifiableMap(activeNannies);
     }
 
-    /** Returns the ward-to-nannies lookup map. */
-    public Map<UUID, List<UUID>> getWardToNannies() {
-        return wardToNannies;
+    /** Returns the little-to-nannies lookup map. */
+    public Map<UUID, List<UUID>> getLittleToNannies() {
+        return littleToNannies;
     }
 
     /**

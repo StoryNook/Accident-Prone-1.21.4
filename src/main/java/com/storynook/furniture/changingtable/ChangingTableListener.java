@@ -376,7 +376,7 @@ public final class ChangingTableListener implements Listener {
     }
 
     private void handleSelfLay(Player player, ChangingTable table) {
-        if (registry.isWardOnTable(player.getUniqueId())) return;   // already on a table
+        if (registry.isLittleOnTable(player.getUniqueId())) return;   // already on a table
         if (anyoneAlreadyOn(table)) return;                          // this table occupied
         if (isContainedInCrib(player)) return;                       // crib trumps
         seat(player, table, null);
@@ -385,36 +385,36 @@ public final class ChangingTableListener implements Listener {
     /**
      * Programmatic seat used by the Nanny carry flow ({@code TableDestination}).
      * Mirrors {@link #handleCaregiverLay}'s guards but takes an already-resolved
-     * ward + table (the Nanny has already walked the ward to the table and
+     * little + table (the Nanny has already walked the little to the table and
      * dismounted them). Routes through the shared {@link #seat} path so the
      * LaydownPoseNpc clone, seat anchors, and occupancy record are all created
      * correctly — replicating the teleport externally would leave those maps
      * unmanaged and break sneak-to-exit / release.
      *
      * @param placerUuid the Nanny owner UUID (or null) recorded as the placer
-     * @return true if the ward was seated; false if the table was occupied,
-     *         the ward was already on a table, or the ward is crib-contained
+     * @return true if the little was seated; false if the table was occupied,
+     *         the little was already on a table, or the little is crib-contained
      */
-    public boolean seatWardForCarry(Player ward, ChangingTable table, UUID placerUuid) {
-        if (ward == null || table == null) return false;
-        if (registry.isWardOnTable(ward.getUniqueId())) return false;
+    public boolean seatLittleForCarry(Player little, ChangingTable table, UUID placerUuid) {
+        if (little == null || table == null) return false;
+        if (registry.isLittleOnTable(little.getUniqueId())) return false;
         if (anyoneAlreadyOn(table)) return false;
-        if (isContainedInCrib(ward)) return false;
-        seat(ward, table, placerUuid);
+        if (isContainedInCrib(little)) return false;
+        seat(little, table, placerUuid);
         return true;
     }
 
     private void handleCaregiverLay(Player caregiver, ChangingTable table) {
         if (plugin.getCarryManager() == null) return;
-        UUID wardUuid = plugin.getCarryManager().wardOf(caregiver.getUniqueId());
-        if (wardUuid == null) return;
-        Player ward = Bukkit.getPlayer(wardUuid);
-        if (ward == null) return;
-        if (registry.isWardOnTable(wardUuid)) return;
+        UUID littleUuid = plugin.getCarryManager().littleOf(caregiver.getUniqueId());
+        if (littleUuid == null) return;
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (little == null) return;
+        if (registry.isLittleOnTable(littleUuid)) return;
         if (anyoneAlreadyOn(table)) return;
 
         // Release the carry (CarryManager.onDismount returns a saddle to caregiver).
-        plugin.getCarryManager().clearCarryByWard(wardUuid);
+        plugin.getCarryManager().clearCarryByLittle(littleUuid);
         // Defensive saddle return — match CarryManager's normal behavior if its
         // own dismount handler doesn't fire (we're bypassing the vehicle path).
         ItemStack saddle = new ItemStack(Material.SADDLE, 1);
@@ -423,12 +423,12 @@ public final class ChangingTableListener implements Listener {
             caregiver.getWorld().dropItemNaturally(caregiver.getLocation(), s);
         }
 
-        seat(ward, table, caregiver.getUniqueId());
+        seat(little, table, caregiver.getUniqueId());
     }
 
     private boolean anyoneAlreadyOn(ChangingTable table) {
-        for (UUID ward : registry.occupiedWards()) {
-            UUID tid = registry.tableIdForWard(ward);
+        for (UUID little : registry.occupiedLittles()) {
+            UUID tid = registry.tableIdForLittle(little);
             if (tid != null && tid.equals(table.id())) return true;
         }
         return false;
@@ -445,18 +445,18 @@ public final class ChangingTableListener implements Listener {
     private final java.util.Set<UUID> selfTeleportTokens =
         java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Per-table-seat anchor location, so onMove can snap the ward back to it
+    /** Per-table-seat anchor location, so onMove can snap the little back to it
      *  without re-querying the registry/record. */
     private final java.util.Map<UUID, Location> seatAnchors =
         new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Active LaydownPoseNpc per ward UUID. Replaces the hidden-bed approach
+    /** Active LaydownPoseNpc per little UUID. Replaces the hidden-bed approach
      *  entirely — the NPC is the only thing rendered laying down. */
     private final java.util.Map<UUID, LaydownPoseNpc> activeNpcs =
         new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Common seat path. placerUuid is null for self-lay, the caregiver UUID for caregiver-lay. Spawns a LaydownPoseNpc clone in Pose.SLEEPING and hides the real player at the mat surface. */
-    private void seat(Player ward, ChangingTable table, UUID placerUuid) {
+    private void seat(Player little, ChangingTable table, UUID placerUuid) {
         Location matCentre = table.matCentre();
         if (matCentre == null) return;
         if (matCentre.getWorld() == null) return;
@@ -472,18 +472,18 @@ public final class ChangingTableListener implements Listener {
         seatLoc.setYaw(layYaw);
         seatLoc.setPitch(0f);
 
-        selfTeleportTokens.add(ward.getUniqueId());
-        ward.teleport(seatLoc);
-        ward.setGravity(false);
-        ward.setInvisible(true);
-        ward.setSleepingIgnored(true);   // suppress night-skip vote while laid
+        selfTeleportTokens.add(little.getUniqueId());
+        little.teleport(seatLoc);
+        little.setGravity(false);
+        little.setInvisible(true);
+        little.setSleepingIgnored(true);   // suppress night-skip vote while laid
 
-        LaydownPoseNpc npc = new LaydownPoseNpc(plugin, ward, seatLoc, bedFacing);
+        LaydownPoseNpc npc = new LaydownPoseNpc(plugin, little, seatLoc, bedFacing);
         npc.spawn();
-        activeNpcs.put(ward.getUniqueId(), npc);
+        activeNpcs.put(little.getUniqueId(), npc);
 
-        seatAnchors.put(ward.getUniqueId(), seatLoc);
-        registry.recordOccupancy(ward.getUniqueId(), table.id(), placerUuid, null);
+        seatAnchors.put(little.getUniqueId(), seatLoc);
+        registry.recordOccupancy(little.getUniqueId(), table.id(), placerUuid, null);
     }
 
     private static BlockFace blockFaceForOffset(int dx, int dz) {
@@ -496,73 +496,73 @@ public final class ChangingTableListener implements Listener {
 
     /** Force the SLEEPING pose via reflection (Paper exposes the 2-arg setPose;
      *  Spigot only has the 1-arg form). Silent on failure — cosmetic only. */
-    private void applySleepingPose(Player ward) {
+    private void applySleepingPose(Player little) {
         try {
-            java.lang.reflect.Method m = ward.getClass().getMethod(
+            java.lang.reflect.Method m = little.getClass().getMethod(
                 "setPose", org.bukkit.entity.Pose.class, boolean.class);
-            m.invoke(ward, org.bukkit.entity.Pose.SLEEPING, true);
+            m.invoke(little, org.bukkit.entity.Pose.SLEEPING, true);
         } catch (NoSuchMethodException nsme) {
             try {
-                java.lang.reflect.Method m = ward.getClass().getMethod(
+                java.lang.reflect.Method m = little.getClass().getMethod(
                     "setPose", org.bukkit.entity.Pose.class);
-                m.invoke(ward, org.bukkit.entity.Pose.SLEEPING);
+                m.invoke(little, org.bukkit.entity.Pose.SLEEPING);
             } catch (Throwable ignored) {}
         } catch (Throwable ignored) {}
     }
 
     /** Restore the natural STANDING pose. Calls the 2-arg form with
      *  {@code fixed=false} to clear the lock set by {@link #applySleepingPose}. */
-    private void applyStandingPose(Player ward) {
+    private void applyStandingPose(Player little) {
         try {
-            java.lang.reflect.Method m = ward.getClass().getMethod(
+            java.lang.reflect.Method m = little.getClass().getMethod(
                 "setPose", org.bukkit.entity.Pose.class, boolean.class);
-            m.invoke(ward, org.bukkit.entity.Pose.STANDING, false);
+            m.invoke(little, org.bukkit.entity.Pose.STANDING, false);
         } catch (NoSuchMethodException nsme) {
             try {
-                java.lang.reflect.Method m = ward.getClass().getMethod(
+                java.lang.reflect.Method m = little.getClass().getMethod(
                     "setPose", org.bukkit.entity.Pose.class);
-                m.invoke(ward, org.bukkit.entity.Pose.STANDING);
+                m.invoke(little, org.bukkit.entity.Pose.STANDING);
             } catch (Throwable ignored) {}
         } catch (Throwable ignored) {}
     }
 
     /**
      * Public release for the Nanny carry/change flow. After the Nanny's timed
-     * change completes, the ward is un-laid (clone despawned, visibility +
+     * change completes, the little is un-laid (clone despawned, visibility +
      * gravity restored, occupancy cleared) so they don't stay invisible and
      * stuck on the table. Wraps the centralized {@link #releaseLayDown}.
      */
-    public void releaseWardFromTable(Player ward) {
-        if (ward != null) releaseLayDown(ward);
+    public void releaseLittleFromTable(Player little) {
+        if (little != null) releaseLayDown(little);
     }
 
     /** Centralised release: tear down the NPC clone, restore real-player
      *  visibility and gravity, drop registry occupancy. */
-    private void releaseLayDown(Player ward) {
-        UUID id = ward.getUniqueId();
-        if (!registry.isWardOnTable(id)) return;
+    private void releaseLayDown(Player little) {
+        UUID id = little.getUniqueId();
+        if (!registry.isLittleOnTable(id)) return;
 
         LaydownPoseNpc npc = activeNpcs.remove(id);
         if (npc != null) npc.despawn();
 
-        ward.setInvisible(false);
-        ward.setGravity(true);
-        ward.setSleepingIgnored(false);
+        little.setInvisible(false);
+        little.setGravity(true);
+        little.setSleepingIgnored(false);
         seatAnchors.remove(id);
-        registry.releaseWard(id);
+        registry.releaseLittle(id);
     }
 
     /** Offline-safe release (quit / disable): tear down the NPC but skip
      *  player-state restoration since the Player handle may be invalid. */
     private void releaseLayDownByUuid(UUID id) {
-        if (!registry.isWardOnTable(id)) return;
+        if (!registry.isLittleOnTable(id)) return;
         LaydownPoseNpc npc = activeNpcs.remove(id);
         if (npc != null) npc.despawn();
         seatAnchors.remove(id);
-        registry.releaseWard(id);
+        registry.releaseLittle(id);
     }
 
-    /** Sneak-to-exit when a ward is lying on a changing table (no ArmorStand,
+    /** Sneak-to-exit when a little is lying on a changing table (no ArmorStand,
      *  so {@link org.bukkit.event.entity.EntityDismountEvent} doesn't fire). */
     /** Defensive cleanup on join: if a previous session disconnected mid-laydown,
      *  setInvisible(true) and setGravity(false) were saved to the player's NBT
@@ -577,11 +577,11 @@ public final class ChangingTableListener implements Listener {
         // table and the player's NBT carrying invisible+no-gravity+sleep-ignored.
         // Clear all of it, then defer one more pass at tick+1 so NBT load can't
         // race us.
-        if (registry.isWardOnTable(id)) {
+        if (registry.isLittleOnTable(id)) {
             LaydownPoseNpc npc = activeNpcs.remove(id);
             if (npc != null) npc.despawn();
             seatAnchors.remove(id);
-            registry.releaseWard(id);
+            registry.releaseLittle(id);
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) return;
@@ -591,12 +591,12 @@ public final class ChangingTableListener implements Listener {
         }, 1L);
     }
 
-    /** Movement lock: while a ward is seated on a changing table, cancel any
+    /** Movement lock: while a little is seated on a changing table, cancel any
      *  PlayerMoveEvent whose x/y/z changes — only rotation (look) passes.
      *  Sneak (handled by {@link #onSneakExit}) still releases. */
     @EventHandler(ignoreCancelled = true)
     public void onMoveWhileSeated(org.bukkit.event.player.PlayerMoveEvent event) {
-        if (!registry.isWardOnTable(event.getPlayer().getUniqueId())) return;
+        if (!registry.isLittleOnTable(event.getPlayer().getUniqueId())) return;
         if (selfTeleportTokens.contains(event.getPlayer().getUniqueId())) return;
         Location from = event.getFrom();
         Location to = event.getTo();
@@ -615,18 +615,18 @@ public final class ChangingTableListener implements Listener {
 
     @EventHandler
     public void onDismount(org.bukkit.event.entity.EntityDismountEvent event) {
-        if (!(event.getEntity() instanceof Player ward)) return;
-        UUID wardId = ward.getUniqueId();
-        if (!registry.isWardOnTable(wardId)) return;
-        UUID expectedAS = registry.armorStandForWard(wardId);
+        if (!(event.getEntity() instanceof Player little)) return;
+        UUID littleId = little.getUniqueId();
+        if (!registry.isLittleOnTable(littleId)) return;
+        UUID expectedAS = registry.armorStandForLittle(littleId);
         if (expectedAS == null) return;
         if (!expectedAS.equals(event.getDismounted().getUniqueId())) return;
 
         try {
-            java.lang.reflect.Method setPose = ward.getClass().getMethod("setPose", org.bukkit.entity.Pose.class, boolean.class);
-            setPose.invoke(ward, org.bukkit.entity.Pose.STANDING, false);
+            java.lang.reflect.Method setPose = little.getClass().getMethod("setPose", org.bukkit.entity.Pose.class, boolean.class);
+            setPose.invoke(little, org.bukkit.entity.Pose.STANDING, false);
         } catch (Throwable ignored) {}
-        registry.releaseWard(wardId);
+        registry.releaseLittle(littleId);
     }
 
     private void handleOpenInventory(Player player, ChangingTable table) {
@@ -657,7 +657,7 @@ public final class ChangingTableListener implements Listener {
     @EventHandler
     public void onTeleport(org.bukkit.event.player.PlayerTeleportEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        // The per-tick seat pin teleports the ward back to its anchor — skip
+        // The per-tick seat pin teleports the little back to its anchor — skip
         // those (otherwise we'd release-and-re-seat every tick).
         if (selfTeleportTokens.remove(id)) return;
         releaseLayDown(event.getPlayer());
@@ -681,7 +681,7 @@ public final class ChangingTableListener implements Listener {
         // setInvisible(true), setGravity(false), and setSleepingIgnored(true) all
         // persist in player NBT — without this, rejoin re-applies them and the
         // player loads invisible + no-gravity + sleep-vote-ignored.
-        if (registry.isWardOnTable(id)) {
+        if (registry.isLittleOnTable(id)) {
             p.setInvisible(false);
             p.setGravity(true);
             p.setSleepingIgnored(false);
@@ -716,10 +716,10 @@ public final class ChangingTableListener implements Listener {
         }
     }
 
-    /** Plugin disable: release every contained ward. */
+    /** Plugin disable: release every contained little. */
     public void releaseAllOnDisable() {
         stopViewerTask();
-        for (UUID ward : registry.occupiedWards()) releaseLayDownByUuid(ward);
+        for (UUID little : registry.occupiedLittles()) releaseLayDownByUuid(little);
     }
 
     /** Break path. The two Interaction entities cover the barrier cells, so a
@@ -793,11 +793,11 @@ public final class ChangingTableListener implements Listener {
      *  doesn't double-tear-down (and double-drop the item). */
     private void teardown(ChangingTable table) {
         if (registry.findById(table.id()) == null) return;
-        // Release any ward currently on the table.
-        for (UUID ward : registry.occupiedWards()) {
-            UUID tid = registry.tableIdForWard(ward);
+        // Release any little currently on the table.
+        for (UUID little : registry.occupiedLittles()) {
+            UUID tid = registry.tableIdForLittle(little);
             if (tid != null && tid.equals(table.id())) {
-                registry.releaseWard(ward);
+                registry.releaseLittle(little);
             }
         }
         // Drop inventory contents + delete YAML.
@@ -886,22 +886,22 @@ public final class ChangingTableListener implements Listener {
     @EventHandler
     public void onChunkUnload(org.bukkit.event.world.ChunkUnloadEvent event) {
         if (!isOn()) return;
-        // Defensive: release any ward whose seat ArmorStand is in the unloading
+        // Defensive: release any little whose seat ArmorStand is in the unloading
         // chunk. Chunk-tickets should normally keep this chunk loaded while a
         // player is inside, but we cover the edge case to avoid stale occupancy
         // entries pointing at despawned ArmorStands.
         String worldName = event.getWorld().getName();
         int cx = event.getChunk().getX();
         int cz = event.getChunk().getZ();
-        for (UUID wardId : registry.occupiedWards()) {
-            UUID asUuid = registry.armorStandForWard(wardId);
+        for (UUID littleId : registry.occupiedLittles()) {
+            UUID asUuid = registry.armorStandForLittle(littleId);
             if (asUuid == null) continue;
             org.bukkit.entity.Entity asEntity = Bukkit.getEntity(asUuid);
             if (asEntity == null) continue;
             org.bukkit.Location loc = asEntity.getLocation();
             if (!worldName.equals(loc.getWorld().getName())) continue;
             if ((loc.getBlockX() >> 4) == cx && (loc.getBlockZ() >> 4) == cz) {
-                registry.releaseWard(wardId);
+                registry.releaseLittle(littleId);
             }
         }
         registry.unregisterChunk(worldName, cx, cz);
