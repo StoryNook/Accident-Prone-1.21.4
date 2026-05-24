@@ -54,7 +54,7 @@ public class NannyData {
      * world spawn coordinates" by accident.
      */
     private boolean homeSet;
-    /** Per-ward epoch-millis when the active leash auto-releases. Absent / 0 = not leashed. */
+    /** Per-little epoch-millis when the active leash auto-releases. Absent / 0 = not leashed. */
     private Map<UUID, Long> leashedUntil = new HashMap<>();
     private String lastWorld;
     private double lastX;
@@ -64,7 +64,7 @@ public class NannyData {
     private boolean dormant;
     private MoodTier moodTier;
     private MoodTier customTone = MoodTier.CARING;
-    private List<UUID> wards;
+    private List<UUID> littles;
     private ChestMode chestMode;
     private List<String> selectedChests;
     private CraftingMode craftingMode;
@@ -91,7 +91,7 @@ public class NannyData {
 
     /**
      * BASIC-tier threat armed by a punch-line pick. Discharges on the next
-     * punch from the same ward within the arm window. AI-tier Nannies never
+     * punch from the same little within the arm window. AI-tier Nannies never
      * populate this map — they emit {@code <PUNISH:...>} tags directly.
      */
     public static class ArmedThreat {
@@ -103,19 +103,19 @@ public class NannyData {
             this.expiresAtMs = expiresAtMs;
         }
     }
-    /** Per-ward bidirectional behavior score, range -100..+100. */
+    /** Per-little bidirectional behavior score, range -100..+100. */
     private Map<UUID, Integer> behaviorScore = new HashMap<>();
-    /** Per-ward fast-decaying streak (recent intent), range -50..+50. */
+    /** Per-little fast-decaying streak (recent intent), range -50..+50. */
     private Map<UUID, Integer> behaviorStreak = new HashMap<>();
-    /** Per-ward epoch-millis of last decay tick — lazy-decay marker. */
+    /** Per-little epoch-millis of last decay tick — lazy-decay marker. */
     private Map<UUID, Long> behaviorLastDecay = new HashMap<>();
-    /** Per-ward epoch-millis after which "came when called" reward expires. */
+    /** Per-little epoch-millis after which "came when called" reward expires. */
     private Map<UUID, Long> pendingSummonExpiresAt = new HashMap<>();
-    /** Per-ward per-action cooldown timestamps (action name → cooldown-until millis). */
+    /** Per-little per-action cooldown timestamps (action name → cooldown-until millis). */
     private Map<UUID, Map<String, Long>> disciplineCooldowns = new HashMap<>();
-    /** Per-ward epoch-millis until which the next queued Java punishment is suppressed by recent AI <REWARD:praise>. */
+    /** Per-little epoch-millis until which the next queued Java punishment is suppressed by recent AI <REWARD:praise>. */
     private Map<UUID, Long> praiseGraceUntil = new HashMap<>();
-    /** Per-ward list of currently-active persistent punishment action names. */
+    /** Per-little list of currently-active persistent punishment action names. */
     private Map<UUID, List<String>> activePersistentPunishments = new HashMap<>();
 
     // -------------------------------------------------------------------------
@@ -163,7 +163,7 @@ public class NannyData {
         }
         this.moodTier = parsedMood;
 
-        this.wards = new ArrayList<>();
+        this.littles = new ArrayList<>();
 
         ChestMode parsedChestMode = ChestMode.INVENTORY_ONLY;
         try {
@@ -257,10 +257,11 @@ public class NannyData {
         config.set("moodTier", moodTier != null ? moodTier.name() : MoodTier.CARING.name());
         config.set("customTone", customTone != null ? customTone.name() : MoodTier.CARING.name());
 
-        List<String> wardStrings = (wards != null) ?
-                wards.stream().map(UUID::toString).collect(Collectors.toList()) :
+        List<String> littleStrings = (littles != null) ?
+                littles.stream().map(UUID::toString).collect(Collectors.toList()) :
                 new ArrayList<String>();
-        config.set("wards", wardStrings);
+        config.set("littles", littleStrings);
+        config.set("wards", null);   // drop legacy key after migrating (pre-rename data)
 
         config.set("chestMode", chestMode != null ? chestMode.name() : ChestMode.INVENTORY_ONLY.name());
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
@@ -427,16 +428,19 @@ public class NannyData {
             data.customTone = MoodTier.CARING;
         }
 
-        List<String> wardStrings = config.getStringList("wards");
-        List<UUID> wards = new ArrayList<>();
-        for (String s : wardStrings) {
+        List<String> littleStrings = config.getStringList("littles");
+        if (littleStrings.isEmpty()) {
+            littleStrings = config.getStringList("wards");   // legacy fallback (pre-rename data)
+        }
+        List<UUID> littles = new ArrayList<>();
+        for (String s : littleStrings) {
             try {
-                wards.add(UUID.fromString(s));
+                littles.add(UUID.fromString(s));
             } catch (IllegalArgumentException e) {
                 // skip malformed entries
             }
         }
-        data.wards = wards;
+        data.littles = littles;
 
         try {
             data.chestMode = ChestMode.valueOf(config.getString("chestMode", "INVENTORY_ONLY"));
@@ -538,14 +542,14 @@ public class NannyData {
         }
         org.bukkit.configuration.ConfigurationSection dcSec = config.getConfigurationSection("disciplineCooldowns");
         if (dcSec != null) {
-            for (String wardKey : dcSec.getKeys(false)) {
+            for (String littleKey : dcSec.getKeys(false)) {
                 try {
-                    UUID wardUuid = UUID.fromString(wardKey);
-                    org.bukkit.configuration.ConfigurationSection inner = dcSec.getConfigurationSection(wardKey);
+                    UUID littleUuid = UUID.fromString(littleKey);
+                    org.bukkit.configuration.ConfigurationSection inner = dcSec.getConfigurationSection(littleKey);
                     if (inner == null) continue;
-                    Map<String, Long> wardMap = new HashMap<>();
-                    for (String act : inner.getKeys(false)) wardMap.put(act, inner.getLong(act));
-                    data.disciplineCooldowns.put(wardUuid, wardMap);
+                    Map<String, Long> littleMap = new HashMap<>();
+                    for (String act : inner.getKeys(false)) littleMap.put(act, inner.getLong(act));
+                    data.disciplineCooldowns.put(littleUuid, littleMap);
                 } catch (IllegalArgumentException ignored) {}
             }
         }
@@ -558,11 +562,11 @@ public class NannyData {
         }
         org.bukkit.configuration.ConfigurationSection appSec = config.getConfigurationSection("activePersistentPunishments");
         if (appSec != null) {
-            for (String wardKey : appSec.getKeys(false)) {
+            for (String littleKey : appSec.getKeys(false)) {
                 try {
-                    UUID wardUuid = UUID.fromString(wardKey);
-                    List<String> list = appSec.getStringList(wardKey);
-                    if (list != null) data.activePersistentPunishments.put(wardUuid, new ArrayList<>(list));
+                    UUID littleUuid = UUID.fromString(littleKey);
+                    List<String> list = appSec.getStringList(littleKey);
+                    if (list != null) data.activePersistentPunishments.put(littleUuid, new ArrayList<>(list));
                 } catch (IllegalArgumentException ignored) {}
             }
         }
@@ -663,8 +667,8 @@ public class NannyData {
     public void setLeashedUntil(Map<UUID, Long> leashedUntil) {
         this.leashedUntil = (leashedUntil != null) ? leashedUntil : new HashMap<>();
     }
-    public boolean isLeashed(UUID wardUUID) {
-        Long until = leashedUntil.get(wardUUID);
+    public boolean isLeashed(UUID littleUUID) {
+        Long until = leashedUntil.get(littleUUID);
         return until != null && until > System.currentTimeMillis();
     }
 
@@ -698,8 +702,9 @@ public class NannyData {
         this.customTone = (t == null || t == MoodTier.CUSTOM) ? MoodTier.CARING : t;
     }
 
-    public List<UUID> getWards() { return wards; }
-    public void setWards(List<UUID> wards) { this.wards = wards; }
+    // Littles this Nanny looks after. (Renamed from the legacy getWards()/setWards() API.)
+    public List<UUID> getLittles() { return littles; }
+    public void setLittles(List<UUID> littles) { this.littles = littles; }
 
     /**
      * Returns this Nanny's relationship to the given speaker UUID. {@code null}
@@ -709,12 +714,12 @@ public class NannyData {
     public SpeakerRelationship relationshipOf(java.util.UUID speaker) {
         if (speaker == null) return SpeakerRelationship.VISITOR;
         boolean isOwner = ownerUUID != null && ownerUUID.equals(speaker);
-        boolean isWard = wards != null && wards.contains(speaker);
-        // Owner who has also added themselves as a ward is playing the LITTLE
+        boolean isLittle = littles != null && littles.contains(speaker);
+        // Owner who has also added themselves as a little is playing the LITTLE
         // role — treat as LITTLE so chat sentiment scoring and AI discipline
-        // tags apply to them. Owner who is NOT in the wards list still reads
+        // tags apply to them. Owner who is NOT in the littles list still reads
         // as OWNER (commands the Nanny, not the one being judged).
-        if (isWard) return SpeakerRelationship.LITTLE;
+        if (isLittle) return SpeakerRelationship.LITTLE;
         if (isOwner) return SpeakerRelationship.OWNER;
         return SpeakerRelationship.VISITOR;
     }
