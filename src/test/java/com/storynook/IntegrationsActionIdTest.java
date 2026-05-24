@@ -17,5 +17,6 @@ public class IntegrationsActionIdTest {
         assertTrue(all.contains(ActionId.TOILET_BLOCKED));
         assertTrue(all.contains(ActionId.CHANGE_INTERRUPTED));
         assertTrue(all.contains(ActionId.NANNY_THREAT_BOUND));
+        assertTrue(all.contains(ActionId.BINDING_REMOVED));
     }
 }

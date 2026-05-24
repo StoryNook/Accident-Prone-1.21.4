@@ -37,6 +37,7 @@ public final class ActionId {
     public static final String TOILET_BLOCKED                = "accidentprone:toilet_blocked";
     public static final String CHANGE_INTERRUPTED            = "accidentprone:change_interrupted";
     public static final String NANNY_THREAT_BOUND            = "accidentprone:nanny_threat_bound";
+    public static final String BINDING_REMOVED               = "accidentprone:binding_removed";
 
     public static final String[] ALL = new String[] {
         CHANGE, FEED, PAIL_FILL, WASH_PANTS, EQUIP_ARMOR_ON_LITTLE,
@@ -47,7 +48,8 @@ public final class ActionId {
         DIAPER_PUNISHMENT_STARTED, DIAPER_PUNISHMENT_VIOLATED, DIAPER_PUNISHMENT_ESCALATED,
         DIAPER_PUNISHMENT_EXPIRED, CURSED_PANTS_EQUIPPED, BEHAVIOR_SCORE_CHANGED,
         HYPERMESS_TRIGGERED, HYPERMESS_RESOLVED,
-        TOILET_FALSE_ALARM, TOILET_BLOCKED, CHANGE_INTERRUPTED, NANNY_THREAT_BOUND
+        TOILET_FALSE_ALARM, TOILET_BLOCKED, CHANGE_INTERRUPTED, NANNY_THREAT_BOUND,
+        BINDING_REMOVED
     };
 
     /**
