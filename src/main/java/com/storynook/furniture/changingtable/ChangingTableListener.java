@@ -461,11 +461,11 @@ public final class ChangingTableListener implements Listener {
         if (matCentre == null) return;
         if (matCentre.getWorld() == null) return;
 
-        // Compute bed direction from the table's foot offset. With the body
-        // laid out along (anchor → foot), the bed's "head" faces back toward the
-        // anchor — i.e. opposite of the foot direction.
+        // Compute bed direction from the table's foot offset. The bed's FACING
+        // must point in the FOOT direction (not back toward the anchor), so the
+        // sleeping body's head lands at the anchor end and feet at the foot end.
         int[] off = ChangingTablePlacementService.footOffset(table.yaw());
-        BlockFace bedFacing = blockFaceForOffset(-off[0], -off[1]);
+        BlockFace bedFacing = blockFaceForOffset(off[0], off[1]);
 
         float layYaw = table.yaw();
         Location seatLoc = matCentre.clone();
