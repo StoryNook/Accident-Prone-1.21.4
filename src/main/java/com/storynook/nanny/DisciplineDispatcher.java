@@ -186,6 +186,22 @@ public class DisciplineDispatcher {
                 }
                 return;
             }
+            if ("unbind".equals(tagAction)) {
+                // Nanny-initiated removal of a NON-punishment binding diaper, by AI
+                // discretion (no coin flip). For an ACTIVE punishment, "forgive" is
+                // the correct tag — this is a no-op in that case.
+                if (com.storynook.nanny.pantsstash.PantsStashService
+                        .isNonPunishmentBindingDiaper(ward, plugin)) {
+                    com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
+                    if (svc != null) svc.freeFromBinding(ward, data, plugin, /*announce*/ false);
+                    plugin.getLogger().info("[Discipline] unbind — binding diaper removed for "
+                            + ward.getName());
+                } else {
+                    plugin.getLogger().info("[Discipline] unbind tag fired but ward has no "
+                            + "non-punishment binding diaper");
+                }
+                return;
+            }
             plugin.getLogger().info("[Discipline] unknown tag action: " + tagAction);
             return;
         }
