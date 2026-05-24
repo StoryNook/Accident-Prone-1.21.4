@@ -134,6 +134,57 @@ public final class PantsStashService {
     }
 
     /**
+     * True iff the ward is wearing a binding-cursed leather-leggings diaper that is
+     * NOT part of an active diaper-punishment. The punishment check is what keeps
+     * this off active punishments (they own their own expire/forgive removal path).
+     */
+    public static boolean isNonPunishmentBindingDiaper(Player ward,
+                                                       com.storynook.Plugin plugin) {
+        if (ward == null || plugin == null) return false;
+        ItemStack legs = ward.getInventory().getLeggings();
+        if (legs == null || legs.getType() != org.bukkit.Material.LEATHER_LEGGINGS) return false;
+        if (legs.getItemMeta() == null
+                || !legs.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) {
+            return false;
+        }
+        com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(ward.getUniqueId());
+        return stats != null && !stats.isDiaperPunishment();
+    }
+
+    /**
+     * Remove a non-punishment binding diaper from the ward. The cursed diaper is
+     * CONSUMED (taken away — not dropped; it's a cursed item, not the player's
+     * pants). Fires the integration event and logs. When {@code announce} is true,
+     * speaks the canned "binding_removed" line; the chat-ask channel passes false
+     * because the AI already spoke its own reply alongside the &lt;REWARD:unbind&gt; tag.
+     *
+     * <p>Does NOT stamp the unbind cooldown — the escort channel does that on every roll.
+     */
+    public void freeFromBinding(Player ward, NannyData nanny,
+                                com.storynook.Plugin plugin, boolean announce) {
+        if (ward == null || plugin == null) return;
+        ward.getInventory().setLeggings(null);
+
+        if (plugin.getIntegrationsBus() != null) {
+            plugin.getIntegrationsBus().fire(ward,
+                    com.storynook.Integrations.events.ActionId.BINDING_REMOVED, ward,
+                    Map.of("source", "nanny"));
+        }
+
+        com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+        if (announce && mgr != null && mgr.getCareEngine() != null) {
+            mgr.getCareEngine().speakPostAction(ward, "binding_removed");
+        }
+        if (nanny != null && mgr != null) {
+            com.storynook.nanny.NannyEventLog log = mgr.getEventLog(nanny.getNannyUUID());
+            if (log != null) {
+                log.log(com.storynook.nanny.NannyEventLog.NannyEventType.BINDING_REMOVED,
+                        ward.getUniqueId(), "");
+            }
+        }
+    }
+
+    /**
      * Long-term storage for original pants displaced by a coin-flip-to-punish.
      * Cascade: Nanny personalInventory → ward inventory → ground drop.
      * Each stage uses an existing safe API; no path deletes the item.
