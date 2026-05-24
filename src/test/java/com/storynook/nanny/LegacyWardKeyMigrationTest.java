@@ -23,7 +23,7 @@ public class LegacyWardKeyMigrationTest {
     @BeforeEach
     public void setUp() throws Exception {
         MockBukkit.mock();
-        dataFolder = Files.createTempDirectory("ward-migration-test").toFile();
+        dataFolder = Files.createTempDirectory("little-migration-test").toFile();
         new File(dataFolder, "nannies").mkdirs();
     }
 
