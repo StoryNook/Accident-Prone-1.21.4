@@ -1,6 +1,7 @@
 package com.storynook.nanny;
 
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -416,8 +417,13 @@ public class NannyCareEngine {
         if (word == null || word.isEmpty()) word = "naptime";
         pdc.set(new org.bukkit.NamespacedKey(plugin, "HypnoTriggerWord"),
                 org.bukkit.persistence.PersistentDataType.STRING, word);
+        // 50/50 wetting vs messing, but only pick messing when the global Messing
+        // flag is on — otherwise a "messing" trigger fires the hypno-mess message
+        // on a player whose bowels never accumulate, which reads as broken.
+        boolean messingAllowed = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Messing"));
+        String type = (messingAllowed && ThreadLocalRandom.current().nextBoolean()) ? "messing" : "wetting";
         pdc.set(new org.bukkit.NamespacedKey(plugin, "HypnoType"),
-                org.bukkit.persistence.PersistentDataType.STRING, "wetting");
+                org.bukkit.persistence.PersistentDataType.STRING, type);
         clock.setItemMeta(meta);
         return clock;
     }
