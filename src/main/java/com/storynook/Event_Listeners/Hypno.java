@@ -389,9 +389,18 @@ public class Hypno implements Listener {
                         : "wetting".equals(trigger.getType()) ? "Hypno_Wetting" : "Hypno_Messing";
 
                     if ("wetting".equals(trigger.getType()) && !wettingFired) {
+                        // If the bladder is too low to produce a meaningful accident,
+                        // randomly fill it into [30, 100) so the hypno trigger actually
+                        // results in a real accident instead of a near-empty release.
+                        if (targetStats.getBladder() < 30) {
+                            targetStats.setBladder(30 + Math.random() * 70);
+                        }
                         HandleAccident.handleAccident(true, target, true, messageType);
                         wettingFired = true;
                     } else if ("messing".equals(trigger.getType()) && !messingFired) {
+                        if (targetStats.getBowels() < 30) {
+                            targetStats.setBowels(30 + Math.random() * 70);
+                        }
                         HandleAccident.handleAccident(false, target, true, messageType);
                         messingFired = true;
                     }
