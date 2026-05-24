@@ -248,6 +248,38 @@ public final class ToiletDestination implements CarryDestination {
             }, delayTicks);
         }
 
+        // Channel (a): non-punishment binding diaper — behavior-gated coin-flip
+        // removal at the same rise step. Mutually exclusive with PANTS_BLOCK /
+        // MERCY_BREAK (a binding diaper can't also be plain pants or a punishment).
+        if (reason == null
+                && com.storynook.nanny.pantsstash.PantsStashService.isNonPunishmentBindingDiaper(ward, plugin)) {
+            int delayTicks = ((Number) plugin.getGlobalConfig().getOrDefault(
+                    "Nanny_Carry_Toilet_Sit_Duration_Ticks", 40)).intValue();
+            final com.storynook.nanny.NannyData nannyData = nanny.getData();
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!ward.isOnline()) return;
+                if (ward.isInsideVehicle()) ward.leaveVehicle();
+                // Re-check at fire time — state may have changed during the sit.
+                if (!com.storynook.nanny.pantsstash.PantsStashService
+                        .isNonPunishmentBindingDiaper(ward, plugin)) return;
+                int chance = ((Number) plugin.getGlobalConfig().getOrDefault(
+                        "Nanny_Punishment_Coin_Flip_Chance", 33)).intValue();
+                long cdSec = ((Number) plugin.getGlobalConfig().getOrDefault(
+                        "Nanny_Punishment_Coin_Flip_Cooldown_Seconds", 1800)).longValue();
+                boolean onCd = plugin.isUnbindOnCooldown(ward.getUniqueId(), cdSec * 1000L);
+                int score = nannyData.getBehaviorScore().getOrDefault(ward.getUniqueId(), 0);
+                boolean free = com.storynook.nanny.pantsstash.BindingRemovalPolicy.shouldFree(
+                        score, 0, chance, onCd,
+                        () -> java.util.concurrent.ThreadLocalRandom.current().nextInt(100));
+                plugin.recordUnbindRoll(ward.getUniqueId());   // stamp on every roll
+                if (free) {
+                    com.storynook.nanny.pantsstash.PantsStashService svc = plugin.getPantsStashService();
+                    if (svc != null) svc.freeFromBinding(ward, nannyData, plugin, /*announce*/ true);
+                }
+                // fail → leave the diaper on, no line (quiet spontaneous miss)
+            }, delayTicks);
+        }
+
         return true;
     }
 }
