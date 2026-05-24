@@ -4,7 +4,7 @@
 # system. All matches use word-boundary regex (case-insensitive) — "ass"
 # matches "ass", "asses", "asshole", etc., but NOT "passage" or "class".
 #
-# Per-(ward, phrase) throttle is enforced by Java (30s naughty, 60s nice)
+# Per-(little, phrase) throttle is enforced by Java (30s naughty, 60s nice)
 # so chat spam can't grind the score.
 #
 # Override any list by editing this file. Plugin merges in new defaults

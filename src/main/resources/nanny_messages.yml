@@ -3,10 +3,10 @@
 # Tiers: SWEET, CARING, STRICT, WARDEN. CUSTOM falls back to CARING.
 #
 # Placeholders supported in any line:
-#   {little}  → ward's display name (third-person, e.g. "Steve")
+#   {little}  → little's display name (third-person, e.g. "Steve")
 #   {you}   → "you" (second-person)
 #   {nanny} → Nanny's name
-#   {biome} → ward's current biome, e.g. "jungle", "deep dark"
+#   {biome} → little's current biome, e.g. "jungle", "deep dark"
 #   {time}  → "morning" / "afternoon" / "dusk" / "night"
 #
 # Authoring rule: vary {little} / {you} / plain across each tier's list.
@@ -65,7 +65,7 @@ found_ward:
     - "{you} can't hide from Nanny."
     - "Did {you} really think {you}'d get away?"
     - "Cute. Now come along, {little}."
-    - "Nanny always finds her wards. Always."
+    - "Nanny always finds her littles. Always."
     - "Hide-and-seek is over. Come."
 
 arrived_home:
@@ -325,7 +325,7 @@ keyword_cute:
     - "Save the smile for after chores."
   WARDEN:
     - "Cute doesn't get {you} out of trouble."
-    - "Yes, {little}. {you}'re very cute. Still my ward."
+    - "Yes, {little}. {you}'re very cute. Still my little."
     - "Don't think those eyes work on Nanny."
     - "Sweet face. Wicked little thing underneath."
     - "Nanny isn't softened by it."
@@ -590,7 +590,7 @@ bedwetting_reaction_encouraging:
     - "Mmhm. Stay in it, sweet thing. Nanny will tend to {you} shortly."
 
 # --- Toilet-use reaction (new event in spec 2026-05-17) ---
-# Selected when NannyData.pottyEncouragement = true. Nanny praises the ward
+# Selected when NannyData.pottyEncouragement = true. Nanny praises the little
 # for using the toilet successfully.
 
 toilet_reaction_encouraging:
@@ -622,7 +622,7 @@ toilet_reaction_encouraging:
     - "Yes — that's the right place. Such a clever baby."
 
 # Selected when NannyData.pottyEncouragement = false. Nanny mocks or
-# disapproves of the ward using the toilet (un-potty-training tone).
+# disapproves of the little using the toilet (un-potty-training tone).
 
 toilet_reaction_discouraging:
   SWEET:
@@ -840,7 +840,7 @@ keyword_sleep:
     - "{you}'ll sleep when Nanny says sleep."
     - "Lay down. Don't get up."
     - "Sleep deeply. Nanny will be watching."
-    - "Restless wards get tied to the crib."
+    - "Restless littles get tied to the crib."
     - "Goodnight, {little}. {you} won't escape."
 
 keyword_scared:
@@ -893,7 +893,7 @@ keyword_lost:
     - "Nanny will find {you}. {you} cannot hide forever."
     - "Don't move. I'll be right there."
     - "Wandering off has consequences, {little}."
-    - "Nanny always finds her wards. Always."
+    - "Nanny always finds her littles. Always."
 
 keyword_bored:
   SWEET:
@@ -916,7 +916,7 @@ keyword_bored:
     - "Bored hands lead to mischief."
   WARDEN:
     - "Bored? Nanny will fix that, {little}."
-    - "Idle wards get punished. Find something."
+    - "Idle littles get punished. Find something."
     - "Don't tempt me, {you}'ll regret it."
     - "Bored is just unspent obedience."
     - "Nanny has 'activities' planned."
