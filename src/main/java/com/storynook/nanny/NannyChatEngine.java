@@ -514,7 +514,7 @@ public class NannyChatEngine implements Listener {
     }
 
     /**
-     * Substitutes {@code {ward}}, {@code {you}}, {@code {nanny}}, {@code {biome}},
+     * Substitutes {@code {little}}, {@code {you}}, {@code {nanny}}, {@code {biome}},
      * and {@code {time}} placeholders in a YAML line. Lines without placeholders
      * pass through unchanged.
      */
@@ -525,7 +525,7 @@ public class NannyChatEngine implements Listener {
                 ? ward.getDisplayName() : "little one";
         String nannyName = (data != null && data.getName() != null)
                 ? data.getName() : "Nanny";
-        line = line.replace("{ward}", wardName);
+        line = line.replace("{little}", wardName);
         line = line.replace("{you}", "you");
         line = line.replace("{nanny}", nannyName);
         if (line.contains("{biome}") && ward != null && ward.getLocation() != null) {
