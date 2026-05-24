@@ -122,6 +122,41 @@ public class NannyInventoryManager {
         return item != null && item.getType() == Material.LEATHER_LEGGINGS;
     }
 
+    /**
+     * A soiled cloth item the washer can clean: soiled pants
+     * (LEATHER_LEGGINGS, CMD 626016/626017/626018) or soiled underwear
+     * (SLIME_BALL, CMD 626019/626020/626021). 626015 is the CLEAN pants
+     * state and is intentionally excluded.
+     */
+    public static boolean isWashableSoiled(ItemStack item) {
+        if (item == null) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasCustomModelData()) return false;
+        int cmd = meta.getCustomModelData();
+        if (item.getType() == Material.LEATHER_LEGGINGS) {
+            return cmd == 626016 || cmd == 626017 || cmd == 626018;
+        }
+        if (item.getType() == Material.SLIME_BALL) {
+            return cmd == 626019 || cmd == 626020 || cmd == 626021;
+        }
+        return false;
+    }
+
+    /**
+     * The clean item the washer produces in its result slot: clean pants
+     * (LEATHER_LEGGINGS, CMD 626015) or clean underwear (SLIME_BALL, CMD
+     * 626002). Used by the Nanny to recognise a finished wash to retrieve.
+     */
+    public static boolean isWashedOutput(ItemStack item) {
+        if (item == null) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasCustomModelData()) return false;
+        int cmd = meta.getCustomModelData();
+        if (item.getType() == Material.LEATHER_LEGGINGS) return cmd == 626015;
+        if (item.getType() == Material.SLIME_BALL) return cmd == 626002;
+        return false;
+    }
+
     // ---------------------------------------------------------------
     // Personal inventory + chest scanning
     // ---------------------------------------------------------------

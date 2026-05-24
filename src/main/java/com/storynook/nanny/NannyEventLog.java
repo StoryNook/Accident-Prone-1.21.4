@@ -60,6 +60,8 @@ public class NannyEventLog {
         WARD_TOILET_BLOCKED,
         CHANGE_INTERRUPTED,
         DIAPER_PUNISHMENT_FORGIVEN,
+        LAUNDRY_STARTED,
+        LAUNDRY_RETRIEVED,
     }
 
     // -------------------------------------------------------------------------
