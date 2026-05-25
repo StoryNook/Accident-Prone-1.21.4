@@ -351,7 +351,7 @@ Links:
 
 Secret_Menu:
   Binding_Diapers: true
-  Hyponsis: true
+  Hypnosis: true
   Hypno_Duration_Days: 3
   Hypno_Max_Triggers: 0
   # Catastrophic-fullness lockdown. When a player wearing a real diaper
