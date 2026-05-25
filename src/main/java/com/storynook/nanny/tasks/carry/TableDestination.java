@@ -50,7 +50,10 @@ public final class TableDestination implements CarryDestination {
                      || stats.getDiaperFullness() > thresh;
         if (!dirty) return -1;
         int p = 95;
-        if (stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100) p += 5;
+        // +20 (matching ChangeTask's full-fill bonus) so carry-to-table stays
+        // above the in-place ChangeTask (90+20=110) at full fill — otherwise a
+        // maxed little gets changed where they stand instead of on the table.
+        if (stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100) p += 20;
         return p;
     }
 

@@ -52,7 +52,11 @@ public class CarryDestinationPriorityTest {
     public void table_bumpsPriority_atFullCapacity() {
         TableDestination d = new TableDestination(null);
         stats.setDiaperFullness(100);
-        assertEquals(100, d.priority(stats, data, little));
+        // +20 at full capacity (NOT +5) so carry-to-table (95+20=115) stays
+        // above the in-place ChangeTask (90+20=110) at every fill level.
+        // A +5 bonus (=100) loses to ChangeTask's 110 when maxed, making the
+        // Nanny change the little where they stand instead of on the table.
+        assertEquals(115, d.priority(stats, data, little));
     }
 
     // -------- CribDestination -----------------------------------------------
