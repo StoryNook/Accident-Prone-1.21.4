@@ -30,6 +30,16 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class HypermessManager {
 
+    /**
+     * TEMPORARY KILL SWITCH. The hypermess stuck-diaper visual is pinned
+     * pending further geometry/visual tuning (see project memory note).
+     * While false, no player can be stuck (tick is a no-op) and no
+     * re-stick fires on login/respawn/world-change, regardless of the
+     * Secret_Menu.Hypermess_Threshold config value. Flip to true to
+     * re-enable the feature; all the underlying machinery is intact.
+     */
+    public static final boolean FEATURE_ENABLED = false;
+
     private final Plugin plugin;
     private final HypermessPdcKeys pdc;
     private final Map<UUID, HypermessSeat> seats = new ConcurrentHashMap<>();
@@ -40,6 +50,9 @@ public final class HypermessManager {
     }
 
     public HypermessPdcKeys getPdcKeys() { return pdc; }
+
+    /** Whether the feature is currently enabled (see {@link #FEATURE_ENABLED}). */
+    public boolean isEnabled() { return FEATURE_ENABLED; }
 
     /**
      * Pure gating chain. No side effects. Unit-tested in
@@ -64,6 +77,7 @@ public final class HypermessManager {
      * call when the player is already stuck.
      */
     public void tick(Player player, PlayerStats stats) {
+        if (!FEATURE_ENABLED) return; // pinned — see FEATURE_ENABLED
         if (player == null || stats == null) return;
         UUID id = player.getUniqueId();
 

@@ -51,6 +51,7 @@ public final class HypermessListener implements Listener {
     }
 
     private void scheduleRestick(Player player) {
+        if (!manager.isEnabled()) return; // pinned — see HypermessManager.FEATURE_ENABLED
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (player == null || !player.isOnline()) return;
             PlayerStats stats = plugin.getPlayerStats(player.getUniqueId());
