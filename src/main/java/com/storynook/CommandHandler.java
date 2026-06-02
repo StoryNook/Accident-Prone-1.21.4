@@ -145,8 +145,21 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
 
             return true;
         }   
-        if (command.getName().equalsIgnoreCase("pee") && sender instanceof Player) {
-            Player player = (Player) sender;
+        if (command.getName().equalsIgnoreCase("pee")) {
+            Player player;
+            if (sender instanceof Player) {
+                player = (Player) sender;
+            } else if (sender instanceof org.bukkit.command.ConsoleCommandSender
+                    || sender instanceof org.bukkit.command.RemoteConsoleCommandSender) {
+                if (args.length < 1) {
+                    sender.sendMessage("Usage from console: /pee <player>");
+                    return true;
+                }
+                player = plugin.getServer().getPlayer(args[0]);
+                if (player == null) { sender.sendMessage("Player not found."); return true; }
+            } else {
+                return true;
+            }
             if (plugin.getDiaperPunishment() != null && plugin.getDiaperPunishment().isBlocked(player)) {
                 plugin.getDiaperPunishment().recordViolation(player);
                 player.sendMessage(org.bukkit.ChatColor.RED + "Your Nanny says you're not allowed.");
@@ -175,8 +188,21 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
 
             return true;
         }
-        if (command.getName().equalsIgnoreCase("poop") && sender instanceof Player) {
-            Player player = (Player) sender;
+        if (command.getName().equalsIgnoreCase("poop")) {
+            Player player;
+            if (sender instanceof Player) {
+                player = (Player) sender;
+            } else if (sender instanceof org.bukkit.command.ConsoleCommandSender
+                    || sender instanceof org.bukkit.command.RemoteConsoleCommandSender) {
+                if (args.length < 1) {
+                    sender.sendMessage("Usage from console: /poop <player>");
+                    return true;
+                }
+                player = plugin.getServer().getPlayer(args[0]);
+                if (player == null) { sender.sendMessage("Player not found."); return true; }
+            } else {
+                return true;
+            }
             if (plugin.getDiaperPunishment() != null && plugin.getDiaperPunishment().isBlocked(player)) {
                 plugin.getDiaperPunishment().recordViolation(player);
                 player.sendMessage(org.bukkit.ChatColor.RED + "Your Nanny says you're not allowed.");
@@ -775,6 +801,99 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 if (plugin.getDiaperPunishment() == null) { sender.sendMessage("Nanny punishment system not available."); return true; }
                 plugin.getDiaperPunishment().forgive(target);
                 sender.sendMessage("§e[debug] forgave any active diaper punishment on " + target.getName() + ".");
+                return true;
+            }
+
+            if (args.length >= 1 && args[0].equalsIgnoreCase("accident")) {
+                if (!isConsole && !sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 2) {
+                    sender.sendMessage("Usage (testing): /debug accident <bladder|bowel|both> [player]");
+                    return true;
+                }
+                String which = args[1].toLowerCase();
+                if (!which.equals("bladder") && !which.equals("bowel") && !which.equals("both")) {
+                    sender.sendMessage("Usage (testing): /debug accident <bladder|bowel|both> [player]");
+                    return true;
+                }
+                Player target;
+                if (args.length >= 3) {
+                    target = plugin.getServer().getPlayer(args[2]);
+                    if (target == null) { sender.sendMessage("Player not found."); return true; }
+                } else if (sender instanceof Player) {
+                    target = (Player) sender;
+                } else {
+                    sender.sendMessage("Please specify a playername when using this command from the console.");
+                    return true;
+                }
+                if (plugin.getPlayerStats(target.getUniqueId()) == null) {
+                    sender.sendMessage("Target player stats not available."); return true;
+                }
+                if (which.equals("bladder") || which.equals("both")) {
+                    com.storynook.AccidentsANDWanrings.HandleAccident.handleAccident(true, target, true, "Debug_Accident", true);
+                }
+                if (which.equals("bowel") || which.equals("both")) {
+                    com.storynook.AccidentsANDWanrings.HandleAccident.handleAccident(false, target, true, "Debug_Accident", true);
+                }
+                sender.sendMessage("§e[debug] forced " + which + " accident on " + target.getName() + ".");
+                return true;
+            }
+
+            if (args.length >= 1 && args[0].equalsIgnoreCase("incon")) {
+                if (!isConsole && !sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 3) {
+                    sender.sendMessage("Usage (testing): /debug incon <bladder|bowel|both> <value> [player]");
+                    return true;
+                }
+                String which = args[1].toLowerCase();
+                if (!which.equals("bladder") && !which.equals("bowel") && !which.equals("both")) {
+                    sender.sendMessage("Usage (testing): /debug incon <bladder|bowel|both> <value> [player]");
+                    return true;
+                }
+                double value;
+                try { value = Double.parseDouble(args[2]); }
+                catch (NumberFormatException e) { sender.sendMessage("Invalid number format."); return true; }
+                Player target;
+                if (args.length >= 4) {
+                    target = plugin.getServer().getPlayer(args[3]);
+                    if (target == null) { sender.sendMessage("Player not found."); return true; }
+                } else if (sender instanceof Player) {
+                    target = (Player) sender;
+                } else {
+                    sender.sendMessage("Please specify a playername when using this command from the console.");
+                    return true;
+                }
+                PlayerStats incStats = plugin.getPlayerStats(target.getUniqueId());
+                if (incStats == null) { sender.sendMessage("Target player stats not available."); return true; }
+                if (which.equals("bladder") || which.equals("both")) {
+                    incStats.setBladderLockIncon(true);
+                    incStats.setBladderIncontinence(value);
+                }
+                if (which.equals("bowel") || which.equals("both")) {
+                    incStats.setBowelLockIncon(true);
+                    incStats.setBowelIncontinence(value);
+                }
+                sender.sendMessage("§e[debug] set " + which + " incon to " + value + " on " + target.getName() + " (locked).");
+                return true;
+            }
+
+            if (args.length >= 1 && args[0].equalsIgnoreCase("forceaccident")) {
+                if (!isConsole && !sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                Player target;
+                if (args.length >= 2) {
+                    target = plugin.getServer().getPlayer(args[1]);
+                    if (target == null) { sender.sendMessage("Player not found."); return true; }
+                } else if (sender instanceof Player) {
+                    target = (Player) sender;
+                } else {
+                    sender.sendMessage("Please specify a playername when using this command from the console.");
+                    return true;
+                }
+                if (plugin.getPlayerStats(target.getUniqueId()) == null) {
+                    sender.sendMessage("Target player stats not available."); return true;
+                }
+                boolean isBladder = Math.random() < 0.5;
+                com.storynook.AccidentsANDWanrings.HandleAccident.handleAccident(isBladder, target, true, "Debug_ForceAccident", true);
+                sender.sendMessage("§e[debug] forced random accident on " + target.getName() + " (" + (isBladder ? "bladder" : "bowel") + ").");
                 return true;
             }
 
