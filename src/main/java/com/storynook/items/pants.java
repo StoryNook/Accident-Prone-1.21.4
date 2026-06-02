@@ -48,6 +48,7 @@ public class pants {
     }
 
     public static Color getColorFromWool(Material wool) {
+        if (wool == null) return Color.WHITE;
         switch (wool) {
             case WHITE_WOOL: return Color.WHITE;
             case LIGHT_GRAY_WOOL: return Color.fromRGB(211, 211, 211);

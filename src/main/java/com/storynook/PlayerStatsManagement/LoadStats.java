@@ -76,7 +76,7 @@ public class LoadStats {
             stats.setBladderIncontinence( 1);
             stats.setBladderLockIncon(true);
         }
-        if (Globalconfig.get("ShowUndies") != null && (Boolean) Globalconfig.get("ShowUndies")){
+        if (Globalconfig.get("Show_Undies") != null && (Boolean) Globalconfig.get("Show_Undies")){
             stats.setvisableUnderwear(config.getBoolean("visableUnderwear", false));
         }
         else{

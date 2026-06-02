@@ -62,7 +62,10 @@ public class Give {
                 }
                 break;
             case "pants":
-                Material pantswool = Material.getMaterial(variation + "_WOOL");
+                Material pantswool = variation == null || variation.isEmpty()
+                        ? Material.WHITE_WOOL
+                        : Material.getMaterial(variation.toUpperCase() + "_WOOL");
+                if (pantswool == null) pantswool = Material.WHITE_WOOL;
                 for (int i = 0; i < quantity; i++) {
                     itemsToAdd.add(pants.createPants(pantswool));
                 }

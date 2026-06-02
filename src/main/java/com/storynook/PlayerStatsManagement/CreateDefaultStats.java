@@ -44,7 +44,7 @@ public class CreateDefaultStats {
                 stats.setBladderLockIncon(false);
             }
         }
-        if (config.get("ShowUndies") != null && (Boolean) config.get("ShowUndies")){
+        if (config.get("Show_Undies") != null && (Boolean) config.get("Show_Undies")){
             stats.setvisableUnderwear(false);
         }
         if (config.get("Diapers") != null && (Boolean) config.get("Diapers")){

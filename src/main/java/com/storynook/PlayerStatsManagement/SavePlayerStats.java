@@ -64,7 +64,7 @@ public class SavePlayerStats {
             config.set("showunderwear", stats.getshowunderwear());
             config.set("HypermessStuck", stats.getHypermessStuck());
         }
-        if (Globalconfig.get("ShowUndies") != null && (Boolean) Globalconfig.get("ShowUndies")){
+        if (Globalconfig.get("Show_Undies") != null && (Boolean) Globalconfig.get("Show_Undies")){
             config.set("visableUnderwear", stats.getvisableUnderwear());
         }
 

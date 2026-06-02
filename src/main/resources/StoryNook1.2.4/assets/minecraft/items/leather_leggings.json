@@ -88,189 +88,351 @@
         "threshold": 626001.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper_thick"
+          "model": "minecraft:item/diaper_thick",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626002.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear"
+          "model": "minecraft:item/underwear",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626003.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup"
+          "model": "minecraft:item/pullup",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626009.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper"
+          "model": "minecraft:item/diaper",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626015.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pants"
+          "model": "minecraft:item/pants",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626016.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pants_wet"
+          "model": "minecraft:item/pants_wet",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626017.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pants_mess"
+          "model": "minecraft:item/pants_mess",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626018.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pants_wetmess"
+          "model": "minecraft:item/pants_wetmess",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626019.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear_wet"
+          "model": "minecraft:item/underwear_wet",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626020.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear_mess"
+          "model": "minecraft:item/underwear_mess",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626021.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear_wetmess"
+          "model": "minecraft:item/underwear_wetmess",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626022.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper"
+          "model": "minecraft:item/diaper",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626023.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper"
+          "model": "minecraft:item/diaper",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626024.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper"
+          "model": "minecraft:item/diaper",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626025.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper_thick"
+          "model": "minecraft:item/diaper_thick",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626026.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper_thick"
+          "model": "minecraft:item/diaper_thick",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626027.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/diaper_thick"
+          "model": "minecraft:item/diaper_thick",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626028.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup"
+          "model": "minecraft:item/pullup",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626029.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup"
+          "model": "minecraft:item/pullup",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626030.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup"
+          "model": "minecraft:item/pullup",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626031.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear_wet"
+          "model": "minecraft:item/underwear_wet",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626032.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear_mess"
+          "model": "minecraft:item/underwear_mess",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626033.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/underwear_wetmess"
+          "model": "minecraft:item/underwear_wetmess",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626060.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup"
+          "model": "minecraft:item/pullup",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626061.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup_wet"
+          "model": "minecraft:item/pullup_wet",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626062.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup"
+          "model": "minecraft:item/pullup",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       },
       {
         "threshold": 626063.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/pullup_wet"
+          "model": "minecraft:item/pullup_wet",
+          "tints": [
+            {
+              "type": "minecraft:dye",
+              "default": -1
+            }
+          ]
         }
       }
     ]
