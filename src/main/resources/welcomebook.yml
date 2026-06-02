@@ -16,7 +16,6 @@ order:
   - toilets
   - toilet_smarts
   - potty_help
-  - balance
   - accidents
   - incontinence
   - messing
@@ -115,16 +114,6 @@ sections:
       switch on "Potty Escort" in the Nanny menu. She only starts helping
       after a few accidents in a row, and backs off once you make it to
       the toilet on your own.
-
-  balance:
-    heading: "Your Balance"
-    requires: Show_Balance
-    body: |
-      The number at the top of your scoreboard is your in-game economy balance, fetched from whatever currency plugin your server runs.
-
-      Large balances are abbreviated so the number stays readable: $99,999 stays as-is, but $1,500,000 shows as $1.5M.
-
-      If your server doesn't have an economy plugin installed, this line won't appear at all.
 
   accidents:
     heading: "Accidents"

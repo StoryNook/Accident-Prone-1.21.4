@@ -65,19 +65,19 @@ Print or copy this; tick as you go.
 
 ### Decisions (must resolve before tagging the release)
 
-- [ ] D1. Decide scoreboard balance display (ship disabled vs. uncomment §3.7)
-- [ ] D2. Decide `accidentprone:behavior_score_changed` fate (wire or doc-as-reserved §3.8)
-- [ ] D3. Confirm Hypermess stays disabled (§4.1)
-- [ ] D4. Confirm Design Unlock Codes not in scope (§4.2)
-- [ ] D5. Confirm WorldGuard toilet not in scope (§4.3)
-- [ ] D6. Decide SFW docs publishing sequence (§5)
+- [x] D1. Decide scoreboard balance display — **Resolved 2026-06-01: Option C, strip dead code. PlaceholderAPIHook kept as a primitive for future use.** See §3.7.
+- [x] D2. Decide `accidentprone:behavior_score_changed` fate — **Resolved 2026-06-01: Option B, documented as reserved. Block-level comments added in `integrations.yml` above both Jobs.Action_Map and BeautyQuests.Quest_Trigger_Map; per-key comment notes the same.** See §3.8.
+- [x] D3. Confirm Hypermess stays disabled — **Resolved 2026-06-01: confirmed disabled** via `HypermessManager.FEATURE_ENABLED = false`. Memory note `project-hypermess-pinned` documents the geometry-tuning work that gates re-enabling. (§4.1)
+- [x] D4. Decide Design Unlock Codes — **Resolved 2026-06-01: explicitly deferred to a separate session.** Realistic size is ~8–13h across the spec's 6 phases (codegen tool, CodePayload/verify, LicenseManager, /apunlock + file-drop scanner, DesignGate hook, pubkey bundling + plugin.yml). Treat as its own feature project, not a launch-buttoning task. Spec at `docs/superpowers/specs/2026-05-17-design-unlock-codes-design.md` is the starting point. (§4.2)
+- [x] D5. Verify WorldGuard toilet status — **Resolved 2026-06-01: the spec is ALREADY fully implemented in `Toilet.java`.** §4.3 of this audit was wrong about "no code." Verified checkpoints: WG-safe placement at MONITOR + ignoreCancelled (line 38), empty-hand trapdoor toggle (lines 95-98 → `toggleTrapdoor` lines 119-123), closed-lid silent sit-block (lines 107-115), cauldron-below guard (lines 91-92), main-hand-only filter via `EquipmentSlot.HAND` (line 83). Live verification in §6.4. (§4.3)
+- [x] D6. Decide SFW docs publishing sequence — **Resolved 2026-06-01: Option C, same-PR / atomic.** Bundle the `docs/sfw-1.21.4` hold-branch merge into the release PR so the public GitHub Pages site flips to SFW at the same instant the jar tags. (§5)
 
 ### Cleanup edits to land before tagging
 
-- [ ] C1. Add a JUnit test that asserts every `ActionId.ALL` constant appears as a key in both `Jobs.Action_Map` and `BeautyQuests.Quest_Trigger_Map` of `integrations.yml`
-- [ ] C2. Add 627xxx (paci) and 630xxx (changing-table) to CLAUDE.md *Custom items & recipes* CMD list
-- [ ] C3. Remove stale "Sub-handler stubs" comment in `ChangingTableListener.java:321`
-- [ ] C4. Fix CLAUDE.md claim about JobsActionMapTest / BeautyQuestsTriggerMapTest (either delete or align with C1)
+- [x] C1. **Done 2026-06-01.** Added `JobsActionMapTest` + `BeautyQuestsTriggerMapTest` (one assertion each, both load `integrations.yml` from the test classpath and assert every `ActionId.ALL` constant appears as a key in their respective map). Both pass.
+- [x] C2. **Done 2026-06-01.** Updated CLAUDE.md "Custom items & recipes" CMD section: added 627xxx (cribs 627000–627009 + pacis 627100–627126) and 630xxx (changing-table 630000/630001 base + 630100–630199 colored variants). *Note: CLAUDE.md is gitignored (local-only), so this edit does not appear in any commit; it lives in the working copy.*
+- [x] C3. **Done 2026-06-01.** Removed the stale "Sub-handler stubs (filled in by T15/T16/T17)" comment at the (previously) `ChangingTableListener.java:321` location.
+- [x] C4. **Automatically satisfied by C1.** The CLAUDE.md claim that `JobsActionMapTest` / `BeautyQuestsTriggerMapTest` exist is now factually correct.
 
 ### Live-server verification pass (the bulk of pre-ship work)
 
@@ -254,7 +254,13 @@ Pre-1.21.4 client AND server support is **explicitly dropped**. The entire `opti
 
 **Needs in-game verification.** Live OAuth flow against Patreon and Subscribestar accounts. Tier resolution. Token persistence + decryption across restart. `/diaperreload` rebuilds the provider correctly.
 
-### 3.7 Scoreboard balance display ⚠️ DECISION NEEDED
+### 3.7 Scoreboard balance display — RESOLVED (Option C, stripped)
+
+**Resolution 2026-06-01:** Stripped the balance-display feature. Removed `BalanceFormatter` + its 23 tests, the `tryBuildBalanceLine` helper and `balanceLineWarned` field in `ScoreBoard.java`, the commented render block, the `Show_Balance` / `Balance_Placeholder` config keys, the `balance` welcomebook section, and the `CommandHandler` reset. **`PlaceholderAPIHook` and the PAPI probe are intentionally kept** as a primitive so future features can opt into PlaceholderAPI without redoing detection. PAPI log lines reworded from "balance display enabled" to "integration enabled."
+
+Original audit text follows for archival:
+
+
 
 **What it is.** A sidebar scoreboard line showing the player's economy balance via PlaceholderAPI.
 
@@ -271,7 +277,13 @@ Pre-1.21.4 client AND server support is **explicitly dropped**. The entire `opti
 - **B. Leave disabled, mark config key.** Add a comment in config.yml that `Show_Balance` is currently inert (or remove the key from the shipped default).
 - **C. Strip the dead code.** Lose the optionality; revert if you want it back.
 
-### 3.8 Reserved/unwired integration action ⚠️ DECISION NEEDED
+### 3.8 Reserved/unwired integration action — RESOLVED (Option B, doc-as-reserved)
+
+**Resolution 2026-06-01:** Documented the action as reserved. Added a block-level comment in `integrations.yml` above both `Jobs.Action_Map` and `BeautyQuests.Quest_Trigger_Map`, plus a per-key NOTE on each `behavior_score_changed` line, so an admin reading the file sees the warning before mapping it. ActionId / IntegrationsBus.TABLE / NannyEventLog entries kept intact for the eventual wire-up. When future work wires it, hook from `BehaviorScoreboard.record()` / `recordRaw()` via either the listener-callback shape (A2) or call-site fires (A1) — see launch-readiness D2 options.
+
+Original audit text follows for archival:
+
+
 
 **`accidentprone:behavior_score_changed`** is declared in `ActionId`, registered in `IntegrationsBus.TABLE` (line ~153), listed in both `Jobs.Action_Map` and `BeautyQuests.Quest_Trigger_Map` in integrations.yml (with empty values), and is a `NannyEventLog` enum entry — but **`.fire()` is never called for it.**
 
@@ -293,6 +305,10 @@ This is the "lots of little stuff" bucket. Each is fully merged.
 - **Potty escort UX fixes** (3e136f3, 9106613, 1da67ee, 9dc012f). Real sit path, cauldron-only check, three carry UX bugs, leggings-blocks-seat refusal.
 - **Changing-table laydown fix** (3549879). Lay-down bed faces foot direction.
 - **Nanny mood / streak refinements**: behavior-score persistence cleanup, sycophancy gate dampening, AI-judged binding-diaper removal at potty rise.
+- **`Show_Undies` globalConfig key mismatch fix (2026-06-01)** — `Plugin.loadGlobalConfig` put the key as `Show_Undies` but `LoadStats`, `SavePlayerStats`, and `CreateDefaultStats` all read it as `ShowUndies`. Effect: every `/diaperreload` (and every restart) silently reset `visableUnderwear` to `false`, persistence never wrote it, and the "Show Undies" toggle in the settings menu was permanently inert. All three reader sites realigned to `Show_Undies`. Caught during §6.3 live test (worn-diaper visual didn't rebuild on accident).
+- **`/debug give pants <color>` NPE fix (2026-06-01)** — `Material.getMaterial(variation + "_WOOL")` returned `null` for lowercase or missing variation (enum names are uppercase), then `pants.getColorFromWool(null)` crashed on the switch. Now uppercases the variation, defaults to `WHITE_WOOL`, and null-guards `getColorFromWool`.
+- **Inventory icon dye tint (2026-06-01)** — 27 `range_dispatch` entries in `assets/minecraft/items/leather_leggings.json` were missing the `tints` array, so the dye color from `LeatherArmorMeta.setColor()` only applied to the worn-armor texture, not the inventory icon. Added `[{ "type": "minecraft:dye", "default": -1 }]` to every legacy-CMD entry. Worn texture was already correct.
+- **RCON test affordances (2026-06-01)** — added four console-friendly debug controls so the §6 in-game sweep can be RCON-driven: `/debug accident <bladder|bowel|both> [player]`, `/debug incon <bladder|bowel|both> <value> [player]` (also auto-locks), `/debug forceaccident [player]` (random side), and `/pee` / `/poop` now accept `[player]` when run from console/RCON.
 
 ---
 
@@ -320,15 +336,15 @@ This is the "lots of little stuff" bucket. Each is fully merged.
 
 **Action for launch.** Confirm explicitly out of scope, leave the spec for a future cycle.
 
-### 4.3 WorldGuard toilet integration (the WG half of spec 2026-05-03-toilet-lid-and-worldguard)
+### 4.3 WorldGuard toilet integration — RESOLVED (already implemented; this audit was wrong)
 
-**What it would do.** Region-aware toilet behavior — respect WorldGuard regions so toilets can be claimed/protected.
+**Re-verification 2026-06-01.** The spec `2026-05-03-toilet-lid-and-worldguard-design.md` is misread by the original §4.3 entry below — the spec is **not** about region-aware/claimable toilets. It is a 3-edit fix to `Toilet.java` that (a) lets WorldGuard cancel the toilet *place* cleanly (no orphan trapdoor), (b) makes right-clicking the iron trapdoor toggle the lid open/closed, and (c) makes a closed lid silently block sitting. All three edits are already in code: line 38 (MONITOR+ignoreCancelled), lines 95-98 + 119-123 (toggle), lines 107-115 (closed-lid sit-block). The "Forward compatibility — caregiver lid lock" section of the spec is explicitly out of scope and not built (correctly).
 
-**Design intent.** Multiplayer server etiquette — your toilet shouldn't be openable by random passers-by if you've claimed your house.
+The original §4.3 below is **archived** — its "no code" claim and its "region-aware toilet" framing are both wrong. Verify the toilet behavior live in §6.4.
 
-**Status.** Spec exists. **No code.** Only artifacts that mention WorldGuard are a passive rollback-recovery comment in changing-table code and a hardcoded `worldguard.region.bypass.*` permission-string check (no WG API dependency, no region-aware gating). The toilet *lid* (the other half of the spec) is fully done.
+Original audit text follows for archival:
 
-**Action for launch.** Confirm explicitly out of scope. The toilet lid is the user-visible half and is in.
+
 
 ### 4.4 Scoreboard balance display
 
@@ -378,25 +394,32 @@ A structured RCON-driven sweep. Tick when each passes.
 
 ### 6.1 Bring-up sanity
 
-- [ ] Drop jar, restart server, no exceptions on enable
-- [ ] All listeners register (no "Failed to register" warnings)
-- [ ] `/diaperreload` runs clean; no orphan entities; merges any missing config keys
-- [ ] Resource pack auto-applied to a connecting client; no tofu/blank glyphs
-- [ ] Welcome book given on first join; sections gated by their `requires` flag
+- [x] Drop jar, restart server, no exceptions on enable (verified 2026-06-01)
+- [x] All listeners register (no "Failed to register" warnings) (verified 2026-06-01)
+- [x] `/diaperreload` runs clean; no orphan entities; merges any missing config keys (verified 2026-06-01)
+- [ ] Resource pack auto-applied to a connecting client; no tofu/blank glyphs *(implicit pass — pack re-downloaded after each restart this session; deferred-to-fresh-client confirmation still useful)*
+- [ ] Welcome book given on first join; sections gated by their `requires` flag *(skipped — existing player YAML; verify by clearing one player's file and re-joining)*
 
 ### 6.2 Stats + UI
 
 - [ ] Bladder/bowels/hydration fill at config rates
-- [ ] Action-bar UI (`UI=2`) renders glyphs at correct positions
-- [ ] Sidebar UI (`UI=1`) sprites match wetness/fullness/type/size combinations
+- [x] Action-bar UI (`UI=2`) renders glyphs at correct positions (verified 2026-06-01 with bladder=70, bowels=60, wetness=50, fullness=40 — user confirmed visually)
+- [x] Sidebar UI (`UI=1`) sprites match wetness/fullness/type/size combinations (verified 2026-06-01 — same test)
 - [ ] Warnings fire at correct urgency thresholds with the probability scaling
 
-### 6.3 Accident pipeline
+### 6.3 Accident pipeline — partial (2026-06-01)
 
-- [ ] Random accident, `/forceaccident`, bedwetting, tickle, laxative all funnel through `HandleAccident`
-- [ ] `accidentprone:accident_handled` integration action fires for involuntary accidents
-- [ ] Pants leggings model swaps (626015/16/17/18) per wet/dirty state
-- [ ] Binding-diaper redirect works when `Binding_Diapers` is on
+- [x] Random accident / `/forceaccident` / `/debug accident` / `/pee` (console-supported) all funnel through `HandleAccident` *(verified via /debug accident, /debug forceaccident, /pee from console)*
+- [x] `accidentprone:accident_handled` integration action fires for involuntary accidents *(verified via code path at HandleAccident.java:264)*
+- [x] Worn-diaper visual rebuild on `visableUnderwear=true` via `PantsCrafting.equipDiaperArmor` → `DesignRegistry.getVisibleCmd` *(verified 2026-06-01 after fixing the Show_Undies key mismatch; thick-diaper swapped to 626025 / `diapers_thick_wet` on accident)*
+- [x] Inventory icons tint with dye color *(fixed 2026-06-01: added 27 `tints` arrays to leather_leggings.json range_dispatch entries)*
+- [ ] Pants 626015 chain swap (not specifically retested after Show_Undies fix — same code path as the diaper chain, so very likely working)
+- [ ] Binding-diaper redirect (`Binding_Diapers` flag on)
+- [ ] Bedwetting (passive trigger; requires waiting or `Bedwetting=2` for during-day mode)
+- [ ] Tickle accidents (requires triggering player)
+- [ ] Laxative accidents (requires drinking the item)
+
+**Known UX quirk discovered:** the client's worn-armor render appears to cache the previous slot item — after `equipDiaperArmor` rebuilds the leggings, the player has to re-equip the slot manually to see the swap. Possible vanilla rendering cache or missing `updateInventory()` packet. Filed as a follow-up.
 
 ### 6.4 Toilet + warnings
 

@@ -64,16 +64,6 @@ Settings_Menu:
 #If they are in hardcore, they won't be able to just flip off the plugin and opt-out
 Lock_Optin_with_Hardcore: true
 
-# Show the player's economy balance at the top of the sidebar scoreboard.
-# Requires PlaceholderAPI; silently hidden if PlaceholderAPI isn't installed
-# or if the placeholder below can't be resolved to a number.
-Show_Balance: true
-
-# PlaceholderAPI placeholder used to fetch the balance. Default is Vault's
-# economy placeholder. Swap in another economy plugin's placeholder if you
-# don't use Vault (e.g. %coinsengine_balance%, %playerpoints_points%).
-Balance_Placeholder: "%vault_eco_balance%"
-
 # Toilet relief tuning. Sitting on a toilet only empties bladder or bowels if the
 # system thinks the player actually needs to go: either a recent warning fired
 # for that stat, or the player is incontinent enough that the proactive override

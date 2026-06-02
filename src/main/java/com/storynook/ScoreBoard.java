@@ -8,7 +8,6 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.ScoreboardManager;
 
 import com.storynook.PlayerStatsManagement.PlayerStats;
-import com.storynook.Integrations.PlaceholderAPIHook;
 
 import net.md_5.bungee.api.ChatColor;
 
@@ -17,61 +16,6 @@ import org.bukkit.Bukkit;
 public class ScoreBoard {
 
     private static ScoreboardManager manager = Bukkit.getScoreboardManager();
-
-    /** Logged once per session when the placeholder fails to resolve. Reset by /diaperreload. */
-    public static boolean balanceLineWarned = false;
-
-    private static String tryBuildBalanceLine(Plugin plugin, Player player) {
-        Object placeholderObj = plugin.getGlobalConfig().get("Balance_Placeholder");
-        if (!(placeholderObj instanceof String)) {
-            return null;
-        }
-        String placeholder = (String) placeholderObj;
-        if (placeholder.isEmpty()) {
-            return null;
-        }
-
-        String resolved;
-        try {
-            resolved = PlaceholderAPIHook.setPlaceholders(player, placeholder);
-        } catch (Throwable t) {
-            if (!balanceLineWarned) {
-                plugin.getLogger().info("Balance display: PlaceholderAPI threw resolving '"
-                        + placeholder + "': " + t.getMessage()
-                        + ". Suppressing further warnings until /diaperreload.");
-                balanceLineWarned = true;
-            }
-            return null;
-        }
-
-        if (resolved == null || resolved.isEmpty() || resolved.equals(placeholder)) {
-            if (!balanceLineWarned) {
-                plugin.getLogger().info("Balance display: placeholder '" + placeholder
-                        + "' did not resolve (got '" + resolved + "'). Is the right expansion installed?"
-                        + " Suppressing further warnings until /diaperreload.");
-                balanceLineWarned = true;
-            }
-            return null;
-        }
-
-        // Some economy expansions return formatted strings like "1,234.56" or "$1,234.56".
-        // Strip non-numeric characters except '.', '-' before parsing.
-        String cleaned = resolved.replaceAll("[^0-9.\\-]", "");
-        double amount;
-        try {
-            amount = Double.parseDouble(cleaned);
-        } catch (NumberFormatException e) {
-            if (!balanceLineWarned) {
-                plugin.getLogger().info("Balance display: placeholder '" + placeholder
-                        + "' resolved to '" + resolved + "' which doesn't parse as a number."
-                        + " Suppressing further warnings until /diaperreload.");
-                balanceLineWarned = true;
-            }
-            return null;
-        }
-
-        return ChatColor.GREEN + "$ " + ChatColor.GOLD + BalanceFormatter.format(amount);
-    }
 
     private static String getUnderwearStateString(int wetness, int fullness) {
         int barLength = 40;
@@ -242,29 +186,6 @@ public class ScoreBoard {
 
             Score bladderScore = objective.getScore(bladderBar);
             bladderScore.setScore(0);
-
-            // Balance display in the sidebar title (above every entry). Disabled for
-            // now -- uncomment the block below to re-enable. Supporting pieces
-            // (PlaceholderAPI probe, Show_Balance/Balance_Placeholder config,
-            // tryBuildBalanceLine helper, welcomebook section) are intentionally left
-            // in place so re-enabling is just an uncomment.
-            // if (!plugin.PlaceholderAPI) {
-            //     org.bukkit.plugin.Plugin papi = Bukkit.getPluginManager().getPlugin("PlaceholderAPI");
-            //     if (papi != null && papi.isEnabled()) {
-            //         plugin.PlaceholderAPI = true;
-            //     }
-            // }
-            // String balanceLine = null;
-            // if (Boolean.TRUE.equals(plugin.getGlobalConfig().get("Show_Balance")) && plugin.PlaceholderAPI) {
-            //     balanceLine = tryBuildBalanceLine(plugin, player);
-            // }
-            // objective.setDisplayName(balanceLine != null ? balanceLine : " ");
-
-            // Score Overlay = objective.getScore("\uF001");
-            // Overlay.setScore(8);
-
-            // Score Logo = objective.getScore("\uF002");
-            // Logo.setScore(9);
 
         }
     }

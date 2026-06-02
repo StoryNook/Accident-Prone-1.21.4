@@ -77,10 +77,6 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                         plugin.getIntegrationsBus().clearAllCooldowns();
                     }
 
-                    // Reset the once-per-session balance-display warning so admins
-                    // get a fresh log line on misconfiguration after reloading.
-                    com.storynook.ScoreBoard.balanceLineWarned = false;
-
                     if (plugin.getNannyManager() != null) {
                         plugin.getNannyManager().setMembershipProvider(plugin.buildMembershipProvider());
                     }

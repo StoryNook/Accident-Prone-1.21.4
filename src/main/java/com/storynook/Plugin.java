@@ -233,10 +233,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     }
     org.bukkit.plugin.Plugin papi = getServer().getPluginManager().getPlugin("PlaceholderAPI");
     if (papi != null && papi.isEnabled()) {
-        getLogger().info("PlaceholderAPI found; balance display enabled.");
+        getLogger().info("PlaceholderAPI found; integration enabled.");
         PlaceholderAPI = true;
     } else {
-        getLogger().info("PlaceholderAPI not found; balance display disabled.");
+        getLogger().info("PlaceholderAPI not found; integration disabled.");
         PlaceholderAPI = false;
     }
     org.bukkit.plugin.Plugin citizensPlugin = getServer().getPluginManager().getPlugin("Citizens");
@@ -941,10 +941,6 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         // Load the Lock Optin on Hardcore boolean
         boolean LockOptinHardcoreEnabled = config.getBoolean("Lock_Optin_with_Hardcore", false);
         globalConfig.put("Lock_Optin_with_Hardcore", LockOptinHardcoreEnabled);
-
-        // Balance display on sidebar scoreboard (top line, requires PlaceholderAPI)
-        globalConfig.put("Show_Balance", config.getBoolean("Show_Balance", true));
-        globalConfig.put("Balance_Placeholder", config.getString("Balance_Placeholder", "%vault_eco_balance%"));
 
         // Load the MinFill boolean
         boolean MinFillEnabled = config.getBoolean("Settings_Menu.MinFilltoggle", false);

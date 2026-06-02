@@ -29,6 +29,9 @@ Events:
 
 Jobs:
   enabled: false
+  # NOTE: accidentprone:behavior_score_changed is declared but NOT currently
+  # fired by the plugin. Mapping a Jobs action to it will silently never
+  # trigger. Reserved for a future release.
   Action_Map:
     "accidentprone:change": "AccidentProne-Change"
     "accidentprone:feed": "AccidentProne-Feed"
@@ -70,6 +73,9 @@ Jobs:
 
 BeautyQuests:
   enabled: false
+  # NOTE: accidentprone:behavior_score_changed is declared but NOT currently
+  # fired by the plugin. Mapping a BeautyQuests trigger to it will silently
+  # never advance. Reserved for a future release.
   Quest_Trigger_Map:
     "accidentprone:change": ""
     "accidentprone:feed": ""

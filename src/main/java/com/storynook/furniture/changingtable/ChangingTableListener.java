@@ -318,8 +318,6 @@ public final class ChangingTableListener implements Listener {
         return w.getBlockAt(t.anchorX(), t.anchorY() + 1, t.anchorZ());
     }
 
-    // ---- Sub-handler stubs (filled in by T15/T16/T17) ----
-
     private void handleRecolor(Player player, ItemStack carpet, ChangingTable table) {
         int newColor = ChangingTableRegistry.colorIndexFromCarpet(carpet.getType());
         if (newColor < 0) return;                  // unregistered colour → silent no-op
