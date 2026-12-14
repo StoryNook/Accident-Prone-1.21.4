@@ -180,6 +180,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                         plugin.getIntegrationsBus().fire(player,
                                 com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                     }
+                    com.storynook.nanny.PermissionWiring.onToiletUsed(plugin, player);
                     com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, player, /* isBladder= */ true);
                 } else {
                     HandleAccident.handleAccident(true, player, true, "Peeing_Self", true);
@@ -223,6 +224,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                         plugin.getIntegrationsBus().fire(player,
                                 com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                     }
+                    com.storynook.nanny.PermissionWiring.onToiletUsed(plugin, player);
                     com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, player, /* isBladder= */ false);
                 } else {
                     HandleAccident.handleAccident(false, player, true, "Pooping_Self", true);

@@ -45,6 +45,7 @@ public class NannyCommand {
             case "summon":   return handleSummon(sender);
             case "reload":   return handleReload(sender);
             case "rules":    return handleRules(sender, args);
+            case "permit":   return handlePermit(sender, args);
             case "aistats":  return handleAiStats(sender);
             case "usage":    return handleUsage(sender, args);
             case "credit":   return handleCredit(sender, args);
@@ -319,6 +320,63 @@ public class NannyCommand {
         NannyManager mgr = plugin.getNannyManager();
         if (mgr != null) mgr.reload();
         sender.sendMessage(ChatColor.GREEN + "Nanny config reloaded.");
+        return true;
+    }
+
+    /**
+     * /nanny permit <player> <subject> yes|no [minutes] -- the OWNER of the little's
+     * Nanny (or an admin) sets a permission directly. "no" is a locked denial the
+     * model cannot lift (expires after [minutes] if given); "yes" is a grant for
+     * [minutes] (default: the ledger's grant time).
+     */
+    private boolean handlePermit(CommandSender sender, String[] args) {
+        if (args.length < 4) {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /nanny permit <player> <potty|leave_home|change_self|remove_clothing> yes|no [minutes]");
+            return true;
+        }
+        com.storynook.nanny.PermissionLedger.Subject subject =
+                com.storynook.nanny.PermissionLedger.Subject.fromWord(args[2]);
+        if (subject == null) { sender.sendMessage(ChatColor.RED + "Unknown subject: " + args[2]); return true; }
+        boolean yes;
+        if (args[3].equalsIgnoreCase("yes")) yes = true;
+        else if (args[3].equalsIgnoreCase("no")) yes = false;
+        else { sender.sendMessage(ChatColor.RED + "Say yes or no."); return true; }
+        long minutes = 0;
+        if (args.length >= 5) {
+            try { minutes = Long.parseLong(args[4]); } catch (NumberFormatException e) { minutes = -1; }
+            if (minutes < 1 || minutes > 10080) { sender.sendMessage(ChatColor.RED + "Minutes must be 1-10080."); return true; }
+        }
+        org.bukkit.OfflinePlayer target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) { sender.sendMessage(ChatColor.RED + args[1] + " is not online."); return true; }
+        NannyManager mgr = plugin.getNannyManager();
+        if (mgr == null) { sender.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
+        boolean admin = sender.isOp() || sender.hasPermission("accidentprone.nanny.admin");
+        UUID senderId = sender instanceof Player ? ((Player) sender).getUniqueId() : null;
+        UUID littleId = target.getUniqueId();
+        List<UUID> nannyIds = mgr.getLittleToNannies().get(littleId);
+        int changed = 0;
+        long now = System.currentTimeMillis();
+        if (nannyIds != null) {
+            for (UUID nid : nannyIds) {
+                NannyData d = mgr.getAllNannies().get(nid);
+                if (d == null) continue;
+                if (!admin && (senderId == null || !senderId.equals(d.getOwnerUUID()))) continue;
+                com.storynook.nanny.PermissionLedger ledger = d.getPermissionLedger();
+                if (yes) ledger.allowByOwner(littleId, subject, minutes * 60L, now);
+                else ledger.deny(littleId, subject, com.storynook.nanny.PermissionLedger.BY_OWNER, true,
+                        minutes > 0 ? now + minutes * 60_000L : 0L, now);
+                d.save(plugin.getDataFolder());
+                changed++;
+            }
+        }
+        if (changed == 0) {
+            sender.sendMessage(ChatColor.RED + "You do not own a Nanny that looks after " + args[1] + ".");
+            return true;
+        }
+        sender.sendMessage(ChatColor.GREEN + subject.name().toLowerCase() + " for " + args[1] + ": "
+                + (yes ? "allowed" : "not allowed (locked)")
+                + (minutes > 0 ? " for " + minutes + " min" : (yes ? " for the default time" : ""))
+                + " (" + changed + " Nanny" + (changed == 1 ? "" : "s") + ").");
         return true;
     }
 

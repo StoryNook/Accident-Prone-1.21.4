@@ -1,0 +1,315 @@
+package com.storynook.nanny;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+/**
+ * What one Nanny has allowed or forbidden each of her littles, kept in code.
+ *
+ * <p>The AI model can only PROPOSE a change ({@link #proposeFromModel}); the rules
+ * here decide whether it takes effect:
+ * <ul>
+ *   <li>Going to DENIED is always accepted, from anyone.</li>
+ *   <li>The model may only go to ALLOWED when the little actually asked, the
+ *       current state is not a locked denial, and {@link #getDenyLockSeconds()}
+ *       have passed since the last denial.</li>
+ *   <li>Every grant expires ({@link #getGrantSeconds()}); an expired grant reads as UNSET.</li>
+ *   <li>A locked denial (owner command, rule or punishment) is lifted only by
+ *       the owner or by its own expiry.</li>
+ * </ul>
+ *
+ * <p>No Bukkit imports: unit tested directly. Methods are synchronized so a
+ * stray async caller cannot corrupt the maps.
+ */
+public final class PermissionLedger {
+
+    public enum Subject {
+        POTTY, LEAVE_HOME, CHANGE_SELF, REMOVE_CLOTHING;
+
+        /** "potty" / "leave_home" (any case) to a Subject, or null. */
+        public static Subject fromWord(String word) {
+            if (word == null) return null;
+            try {
+                return Subject.valueOf(word.trim().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+
+        String label() {
+            switch (this) {
+                case POTTY: return "Potty";
+                case LEAVE_HOME: return "Leaving home";
+                case CHANGE_SELF: return "Changing themselves";
+                case REMOVE_CLOTHING: return "Taking off clothing";
+                default: return name();
+            }
+        }
+    }
+
+    public enum State { UNSET, ALLOWED, DENIED }
+
+    public enum Result { ACCEPTED, LOCKED, NOT_ASKED, TOO_SOON_AFTER_DENIAL }
+
+    public static final String BY_NANNY = "nanny";
+    public static final String BY_OWNER = "owner";
+    public static final String BY_RULE = "rule";
+
+    /** One remembered decision. Immutable. */
+    public static final class Entry {
+        public final State state;
+        public final long setAtMs;
+        public final long expiresAtMs; // 0 = never
+        public final boolean locked;
+        public final String setBy;
+
+        public Entry(State state, long setAtMs, long expiresAtMs, boolean locked, String setBy) {
+            this.state = state;
+            this.setAtMs = setAtMs;
+            this.expiresAtMs = expiresAtMs;
+            this.locked = locked;
+            this.setBy = setBy == null ? BY_NANNY : setBy;
+        }
+
+        boolean expired(long nowMs) {
+            return expiresAtMs > 0 && nowMs >= expiresAtMs;
+        }
+    }
+
+    private final Map<UUID, EnumMap<Subject, Entry>> entries = new HashMap<>();
+    private long denyLockSeconds = 120;
+    private long grantSeconds = 300;
+
+    public synchronized long getDenyLockSeconds() { return denyLockSeconds; }
+    public synchronized void setDenyLockSeconds(long s) { denyLockSeconds = Math.max(0, s); }
+    public synchronized long getGrantSeconds() { return grantSeconds; }
+    public synchronized void setGrantSeconds(long s) { grantSeconds = Math.max(1, s); }
+
+    // ------------------------------------------------------------------
+    // Reading
+    // ------------------------------------------------------------------
+
+    /** The live entry after expiry, or null when UNSET. Expired entries are dropped. */
+    public synchronized Entry entry(UUID little, Subject s, long nowMs) {
+        if (little == null || s == null) return null;
+        EnumMap<Subject, Entry> m = entries.get(little);
+        if (m == null) return null;
+        Entry e = m.get(s);
+        if (e == null) return null;
+        if (e.expired(nowMs)) {
+            m.remove(s);
+            if (m.isEmpty()) entries.remove(little);
+            return null;
+        }
+        return e;
+    }
+
+    public synchronized State check(UUID little, Subject s, long nowMs) {
+        Entry e = entry(little, s, nowMs);
+        return e == null ? State.UNSET : e.state;
+    }
+
+    // ------------------------------------------------------------------
+    // Writing
+    // ------------------------------------------------------------------
+
+    /**
+     * The model proposes a change. A denial is always accepted; a grant only
+     * when the little asked, nothing is locked and the wait after a denial has passed.
+     * A rejected proposal changes nothing.
+     */
+    public synchronized Result proposeFromModel(UUID little, Subject s, boolean allow,
+                                                boolean littleAsked, long nowMs) {
+        if (!allow) {
+            deny(little, s, BY_NANNY, false, 0, nowMs);
+            return Result.ACCEPTED;
+        }
+        Entry cur = entry(little, s, nowMs);
+        if (cur != null && cur.state == State.DENIED) {
+            if (cur.locked) return Result.LOCKED;
+            if (nowMs - cur.setAtMs < denyLockSeconds * 1000L) return Result.TOO_SOON_AFTER_DENIAL;
+        }
+        if (!littleAsked) return Result.NOT_ASKED;
+        put(little, s, new Entry(State.ALLOWED, nowMs, nowMs + grantSeconds * 1000L, false, BY_NANNY));
+        return Result.ACCEPTED;
+    }
+
+    /**
+     * Sets a denial. Always accepted. An existing locked denial is never
+     * weakened by an unlocked one (it is kept as it is).
+     *
+     * @param expiresAtMs 0 = no expiry
+     */
+    public synchronized void deny(UUID little, Subject s, String setBy, boolean locked,
+                                  long expiresAtMs, long nowMs) {
+        if (little == null || s == null) return;
+        Entry cur = entry(little, s, nowMs);
+        if (cur != null && cur.state == State.DENIED && cur.locked && !locked) return;
+        put(little, s, new Entry(State.DENIED, nowMs, expiresAtMs, locked, setBy));
+    }
+
+    /**
+     * The owner allows something. Overrides any denial, locked or not.
+     *
+     * @param seconds how long the grant holds; 0 or less = the default grant time
+     */
+    public synchronized void allowByOwner(UUID little, Subject s, long seconds, long nowMs) {
+        if (little == null || s == null) return;
+        long secs = seconds > 0 ? seconds : grantSeconds;
+        put(little, s, new Entry(State.ALLOWED, nowMs, nowMs + secs * 1000L, false, BY_OWNER));
+    }
+
+    /** Back to UNSET (e.g. a grant that has been used up). */
+    public synchronized void clear(UUID little, Subject s) {
+        EnumMap<Subject, Entry> m = entries.get(little);
+        if (m == null) return;
+        m.remove(s);
+        if (m.isEmpty()) entries.remove(little);
+    }
+
+    private void put(UUID little, Subject s, Entry e) {
+        entries.computeIfAbsent(little, k -> new EnumMap<>(Subject.class)).put(s, e);
+    }
+
+    // ------------------------------------------------------------------
+    // Prompt text
+    // ------------------------------------------------------------------
+
+    /** Plain sentences for the AI prompt, one per non-UNSET entry, in Subject order. */
+    public synchronized List<String> describeFor(UUID little, long nowMs) {
+        List<String> out = new ArrayList<>();
+        if (little == null) return out;
+        for (Subject s : Subject.values()) {
+            Entry e = entry(little, s, nowMs);
+            if (e == null) continue;
+            String who = BY_OWNER.equals(e.setBy) ? "your owner" : BY_RULE.equals(e.setBy) ? "a rule" : null;
+            if (e.state == State.ALLOWED) {
+                String holds = "it holds for another " + span(e.expiresAtMs - nowMs, true) + ".";
+                out.add(s.label() + ": " + (who == null ? "you said yes; " : "allowed by " + who + "; ") + holds);
+            } else if (e.state == State.DENIED) {
+                String ago = span(nowMs - e.setAtMs, false) + " ago";
+                if (e.locked) {
+                    String until = e.expiresAtMs > 0 ? " until " + span(e.expiresAtMs - nowMs, true) + " from now" : "";
+                    out.add(s.label() + ": NO, set by " + (who == null ? "you" : who) + " " + ago
+                            + ". It is locked" + until + "; you cannot change this to yes.");
+                } else if (nowMs - e.setAtMs < denyLockSeconds * 1000L) {
+                    out.add(s.label() + ": you said NO " + ago + ". You cannot change this to yes yet.");
+                } else {
+                    out.add(s.label() + ": you said NO " + ago + ". If they ask again nicely, you may change your mind.");
+                }
+            }
+        }
+        return out;
+    }
+
+    /** "40 seconds" / "1 minute" / "3 minutes". Remaining time rounds up, elapsed time rounds down. */
+    static String span(long ms, boolean roundUp) {
+        if (ms < 0) ms = 0;
+        long secs = roundUp ? (ms + 999) / 1000 : ms / 1000;
+        if (secs < 60) return secs + (secs == 1 ? " second" : " seconds");
+        long mins = roundUp ? (secs + 59) / 60 : secs / 60;
+        return mins + (mins == 1 ? " minute" : " minutes");
+    }
+
+    // ------------------------------------------------------------------
+    // Persistence: flat map of plain strings
+    // ------------------------------------------------------------------
+
+    /** Key "uuid:SUBJECT", value "STATE,setAtMs,expiresAtMs,locked,setBy". */
+    public synchronized Map<String, String> toMap() {
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<UUID, EnumMap<Subject, Entry>> le : entries.entrySet()) {
+            for (Map.Entry<Subject, Entry> se : le.getValue().entrySet()) {
+                Entry e = se.getValue();
+                out.put(le.getKey() + ":" + se.getKey().name(),
+                        e.state.name() + "," + e.setAtMs + "," + e.expiresAtMs + "," + e.locked + "," + e.setBy);
+            }
+        }
+        return out;
+    }
+
+    /** Replaces the contents from {@link #toMap()} output. Malformed rows are skipped. */
+    public synchronized void fromMap(Map<String, ?> map) {
+        entries.clear();
+        if (map == null) return;
+        for (Map.Entry<String, ?> row : map.entrySet()) {
+            try {
+                String key = row.getKey();
+                int colon = key.lastIndexOf(':');
+                if (colon < 0 || row.getValue() == null) continue;
+                UUID little = UUID.fromString(key.substring(0, colon));
+                Subject s = Subject.valueOf(key.substring(colon + 1));
+                String[] p = row.getValue().toString().split(",", 5);
+                if (p.length < 5) continue;
+                State st = State.valueOf(p[0]);
+                if (st == State.UNSET) continue;
+                put(little, s, new Entry(st, Long.parseLong(p[1]), Long.parseLong(p[2]),
+                        Boolean.parseBoolean(p[3]), p[4]));
+            } catch (RuntimeException ignored) {
+                // skip a bad row, keep the rest
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Asking detection (code, not AI)
+    // ------------------------------------------------------------------
+
+    private static final Pattern POTTY_WORD = Pattern.compile(
+            "\\b(potty|toilet|bathroom|restroom|washroom|loo|pee|poop|poo|wee|tinkle)\\b");
+    private static final Pattern ASK_FORM = Pattern.compile(
+            "\\b(can|may|could|might) (i|we)\\b"
+            + "|\\bi (really )?(need|have to|gotta|got to|wanna|want|must)\\b"
+            + "|\\blet me\\b|\\bplease\\b");
+    private static final Pattern PAST_OR_STATEMENT = Pattern.compile(
+            "\\bi (just |already )?(used|went|did|peed|pooped)\\b");
+
+    /**
+     * The subject the little is asking permission for, or null.
+     * POTTY when the message names the toilet/peeing AND is phrased as a request
+     * ("can I", "may I", "I need", "please"); a past-tense report ("I used the potty")
+     * or a plain statement ("the potty is over there") is not a request.
+     */
+    public static Subject askedAbout(String message) {
+        if (message == null) return null;
+        String m = message.toLowerCase(Locale.ROOT).replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
+        if (m.isEmpty()) return null;
+        if (!POTTY_WORD.matcher(m).find()) return null;
+        if (PAST_OR_STATEMENT.matcher(m).find()) return null;
+        if (!ASK_FORM.matcher(m).find()) return null;
+        return Subject.POTTY;
+    }
+
+    // ------------------------------------------------------------------
+    // Player text: tag stripping
+    // ------------------------------------------------------------------
+
+    private static final Pattern ANGLE_TAG = Pattern.compile("<[^<>]{0,80}>");
+    private static final Pattern BRACKET_TAG = Pattern.compile(
+            "(?i)\\[\\s*(permit|score|punish|reward|skip)\\b[^\\[\\]]{0,80}\\]");
+
+    /**
+     * Removes anything shaped like a model tag ({@code <PERMIT:potty:yes>},
+     * {@code <SCORE:+8>}, {@code [PERMIT potty yes]}, {@code <SKIP>}) from a
+     * player's message before it goes into the AI prompt or history, so a player
+     * cannot plant a tag for the model to copy.
+     */
+    public static String stripTagsFromPlayerText(String text) {
+        if (text == null) return null;
+        String out = text;
+        // Repeat so nested tricks like "<<SCORE:+8>SCORE:+8>" cannot reassemble a tag.
+        for (int i = 0; i < 5; i++) {
+            String next = BRACKET_TAG.matcher(ANGLE_TAG.matcher(out).replaceAll(" ")).replaceAll(" ");
+            if (next.equals(out)) break;
+            out = next;
+        }
+        return out.replaceAll("\\s+", " ").trim();
+    }
+}

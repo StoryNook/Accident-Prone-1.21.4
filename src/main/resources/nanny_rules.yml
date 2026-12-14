@@ -86,7 +86,7 @@ rules:
       WARDEN: "You keep yourself fed and watered. I will not remind you twice."
   - id: ask_potty
     moods: [STRICT, WARDEN]
-    active: false
+    active: true
     text: "Ask before using the potty, and wait for her answer."
     score: "-5"
     say:

@@ -172,6 +172,7 @@ public class Toilet implements Listener{
                     plugin.getIntegrationsBus().fire(player,
                             com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                 }
+                com.storynook.nanny.PermissionWiring.onToiletUsed(plugin, player);
                 com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, player, true);
             } else {
                 falseAlarm = true;
@@ -190,6 +191,7 @@ public class Toilet implements Listener{
                     plugin.getIntegrationsBus().fire(player,
                             com.storynook.Integrations.events.ActionId.TOILET_RELIEF, null, ctx);
                 }
+                com.storynook.nanny.PermissionWiring.onToiletUsed(plugin, player);
                 com.storynook.nanny.NannyAwarenessHelper.onToiletSuccess(plugin, player, false);
             } else {
                 falseAlarm = true;

@@ -153,6 +153,8 @@ public class NannyChatEngine implements Listener {
     private final Map<String, Deque<String[]>> aiHistory = new HashMap<>();
 
     private final Random random = new Random();
+    /** "nannyUUID:speakerUUID" -> when she last recited her rules to that speaker. Main thread only. */
+    private final Map<String, Long> lastRulesRecital = new HashMap<>();
     /** Reply-gate bookkeeping (heard messages, her replies). Built in the constructor. */
     private final ReplyGateTracker gateTracker;
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
@@ -420,10 +422,16 @@ public class NannyChatEngine implements Listener {
             // Asked about the rules: she recites them (no AI request, no score change).
             if (NannyRules.asksAboutRules(message)
                     && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR) {
+                // Its own short cooldown per speaker; it must not use up her reply cooldown,
+                // or one player asking for the rules would keep her quiet for everyone else.
                 long recitedAt = System.currentTimeMillis();
-                lastChatReply.put(nannyUUID, recitedAt);
-                lastResponse.put(nannyUUID, recitedAt);
-                recitRules(speaker, data);
+                String recitalKey = nannyUUID + ":" + speaker.getUniqueId();
+                Long lastRecital = lastRulesRecital.get(recitalKey);
+                if (lastRecital == null || recitedAt - lastRecital >= 30_000L) {
+                    lastRulesRecital.put(recitalKey, recitedAt);
+                    if (lastRulesRecital.size() > 2000) lastRulesRecital.clear();
+                    recitRules(speaker, data);
+                }
                 continue;
             }
             if (countWords(message) < minWords) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": only " + countWords(message) + " words (need " + minWords + ")"); continue; }
@@ -464,7 +472,7 @@ public class NannyChatEngine implements Listener {
                 }
                 if (!gd.reply) {
                     chatDebug(() -> "[NannyChat] skip " + data.getName() + ": reply gate (" + gd.reason + ")");
-                    recordAiTurn(data, speaker, "user", message);
+                    recordAiTurn(data, speaker, "user", cleanPlayerText(message));
                     continue;
                 }
             }
@@ -493,8 +501,36 @@ public class NannyChatEngine implements Listener {
         return message.substring(0, max);
     }
 
-    private static boolean isSyntheticPrompt(String message) {
-        return message != null && (message.startsWith("*event:") || message.startsWith("*has just") || message.startsWith("*just punched"));
+    /**
+     * True only while the plugin itself is feeding one of its own prompts through
+     * {@link #fireSynthetic}. It is decided by WHO made the call, never by how the text
+     * starts: a player typing "*event: ..." is an ordinary chat message (reply gate,
+     * length cap and normal charging all apply). Main thread only.
+     */
+    private boolean syntheticCall = false;
+
+    private boolean isSyntheticPrompt(String message) {
+        return syntheticCall && message != null && message.startsWith("*");
+    }
+
+    /** The plugin's own prompts (events, log-in greeting, being punched) enter here. */
+    public void fireSynthetic(Player subject, String prompt) {
+        boolean prev = syntheticCall;
+        syntheticCall = true;
+        try {
+            fireTriggers(subject, prompt, false);
+        } finally {
+            syntheticCall = prev;
+        }
+    }
+
+    private static final java.util.regex.Pattern FAKE_SYSTEM_PREFIX =
+            java.util.regex.Pattern.compile("^\\s*\\*+\\s*(?=(event:|has just|just punched))", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Player text as it may be shown to the model: capped, no tags, not dressed up as a plugin prompt. */
+    private String cleanPlayerText(String raw) {
+        String s = PermissionLedger.stripTagsFromPlayerText(capUserMessage(raw));
+        return s == null ? null : FAKE_SYSTEM_PREFIX.matcher(s).replaceFirst("");
     }
 
     /** Reads the reply-gate numbers from the global config each time, so a reload takes effect. */
@@ -682,7 +718,8 @@ public class NannyChatEngine implements Listener {
                          String category, String rawUserMessage) {
         // With AI usage tracking on, a player's message is cut to Max_Message_Length
         // before it goes anywhere (history, model). Automatic prompts are never cut.
-        final String userMessage = capUserMessage(rawUserMessage);
+        // Bracket/angle tags typed by a player are removed so the model never sees one to copy.
+        final String userMessage = isSyntheticPrompt(rawUserMessage) ? rawUserMessage : cleanPlayerText(rawUserMessage);
         plugin.getLogger().info("[NannyChat] respond " + data.getName() + " tier=" + data.getChatTier() + " category=" + category);
         if (data.getChatTier() == NannyData.ChatTier.AI) {
             MembershipProvider provider = manager.getMembershipProvider();
@@ -753,6 +790,8 @@ public class NannyChatEngine implements Listener {
                                 Integer dur = tag.duration;
                                 dispatcher.enactFromTag(data, speaker, tag.action, dur);
                             }
+                        } else if ("PERMIT".equals(tag.type)) {
+                            PermissionWiring.onModelPermit(plugin, data, speaker, tag.action, userMessage);
                         }
                     }
 
@@ -1538,6 +1577,7 @@ public class NannyChatEngine implements Listener {
             sb.append(summarizeBehavior(data, little));
             sb.append(summarizeTools(data, little));
             sb.append(tagInstructions());
+            sb.append(PermissionWiring.promptBlock(data, little));
         }
 
         // --- Dynamic world/little context (existing behavior) ---
@@ -1748,6 +1788,9 @@ public class NannyChatEngine implements Listener {
              + "                                to be let out of, POLITELY, and only if they've behaved.\n"
              + "                                NOT for an active diaper-punishment (use <REWARD:forgive>).\n"
              + "                                A rude DEMAND earns a negative SCORE and no tag.\n\n"
+             + "Permission tag (only when the little ASKED you for it; the system checks it):\n"
+             + "  <PERMIT:potty:yes>          - you allow the little to use the potty now\n"
+             + "  <PERMIT:potty:no>           - you forbid the potty for now\n\n"
              + "Examples of properly tagged replies:\n"
              + "  '<SCORE:-3> Watch your tone.'\n"
              + "  '<SCORE:+3> Good little one.'\n"
@@ -1991,7 +2034,7 @@ public class NannyChatEngine implements Listener {
         UUID prev = eventOnlyNanny;
         eventOnlyNanny = nannyUUID;
         try {
-            fireTriggers(little, "*event: " + category + " — react briefly in character*");
+            fireSynthetic(little, "*event: " + category + " — react briefly in character*");
         } finally {
             eventOnlyNanny = prev;
         }
@@ -2100,7 +2143,7 @@ public class NannyChatEngine implements Listener {
      * signed integer for SCORE), group 3 = duration digits (only for {@code <PUNISH:diaper:Nd>}).
      */
     private static final java.util.regex.Pattern TAG_PATTERN =
-            java.util.regex.Pattern.compile("<(PUNISH|REWARD|SCORE):([+\\-]?\\d+|[a-z_]+)(?::(\\d+)d)?>");
+            java.util.regex.Pattern.compile("<(PUNISH|REWARD|SCORE|PERMIT):([+\\-]?\\d+|[a-z_]+)(?::(\\d+)d|:((?i:yes|no)))?>");
 
     /**
      * Parses {@code <PUNISH:...>} / {@code <REWARD:...>} tags out of an AI reply.
@@ -2114,7 +2157,12 @@ public class NannyChatEngine implements Listener {
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
             Integer dur = m.group(3) == null ? null : Integer.parseInt(m.group(3));
-            tags.add(new ParsedTag(m.group(1), m.group(2), dur));
+            if (!"PERMIT".equals(m.group(1)) && m.group(4) != null) {
+                m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group())); continue; // not a tag shape we know
+            }
+            if ("PERMIT".equals(m.group(1)) && m.group(4) == null) { m.appendReplacement(sb, ""); continue; }
+            String action = m.group(4) == null ? m.group(2) : m.group(2) + ":" + m.group(4).toLowerCase();
+            tags.add(new ParsedTag(m.group(1), action, dur));
             m.appendReplacement(sb, "");
         }
         m.appendTail(sb);

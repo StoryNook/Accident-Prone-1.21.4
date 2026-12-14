@@ -77,7 +77,8 @@ public final class NannyAwarenessHelper {
                 if (log != null) log.log(NannyEventLog.NannyEventType.WARD_USED_TOILET,
                         little.getUniqueId(), isBladder ? "bladder" : "bowels");
                 NannyChatEngine ce = mgr.getChatEngine();
-                if (ce != null) ce.speakIfNearby(little, "toilet_success", "toilet:success",
+                if (ce != null && !PermissionWiring.scoldedRecently(data.getNannyUUID(), little.getUniqueId()))
+                    ce.speakIfNearby(little, "toilet_success", "toilet:success",
                         60_000L, NannyChatEngine.PRI_CARE);
             }
         } catch (Throwable ignored) {}

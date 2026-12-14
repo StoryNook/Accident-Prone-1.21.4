@@ -281,7 +281,7 @@ public class BehaviorSignals implements Listener {
                 NannyChatEngine chat = nannyManager.getChatEngine();
                 if (chat != null) {
                     if (data.getChatTier() == NannyData.ChatTier.AI) {
-                        chat.fireTriggers(puncher, "*just punched you in the face*");
+                        chat.fireSynthetic(puncher, "*just punched you in the face*");
                     } else {
                         // BASIC tier — pick a line; threat-flagged picks arm a threat for the little.
                         boolean flagOn = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_Basic_Threat_Detection"));

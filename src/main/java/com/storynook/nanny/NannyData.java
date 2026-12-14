@@ -107,6 +107,8 @@ public class NannyData {
     private Map<UUID, Integer> behaviorScore = new HashMap<>();
     /** Per-little fast-decaying streak (recent intent), range -50..+50. */
     private Map<UUID, Integer> behaviorStreak = new HashMap<>();
+    /** What she has allowed / forbidden each little (code-decided; the AI only proposes). */
+    private final PermissionLedger permissionLedger = new PermissionLedger();
     /** Per-little epoch-millis of last decay tick — lazy-decay marker. */
     private Map<UUID, Long> behaviorLastDecay = new HashMap<>();
     /** Per-little epoch-millis after which "came when called" reward expires. */
@@ -395,6 +397,7 @@ public class NannyData {
         Map<String, Integer> bstrOut = new HashMap<>();
         for (Map.Entry<UUID, Integer> e : behaviorStreak.entrySet()) bstrOut.put(e.getKey().toString(), e.getValue());
         config.set("behaviorStreak", bstrOut);
+        config.set("permissionLedger", permissionLedger.toMap());
 
         Map<String, Long> bldOut = new HashMap<>();
         for (Map.Entry<UUID, Long> e : behaviorLastDecay.entrySet()) bldOut.put(e.getKey().toString(), e.getValue());
@@ -614,6 +617,8 @@ public class NannyData {
                 catch (IllegalArgumentException ignored) {}
             }
         }
+        org.bukkit.configuration.ConfigurationSection plSec = config.getConfigurationSection("permissionLedger");
+        if (plSec != null) data.permissionLedger.fromMap(plSec.getValues(false));
         org.bukkit.configuration.ConfigurationSection bldSec = config.getConfigurationSection("behaviorLastDecay");
         if (bldSec != null) {
             for (String k : bldSec.getKeys(false)) {
@@ -874,6 +879,7 @@ public class NannyData {
 
     public Map<UUID, Integer> getBehaviorScore() { return behaviorScore; }
     public Map<UUID, Integer> getBehaviorStreak() { return behaviorStreak; }
+    public PermissionLedger getPermissionLedger() { return permissionLedger; }
     public Map<UUID, Long> getBehaviorLastDecay() { return behaviorLastDecay; }
     public Map<UUID, Long> getPendingSummonExpiresAt() { return pendingSummonExpiresAt; }
     public Map<UUID, Map<String, Long>> getDisciplineCooldowns() { return disciplineCooldowns; }

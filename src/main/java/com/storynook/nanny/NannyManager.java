@@ -512,7 +512,7 @@ public class NannyManager implements Listener {
                 }
             }
             if (anyAi) {
-                chatEngine.fireTriggers(joinPlayer, "*has just logged back in — give them a brief in-character greeting that reflects the current state of your relationship*");
+                chatEngine.fireSynthetic(joinPlayer, "*has just logged back in — give them a brief in-character greeting that reflects the current state of your relationship*");
             } else {
                 chatEngine.speakIfNearby(joinPlayer, "greeting",
                         "lifecycle_greeting", 60_000L,
