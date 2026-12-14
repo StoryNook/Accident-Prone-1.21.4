@@ -52,6 +52,8 @@ public final class AiUsageStore {
     private volatile boolean enabled;
     private volatile int maxMessageLength = 300;
     private volatile Map<String, Double> tiers = java.util.Collections.emptyMap();
+    private volatile Map<String, String> tierPermissions = java.util.Collections.emptyMap();
+    private volatile Map<String, String> membershipTitles = java.util.Collections.emptyMap();
     private BukkitTask saveTask;
 
     public AiUsageStore(Plugin plugin) {
@@ -85,7 +87,9 @@ public final class AiUsageStore {
         ConfigurationSection ts = usage.getConfigurationSection("Tiers");
         if (ts != null) {
             for (String k : ts.getKeys(false)) {
-                tiers.put(k, ts.getDouble(k, 0.0));
+                // Either "name: 5.0" or a section with Allowance / Permission / Membership_Titles.
+                ConfigurationSection one = ts.getConfigurationSection(k);
+                tiers.put(k, one != null ? one.getDouble("Allowance", 0.0) : ts.getDouble(k, 0.0));
             }
         }
         return new AiUsageBook.Settings(
@@ -106,6 +110,47 @@ public final class AiUsageStore {
      * the alphabetically first name. Returns the configured (lower-case) name,
      * or null when nothing matches.
      */
+    /** Default permission node for a tier that does not name its own. */
+    public static String defaultPermission(String tierName) {
+        return "accidentprone.nanny.tier." + tierName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+    }
+
+    /** Tier name (lower case) -> the permission node that grants it. Pure; unit tested. */
+    public static Map<String, String> tierPermissionsFrom(ConfigurationSection usage) {
+        Map<String, String> out = new LinkedHashMap<>();
+        ConfigurationSection ts = usage == null ? null : usage.getConfigurationSection("Tiers");
+        if (ts == null) return out;
+        for (String k : ts.getKeys(false)) {
+            ConfigurationSection one = ts.getConfigurationSection(k);
+            String node = one == null ? null : one.getString("Permission");
+            out.put(k.toLowerCase(Locale.ROOT), node == null || node.trim().isEmpty() ? defaultPermission(k) : node.trim());
+        }
+        return out;
+    }
+
+    /** Membership tier title (lower case, as Patreon / Subscribestar report it) -> tier name (lower case). */
+    public static Map<String, String> membershipTitlesFrom(ConfigurationSection usage) {
+        Map<String, String> out = new LinkedHashMap<>();
+        ConfigurationSection ts = usage == null ? null : usage.getConfigurationSection("Tiers");
+        if (ts == null) return out;
+        for (String k : ts.getKeys(false)) {
+            ConfigurationSection one = ts.getConfigurationSection(k);
+            if (one == null) continue;
+            for (String title : one.getStringList("Membership_Titles")) {
+                if (title != null && !title.trim().isEmpty()) {
+                    out.put(title.trim().toLowerCase(Locale.ROOT), k.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Re-reads which permission and which membership titles grant each tier. */
+    public void configureTiers(ConfigurationSection usage) {
+        this.tierPermissions = tierPermissionsFrom(usage);
+        this.membershipTitles = membershipTitlesFrom(usage);
+    }
+
     public static String bestTier(Collection<String> held, Map<String, Double> allowance) {
         if (held == null || allowance == null) return null;
         String best = null;
@@ -145,15 +190,22 @@ public final class AiUsageStore {
         if (stats != null && "ACTIVE".equals(stats.getNannyMembershipStatus())) {
             String named = stats.getNannyMembershipTier();
             if (named != null && !named.isEmpty()) {
-                String t = bestTier(java.util.Collections.singletonList(named), tiers);
+                // The host can map a membership title to a tier; otherwise the title must equal a tier name.
+                String mapped = membershipTitles.get(named.trim().toLowerCase(Locale.ROOT));
+                String t = bestTier(java.util.Collections.singletonList(mapped != null ? mapped : named), tiers);
                 if (t != null) return t;
             }
         }
         Player p = Bukkit.getPlayer(id);
         if (p == null) return null;
         java.util.List<String> held = new java.util.ArrayList<>();
+        Map<String, String> perms = this.tierPermissions;
         for (String name : tiers.keySet()) {
-            if (p.hasPermission("accidentprone.nanny.tier." + name)) held.add(name);
+            String node = perms.get(name.toLowerCase(Locale.ROOT));
+            if (node == null) node = defaultPermission(name);
+            // isPermissionSet: an operator has every permission by default, which must not
+            // hand them the top tier. A tier counts only when it was actually assigned.
+            if (p.isPermissionSet(node) && p.hasPermission(node)) held.add(name);
         }
         return bestTier(held, tiers);
     }

@@ -298,12 +298,25 @@ Nanny:
         # case nothing is ever used up.
         Price_In_Per_Million: 0.0
         Price_Out_Per_Million: 0.0
-        # Monthly allowance in dollars for each membership tier. A player's tier comes from their
-        # linked membership (Patreon / Subscribestar tier title) or from the permission
-        # accidentprone.nanny.tier.<name>. The allowance refills on the 1st of each month.
+        # Your tiers. Add, rename or remove as many as you like: this list is the only place
+        # tiers are defined. Each tier has:
+        #   Allowance         - dollars of AI chat per calendar month (refills on the 1st).
+        #   Permission        - the permission node that gives a player this tier. Assign it with
+        #                       your permissions plugin (for example LuckPerms). If left out it is
+        #                       accidentprone.nanny.tier.<name>.
+        #   Membership_Titles - optional. Patreon / Subscribestar tier titles that also give this
+        #                       tier to players who linked their account.
+        # A player holding several tiers gets the one with the largest allowance. Server operators
+        # do not get a tier automatically; give them the permission like anyone else.
         Tiers:
-          tier1: 5.0
-          tier2: 10.0
+          tier1:
+            Allowance: 5.0
+            Permission: accidentprone.nanny.tier.tier1
+            Membership_Titles: []
+          tier2:
+            Allowance: 10.0
+            Permission: accidentprone.nanny.tier.tier2
+            Membership_Titles: []
         # When someone without their own allowance talks to your Nanny, you pay. This is the
         # share of your monthly allowance that guests may use per day. 1 = no limit,
         # 0 = guests never use your allowance.

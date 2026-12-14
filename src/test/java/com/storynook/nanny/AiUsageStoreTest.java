@@ -167,4 +167,30 @@ class AiUsageStoreTest {
         assertEquals(0.2, d.guestDailyShare);
         assertTrue(d.tierAllowance.isEmpty());
     }
+
+    @org.junit.jupiter.api.Test
+    void tiersCanBeFullyDefinedByTheHost() {
+        org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+        y.set("Tiers.Supporter.Allowance", 7.5);
+        y.set("Tiers.Supporter.Permission", "group.supporter");
+        y.set("Tiers.Supporter.Membership_Titles", java.util.List.of("Gold Tier", " Founders "));
+        y.set("Tiers.Big Spender.Allowance", 20.0);
+        y.set("Tiers.old", 3.0);
+
+        AiUsageBook book = new AiUsageBook(AiUsageStore.settingsFrom(y));
+        org.junit.jupiter.api.Assertions.assertEquals(7_500_000, book.allowance("supporter"));
+        org.junit.jupiter.api.Assertions.assertEquals(20_000_000, book.allowance("big spender"));
+        org.junit.jupiter.api.Assertions.assertEquals(3_000_000, book.allowance("old"));
+
+        java.util.Map<String, String> perms = AiUsageStore.tierPermissionsFrom(y);
+        org.junit.jupiter.api.Assertions.assertEquals("group.supporter", perms.get("supporter"));
+        org.junit.jupiter.api.Assertions.assertEquals("accidentprone.nanny.tier.big_spender", perms.get("big spender"));
+        org.junit.jupiter.api.Assertions.assertEquals("accidentprone.nanny.tier.old", perms.get("old"));
+
+        java.util.Map<String, String> titles = AiUsageStore.membershipTitlesFrom(y);
+        org.junit.jupiter.api.Assertions.assertEquals("supporter", titles.get("gold tier"));
+        org.junit.jupiter.api.Assertions.assertEquals("supporter", titles.get("founders"));
+        org.junit.jupiter.api.Assertions.assertEquals(2, titles.size());
+        org.junit.jupiter.api.Assertions.assertTrue(AiUsageStore.tierPermissionsFrom(null).isEmpty());
+    }
 }

@@ -143,6 +143,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private volatile com.storynook.nanny.AiUsageBook.Settings aiUsageSettings =
       com.storynook.nanny.AiUsageBook.Settings.defaults();
   private volatile int aiUsageMaxMessageLength = 300;
+  private volatile org.bukkit.configuration.ConfigurationSection aiUsageSection;
 
   /** The AI usage store, or null when the Nanny system is not running. */
   public com.storynook.nanny.AiUsageStore getAiUsageStore() {
@@ -367,6 +368,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         // after loadGlobalConfig() (it needs the settings). /nanny reload only re-configures it.
         aiUsageStore = new com.storynook.nanny.AiUsageStore(this);
         aiUsageStore.configure(aiUsageEnabled, aiUsageSettings, aiUsageMaxMessageLength);
+        aiUsageStore.configureTiers(aiUsageSection);
         aiUsageStore.load();
         aiUsageStore.start();
         nannyManager = new NannyManager(this);
@@ -1099,8 +1101,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         aiUsageSettings = com.storynook.nanny.AiUsageStore.settingsFrom(usageSection);
         aiUsageMaxMessageLength = usageSection == null ? 300 : usageSection.getInt("Max_Message_Length", 300);
         globalConfig.put("Nanny_Chat_AI_Usage_enabled", aiUsageEnabled);
+        aiUsageSection = usageSection;
         if (aiUsageStore != null) {
             aiUsageStore.configure(aiUsageEnabled, aiUsageSettings, aiUsageMaxMessageLength);
+            aiUsageStore.configureTiers(usageSection);
         }
         globalConfig.put("Nanny_Behavior_enabled", config.getBoolean("Nanny.Behavior.enabled", true));
         globalConfig.put("Nanny_Behavior_Score_Decay_Per_MCDay", config.getInt("Nanny.Behavior.Score_Decay_Per_MCDay", 1));
