@@ -398,3 +398,8 @@ Perks:
     # When false, all designs are equippable by everyone (DesignGate
     # short-circuits to true).
     Enabled: true
+
+# Testing aid: when true, the plugin appends one line per event to
+# plugins/Accident-Prone/test-events.log (accidents and more). Leave false on a live server.
+Debug:
+  Test_Events: false

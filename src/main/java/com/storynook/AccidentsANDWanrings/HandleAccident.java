@@ -32,6 +32,7 @@ public class HandleAccident {
         }
         public static void handleAccident(boolean isBladder, Player player, Boolean PlaySound, String MessageType, boolean isVoluntary) {
 
+        com.storynook.debug.TestEvents.event("accident", player == null ? null : player.getName(), "kind", isBladder ? "bladder" : "bowel");
         PlayerStats triggerStats = plugin.getPlayerStats(player.getUniqueId());
         triggerStats.setUrgeToGo(0);
         // Potty-help: an involuntary accident is a "failed to make it" event;

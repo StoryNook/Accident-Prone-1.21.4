@@ -254,6 +254,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (!getDataFolder().exists()) {
       getDataFolder().mkdirs();
     }
+    com.storynook.debug.TestEvents.init(getDataFolder(), getConfig().getBoolean("Debug.Test_Events", false));
+    if (com.storynook.debug.TestEvents.isEnabled()) {
+      getLogger().info("Test event log enabled: " + new File(getDataFolder(), com.storynook.debug.TestEvents.LOG_FILE_NAME).getAbsolutePath());
+    }
     File playerDataFolder = new File(getDataFolder(), "players");
     if (!playerDataFolder.exists()) {
       try{

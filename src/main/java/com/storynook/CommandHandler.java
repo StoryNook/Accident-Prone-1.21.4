@@ -767,6 +767,23 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 return true;
             }
 
+            if (args.length >= 1 && args[0].equalsIgnoreCase("state")) {
+                if (!isConsole && !sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 2) {
+                    sender.sendMessage("Usage (testing): /debug state <player>");
+                    return true;
+                }
+                Player target = plugin.getServer().getPlayer(args[1]);
+                if (target == null) { sender.sendMessage("Player not found."); return true; }
+                com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(target.getUniqueId());
+                if (stats == null) { sender.sendMessage("Target player stats not available."); return true; }
+                sender.sendMessage("STATE " + target.getName());
+                for (String line : com.storynook.debug.StateDump.lines(stats)) {
+                    sender.sendMessage(line);
+                }
+                return true;
+            }
+
             if (args.length >= 1 && args[0].equalsIgnoreCase("punish")) {
                 if (!sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
                 if (args.length < 3) {
