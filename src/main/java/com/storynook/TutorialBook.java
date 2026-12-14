@@ -110,7 +110,16 @@ public class TutorialBook {
             return true;
         }
         Logger log = plugin.getLogger();
+        // Integration switches live in integrations.yml, not in the main config.
+        Map<String, Object> integrations = plugin.getIntegrationsConfig();
         for (String flag : requires) {
+            if (integrations != null && integrations.containsKey(flag)
+                    && (globalConfig == null || !globalConfig.containsKey(flag))) {
+                if (!Boolean.TRUE.equals(integrations.get(flag))) {
+                    return false;
+                }
+                continue;
+            }
             if (globalConfig == null || !globalConfig.containsKey(flag)) {
                 log.warning("welcomebook.yml: section requires unknown flag '" + flag + "'. Hiding section.");
                 return false;

@@ -21,6 +21,7 @@ order:
   - messing
   - diapers
   - changing
+  - rash
   - show_undies
   - pants
   - washer
@@ -31,6 +32,7 @@ order:
   - minfill_toggle
   - hardcore
   - nanny
+  - nanny_rules
   - nanny_carry
   - nanny_encouragement
   - toilet_awareness
@@ -163,6 +165,16 @@ sections:
 
       If your admin has Hardcore mode enabled, you can't change yourself - you'll need a caregiver, a Nanny NPC, or another permitted player to handle changes for you.
 
+  rash:
+    heading: "Diaper Rash"
+    requires: Diapers
+    body: |
+      Stay in a used diaper too long and your skin will let you know. Rash builds slowly, and only while your diaper visibly looks used.
+
+      First you feel irritated: just a warning. Leave it and you get a rash, which slows you down. Leave it longer still and it turns into a bad rash that affects your health.
+
+      A wet diaper takes about a Minecraft day to cause a rash. A messy one takes about half that. Getting changed clears it, and /stats shows how your skin is doing.
+
   show_undies:
     heading: "Show Undies"
     requires: Show_Undies
@@ -267,6 +279,18 @@ sections:
       Your Nanny is a personal NPC caregiver bonded to you. When this feature is enabled, an admin can grant you a Nanny Egg. Right-click on the ground to summon her, then use /nanny settings to configure her name, appearance, and the littles she looks after.
 
       She follows you when asked, returns home when you're away, and stays available for the players you list as littles.
+
+      When she is running low on something she needs, such as diapers, food or drink, that item floats above her head for a few seconds and she tells you what she's short of. Open her supplies to restock.
+
+  nanny_rules:
+    heading: "Nanny's Rules"
+    requires: Nanny
+    body: |
+      Every Nanny has rules, and how many depends on her mood: a sweet Nanny has a few, a warden has plenty.
+
+      Run /nanny rules to see her rules and your behaviour score, or just ask her "what are the rules?".
+
+      Keep to them and your score climbs. Break them and it drops, and a low score has consequences.
 
   toilet_awareness:
     requires: Nanny_Toilet_Awareness_enabled
