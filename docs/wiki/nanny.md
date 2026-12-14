@@ -167,7 +167,7 @@ Spec: `docs/superpowers/specs/2026-04-30-nanny-dialogue-expansion.md`. Makes the
 - **Ambient idle** (`startAmbientTask`, 100-tick task) — each Nanny picks a random 4–6 min delay; any broadcast (from any source) resets it. Context-aware category pick: `idle_following` / `idle_raining` / `idle_night` / `idle_outdoors` / `idle_at_home`, falling back to `idle_ambient`.
 - **Potty reminders** (`startReminderTask`, 1200-tick task) — Phase 5a; broadcasts `care_reminder` when a nearby little's bladder/bowels ≥ 70 and the Nanny has `POTTY_REMINDERS` capability.
 - **Placeholders** — `{little}` / `{you}` / `{nanny}` / `{biome}` / `{time}` substituted in any line by `applyPlaceholders`.
-- **Lifecycle lines** — `greeting` (on join + chat name-mention), `arrived_home` (follow-boundary return), `found_ward` (seek arrival), `nanny_summoned` (after `/nanny summon`), `respawn_after_death`, `low_supplies`.
+- **Lifecycle lines** — `greeting` (on join + chat name-mention), `arrived_home`, `follow_leaving_home` / `follow_back_home` (follow mode, owner leaving or re-entering the home area), `found_ward` (seek arrival), `nanny_summoned` (after `/nanny summon`), `respawn_after_death`, `low_supplies`.
 
 ### Encouragement flags (spec 2026-05-17)
 
@@ -193,7 +193,7 @@ These run in the no-care branch of `NannyCareEngine.evaluateAndAct`, one interac
 
 ### Follow & seek — current behavior
 
-- **Follow mode** (`NannyData.followMode`): `NannyManager.setFollowMode` tops up supplies via `prepareFollowSupplies`, then `NannyNavigator.setFollowTarget(little)` (Citizens entity-follow, 2.5-block distance margin). Re-engaged on owner join and on `PlayerChangedWorldEvent`. `NannyCareEngine.checkFollowBoundary` auto-disables follow if the owner strays past `homeRadius × 2` from home — she navigates home and speaks `arrived_home`.
+- **Follow mode** (`NannyData.followMode`): `NannyManager.setFollowMode` tops up supplies via `prepareFollowSupplies`, then `NannyNavigator.setFollowTarget(little)` (Citizens entity-follow, 2.5-block distance margin). Re-engaged on owner join and on `PlayerChangedWorldEvent`. Follow mode is never switched off by distance. While the owner is inside her home area she does not tail them: she stays in the home area and gets on with her own work (care, laundry, refills). When the owner goes more than 3 blocks past the home radius she says a `follow_leaving_home` line and comes along; when they are back inside the radius she says `follow_back_home` and stops tailing. A Nanny with no home set always tails. The decision is `FollowPolicy.shouldTail`, applied by `NannyCareEngine.checkFollowBoundary`; the tailing state is runtime-only (`NannyData.isTailing`).
 - **Seek mode** (`NannyData.seekEnabled`, default true, COMPASS toggle in the Behavior tab): on join, if seek is on and the player is > 10 blocks away or in another world, `NannyNavigator.seekTo` is issued (cross-world teleports the Nanny first). `checkSeekArrival` speaks `found_ward` within 3 blocks and clears the seek flag.
 - **`tryApproachWard` gating**: when a little needs care and the Nanny is out of action range, she only walks to them if `seekEnabled` is true and `followMode` is false. **If both follow and seek are off, she stays put — the little must come within the 3-block action range.** Cross-world is never approached from the tick loop; `PlayerChangedWorldEvent` brings her over.
 
@@ -227,7 +227,7 @@ Several refinements to how the AI tier actually decides when and how to reply:
 - **AI tier bypasses the keyword/name gate.** `NannyChatEngine.fireTriggers` previously dropped any message that didn't mention the Nanny's name or contain a `KEYWORD_MAP` stem (`wet`, `messy`, `hungry`, etc.) — which made BASIC-tier sense (canned lines feel repetitive on every message) but broke AI-tier conversational flow. AI tier now responds to anything that clears the existing filters (`minWords`, `chatRespondTo`, `Local_Radius`, throttle). BASIC tier still uses the keyword gate.
 - **`<SKIP>` sentinel for selective AI replies.** System prompt instructs the model: reply with only the literal `<SKIP>` (case-insensitive) for messages that don't need a response — server chatter, exclamations, single-word fragments, messages addressed to other players. The AI callback strips and respects it before broadcasting. Concrete examples are embedded in the prompt (`"oh dear"` → SKIP; `"Nanny what are you doing?"` → reply).
 - **Inventory awareness.** A `Your supplies right now:` block is appended to the system prompt summarizing the Nanny's `personalInventory` (clean diapers, soiled diapers, food, water bottles, empty bottles, laxatives, hypno clocks, coal, cursed diapers). Stops the model from hallucinating `"I crafted one for you"` when the inventory is empty. Predicates reuse `NannyInventoryManager.isCleanDiaper / isWaterBottle / isAnyFood / isEmptyGlassBottle` plus new helpers for soiled/hypno/laxative detection.
-- **Action-implying phrase ban.** System prompt explicitly forbids `"down the hatch"`, `"eat up"`, `"open wide"`, `"here you go"`, `"hold still"`, etc. — phrases that read as a promise of an action that doesn't actually fire (the care engine handles actions on its own clock; chat is decoupled). The little gets confused when the Nanny says these without follow-through.
+- **Action-implying phrase ban.** System prompt explicitly forbids `"down the hatch"`, `"eat up"`, `"open wide"`, `"here you go"`, `"hold still"`, etc. — phrases that read as a promise of an action that doesn't actually fire (the care engine handles actions on its own clock; chat is decoupled). The little gets confused when the Nanny says these without follow-through. The one exception is a reply carrying a `<CARE:...>` tag (see "Asking her for something"), because the tag makes the action happen.
 - **VentureChat hook bounces to main thread.** `NannyVentureChatHook.onVentureChat` fires on `VentureChat`'s async scheduler thread. Calling `engine.fireTriggers` directly there meant `nanny.getLocation()` and friends ran async → silent `IllegalStateException` swallowed by VentureChat's handler wrapper → chat never reached the engine. The hook now wraps in `Bukkit.getScheduler().runTask(plugin, () -> ...)` mirroring the vanilla `AsyncPlayerChatEvent` path. Also strips chat color codes via `ChatColor.stripColor(e.getChat())` so keyword/name matching sees plain text.
 - **`Max_Tokens` config + thinking-model awareness.** New `Nanny.Chat.AI.Max_Tokens` (default `4000`) replaces a hard-coded `200`. The 200 cap silently broke reasoning models like `qwen3.5:9b` — they fill the budget on internal reasoning before emitting `content`, so the OpenAI extractor saw an empty string and the plugin fell back to a non-existent `"general"` BASIC category, dropping the reply. Symptom: GPU spins on Ollama but the Nanny says nothing. Bump default to 4000 so reasoning models have room to think AND respond; reply brevity is controlled by the system-prompt instruction `"one or two sentences"`, not by token cap. On paid OpenAI you can drop this lower for a cost ceiling.
 - **Empty-content warning log.** When `extractAssistantContent` returns empty after a `2xx` response, the AI callback now logs `[Nanny AI] empty content from <endpoint> — if using a reasoning/thinking model (qwen3, deepseek-r1, etc.) bump Nanny.Chat.AI.Max_Tokens, otherwise pick a non-thinking model (llama3.1:8b, dolphin-llama3).` No more silent debug.
@@ -438,6 +438,35 @@ For strict and warden Nannies the rule `ask_potty` (see Nanny's rules) turns thi
 Subjects: `potty`, `leave_home`, `change_self`, `remove_clothing`. Only `potty` is enforced so far; the others are remembered and shown to the AI but nothing is punished for them yet.
 
 Code: `nanny/PermissionLedger.java` (the rules), `nanny/PermissionWiring.java` (game side), `Commands/NannyCommand.java` (`/nanny permit`).
+
+## Asking her for something
+
+A little can ask their Nanny for a drink, something to eat or a change in ordinary chat ("Nanny, can I have a drink please?"). If she agrees, she really does it: she walks over and gives it, ahead of her routine work.
+
+- **AI chat tier:** the model decides. It agrees by adding `<CARE:drink>`, `<CARE:food>` or `<CARE:change>` to its reply; the tag is hidden from players and queues the action. She is told never to say she handed something over without the tag, and she may refuse or ask for better manners first.
+- **Other tiers:** the request is recognised by keywords in code (`CareRequest.detect`). Sweet and Caring Nannies always agree. A Strict Nanny agrees while the little's behaviour score is -10 or better, a Warden while it is 0 or better. She answers with a `care_request_yes` or `care_request_no` line from `nanny_messages.yml`.
+- Only the Nanny who was asked acts, and the same request is ignored if repeated within 20 seconds.
+- What she gives comes from her supplies as usual. If she has none and her mood does not generate supplies (next section), she says what she is short of.
+
+## Generated supplies (Strict and Warden)
+
+A Strict or Warden Nanny never runs out of water, food or diapers. When she has none of her own she uses a generated item. Generated items never enter her inventory, so they cannot be taken from her.
+
+- Items players put in her supplies are always used first.
+- **Harsh items.** If the little's behaviour score is below `Harsh_Below_Score`, she uses a generated harsh item even when she has ordinary ones. A Warden's generated items are always harsh. Harsh means a drink or food with a laxative, or a thick diaper that is binding or cursed.
+- **Cursed** works like the craftable cursed diaper: the wearer receives the accidents of one of the Nanny's own circle (her owner or another of her littles who is online, never the wearer). It needs the global `Binding_Diapers` setting; with nobody else from her circle online she uses a binding diaper instead.
+- Harsh items respect the Nanny's own capability settings: a Nanny who is not allowed to force-feed laxatives or use binding diapers gives ordinary generated items.
+
+```yaml
+Nanny:
+  Provided_Supplies:
+    Enabled: true
+    Moods: [STRICT, WARDEN]   # which moods generate supplies
+    Harsh_Below_Score: -10
+    Harsh_Diaper: random      # binding, cursed or random
+```
+
+Sweet and Caring Nannies still depend on what they are given. When any Nanny is out of something, the task that needs it now stands down for 30 seconds instead of blocking her other work (before, a change she had no diaper for stopped her feeding or giving drinks).
 
 ## Reply gate
 

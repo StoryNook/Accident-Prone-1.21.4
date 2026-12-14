@@ -422,6 +422,42 @@ keyword_cute:
 
 # --- Care actions (post-action) ---
 
+care_request_yes:
+  SWEET:
+    - "Of course, sweet thing. Stay there, I'm coming."
+    - "Of course, {little}. Nanny is on her way!"
+    - "Coming right now, lovebug."
+  CARING:
+    - "Of course. Stay there, I'm coming."
+    - "Right away, {little}. Hold on a moment."
+    - "Nanny's on it. Stay right there."
+  STRICT:
+    - "Very well. Hold still."
+    - "Fine, {little}. Stay where you are."
+    - "Since you asked properly. Wait there."
+  WARDEN:
+    - "Very well. Hold still."
+    - "Granted. Do not move."
+    - "You asked correctly, {little}. Stay put."
+
+care_request_no:
+  SWEET:
+    - "Not right now, sweetie. Let's be a little better first."
+    - "Hmm, not yet, {little}. Nanny needs to see some good behaviour."
+    - "Oh dear, not just now. Try again in a bit, lovebug."
+  CARING:
+    - "Not just now, {little}. Let's see a bit better behaviour first."
+    - "Not yet. Ask me again later."
+    - "Not after today, {little}. We'll try again soon."
+  STRICT:
+    - "Not after the way you've behaved."
+    - "No, {little}. You haven't earned it yet."
+    - "Not now. Think about why."
+  WARDEN:
+    - "Not after the way you've behaved."
+    - "No. Earn it first, {little}."
+    - "You will wait until I say otherwise."
+
 changed_ward:
   SWEET:
     - "All clean now, sweet thing!"

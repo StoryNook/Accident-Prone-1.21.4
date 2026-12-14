@@ -3,11 +3,13 @@ package com.storynook.nanny.tasks;
 import com.storynook.Plugin;
 import com.storynook.PlayerStatsManagement.PlayerStats;
 import com.storynook.Commands.EquipArmor;
+import com.storynook.nanny.Capability;
 import com.storynook.nanny.NannyCareEngine;
 import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyEntity;
 import com.storynook.nanny.NannyEventLog;
 import com.storynook.nanny.NannyInventoryManager;
+import com.storynook.nanny.SupplyPolicy;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -49,19 +51,47 @@ public final class EquipDiaperTask implements NannyTask {
         PlayerStats stats = statsLookup.apply(little.getUniqueId());
         if (stats == null) return null;
         if (stats.getUnderwearType() != 0) return null;
+        if (data.isOutOf("diapers")) return null;
         return new Candidate(65, little, little.getLocation(), "equip");
     }
 
     @Override
     public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
-        ItemStack diaper = inv.takeOne(data, NannyInventoryManager::isCleanDiaper);
-        if (diaper == null) {
-            diaper = inv.tryCraftDiaper(data);
-            if (diaper == null) {
-                engine.warnLowSupplies(data, little, "diapers");
-                return Result.FAIL_RETRY;
+        // Provided supplies (stricter moods): decide before anything is taken from her.
+        boolean hasOwn = inv.countAvailable(data, NannyInventoryManager::isCleanDiaper) > 0;
+        ItemStack craftedOwn = null;
+        if (!hasOwn) {
+            craftedOwn = inv.tryCraftDiaper(data);
+            hasOwn = craftedOwn != null;
+        }
+        SupplyPolicy.Source source = NannyCareEngine.supplySourceOrDefault(
+                engine, data, little, hasOwn, Capability.BINDING_LEGGINGS);
+        boolean provided = source == SupplyPolicy.Source.PROVIDED
+                || source == SupplyPolicy.Source.PROVIDED_HARSH;
+        boolean harsh = source == SupplyPolicy.Source.PROVIDED_HARSH;
+        ItemStack diaper;
+        String harshKind = "";
+        if (provided) {
+            if (craftedOwn != null) inv.addToPersonalInventory(data, craftedOwn);
+            diaper = engine.conjureDiaper(harsh, little, data);
+            if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(diaper));
+        } else {
+            diaper = craftedOwn != null ? craftedOwn
+                    : inv.takeOne(data, NannyInventoryManager::isCleanDiaper);
+        }
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            if (harsh) {
+                com.storynook.debug.TestEvents.event("nanny_supply", little.getName(),
+                        "task", id(), "source", source.name(), "harsh", harshKind);
+            } else {
+                com.storynook.debug.TestEvents.event("nanny_supply", little.getName(),
+                        "task", id(), "source", source.name());
             }
+        }
+        if (diaper == null) {
+            engine.warnLowSupplies(data, little, "diapers");
+            return Result.FAIL_RETRY;
         }
         EquipArmor.applyEquip(little, diaper);
         if (com.storynook.debug.TestEvents.isEnabled()) {
@@ -74,7 +104,8 @@ public final class EquipDiaperTask implements NannyTask {
         if (log != null) {
             log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(),
                     "cmd=" + (diaper.getItemMeta() != null && diaper.getItemMeta().hasCustomModelData()
-                            ? diaper.getItemMeta().getCustomModelData() : 0));
+                            ? diaper.getItemMeta().getCustomModelData() : 0)
+                    + (provided ? (harsh ? " provided_harsh:" + harshKind : " provided") : ""));
         }
         engine.speakPostAction(little, "equipped_diaper");
         return Result.DONE;

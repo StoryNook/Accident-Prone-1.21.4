@@ -66,4 +66,13 @@ public class NannyChatEngineTagParsingTest {
         assertEquals("hello <random>", r.cleanedText);
         assertTrue(r.tags.isEmpty());
     }
+
+    @Test
+    public void careTagParses() {
+        NannyChatEngine.ParseResult r = NannyChatEngine.parseTagsForTest("Here you go. <CARE:drink>");
+        assertEquals(1, r.tags.size());
+        assertEquals("CARE", r.tags.get(0).type);
+        assertEquals("drink", r.tags.get(0).action);
+        assertEquals("Here you go.", r.cleanedText);
+    }
 }

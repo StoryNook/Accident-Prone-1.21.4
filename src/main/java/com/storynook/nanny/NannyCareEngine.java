@@ -56,6 +56,15 @@ public class NannyCareEngine {
      * are stateless).
      */
     private HydrateTask hydrateTask;
+    private ChangeTask changeTask;
+    private FeedTask feedTask;
+    /** "nanny:little:kind" -> epoch millis of the last accepted care request (repeat guard). */
+    private final java.util.concurrent.ConcurrentHashMap<String, Long> recentCareRequests =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long CARE_REQUEST_REPEAT_MS = 20_000L;
+    private static final long CARE_REQUEST_KEEP_MS = 60_000L;
+    /** Arbiter TTL units are care cycles (~2 s each); 15 is about 30 seconds. */
+    private static final int CARE_REQUEST_TTL = 15;
     /** littleUUID → epoch millis of last hypnotize attempt; throttle to once per 5 min. */
     private final java.util.Map<java.util.UUID, Long> lastHypnotize = new java.util.HashMap<>();
     /** littleUUID → epoch millis of last punishment-mode water overdose. */
@@ -82,9 +91,11 @@ public class NannyCareEngine {
         this.needIcon = new NannyNeedIcon(plugin);
         // Phase B Tasks 13–16: route all four care behaviors through the arbiter.
         // The legacy cascade in evaluateAndAct is fully replaced in Task 17.
-        arbiter.register(new ChangeTask(plugin, this));
+        this.changeTask = new ChangeTask(plugin, this);
+        arbiter.register(this.changeTask);
         arbiter.register(new EquipDiaperTask(plugin, this));
-        arbiter.register(new FeedTask(plugin, this));
+        this.feedTask = new FeedTask(plugin, this);
+        arbiter.register(this.feedTask);
         this.hydrateTask = new HydrateTask(plugin, this);
         arbiter.register(this.hydrateTask);
         // Phase C Task 18: background refill is now first-class.
@@ -495,6 +506,158 @@ public class NannyCareEngine {
         meta.setCustomModelData(626006);
         diaper.setItemMeta(meta);
         return diaper;
+    }
+
+    // ---------------------------------------------------------------
+    // Provided supplies (stricter moods never run out). See SupplyPolicy.
+    // Conjured items are used immediately and never enter her inventory.
+    // ---------------------------------------------------------------
+
+    /**
+     * Where the item for this act comes from. Never throws; a missing scoreboard counts as
+     * score 0.
+     */
+    public SupplyPolicy.Source supplySource(NannyData data, Player little, boolean hasOwn,
+                                            Capability harshCapability) {
+        String mood = (data == null || data.getMoodTier() == null) ? null : data.getMoodTier().name();
+        int score = 0;
+        try {
+            BehaviorScoreboard sb = manager == null ? null : manager.getBehaviorScoreboard();
+            if (sb != null && data != null && little != null) score = sb.getScore(data, little.getUniqueId());
+        } catch (RuntimeException ignored) {
+            score = 0;
+        }
+        boolean harshAllowed = NannyPolicy.allows(data, harshCapability);
+        return SupplyPolicy.choose(mood, plugin.isProvidedSuppliesEnabled(),
+                plugin.getProvidedSuppliesMoods(), hasOwn, score,
+                plugin.getProvidedSuppliesHarshBelowScore(), harshAllowed);
+    }
+
+    /**
+     * Null-safe wrapper for the tasks: with no engine, or if the engine throws or returns
+     * null, behave as today (OWN when she has an item, otherwise NONE).
+     */
+    public static SupplyPolicy.Source supplySourceOrDefault(NannyCareEngine engine, NannyData data,
+            Player little, boolean hasOwn, Capability harshCapability) {
+        SupplyPolicy.Source fallback = hasOwn ? SupplyPolicy.Source.OWN : SupplyPolicy.Source.NONE;
+        if (engine == null) return fallback;
+        try {
+            SupplyPolicy.Source s = engine.supplySource(data, little, hasOwn, harshCapability);
+            return s == null ? fallback : s;
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
+    /**
+     * The little asked for a drink, food or a change (AI CARE tag, or a written-line reply).
+     * Injects a one-off task that does the real action on the next care cycles. Must be called
+     * on the main thread (both callers are). Returns false for a repeat within 20 seconds.
+     */
+    public boolean requestCare(NannyData data, Player little, CareRequest.Kind kind) {
+        if (data == null || little == null || kind == null) return false;
+        long now = System.currentTimeMillis();
+        recentCareRequests.values().removeIf(t -> now - t > CARE_REQUEST_KEEP_MS);
+        String key = data.getNannyUUID() + ":" + little.getUniqueId() + ":" + kind;
+        Long last = recentCareRequests.get(key);
+        if (last != null && now - last < CARE_REQUEST_REPEAT_MS) return false;
+        com.storynook.nanny.tasks.NannyTask delegate;
+        switch (kind) {
+            case DRINK: delegate = hydrateTask; break;
+            case FOOD: delegate = feedTask; break;
+            case CHANGE: delegate = changeTask; break;
+            default: delegate = null;
+        }
+        if (delegate == null) return false;
+        recentCareRequests.put(key, now);
+        arbiter.injectReactive(
+                new com.storynook.nanny.tasks.RequestedCareTask(data.getNannyUUID(), little.getUniqueId(), kind, delegate),
+                CARE_REQUEST_TTL);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("nanny_care_request", little.getName(),
+                    "kind", kind.name());
+        }
+        return true;
+    }
+
+    public ItemStack conjureLaxative() { return spawnLaxative(); }
+
+    public ItemStack conjureFood() { return new ItemStack(Material.BREAD, 1); }
+
+    /** Plain default diaper (not harsh). */
+    public ItemStack conjureDiaper() { return com.storynook.items.underwear.Diaper(); }
+
+    /**
+     * A generated diaper. When {@code harsh}: binding (curse of binding) or cursed (a
+     * player-crafted style cursed diaper bonded to a random other online player), chosen by
+     * Nanny.Provided_Supplies.Harsh_Diaper. Cursed needs Binding_Diapers and another player
+     * online; otherwise it falls back to binding.
+     */
+    public ItemStack conjureDiaper(boolean harsh, Player wearer) {
+        return conjureDiaper(harsh, wearer, null);
+    }
+
+    /**
+     * As above; the cursed diaper's "crafter" is picked at random from this Nanny's own
+     * circle (her owner and her littles) who are online and not the wearer. With no
+     * {@code data}, or nobody in the circle online, a harsh diaper is binding.
+     */
+    public ItemStack conjureDiaper(boolean harsh, Player wearer, NannyData data) {
+        // A real, registered diaper item (plain: Diaper, harsh: Thick Diaper). The old
+        // spawnDefaultDiaper() item (CMD 626006) is not a registered design, so a change
+        // with it left the little counted as wearing nothing and she re-equipped for ever.
+        ItemStack diaper = harsh ? com.storynook.items.underwear.ThickDiaper()
+                                 : com.storynook.items.underwear.Diaper();
+        if (diaper == null || !harsh) return diaper;
+        ItemMeta meta = diaper.getItemMeta();
+        if (meta == null) return diaper;
+
+        Player crafter = null;
+        boolean bindingFlag = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Binding_Diapers"));
+        if (bindingFlag) {
+            java.util.List<Player> others = new java.util.ArrayList<>();
+            java.util.Set<UUID> circle = new java.util.LinkedHashSet<>();
+            if (data != null) {
+                if (data.getOwnerUUID() != null) circle.add(data.getOwnerUUID());
+                if (data.getLittles() != null) circle.addAll(data.getLittles());
+            }
+            for (UUID id : circle) {
+                if (wearer != null && id.equals(wearer.getUniqueId())) continue;
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && p.isOnline()) others.add(p);
+            }
+            if (!others.isEmpty()) crafter = others.get(ThreadLocalRandom.current().nextInt(others.size()));
+        }
+        SupplyPolicy.HarshDiaper kind = SupplyPolicy.harshDiaper(
+                plugin.getProvidedSuppliesHarshDiaper(), crafter != null,
+                ThreadLocalRandom.current().nextBoolean());
+        if (kind == SupplyPolicy.HarshDiaper.CURSED && crafter != null) {
+            // Same markers as a diaper crafted in Event_Listeners/BindingDiaper.
+            org.bukkit.persistence.PersistentDataContainer pdc = meta.getPersistentDataContainer();
+            pdc.set(new org.bukkit.NamespacedKey(plugin, "crafted_by"),
+                    org.bukkit.persistence.PersistentDataType.STRING, crafter.getName());
+            pdc.set(new org.bukkit.NamespacedKey(plugin, "crafted_by_uuid"),
+                    org.bukkit.persistence.PersistentDataType.STRING, crafter.getUniqueId().toString());
+            pdc.set(new org.bukkit.NamespacedKey(plugin, "cursed"),
+                    org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+            meta.setLore(java.util.Collections.singletonList(
+                    ChatColor.DARK_RED + "Cursed: Binding Enchantment"));
+        } else {
+            meta.addEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1, true);
+        }
+        diaper.setItemMeta(meta);
+        return diaper;
+    }
+
+    /** "cursed" for a conjured cursed diaper, otherwise "binding". Null-safe. */
+    public String harshDiaperKind(ItemStack diaper) {
+        if (diaper != null && diaper.getItemMeta() != null
+                && diaper.getItemMeta().getPersistentDataContainer().has(
+                        new org.bukkit.NamespacedKey(plugin, "cursed"),
+                        org.bukkit.persistence.PersistentDataType.BYTE)) {
+            return "cursed";
+        }
+        return "binding";
     }
 
     private ItemStack spawnLaxative() {
@@ -1012,7 +1175,11 @@ public class NannyCareEngine {
      * bails for lack of supplies. Task 24 (Phase F) reviews whether this can be
      * re-privatised.
      */
+    private static final long OUT_OF_SUPPLY_BACKOFF_MS = 30_000L;
+
     public void warnLowSupplies(NannyData data, Player little, String missing) {
+        // Stand the routine task down for a while so it does not hog her attention.
+        data.markOutOf(missing, System.currentTimeMillis() + OUT_OF_SUPPLY_BACKOFF_MS);
         // Floating "out of ..." icon above the Nanny's head (opt-out via config).
         if (plugin.getConfig().getBoolean("Nanny.Need_Icon", true)) {
             NannyEntity iconEntity = manager.getActiveNannies().get(data.getNannyUUID());

@@ -437,6 +437,34 @@ public class NannyChatEngine implements Listener {
                 }
                 continue;
             }
+            // Written-line tiers (no AI): a request for a drink, food or a change is answered
+            // with a canned line and, when she agrees, the real action.
+            if (data.getChatTier() != NannyData.ChatTier.AI
+                    && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR) {
+                CareRequest.Kind asked = CareRequest.detect(message);
+                if (asked != null) {
+                    NannyCareEngine careEngine = manager.getCareEngine();
+                    BehaviorScoreboard careSb = manager.getBehaviorScoreboard();
+                    int careScore = careSb == null ? 0 : careSb.getScore(data, speaker.getUniqueId());
+                    String careMood = data.getMoodTier() == null ? null : data.getMoodTier().name();
+                    long careNow = System.currentTimeMillis();
+                    Long careLast = lastChatReply.get(nannyUUID);
+                    if (careLast == null || careNow - careLast >= 3000L) {
+                        boolean grant = CareRequest.grantsWithoutAi(careMood, careScore);
+                        boolean ok = true;
+                        if (grant) ok = careEngine != null && careEngine.requestCare(data, speaker, asked);
+                        if (ok) {
+                            String careLine = pickBasicLine(grant ? "care_request_yes" : "care_request_no", data);
+                            if (careLine != null) {
+                                lastChatReply.put(nannyUUID, careNow);
+                                lastResponse.put(nannyUUID, careNow);
+                                broadcast(nanny, data, applyPlaceholders(careLine, speaker, data), speaker);
+                            }
+                        }
+                    }
+                    continue;
+                }
+            }
             if (countWords(message) < minWords) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": only " + countWords(message) + " words (need " + minWords + ")"); continue; }
 
             long now = System.currentTimeMillis();
@@ -806,6 +834,14 @@ public class NannyChatEngine implements Listener {
                             }
                         } else if ("PERMIT".equals(tag.type)) {
                             PermissionWiring.onModelPermit(plugin, data, speaker, tag.action, userMessage);
+                        } else if ("CARE".equals(tag.type)) {
+                            // Same (main) thread as the PERMIT/PUNISH handling: the AI callback is
+                            // delivered through Bukkit.getScheduler().runTask.
+                            CareRequest.Kind careKind = CareRequest.fromTag(tag.action);
+                            NannyCareEngine careEngine = manager.getCareEngine();
+                            if (careKind != null && careEngine != null) {
+                                careEngine.requestCare(data, speaker, careKind);
+                            }
                         }
                     }
 
@@ -1415,7 +1451,16 @@ public class NannyChatEngine implements Listener {
         body.addProperty("max_tokens", configInt("Nanny_Chat_AI_Max_Tokens", 4000));
 
         JsonArray messages = new JsonArray();
-        messages.add(makeMessage("system", buildSystemPrompt(data, little)));
+        String systemPrompt = buildSystemPrompt(data, little);
+        CareRequest.Kind askedKind = CareRequest.detect(userMessage);
+        if (askedKind != null && data != null && data.getChatTier() == NannyData.ChatTier.AI) {
+            String what = askedKind == CareRequest.Kind.DRINK ? "a drink"
+                    : askedKind == CareRequest.Kind.FOOD ? "something to eat" : "a change";
+            String tagWord = askedKind.name().toLowerCase(java.util.Locale.ROOT);
+            systemPrompt += "\n\nThe little is asking for " + what
+                    + ". Decide; if yes include <CARE:" + tagWord + ">.";
+        }
+        messages.add(makeMessage("system", systemPrompt));
 
         // Replay the rolling history for this (nanny, little) pair. Capped to
         // historyTurns rounds (== historyTurns * 2 entries) by recordAiTurn.
@@ -1556,9 +1601,10 @@ public class NannyChatEngine implements Listener {
         sb.append("\"down the hatch\", \"eat up\", \"open wide\", \"here you go\", ");
         sb.append("\"hold still\", \"this'll just take a moment\", \"there you go\", ");
         sb.append("\"in you go\". The little reads these as a promise that an action is ");
-        sb.append("about to happen and gets confused when nothing follows. If you would ");
-        sb.append("normally say such a phrase, just describe how you feel about the ");
-        sb.append("situation instead.");
+        sb.append("about to happen and gets confused when nothing follows. ");
+        sb.append("The only exception: a reply that carries a CARE tag (see the tag list) ");
+        sb.append("may say you are bringing or doing that one thing, because the tag makes it ");
+        sb.append("really happen. Otherwise describe how you feel about the situation instead.");
 
         // --- Voice exemplars ---
         int sampleCount = configInt("Nanny_Chat_AI_Voice_Sample_Count", 6);
@@ -1801,7 +1847,11 @@ public class NannyChatEngine implements Listener {
              + "  <REWARD:unbind>             - remove a NON-punishment binding diaper the little asked\n"
              + "                                to be let out of, POLITELY, and only if they've behaved.\n"
              + "                                NOT for an active diaper-punishment (use <REWARD:forgive>).\n"
-             + "                                A rude DEMAND earns a negative SCORE and no tag.\n\n"
+             + "                                A rude DEMAND earns a negative SCORE and no tag.\n"
+             + "  <CARE:drink>                - actually give the little a drink now\n"
+             + "  <CARE:food>                 - actually give the little something to eat now\n"
+             + "  <CARE:change>               - actually change the little now\n"
+             + "You cannot hand over anything by words alone. If you agree to give a drink, food or a change, add the CARE tag; without it nothing happens, so never say you gave something unless the tag is in your reply. You may refuse or make them ask politely first.\n\n"
              + "Permission tag (only when the little ASKED you for it; the system checks it):\n"
              + "  <PERMIT:potty:yes>          - you allow the little to use the potty now\n"
              + "  <PERMIT:potty:no>           - you forbid the potty for now\n\n"
@@ -2157,7 +2207,7 @@ public class NannyChatEngine implements Listener {
      * signed integer for SCORE), group 3 = duration digits (only for {@code <PUNISH:diaper:Nd>}).
      */
     private static final java.util.regex.Pattern TAG_PATTERN =
-            java.util.regex.Pattern.compile("<(PUNISH|REWARD|SCORE|PERMIT):([+\\-]?\\d+|[a-z_]+)(?::(\\d+)d|:((?i:yes|no)))?>");
+            java.util.regex.Pattern.compile("<(PUNISH|REWARD|SCORE|PERMIT|CARE):([+\\-]?\\d+|[a-z_]+)(?::(\\d+)d|:((?i:yes|no)))?>");
 
     /**
      * Parses {@code <PUNISH:...>} / {@code <REWARD:...>} tags out of an AI reply.

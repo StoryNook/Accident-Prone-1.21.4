@@ -11,6 +11,7 @@ import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyEntity;
 import com.storynook.nanny.NannyEventLog;
 import com.storynook.nanny.NannyPolicy;
+import com.storynook.nanny.SupplyPolicy;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -75,6 +76,7 @@ public final class ChangeTask implements NannyTask {
         }
         if (!needsChange) return null;
 
+        if (data.isOutOf("diapers")) return null;
         int priority = 90;
         if (stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100) priority += 20;
 
@@ -93,14 +95,43 @@ public final class ChangeTask implements NannyTask {
         if (stats == null) return Result.FAIL_RETRY;
 
         com.storynook.nanny.NannyInventoryManager inv = engine.getInventoryManager();
-        ItemStack cleanDiaper = inv.takeOne(data, com.storynook.nanny.NannyInventoryManager::isCleanDiaper);
-        if (cleanDiaper == null) {
-            cleanDiaper = inv.tryCraftDiaper(data);
-            if (cleanDiaper == null) {
-                engine.warnLowSupplies(data, little, "diapers");
-                return Result.FAIL_RETRY;
+        // Provided supplies (stricter moods): decide before anything is taken from her.
+        // Crafting from her own materials counts as an own diaper.
+        boolean hasOwn = inv.countAvailable(data, com.storynook.nanny.NannyInventoryManager::isCleanDiaper) > 0;
+        ItemStack craftedOwn = null;
+        if (!hasOwn) {
+            craftedOwn = inv.tryCraftDiaper(data);
+            hasOwn = craftedOwn != null;
+        }
+        SupplyPolicy.Source source = NannyCareEngine.supplySourceOrDefault(
+                engine, data, little, hasOwn, Capability.BINDING_LEGGINGS);
+        final boolean provided = source == SupplyPolicy.Source.PROVIDED
+                || source == SupplyPolicy.Source.PROVIDED_HARSH;
+        final boolean harsh = source == SupplyPolicy.Source.PROVIDED_HARSH;
+        ItemStack cleanDiaper;
+        String harshKind = "";
+        if (provided) {
+            if (craftedOwn != null) inv.addToPersonalInventory(data, craftedOwn);
+            cleanDiaper = engine.conjureDiaper(harsh, little, data);
+            if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(cleanDiaper));
+        } else {
+            cleanDiaper = craftedOwn != null ? craftedOwn
+                    : inv.takeOne(data, com.storynook.nanny.NannyInventoryManager::isCleanDiaper);
+        }
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            if (harsh) {
+                com.storynook.debug.TestEvents.event("nanny_supply", little.getName(),
+                        "task", id(), "source", source.name(), "harsh", harshKind);
+            } else {
+                com.storynook.debug.TestEvents.event("nanny_supply", little.getName(),
+                        "task", id(), "source", source.name());
             }
         }
+        if (cleanDiaper == null) {
+            engine.warnLowSupplies(data, little, "diapers");
+            return Result.FAIL_RETRY;
+        }
+        final String supplyDetail = provided ? (harsh ? " provided_harsh:" + harshKind : " provided") : "";
 
         // Snapshot pre-change state for the soiled-pail item and the event
         // log. Captured BEFORE the timer starts so the soiled stand-in
@@ -146,7 +177,7 @@ public final class ChangeTask implements NannyTask {
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
             if (log != null) {
                 log.log(NannyEventLog.NannyEventType.CHANGED_WARD, little.getUniqueId(),
-                        "wetness=" + preWet + " fullness=" + preMess);
+                        "wetness=" + preWet + " fullness=" + preMess + supplyDetail);
             }
             engine.speakPostAction(little, "changed_ward");
             NannyAwarenessHelper.onChangeSucceeded(plugin, data, little.getUniqueId());
@@ -158,8 +189,9 @@ public final class ChangeTask implements NannyTask {
         };
 
         Runnable onCancel = () -> {
-            // Return the unused clean diaper so it isn't lost.
-            invFinal.addToPersonalInventory(data, cleanDiaperFinal);
+            // Return the unused clean diaper so it isn't lost (never a provided one:
+            // generated items must not enter her inventory).
+            if (!provided) invFinal.addToPersonalInventory(data, cleanDiaperFinal);
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
             }
@@ -171,7 +203,7 @@ public final class ChangeTask implements NannyTask {
         if (!started) {
             // Race with another tick / another Nanny. Hand the diaper back
             // and let the in-flight timer run.
-            invFinal.addToPersonalInventory(data, cleanDiaperFinal);
+            if (!provided) invFinal.addToPersonalInventory(data, cleanDiaperFinal);
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
             }

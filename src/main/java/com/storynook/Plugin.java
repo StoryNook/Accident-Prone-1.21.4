@@ -136,6 +136,27 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     return globalConfig;
   }
 
+  // Nanny.Provided_Supplies (reloaded with the rest of the global config).
+  public boolean isProvidedSuppliesEnabled() {
+    return !Boolean.FALSE.equals(globalConfig.get("Nanny_Provided_Supplies_Enabled"));
+  }
+
+  @SuppressWarnings("unchecked")
+  public java.util.Set<String> getProvidedSuppliesMoods() {
+    Object v = globalConfig.get("Nanny_Provided_Supplies_Moods");
+    return v instanceof java.util.Set ? (java.util.Set<String>) v : java.util.Set.of("STRICT", "WARDEN");
+  }
+
+  public int getProvidedSuppliesHarshBelowScore() {
+    Object v = globalConfig.get("Nanny_Provided_Supplies_Harsh_Below_Score");
+    return v instanceof Number ? ((Number) v).intValue() : -10;
+  }
+
+  public String getProvidedSuppliesHarshDiaper() {
+    Object v = globalConfig.get("Nanny_Provided_Supplies_Harsh_Diaper");
+    return v instanceof String ? (String) v : "random";
+  }
+
   // AI chat usage (Nanny.Chat.AI.Usage). The values are re-read by every loadGlobalConfig();
   // the store is created once in onEnable and survives /nanny reload.
   private com.storynook.nanny.AiUsageStore aiUsageStore;
@@ -1101,6 +1122,19 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Backup_Hold_Seconds", config.getInt("Nanny.Chat.AI.Backup_Hold_Seconds", 60));
         globalConfig.put("Nanny_Permissions_Wait_After_No_Seconds", Math.max(0, config.getInt("Nanny.Permissions.Wait_After_No_Seconds", 120)));
         globalConfig.put("Nanny_Permissions_Yes_Lasts_Seconds", Math.max(0, config.getInt("Nanny.Permissions.Yes_Lasts_Seconds", 300)));
+        globalConfig.put("Nanny_Provided_Supplies_Enabled", config.getBoolean("Nanny.Provided_Supplies.Enabled", true));
+        {
+            java.util.Set<String> psMoods = new java.util.HashSet<>();
+            java.util.List<String> psRaw = config.contains("Nanny.Provided_Supplies.Moods")
+                    ? config.getStringList("Nanny.Provided_Supplies.Moods")
+                    : java.util.List.of("STRICT", "WARDEN");
+            for (String m : psRaw) {
+                if (m != null && !m.isBlank()) psMoods.add(m.trim().toUpperCase(java.util.Locale.ROOT));
+            }
+            globalConfig.put("Nanny_Provided_Supplies_Moods", psMoods);
+        }
+        globalConfig.put("Nanny_Provided_Supplies_Harsh_Below_Score", config.getInt("Nanny.Provided_Supplies.Harsh_Below_Score", -10));
+        globalConfig.put("Nanny_Provided_Supplies_Harsh_Diaper", config.getString("Nanny.Provided_Supplies.Harsh_Diaper", "random"));
         globalConfig.put("Nanny_Chat_Min_Words", config.getInt("Nanny.Chat.Min_Words", 3));
         globalConfig.put("Nanny_Chat_Ambient_Chance", config.getInt("Nanny.Chat.Ambient_Chance", 1));
         globalConfig.put("Debug_Nanny_Chat", config.getBoolean("Debug.Nanny_Chat", false));

@@ -870,6 +870,19 @@ public class NannyData {
     /** True when follow mode is on and she is actually tailing the owner. */
     public boolean isAwayFollowing() { return isFollowMode() && tailing; }
 
+    // Runtime only (not saved): a supply she was just found to be out of. While it is
+    // marked, the routine task that needs it stands down so it cannot block her other
+    // work (a change she has no diaper for used to stop feeding and drinks entirely).
+    private final java.util.Map<String, Long> outOfUntil = new java.util.concurrent.ConcurrentHashMap<>();
+    public void markOutOf(String supply, long untilMs) { if (supply != null) outOfUntil.put(supply, untilMs); }
+    public boolean isOutOf(String supply) {
+        Long until = supply == null ? null : outOfUntil.get(supply);
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) { outOfUntil.remove(supply); return false; }
+        return true;
+    }
+    public void clearOutOf() { outOfUntil.clear(); }
+
     public int getChangeThreshold() { return changeThreshold; }
     public void setChangeThreshold(int v) { this.changeThreshold = v; }
 

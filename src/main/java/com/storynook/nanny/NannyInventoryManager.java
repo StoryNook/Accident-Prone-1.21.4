@@ -249,6 +249,7 @@ public class NannyInventoryManager {
 
     public void addToPersonalInventory(NannyData data, ItemStack item) {
         if (item == null) return;
+        data.clearOutOf(); // restocked: let the waiting tasks try again
         ItemStack[] inv = data.getPersonalInventory();
         for (int i = 0; i < inv.length; i++) {
             if (inv[i] == null) { inv[i] = item; return; }

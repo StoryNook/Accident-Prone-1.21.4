@@ -208,6 +208,17 @@ Nanny:
     Wait_After_No_Seconds: 120
     # How many seconds a yes holds before the little has to ask again.
     Yes_Lasts_Seconds: 300
+  # Stricter Nannies never run out. When she has no water, food or diapers of her own she
+  # uses generated ones. These never appear in her inventory, so they cannot be taken.
+  # Items players give her are always used first, unless she decides to punish.
+  Provided_Supplies:
+    Enabled: true
+    Moods: [STRICT, WARDEN]
+    # Below this behaviour score her drinks and food carry a laxative and her diapers
+    # are binding, even if she has ordinary ones. A Warden's generated items always do.
+    Harsh_Below_Score: -10
+    # binding = cannot be taken off; cursed = the wearer gets the accidents of the Nanny's owner or another of her littles (one who is online) (needs Binding_Diapers); random = one of the two each time
+    Harsh_Diaper: random
   Chat:
     enabled: true
     Default_Tier: BASIC
