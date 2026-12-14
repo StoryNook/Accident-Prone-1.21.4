@@ -154,10 +154,7 @@ public class NannyChatEngine implements Listener {
 
     private final Random random = new Random();
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
-    private final AiRequestQueue aiQueue = new AiRequestQueue(
-            configInt("Nanny_Chat_AI_Max_Concurrent", 2),
-            configInt("Nanny_Chat_AI_Max_Queued", 40),
-            Math.max(1000L, configInt("Nanny_Chat_AI_Max_Wait_Seconds", 12)) * 1000L);
+    private final AiRequestQueue aiQueue;
     /** Dedicated single-thread executor for the warm-up ping only, so a
      *  180 s warm-up can never block real requests. */
     private final ExecutorService warmupExecutor = Executors.newSingleThreadExecutor();
@@ -167,6 +164,11 @@ public class NannyChatEngine implements Listener {
     public NannyChatEngine(Plugin plugin, NannyManager manager) {
         this.plugin = plugin;
         this.manager = manager;
+        // Built here, not in a field initialiser: the settings need the plugin reference.
+        this.aiQueue = new AiRequestQueue(
+                configInt("Nanny_Chat_AI_Max_Concurrent", 2),
+                configInt("Nanny_Chat_AI_Max_Queued", 40),
+                Math.max(1, configInt("Nanny_Chat_AI_Max_Wait_Seconds", 12)) * 1000L);
         loadMessages();
         loadRules();
         loadPersonalities();
