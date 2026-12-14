@@ -125,6 +125,108 @@ public class NannyManager implements Listener {
     }
 
     /**
+     * Safe reload for {@code /nanny reload}. Runs on the main thread.
+     *
+     * <p>Order of operations:
+     * <ol>
+     *   <li>Save every in-memory {@link NannyData} to disk so nothing changed
+     *       since the last save is lost.</li>
+     *   <li>Despawn every active Nanny (which stops the old care engine when
+     *       the last one goes away) and shut down its floating icons.</li>
+     *   <li>Shut down the old chat engine (cancels its repeating tasks and
+     *       its AI executor).</li>
+     *   <li>{@link #init()} — reloads config-dependent state and all Nanny
+     *       data from disk, creating fresh helper objects.</li>
+     *   <li>Re-register the new chat engine as a Bukkit listener (the old one
+     *       was registered once in {@code Plugin.onEnable}).</li>
+     *   <li>Re-run the join logic for every online player so their Nannies
+     *       respawn against the fresh data.</li>
+     * </ol>
+     */
+    public void reload() {
+        // (a) Persist everything currently in memory first.
+        int saved = 0;
+        for (NannyData data : allNannies.values()) {
+            try {
+                data.save(plugin.getDataFolder());
+                saved++;
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] reload: failed to save "
+                        + data.getName() + ": " + e.getMessage());
+            }
+        }
+
+        // (b) Despawn every active Nanny. despawnNanny() stops the care engine
+        // when the last Nanny goes away; call stop()/shutdownIcons() anyway in
+        // case nothing was active or an exception interrupted the loop.
+        for (UUID nannyUUID : new ArrayList<>(activeNannies.keySet())) {
+            try {
+                despawnNanny(nannyUUID);
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] reload: failed to despawn "
+                        + nannyUUID + ": " + e.getMessage());
+            }
+        }
+        if (careEngine != null) {
+            try {
+                careEngine.stop();
+                careEngine.shutdownIcons();
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] reload: failed to stop care engine: "
+                        + e.getMessage());
+            }
+        }
+
+        // (c) Stop the old chat engine's repeating tasks (and its AI executor).
+        if (chatEngine != null) {
+            try {
+                chatEngine.shutdown();
+                // The old engine is a registered listener: without this it would keep
+                // handling chat next to the new one and every reply would be doubled.
+                org.bukkit.event.HandlerList.unregisterAll(chatEngine);
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] reload: failed to shut down chat engine: "
+                        + e.getMessage());
+            }
+        }
+
+        // (d) Reload config-dependent state and data from disk. init() creates
+        // NEW helper objects (care engine, inventory manager, chat engine, ...).
+        init();
+
+        // (e) The new chat engine is a Bukkit listener; Plugin.onEnable only
+        // registered the original one, so swap the registration over.
+        if (chatEngine != null) {
+            try {
+                plugin.getServer().getPluginManager().registerEvents(chatEngine, plugin);
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] reload: failed to register new chat engine: "
+                        + e.getMessage());
+            }
+        }
+
+        // (f) Re-run the join logic for every online player so their Nannies
+        // respawn against the freshly loaded data.
+        int respawned = 0;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            try {
+                handleJoin(player);
+                respawned++;
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] reload: failed to re-arm Nannies for "
+                        + player.getName() + ": " + e.getMessage());
+            }
+        }
+
+        plugin.getLogger().info("[NannyManager] reload: saved " + saved
+                + " nanny file(s), respawned for " + respawned + " online player(s)");
+
+        com.storynook.debug.TestEvents.event("nanny_reload", "-",
+                "saved", String.valueOf(saved),
+                "players", String.valueOf(respawned));
+    }
+
+    /**
      * Scans all {@code .yml} files in {@code <dataFolder>/nannies/}, parses
      * each filename as a UUID, and loads the corresponding {@link NannyData}.
      */
@@ -200,8 +302,19 @@ public class NannyManager implements Listener {
      */
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        membershipProvider.refresh(event.getPlayer().getUniqueId());
-        Player player = event.getPlayer();
+        handleJoin(event.getPlayer());
+    }
+
+    /**
+     * The join-time Nanny work: refresh membership, update owner presence,
+     * spawn/re-arm Nannies for this player, send dormancy warnings, and fire
+     * the greeting. Extracted from {@link #onPlayerJoin} so {@link #reload()}
+     * can re-run the exact same logic for every online player.
+     */
+    private void handleJoin(Player player) {
+        if (membershipProvider != null) {
+            membershipProvider.refresh(player.getUniqueId());
+        }
         UUID playerUUID = player.getUniqueId();
 
         Object timeoutObj = plugin.getGlobalConfig().getOrDefault("Nanny_Owner_Timeout_Days", 14L);

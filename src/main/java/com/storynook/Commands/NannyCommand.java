@@ -300,7 +300,7 @@ public class NannyCommand {
         }
         plugin.loadGlobalConfig();
         NannyManager mgr = plugin.getNannyManager();
-        if (mgr != null) mgr.init();
+        if (mgr != null) mgr.reload();
         sender.sendMessage(ChatColor.GREEN + "Nanny config reloaded.");
         return true;
     }
