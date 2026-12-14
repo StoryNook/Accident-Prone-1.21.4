@@ -812,6 +812,15 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (nannyManager != null && nannyManager.getCareEngine() != null) {
         nannyManager.getCareEngine().shutdownIcons();
     }
+    // Stop the chat engine and its AI queue first and give replies already on the wire
+    // up to 2 s to finish, so their token usage is in the book before it is saved below.
+    if (nannyManager != null && nannyManager.getChatEngine() != null) {
+        try {
+            nannyManager.getChatEngine().shutdownAndWait(2000L);
+        } catch (RuntimeException e) {
+            getLogger().warning("Chat engine shutdown failed: " + e.getMessage());
+        }
+    }
     // Stops the save task and writes the usage file once if anything changed.
     if (aiUsageStore != null) {
         aiUsageStore.shutdown();
@@ -1081,6 +1090,11 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Max_Queued", config.getInt("Nanny.Chat.AI.Max_Queued", 40));
         globalConfig.put("Nanny_Chat_AI_Max_Wait_Seconds", config.getInt("Nanny.Chat.AI.Max_Wait_Seconds", 12));
         globalConfig.put("Nanny_Chat_AI_Request_Timeout_Seconds", config.getInt("Nanny.Chat.AI.Request_Timeout_Seconds", 20));
+        globalConfig.put("Nanny_Chat_AI_Backup_Endpoint", config.getString("Nanny.Chat.AI.Backup_Endpoint", ""));
+        globalConfig.put("Nanny_Chat_AI_Backup_Model", config.getString("Nanny.Chat.AI.Backup_Model", ""));
+        globalConfig.put("Nanny_Chat_AI_Backup_API_Key", readEncryptedConfigString("Nanny.Chat.AI.Backup_API_Key"));
+        globalConfig.put("Nanny_Chat_AI_Backup_After_Seconds", config.getInt("Nanny.Chat.AI.Backup_After_Seconds", 6));
+        globalConfig.put("Nanny_Chat_AI_Backup_Hold_Seconds", config.getInt("Nanny.Chat.AI.Backup_Hold_Seconds", 60));
         globalConfig.put("Nanny_Chat_Min_Words", config.getInt("Nanny.Chat.Min_Words", 3));
         globalConfig.put("Nanny_Chat_Ambient_Chance", config.getInt("Nanny.Chat.Ambient_Chance", 1));
         globalConfig.put("Nanny_Chat_VC_Channel_Name", config.getString("Nanny.Chat.VC_Channel_Name", "Local"));

@@ -274,17 +274,24 @@ public class NannyManager implements Listener {
             UUID nannyUUID = data.getNannyUUID();
 
             // Index owner
-            littleToNannies
-                    .computeIfAbsent(data.getOwnerUUID(), k -> new ArrayList<>())
-                    .add(nannyUUID);
+            addToIndex(littleToNannies, data.getOwnerUUID(), nannyUUID);
 
-            // Index each little
+            // Index each little (the owner is usually one of them: never list a Nanny twice)
             for (UUID littleUUID : data.getLittles()) {
-                littleToNannies
-                        .computeIfAbsent(littleUUID, k -> new ArrayList<>())
-                        .add(nannyUUID);
+                addToIndex(littleToNannies, littleUUID, nannyUUID);
             }
         }
+    }
+
+    /** Adds the Nanny to the little's list unless she is already there. */
+    static void addToIndex(Map<UUID, List<UUID>> index, UUID little, UUID nanny) {
+        List<UUID> list = index.computeIfAbsent(little, k -> new ArrayList<>());
+        if (!list.contains(nanny)) list.add(nanny);
+    }
+
+    /** The list without repeats, in the same order. */
+    static List<UUID> distinct(List<UUID> ids) {
+        return new ArrayList<>(new java.util.LinkedHashSet<>(ids));
     }
 
     // -------------------------------------------------------------------------
@@ -775,9 +782,7 @@ public class NannyManager implements Listener {
         allNannies.put(nannyUUID, data);
 
         // Update little index for owner
-        littleToNannies
-                .computeIfAbsent(owner.getUniqueId(), k -> new ArrayList<>())
-                .add(nannyUUID);
+        addToIndex(littleToNannies, owner.getUniqueId(), nannyUUID);
 
         spawnNanny(data, spawnLocation);
         owner.sendMessage(ChatColor.GOLD + "Your Nanny " + name + " has been summoned!");
@@ -814,9 +819,7 @@ public class NannyManager implements Listener {
         if (!data.getLittles().contains(littleUUID)) {
             data.getLittles().add(littleUUID);
         }
-        littleToNannies
-                .computeIfAbsent(littleUUID, k -> new ArrayList<>())
-                .add(nannyUUID);
+        addToIndex(littleToNannies, littleUUID, nannyUUID);
         data.save(plugin.getDataFolder());
     }
 

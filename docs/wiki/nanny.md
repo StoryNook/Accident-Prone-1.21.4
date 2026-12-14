@@ -467,6 +467,22 @@ Messages typed by players are served before the Nanny's own automatic reactions,
 
 Code: `nanny/AiRequestQueue.java`.
 
+### Backup AI address
+
+A second AI address that keeps the Nanny talking when the main one is down or slow. All keys are under `Nanny.Chat.AI`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Backup_Endpoint` | empty | Address of the backup. Empty means no backup (everything works as before). |
+| `Backup_Model` | empty | Model name to ask the backup for. Empty uses the same name as `Model`. |
+| `Backup_API_Key` | empty | Key for the backup, if it needs one. Stored encrypted like `API_Key`. |
+| `Backup_After_Seconds` | 6 | If the main address has not answered in this many seconds, or fails, the same request goes to the backup. |
+| `Backup_Hold_Seconds` | 60 | After a failure or slow answer, requests go straight to the backup for this long, then the main address is tried again. |
+
+Typical use: a home GPU as the main address, and a second machine or a cloud provider as the backup. Players do not notice a switch; the server log gets one line when it switches to the backup and one when it returns. `/nanny aistats` shows `AI address: main` or `AI address: backup (main retried in <n>s)` once a backup is set. Tokens are charged from whichever reply was used. Changes apply after `/nanny reload`.
+
+Code: `nanny/AiEndpointPicker.java` (pure, unit tested); used by `NannyChatEngine.requestAiResponse`.
+
 ## AI chat allowances
 
 Per-player dollar allowances, tiers, guest charges and purchased credit are described on their own page: [Nanny AI chat allowances](ai-usage.md).

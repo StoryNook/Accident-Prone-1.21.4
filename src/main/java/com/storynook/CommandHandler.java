@@ -759,7 +759,8 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 if (mgr == null || sb == null) { sender.sendMessage("Nanny behavior system not available."); return true; }
                 java.util.List<java.util.UUID> nannyIds = mgr.getLittleToNannies().get(target.getUniqueId());
                 if (nannyIds == null || nannyIds.isEmpty()) { sender.sendMessage("That player has no Nanny watching them."); return true; }
-                for (java.util.UUID nannyId : nannyIds) {
+                // A Nanny can be listed twice for her owner (owner + little): apply once per Nanny.
+                for (java.util.UUID nannyId : new java.util.LinkedHashSet<>(nannyIds)) {
                     com.storynook.nanny.NannyData nd = mgr.getAllNannies().get(nannyId);
                     if (nd != null) {
                         sb.recordRaw(nd, target.getUniqueId(), "debug_score", delta);

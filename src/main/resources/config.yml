@@ -262,6 +262,19 @@ Nanny:
       Max_Wait_Seconds: 12
       # Give up on a single AI call after this many seconds.
       Request_Timeout_Seconds: 20
+      # Backup AI address (optional). Leave Backup_Endpoint empty for no backup.
+      # If the main address does not answer within Backup_After_Seconds, or fails,
+      # the same request is sent to the backup so the Nanny still answers.
+      Backup_Endpoint: ""
+      # Model name to ask the backup for. Empty = the same name as the main Model.
+      Backup_Model: ""
+      # Key for the backup address (stored encrypted like API_Key). Empty = none.
+      Backup_API_Key: ""
+      # Wait this many seconds for the main address before using the backup.
+      Backup_After_Seconds: 6
+      # After a failure or slow answer, send requests straight to the backup for this
+      # many seconds, then try the main address again.
+      Backup_Hold_Seconds: 60
       Context_Event_Count: 25
       Context_Chat_Count: 10
       # Number of example lines from nanny_messages.yml injected into the

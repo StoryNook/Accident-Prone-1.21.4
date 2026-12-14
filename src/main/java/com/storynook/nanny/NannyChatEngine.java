@@ -157,6 +157,14 @@ public class NannyChatEngine implements Listener {
     private final ReplyGateTracker gateTracker;
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
     private final AiRequestQueue aiQueue;
+    /** Chooses the main or the backup AI address. Built in the constructor (needs the plugin's settings). */
+    private final AiEndpointPicker aiPicker;
+    private final String backupEndpoint;
+    private final String backupModel;
+    private final String backupApiKey;
+    private final long backupAfterMs;
+    /** True while the backup is in use, so the switch is logged once, not per request. */
+    private final java.util.concurrent.atomic.AtomicBoolean usingBackup = new java.util.concurrent.atomic.AtomicBoolean(false);
     /** Dedicated single-thread executor for the warm-up ping only, so a
      *  180 s warm-up can never block real requests. */
     private final ExecutorService warmupExecutor = Executors.newSingleThreadExecutor();
@@ -167,6 +175,13 @@ public class NannyChatEngine implements Listener {
         this.plugin = plugin;
         this.manager = manager;
         this.gateTracker = new ReplyGateTracker();
+        // Backup AI address (empty endpoint = no backup). Read here, not in field initialisers.
+        this.backupEndpoint = configString("Nanny_Chat_AI_Backup_Endpoint", "").trim();
+        this.backupModel = configString("Nanny_Chat_AI_Backup_Model", "").trim();
+        this.backupApiKey = configString("Nanny_Chat_AI_Backup_API_Key", "");
+        this.backupAfterMs = Math.max(1, configInt("Nanny_Chat_AI_Backup_After_Seconds", 6)) * 1000L;
+        this.aiPicker = new AiEndpointPicker(!backupEndpoint.isEmpty(),
+                configInt("Nanny_Chat_AI_Backup_Hold_Seconds", 60));
         // Built here, not in a field initialiser: the settings need the plugin reference.
         this.aiQueue = new AiRequestQueue(
                 configInt("Nanny_Chat_AI_Max_Concurrent", 2),
@@ -1138,40 +1153,64 @@ public class NannyChatEngine implements Listener {
         // "*has just" — those are EVENT priority; everything else is a message
         // a player typed and gets USER priority.
         final AiRequestQueue.Priority priority =
-                (userMessage != null
-                        && (userMessage.startsWith("*event:") || userMessage.startsWith("*has just")))
+                isSyntheticPrompt(userMessage)
                         ? AiRequestQueue.Priority.EVENT
                         : AiRequestQueue.Priority.USER;
 
         boolean accepted = aiQueue.submit(priority, () -> {
             String result = null;
-            HttpURLConnection conn = null;
             try {
-                long startMs = System.currentTimeMillis();
-                URL url = new URL(endpoint);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("POST");
-                conn.setConnectTimeout(5000);
                 // LLMs are slower than typical HTTP — especially Ollama on
                 // modest hardware. Request_Timeout_Seconds is a reasonable
                 // ceiling before we give up and fall back to BASIC.
-                conn.setReadTimeout(configInt("Nanny_Chat_AI_Request_Timeout_Seconds", 20) * 1000);
-                conn.setDoOutput(true);
-                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-                if (apiKey != null && !apiKey.isEmpty()) {
-                    conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+                final int fullTimeoutMs = configInt("Nanny_Chat_AI_Request_Timeout_Seconds", 20) * 1000;
+                final boolean hasBackup = aiPicker.hasBackup();
+                AiHttpReply reply = null;
+                String usedEndpoint = endpoint;
+                if (!hasBackup || aiPicker.pick(System.currentTimeMillis()) == AiEndpointPicker.Target.MAIN) {
+                    // With a backup, the main address only gets Backup_After_Seconds (never more than the full timeout).
+                    final int mainTimeoutMs = hasBackup ? (int) Math.min(backupAfterMs, (long) fullTimeoutMs) : fullTimeoutMs;
+                    try {
+                        reply = postAiRequest(endpoint, apiKey, body, mainTimeoutMs);
+                    } catch (IOException | RuntimeException e) {
+                        if (!hasBackup) throw e;
+                        plugin.getLogger().warning("[Nanny AI] main address failed: "
+                                + e.getClass().getSimpleName() + ": " + e.getMessage());
+                    }
+                    if (hasBackup) {
+                        if (reply != null && !reply.ok()) {
+                            plugin.getLogger().warning("[Nanny AI] HTTP " + reply.code + " from "
+                                    + endpoint + ": " + truncate(reply.body, 200));
+                            reply = null;
+                        }
+                        if (reply == null) {
+                            aiPicker.reportMainFailure(System.currentTimeMillis());
+                            if (usingBackup.compareAndSet(false, true)) {
+                                plugin.getLogger().info("[Nanny AI] main AI address failed or was too slow; using the backup address for a while");
+                            }
+                        } else {
+                            aiPicker.reportMainSuccess();
+                            if (usingBackup.compareAndSet(true, false)) {
+                                plugin.getLogger().info("[Nanny AI] main AI address answered again; back on the main address");
+                            }
+                        }
+                    }
                 }
-
-                try (OutputStream os = conn.getOutputStream()) {
-                    os.write(body.getBytes(StandardCharsets.UTF_8));
+                if (hasBackup && reply == null) {
+                    // One try on the backup, with the full timeout. A failure here falls to the normal failure handling below.
+                    usedEndpoint = backupEndpoint;
+                    String backupBody = body;
+                    if (!backupModel.isEmpty()) {
+                        JsonObject o = JsonParser.parseString(body).getAsJsonObject();
+                        o.addProperty("model", backupModel);
+                        backupBody = o.toString();
+                    }
+                    reply = postAiRequest(backupEndpoint, backupApiKey, backupBody, fullTimeoutMs);
                 }
-
-                int code = conn.getResponseCode();
-                InputStream is = (code >= 200 && code < 300)
-                        ? conn.getInputStream()
-                        : conn.getErrorStream();
-                String responseBody = readAll(is);
-                long latencyMs = System.currentTimeMillis() - startMs;
+                final String usedEp = usedEndpoint;
+                final int code = reply.code;
+                final String responseBody = reply.body;
+                final long latencyMs = reply.latencyMs;
 
                 if (code >= 200 && code < 300) {
                     result = extractAssistantContent(responseBody);
@@ -1181,7 +1220,7 @@ public class NannyChatEngine implements Listener {
                         // it so the admin can bump Max_Tokens or pick a different
                         // model instead of debugging "GPU spins but no chat".
                         plugin.getLogger().warning("[Nanny AI] empty content from "
-                                + endpoint + " — if using a reasoning/thinking "
+                                + usedEp + " — if using a reasoning/thinking "
                                 + "model (qwen3, deepseek-r1, etc.) bump "
                                 + "Nanny.Chat.AI.Max_Tokens, otherwise pick a "
                                 + "non-thinking model (llama3.1:8b, dolphin-llama3).");
@@ -1191,7 +1230,7 @@ public class NannyChatEngine implements Listener {
                     if (payer != null) chargeUsage(payer, payerLabel, data, usage, result, body.length());
                 } else {
                     plugin.getLogger().warning("[Nanny AI] HTTP " + code + " from "
-                            + endpoint + ": " + truncate(responseBody, 200));
+                            + usedEp + ": " + truncate(responseBody, 200));
                 }
             } catch (IOException e) {
                 plugin.getLogger().warning("[Nanny AI] " + e.getClass().getSimpleName()
@@ -1201,8 +1240,6 @@ public class NannyChatEngine implements Listener {
                 // JsonParseException + friends. Log and fall back.
                 plugin.getLogger().warning("[Nanny AI] parse failed: " + e.getMessage());
                 result = null;
-            } finally {
-                if (conn != null) conn.disconnect();
             }
             final String finalResult = result;
             Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(finalResult));
@@ -1215,6 +1252,48 @@ public class NannyChatEngine implements Listener {
             // Refused (queue full / shut down) — same path as "AI returned no
             // result": deliver null on the main thread so the fallback runs.
             Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(null));
+        }
+    }
+
+    /** Status code, body and round-trip time of one AI HTTP call. */
+    private static final class AiHttpReply {
+        final int code;
+        final String body;
+        final long latencyMs;
+        AiHttpReply(int code, String body, long latencyMs) {
+            this.code = code;
+            this.body = body;
+            this.latencyMs = latencyMs;
+        }
+        boolean ok() { return code >= 200 && code < 300; }
+    }
+
+    /** One blocking POST to an OpenAI-compatible endpoint. Runs on a queue worker. */
+    private AiHttpReply postAiRequest(String endpoint, String apiKey, String body, int timeoutMs) throws IOException {
+        HttpURLConnection conn = null;
+        try {
+            long startMs = System.currentTimeMillis();
+            URL url = new URL(endpoint);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(Math.min(5000, timeoutMs));
+            conn.setReadTimeout(timeoutMs);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            if (apiKey != null && !apiKey.isEmpty()) {
+                conn.setRequestProperty("Authorization", "Bearer " + apiKey);
+            }
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(body.getBytes(StandardCharsets.UTF_8));
+            }
+            int code = conn.getResponseCode();
+            InputStream is = (code >= 200 && code < 300)
+                    ? conn.getInputStream()
+                    : conn.getErrorStream();
+            String responseBody = readAll(is);
+            return new AiHttpReply(code, responseBody, System.currentTimeMillis() - startMs);
+        } finally {
+            if (conn != null) conn.disconnect();
         }
     }
 
@@ -2037,6 +2116,34 @@ public class NannyChatEngine implements Listener {
         stopAmbientTask();
         aiQueue.shutdown();
         warmupExecutor.shutdownNow();
+    }
+
+    /**
+     * Plugin-disable variant of {@link #shutdown()}: stops the queue, then waits up to
+     * {@code maxWaitMs} for requests already on the wire so their token usage is booked
+     * before the usage file is written. Never waits longer than that.
+     */
+    public void shutdownAndWait(long maxWaitMs) {
+        shutdown();
+        long deadline = System.currentTimeMillis() + Math.max(0L, maxWaitMs);
+        while (System.currentTimeMillis() < deadline) {
+            AiRequestQueue.Stats s = aiQueue.stats();
+            if (s.running <= 0) return;
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** Which AI address is in use, for /nanny aistats; null when no backup is configured. */
+    public String describeAiAddress() {
+        if (aiPicker == null || !aiPicker.hasBackup()) return null;
+        long now = System.currentTimeMillis();
+        if (!aiPicker.isOnBackup(now)) return "main";
+        return "backup (main retried in " + aiPicker.secondsUntilMainRetry(now) + "s)";
     }
 
     /** Snapshot of the AI request queue stats, or null if the queue was never created. */

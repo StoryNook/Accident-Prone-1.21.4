@@ -397,6 +397,8 @@ public class NannyCommand {
         sender.sendMessage(ChatColor.GRAY + "Average wait: " + s.avgWaitMs + " ms   Average reply time: "
                 + s.avgLatencyMs + " ms");
         sender.sendMessage(ChatColor.GRAY + "Tokens: " + s.promptTokens + " in, " + s.completionTokens + " out");
+        String addr = engine.describeAiAddress();
+        if (addr != null) sender.sendMessage(ChatColor.GRAY + "AI address: " + addr);
         return true;
     }
 
