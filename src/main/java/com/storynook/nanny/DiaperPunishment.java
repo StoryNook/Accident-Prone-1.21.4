@@ -85,6 +85,11 @@ public class DiaperPunishment {
         if (startLog != null) startLog.log(NannyEventLog.NannyEventType.DIAPER_PUNISHMENT_STARTED,
                 little.getUniqueId(), "days=" + days);
         plugin.getLogger().info("[DiaperPunishment] started " + days + "d on " + little.getName());
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("punishment_start",
+                    com.storynook.debug.TestNames.of(little),
+                    "days", String.valueOf(days));
+        }
     }
 
     public boolean isBlocked(Player p) {
@@ -156,6 +161,10 @@ public class DiaperPunishment {
             }
         }
         plugin.getLogger().info("[DiaperPunishment] ESCALATED to cursed pants for " + little.getName());
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("punishment_escalate",
+                    com.storynook.debug.TestNames.of(little));
+        }
     }
 
     /**
@@ -192,6 +201,11 @@ public class DiaperPunishment {
             }
         }
         plugin.getLogger().info("[DiaperPunishment] forgiven for " + little.getName());
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("punishment_end",
+                    com.storynook.debug.TestNames.of(little),
+                    "reason", "forgive");
+        }
         com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
     }
 
@@ -235,6 +249,11 @@ public class DiaperPunishment {
             }
         }
         plugin.getLogger().info("[DiaperPunishment] expired for " + little.getName());
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("punishment_end",
+                    com.storynook.debug.TestNames.of(little),
+                    "reason", "expire");
+        }
         com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
     }
 

@@ -451,6 +451,12 @@ public class Changing implements Listener{
 
             // Reset and update target-side stats (delegates to applyChange)
             applyChange(target, item);
+            if (com.storynook.debug.TestEvents.isEnabled()) {
+                com.storynook.debug.TestEvents.event("change",
+                        com.storynook.debug.TestNames.of(target),
+                        "by", actor == target ? "self" : "player",
+                        "actor", com.storynook.debug.TestNames.of(actor));
+            }
 
             if (actor == target) {
                 actor.sendMessage(ChatColor.GREEN + "You got changed and cleaned!");

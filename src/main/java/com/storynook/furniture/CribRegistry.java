@@ -82,10 +82,21 @@ public class CribRegistry {
 
     public void containLittle(UUID littleUuid, UUID cribId) {
         littleToCrib.put(littleUuid, cribId);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("furniture_enter",
+                    com.storynook.debug.TestNames.of(littleUuid),
+                    "kind", "crib",
+                    "id", String.valueOf(cribId));
+        }
     }
 
     public void releaseLittle(UUID littleUuid) {
-        littleToCrib.remove(littleUuid);
+        boolean wasInCrib = littleToCrib.remove(littleUuid) != null;
+        if (wasInCrib && com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("furniture_exit",
+                    com.storynook.debug.TestNames.of(littleUuid),
+                    "kind", "crib");
+        }
     }
 
     public UUID cribIdForLittle(UUID littleUuid) {

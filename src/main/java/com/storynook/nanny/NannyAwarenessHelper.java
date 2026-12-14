@@ -63,6 +63,11 @@ public final class NannyAwarenessHelper {
     // ------------------------------------------------------------------
 
     public static void onToiletSuccess(Plugin plugin, Player little, boolean isBladder) {
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("toilet_success",
+                    com.storynook.debug.TestNames.of(little),
+                    "kind", isBladder ? "bladder" : "bowel");
+        }
         try {
             if (!Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Toilet_Awareness_enabled"))) return;
             NannyManager mgr = plugin.getNannyManager();

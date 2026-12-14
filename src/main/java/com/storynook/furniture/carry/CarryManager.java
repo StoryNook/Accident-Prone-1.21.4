@@ -45,16 +45,31 @@ public class CarryManager implements Listener {
     public void recordCarry(UUID caregiver, UUID little) {
         caregiverToLittle.put(caregiver, little);
         littleToCaregiver.put(little, caregiver);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("carry_start",
+                    com.storynook.debug.TestNames.of(little),
+                    "caregiver", com.storynook.debug.TestNames.of(caregiver));
+        }
     }
 
     public void clearCarry(UUID caregiver) {
         UUID little = caregiverToLittle.remove(caregiver);
         if (little != null) littleToCaregiver.remove(little);
+        if (little != null && com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("carry_end",
+                    com.storynook.debug.TestNames.of(little),
+                    "caregiver", com.storynook.debug.TestNames.of(caregiver));
+        }
     }
 
     public void clearCarryByLittle(UUID little) {
         UUID caregiver = littleToCaregiver.remove(little);
         if (caregiver != null) caregiverToLittle.remove(caregiver);
+        if (caregiver != null && com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("carry_end",
+                    com.storynook.debug.TestNames.of(little),
+                    "caregiver", com.storynook.debug.TestNames.of(caregiver));
+        }
     }
 
     public boolean isCarrying(UUID caregiver) { return caregiverToLittle.containsKey(caregiver); }

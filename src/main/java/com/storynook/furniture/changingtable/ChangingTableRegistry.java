@@ -203,6 +203,12 @@ public final class ChangingTableRegistry {
 
     public void recordOccupancy(UUID littleUuid, UUID tableId, UUID placerUuid, UUID armorStandUuid) {
         littleToTable.put(littleUuid, tableId);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("furniture_enter",
+                    com.storynook.debug.TestNames.of(littleUuid),
+                    "kind", "changing_table",
+                    "placer", com.storynook.debug.TestNames.of(placerUuid));
+        }
         if (placerUuid != null) littleToPlacer.put(littleUuid, placerUuid);
         if (armorStandUuid != null) {
             littleToArmorStand.put(littleUuid, armorStandUuid);
@@ -212,7 +218,12 @@ public final class ChangingTableRegistry {
 
     public void clearOccupancy(UUID littleUuid) {
         UUID as = littleToArmorStand.remove(littleUuid);
-        littleToTable.remove(littleUuid);
+        boolean wasOccupied = littleToTable.remove(littleUuid) != null;
+        if (wasOccupied && com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("furniture_exit",
+                    com.storynook.debug.TestNames.of(littleUuid),
+                    "kind", "changing_table");
+        }
         littleToPlacer.remove(littleUuid);
         if (as != null) armorStandToLittle.remove(as);
     }

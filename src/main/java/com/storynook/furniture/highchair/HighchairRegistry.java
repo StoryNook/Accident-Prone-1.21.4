@@ -190,12 +190,24 @@ public final class HighchairRegistry {
      */
     public void recordSeating(UUID littleUuid, UUID highchairId, LockMode mode, UUID placerUuid) {
         littleToHighchair.put(littleUuid, highchairId);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("furniture_enter",
+                    com.storynook.debug.TestNames.of(littleUuid),
+                    "kind", "highchair",
+                    "mode", String.valueOf(mode),
+                    "placer", com.storynook.debug.TestNames.of(placerUuid));
+        }
         littleToLockMode.put(littleUuid, mode);
         if (placerUuid != null) littleToPlacer.put(littleUuid, placerUuid);
     }
 
     public void clearSeating(UUID littleUuid) {
-        littleToHighchair.remove(littleUuid);
+        boolean wasSeated = littleToHighchair.remove(littleUuid) != null;
+        if (wasSeated && com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("furniture_exit",
+                    com.storynook.debug.TestNames.of(littleUuid),
+                    "kind", "highchair");
+        }
         littleToLockMode.remove(littleUuid);
         littleToPlacer.remove(littleUuid);
     }

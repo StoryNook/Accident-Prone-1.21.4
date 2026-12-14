@@ -384,6 +384,12 @@ public class Hypno implements Listener {
             for (HypnoTrigger trigger : new ArrayList<>(targetStats.getHypnoTriggers())) {
                 if (message.toLowerCase().contains(trigger.getWord().toLowerCase())) {
                     trigger.setExpiry(LocalDateTime.now().plusDays(durationDays));
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("hypnosis_trigger",
+                            com.storynook.debug.TestNames.of(target),
+                            "word", String.valueOf(trigger.getWord()),
+                            "type", String.valueOf(trigger.getType()));
+                }
 
                     String messageType = (Math.random() < 0.2) ? "SILENT"
                         : "wetting".equals(trigger.getType()) ? "Hypno_Wetting" : "Hypno_Messing";

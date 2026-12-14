@@ -91,6 +91,13 @@ public class BehaviorScoreboard {
 
         data.getBehaviorScore().put(little, newScore);
         data.getBehaviorStreak().put(little, newStreak);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("behavior_score",
+                    com.storynook.debug.TestNames.of(little),
+                    "signal", signal,
+                    "delta", String.valueOf(effectiveDelta),
+                    "score", String.valueOf(newScore));
+        }
     }
 
     /**
@@ -114,6 +121,13 @@ public class BehaviorScoreboard {
 
         data.getBehaviorScore().put(little, newScore);
         data.getBehaviorStreak().put(little, newStreak);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("behavior_score",
+                    com.storynook.debug.TestNames.of(little),
+                    "signal", signal,
+                    "delta", String.valueOf(rawDelta),
+                    "score", String.valueOf(newScore));
+        }
     }
 
     public int getScore(NannyData data, UUID little) {

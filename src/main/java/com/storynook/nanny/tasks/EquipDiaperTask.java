@@ -64,6 +64,11 @@ public final class EquipDiaperTask implements NannyTask {
             }
         }
         EquipArmor.applyEquip(little, diaper);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("change",
+                    com.storynook.debug.TestNames.of(little),
+                    "by", "nanny_equip");
+        }
         nanny.faceLocation(little.getEyeLocation());
         NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
         if (log != null) {

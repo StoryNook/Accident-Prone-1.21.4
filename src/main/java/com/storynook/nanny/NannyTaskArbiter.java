@@ -170,7 +170,14 @@ public class NannyTaskArbiter {
     }
 
     private ActiveTaskRef toActive(ScoredCandidate sc) {
-        return new ActiveTaskRef(sc.task(), sc.little(), sc.candidate().target(), sc.priority());
+        ActiveTaskRef ref = new ActiveTaskRef(sc.task(), sc.little(), sc.candidate().target(), sc.priority());
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("nanny_task_start",
+                    com.storynook.debug.TestNames.of(sc.little()),
+                    "task", sc.task().id(),
+                    "priority", String.valueOf(sc.priority()));
+        }
+        return ref;
     }
 
     private static boolean sameTarget(Location a, Location b) {
@@ -187,12 +194,26 @@ public class NannyTaskArbiter {
     public void applyActResult(Result result) {
         if (activeTask == null) return;
         switch (result) {
-            case DONE -> activeTask = null;
+            case DONE -> {
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("nanny_task_end",
+                            com.storynook.debug.TestNames.of(activeTask.little()),
+                            "task", activeTask.task().id(),
+                            "result", result.name());
+                }
+                activeTask = null;
+            }
             case CONTINUE -> { /* keep activeTask */ }
             case FAIL_RETRY -> { /* keep activeTask */ }
             case FAIL_GIVEUP -> {
                 long expiry = System.currentTimeMillis() + activeTask.task().failureCooldownMs();
                 failureCooldown.put(cooldownKey(activeTask.task().id(), activeTask.target()), expiry);
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("nanny_task_end",
+                            com.storynook.debug.TestNames.of(activeTask.little()),
+                            "task", activeTask.task().id(),
+                            "result", result.name());
+                }
                 activeTask = null;
             }
         }

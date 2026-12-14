@@ -150,6 +150,11 @@ public final class ChangeTask implements NannyTask {
             }
             engine.speakPostAction(little, "changed_ward");
             NannyAwarenessHelper.onChangeSucceeded(plugin, data, little.getUniqueId());
+            if (com.storynook.debug.TestEvents.isEnabled()) {
+                com.storynook.debug.TestEvents.event("change",
+                        com.storynook.debug.TestNames.of(little),
+                        "by", "nanny");
+            }
         };
 
         Runnable onCancel = () -> {
