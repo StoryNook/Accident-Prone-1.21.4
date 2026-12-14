@@ -222,6 +222,25 @@ Nanny:
     # provides everything around the name (channel prefix, chat color, etc.).
     # Accepts the standard '&' legacy color codes and '&#RRGGBB' hex codes.
     VC_Name_Color: "&d"
+    # Reply gate (AI chat): decides in code whether a message deserves a reply, before the model is asked.
+    # She always answers when spoken to by name (or "Nanny", "Miss", "ma'am", "Mommy", "Mama"). Everything else is chance-based.
+    Reply_Gate:
+      # Turn the gate off to send every heard message to the model again.
+      Enabled: true
+      # Chance (0 to 1) she answers an owner's or little's message that was not aimed at her.
+      Ambient_Chance: 0.25
+      # Same chance for a visitor (someone who is neither her owner nor her little).
+      Visitor_Chance: 0.10
+      # Chance she answers a message that came from outside her normal hearing (global chat).
+      Global_Chance: 0.0
+      # When she has heard this many messages inside the window below, she stays quiet unless addressed.
+      Busy_Messages: 6
+      # Length in seconds of the "busy chat" window.
+      Busy_Window_Seconds: 30
+      # For this many seconds after she answers someone, their next message counts as a follow-up and she replies.
+      Follow_Up_Seconds: 45
+      # Most replies she gives per minute (except when spoken to by name).
+      Max_Replies_Per_Minute: 6
     AI:
       Provider: OPENAI
       API_Key: ""

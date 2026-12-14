@@ -153,6 +153,8 @@ public class NannyChatEngine implements Listener {
     private final Map<String, Deque<String[]>> aiHistory = new HashMap<>();
 
     private final Random random = new Random();
+    /** Reply-gate bookkeeping (heard messages, her replies). Built in the constructor. */
+    private final ReplyGateTracker gateTracker;
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
     private final AiRequestQueue aiQueue;
     /** Dedicated single-thread executor for the warm-up ping only, so a
@@ -164,6 +166,7 @@ public class NannyChatEngine implements Listener {
     public NannyChatEngine(Plugin plugin, NannyManager manager) {
         this.plugin = plugin;
         this.manager = manager;
+        this.gateTracker = new ReplyGateTracker();
         // Built here, not in a field initialiser: the settings need the plugin reference.
         this.aiQueue = new AiRequestQueue(
                 configInt("Nanny_Chat_AI_Max_Concurrent", 2),
@@ -381,6 +384,13 @@ public class NannyChatEngine implements Listener {
 
             if (!data.isChatEnabled()) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": chat disabled"); continue; }
             if (!isAllowedSpeaker(speaker, data)) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": speaker not in chatRespondTo=" + data.getChatRespondTo()); continue; }
+            // Reply gate bookkeeping: count every real chat message she hears (AI tier only;
+            // the plugin's own "*event:" prompts are not chat). fireTriggers runs on the main thread.
+            final boolean gateApplies = data.getChatTier() == NannyData.ChatTier.AI && !isSyntheticPrompt(message);
+            if (gateApplies) {
+                gateTracker.noteHeard(data.getNannyUUID(), speaker.getUniqueId(),
+                        System.currentTimeMillis(), replyGateSettings());
+            }
             // Asked about the rules: she recites them (no AI request, no score change).
             if (NannyRules.asksAboutRules(message)
                     && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR) {
@@ -413,6 +423,26 @@ public class NannyChatEngine implements Listener {
             if (!isAiTier && category == null) continue;
             if (category == null) category = "general";
 
+            // Reply gate: decide in code, before any AI request is queued. AI tier only;
+            // the written-line tier above is untouched. Mechanical behaviour-word scoring
+            // lives in BehaviorSignals (its own chat listener) and is not affected. A
+            // skipped message is still added to the AI history so she knows what was said.
+            if (gateApplies) {
+                ReplyGate.Settings gs = replyGateSettings();
+                ReplyGate.Decision gd = ReplyGate.decide(
+                        buildGateInput(speaker, message, data, nanny, gs, now), gs);
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("reply_gate", speaker.getName(),
+                            "nanny", data.getName(), "reply", String.valueOf(gd.reply),
+                            "reason", gd.reason.name());
+                }
+                if (!gd.reply) {
+                    plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": reply gate (" + gd.reason + ")");
+                    recordAiTurn(data, speaker, "user", message);
+                    continue;
+                }
+            }
+
             // Update both maps:
             // - lastChatReply guards future user-chat triggers (cost throttle)
             // - lastResponse lets background tasks (ambient idle) push their
@@ -426,6 +456,151 @@ public class NannyChatEngine implements Listener {
     // -------------------------------------------------------------------
     // Trigger evaluation
     // -------------------------------------------------------------------
+
+    private static boolean isSyntheticPrompt(String message) {
+        return message != null && (message.startsWith("*event:") || message.startsWith("*has just"));
+    }
+
+    /** Reads the reply-gate numbers from the global config each time, so a reload takes effect. */
+    private ReplyGate.Settings replyGateSettings() {
+        ReplyGate.Settings d = ReplyGate.Settings.defaults();
+        return new ReplyGate.Settings(
+                configBool("Nanny_Chat_Reply_Gate_Enabled", d.enabled),
+                configDouble("Nanny_Chat_Reply_Gate_Ambient_Chance", d.ambientChance),
+                configDouble("Nanny_Chat_Reply_Gate_Visitor_Chance", d.visitorChance),
+                configDouble("Nanny_Chat_Reply_Gate_Global_Chance", d.globalChance),
+                configInt("Nanny_Chat_Reply_Gate_Busy_Messages", d.busyMessages),
+                configInt("Nanny_Chat_Reply_Gate_Busy_Window_Seconds", d.busyWindowSeconds),
+                configInt("Nanny_Chat_Reply_Gate_Follow_Up_Seconds", d.followUpSeconds),
+                configInt("Nanny_Chat_Reply_Gate_Max_Replies_Per_Minute", d.maxRepliesPerMinute));
+    }
+
+    private ReplyGate.Input buildGateInput(Player speaker, String message, NannyData data,
+                                           NannyEntity nanny, ReplyGate.Settings gs, long now) {
+        UUID nannyId = data.getNannyUUID();
+        UUID speakerId = speaker.getUniqueId();
+        SpeakerRelationship rel = data.relationshipOf(speakerId);
+        boolean ownerOrLittle = rel != SpeakerRelationship.VISITOR;
+        // The engine cannot tell chat channels apart (VentureChat's channel is not passed on, and
+        // plain chat has none). Speakers outside her hearing range or in another world never get
+        // this far (fireTriggers skips them earlier), so in practice this is always false.
+        boolean globalChannel = false;
+        long lastReplyAt = gateTracker.lastReplyTo(nannyId, speakerId);
+        long msSince = lastReplyAt < 0 ? Long.MAX_VALUE : now - lastReplyAt;
+        return new ReplyGate.Input(message, data.getName(), ownerOrLittle, globalChannel,
+                gateTracker.heardInWindow(nannyId, now, gs.busyWindowSeconds * 1000L),
+                msSince,
+                lastReplyAt >= 0 && gateTracker.someoneElseSpokeSince(nannyId, speakerId, lastReplyAt),
+                gateTracker.repliesInLastMinute(nannyId, now),
+                countPeopleNearby(data, nanny),
+                random.nextDouble());
+    }
+
+    /** Owner plus littles currently online, in her world and within the chat radius of her. */
+    private int countPeopleNearby(NannyData data, NannyEntity nanny) {
+        Location here = nanny.getLocation();
+        if (here == null || here.getWorld() == null) return 0;
+        double r = configInt("Nanny_Chat_Local_Radius", 30);
+        java.util.Set<UUID> ids = new java.util.HashSet<>();
+        if (data.getOwnerUUID() != null) ids.add(data.getOwnerUUID());
+        if (data.getLittles() != null) ids.addAll(data.getLittles());
+        int n = 0;
+        for (UUID id : ids) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline()) continue;
+            Location pl = p.getLocation();
+            if (pl == null || !here.getWorld().equals(pl.getWorld())) continue;
+            if (here.distanceSquared(pl) <= r * r) n++;
+        }
+        return n;
+    }
+
+    /**
+     * Per-Nanny bookkeeping for {@link ReplyGate}: when messages were heard, who said
+     * them, and when she replied. Entries older than the longest window are dropped on
+     * every write and each queue is size-capped. All methods are synchronized because
+     * fireTriggers runs on the main thread but replies are noted from the AI callback.
+     */
+    static final class ReplyGateTracker {
+        private static final int MAX_ENTRIES = 200;
+        private static final long MINUTE_MS = 60_000L;
+        private final Map<UUID, Deque<long[]>> heardAt = new HashMap<>();
+        private final Map<UUID, Deque<UUID>> heardBy = new HashMap<>();
+        private final Map<UUID, Deque<Long>> replies = new HashMap<>();
+        private final Map<UUID, Map<UUID, Long>> lastReplyTo = new HashMap<>();
+
+        private static long keepMs(ReplyGate.Settings s) {
+            return Math.max(MINUTE_MS, Math.max(s.busyWindowSeconds, s.followUpSeconds) * 1000L);
+        }
+
+        synchronized void noteHeard(UUID nanny, UUID speaker, long now, ReplyGate.Settings s) {
+            Deque<long[]> times = heardAt.computeIfAbsent(nanny, k -> new ArrayDeque<>());
+            Deque<UUID> who = heardBy.computeIfAbsent(nanny, k -> new ArrayDeque<>());
+            times.addLast(new long[]{now});
+            who.addLast(speaker);
+            long cutoff = now - keepMs(s);
+            while (!times.isEmpty() && (times.peekFirst()[0] < cutoff || times.size() > MAX_ENTRIES)) {
+                times.removeFirst();
+                who.removeFirst();
+            }
+        }
+
+        synchronized void noteReply(UUID nanny, UUID speaker, long now, ReplyGate.Settings s) {
+            Deque<Long> rs = replies.computeIfAbsent(nanny, k -> new ArrayDeque<>());
+            rs.addLast(now);
+            long cutoff = now - keepMs(s);
+            while (!rs.isEmpty() && (rs.peekFirst() < cutoff || rs.size() > MAX_ENTRIES)) rs.removeFirst();
+            Map<UUID, Long> per = lastReplyTo.computeIfAbsent(nanny, k -> new HashMap<>());
+            per.put(speaker, now);
+            per.values().removeIf(t -> t < cutoff);
+        }
+
+        synchronized int heardInWindow(UUID nanny, long now, long windowMs) {
+            Deque<long[]> times = heardAt.get(nanny);
+            if (times == null) return 0;
+            int n = 0;
+            for (long[] t : times) if (t[0] >= now - windowMs) n++;
+            return n;
+        }
+
+        synchronized int repliesInLastMinute(UUID nanny, long now) {
+            Deque<Long> rs = replies.get(nanny);
+            if (rs == null) return 0;
+            int n = 0;
+            for (Long t : rs) if (t >= now - MINUTE_MS) n++;
+            return n;
+        }
+
+        /** Epoch millis of her last reply to this speaker, or -1 if none is remembered. */
+        synchronized long lastReplyTo(UUID nanny, UUID speaker) {
+            Map<UUID, Long> per = lastReplyTo.get(nanny);
+            Long t = per == null ? null : per.get(speaker);
+            return t == null ? -1L : t;
+        }
+
+        /** True when somebody other than {@code speaker} was heard after {@code since}. */
+        synchronized boolean someoneElseSpokeSince(UUID nanny, UUID speaker, long since) {
+            Deque<long[]> times = heardAt.get(nanny);
+            Deque<UUID> who = heardBy.get(nanny);
+            if (times == null || who == null) return false;
+            java.util.Iterator<long[]> ti = times.iterator();
+            java.util.Iterator<UUID> wi = who.iterator();
+            while (ti.hasNext() && wi.hasNext()) {
+                long t = ti.next()[0];
+                UUID w = wi.next();
+                if (t > since && !w.equals(speaker)) return true;
+            }
+            return false;
+        }
+
+        /** Drops everything remembered for one Nanny (for use when she is removed). */
+        synchronized void forget(UUID nanny) {
+            heardAt.remove(nanny);
+            heardBy.remove(nanny);
+            replies.remove(nanny);
+            lastReplyTo.remove(nanny);
+        }
+    }
 
     private boolean isAllowedSpeaker(Player speaker, NannyData data) {
         UUID id = speaker.getUniqueId();
@@ -561,6 +736,8 @@ public class NannyChatEngine implements Listener {
                     }
                     if (resolved == null) return;
                     broadcast(nanny, data, resolved, speaker);
+                    gateTracker.noteReply(data.getNannyUUID(), speaker.getUniqueId(),
+                            System.currentTimeMillis(), replyGateSettings());
                     recordAiTurn(data, speaker, "user", userMessage);
                     recordAiTurn(data, speaker, "assistant", resolved);
                 });
@@ -1071,31 +1248,40 @@ public class NannyChatEngine implements Listener {
 
         StringBuilder sb = new StringBuilder();
         // Hard rules first — these take priority over character.
-        sb.append("MOST MESSAGES DO NOT NEED A REPLY. The default response is the ");
-        sb.append("literal token <SKIP> (no quotes, no other text). Only generate a real ");
-        sb.append("reply when ONE of these is clearly true:\n");
-        sb.append("  1. The message mentions your name (\"").append(nannyName).append("\"), ");
-        sb.append("or a caregiver tier like Nanny, Mommy, Mama.\n");
-        sb.append("  2. The message is a question directed at you (contains \"?\" AND ");
-        sb.append("seems to ask about something you would know or do).\n");
-        sb.append("  3. The message is clearly a direct response to something you just ");
-        sb.append("said in the previous turn of this conversation.\n\n");
-        sb.append("ALL OTHER messages — server chatter, exclamations, single-word fragments, ");
-        sb.append("observations about the world, messages addressed to other players, ");
-        sb.append("broadcasts to nobody in particular — MUST return exactly <SKIP> with no ");
-        sb.append("explanation.\n\n");
-        sb.append("Examples that REQUIRE <SKIP>:\n");
-        sb.append("  - \"oh dear\"\n");
-        sb.append("  - \"banana\"\n");
-        sb.append("  - \"anyone want diamonds?\" (broadcast, not to you)\n");
-        sb.append("  - \"going mining brb\"\n");
-        sb.append("  - \"Dude! those are my diamonds!\" (addressed to another player)\n");
-        sb.append("  - \"lol\" / \"haha\" / \"nice\"\n\n");
-        sb.append("Examples that warrant a real reply:\n");
-        sb.append("  - \"").append(nannyName).append(" what are you doing?\"\n");
-        sb.append("  - \"Why are you so mean?\"\n");
-        sb.append("  - \"Mommy I'm hungry\"\n\n");
-        sb.append("When (and only when) a real reply is warranted, here is who you are:\n\n");
+        // With the reply gate on, messages are filtered in code before the model sees them,
+        // so the prompt no longer tells it to expect mostly-skippable chatter.
+        final boolean gateOn = replyGateSettings().enabled;
+        if (!gateOn) {
+            sb.append("MOST MESSAGES DO NOT NEED A REPLY. The default response is the ");
+            sb.append("literal token <SKIP> (no quotes, no other text). Only generate a real ");
+            sb.append("reply when ONE of these is clearly true:\n");
+            sb.append("  1. The message mentions your name (\"").append(nannyName).append("\"), ");
+            sb.append("or a caregiver tier like Nanny, Mommy, Mama.\n");
+            sb.append("  2. The message is a question directed at you (contains \"?\" AND ");
+            sb.append("seems to ask about something you would know or do).\n");
+            sb.append("  3. The message is clearly a direct response to something you just ");
+            sb.append("said in the previous turn of this conversation.\n\n");
+            sb.append("ALL OTHER messages — server chatter, exclamations, single-word fragments, ");
+            sb.append("observations about the world, messages addressed to other players, ");
+            sb.append("broadcasts to nobody in particular — MUST return exactly <SKIP> with no ");
+            sb.append("explanation.\n\n");
+            sb.append("Examples that REQUIRE <SKIP>:\n");
+            sb.append("  - \"oh dear\"\n");
+            sb.append("  - \"banana\"\n");
+            sb.append("  - \"anyone want diamonds?\" (broadcast, not to you)\n");
+            sb.append("  - \"going mining brb\"\n");
+            sb.append("  - \"Dude! those are my diamonds!\" (addressed to another player)\n");
+            sb.append("  - \"lol\" / \"haha\" / \"nice\"\n\n");
+            sb.append("Examples that warrant a real reply:\n");
+            sb.append("  - \"").append(nannyName).append(" what are you doing?\"\n");
+            sb.append("  - \"Why are you so mean?\"\n");
+            sb.append("  - \"Mommy I'm hungry\"\n\n");
+        } else {
+            sb.append("You are only shown messages that were already judged worth a reply, so normally answer. ");
+            sb.append("If a message turns out clearly not to be meant for you, return exactly <SKIP> with no explanation.\n\n");
+        }
+        sb.append(gateOn ? "Here is who you are:\n\n"
+                : "When (and only when) a real reply is warranted, here is who you are:\n\n");
         sb.append("You are ").append(nannyName)
           .append(", a ").append(moodLabel)
           .append(" caregiver NPC in a Minecraft roleplay server. ");
@@ -1605,6 +1791,18 @@ public class NannyChatEngine implements Listener {
     private int configInt(String key, int def) {
         Object o = plugin.getGlobalConfig().get(key);
         if (o instanceof Number) return ((Number) o).intValue();
+        return def;
+    }
+
+    private double configDouble(String key, double def) {
+        Object o = plugin.getGlobalConfig().get(key);
+        if (o instanceof Number) return ((Number) o).doubleValue();
+        return def;
+    }
+
+    private boolean configBool(String key, boolean def) {
+        Object o = plugin.getGlobalConfig().get(key);
+        if (o instanceof Boolean) return (Boolean) o;
         return def;
     }
 

@@ -1062,6 +1062,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_VC_Name_Color", config.getString("Nanny.Chat.VC_Name_Color", "&d"));
         globalConfig.put("Nanny_Chat_AI_Endpoint", config.getString("Nanny.Chat.AI.Endpoint", ""));
         globalConfig.put("Nanny_Chat_AI_System_Prompt", config.getString("Nanny.Chat.AI.System_Prompt", ""));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Enabled", config.getBoolean("Nanny.Chat.Reply_Gate.Enabled", true));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Ambient_Chance", config.getDouble("Nanny.Chat.Reply_Gate.Ambient_Chance", 0.25));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Visitor_Chance", config.getDouble("Nanny.Chat.Reply_Gate.Visitor_Chance", 0.10));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Global_Chance", config.getDouble("Nanny.Chat.Reply_Gate.Global_Chance", 0.0));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Busy_Messages", config.getInt("Nanny.Chat.Reply_Gate.Busy_Messages", 6));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Busy_Window_Seconds", config.getInt("Nanny.Chat.Reply_Gate.Busy_Window_Seconds", 30));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Follow_Up_Seconds", config.getInt("Nanny.Chat.Reply_Gate.Follow_Up_Seconds", 45));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Max_Replies_Per_Minute", config.getInt("Nanny.Chat.Reply_Gate.Max_Replies_Per_Minute", 6));
         globalConfig.put("Nanny_Behavior_enabled", config.getBoolean("Nanny.Behavior.enabled", true));
         globalConfig.put("Nanny_Behavior_Score_Decay_Per_MCDay", config.getInt("Nanny.Behavior.Score_Decay_Per_MCDay", 1));
         globalConfig.put("Nanny_Behavior_Score_Threshold_Warn", config.getInt("Nanny.Behavior.Score_Threshold_Warn", -20));
