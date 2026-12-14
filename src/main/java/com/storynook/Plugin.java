@@ -135,6 +135,19 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public Map<String, Object> getGlobalConfig() {
     return globalConfig;
   }
+
+  // AI chat usage (Nanny.Chat.AI.Usage). The values are re-read by every loadGlobalConfig();
+  // the store is created once in onEnable and survives /nanny reload.
+  private com.storynook.nanny.AiUsageStore aiUsageStore;
+  private volatile boolean aiUsageEnabled = false;
+  private volatile com.storynook.nanny.AiUsageBook.Settings aiUsageSettings =
+      com.storynook.nanny.AiUsageBook.Settings.defaults();
+  private volatile int aiUsageMaxMessageLength = 300;
+
+  /** The AI usage store, or null when the Nanny system is not running. */
+  public com.storynook.nanny.AiUsageStore getAiUsageStore() {
+    return aiUsageStore;
+  }
   public NannyManager getNannyManager() {
     return nannyManager;
   }
@@ -350,6 +363,12 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     // Nanny system — only wired when Citizens2 is fully loaded.
     if (citizensEnabled) {
         NannyMenu nannymenu = new NannyMenu(this);
+        // The usage store must exist before the chat engine is built (NannyManager.init) and
+        // after loadGlobalConfig() (it needs the settings). /nanny reload only re-configures it.
+        aiUsageStore = new com.storynook.nanny.AiUsageStore(this);
+        aiUsageStore.configure(aiUsageEnabled, aiUsageSettings, aiUsageMaxMessageLength);
+        aiUsageStore.load();
+        aiUsageStore.start();
         nannyManager = new NannyManager(this);
         this.pantsStashService = new com.storynook.nanny.pantsstash.PantsStashService();
         nannyManager.init();
@@ -791,6 +810,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (nannyManager != null && nannyManager.getCareEngine() != null) {
         nannyManager.getCareEngine().shutdownIcons();
     }
+    // Stops the save task and writes the usage file once if anything changed.
+    if (aiUsageStore != null) {
+        aiUsageStore.shutdown();
+    }
     saveAllPlayerStats();
   }
 
@@ -1070,6 +1093,15 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_Reply_Gate_Busy_Window_Seconds", config.getInt("Nanny.Chat.Reply_Gate.Busy_Window_Seconds", 30));
         globalConfig.put("Nanny_Chat_Reply_Gate_Follow_Up_Seconds", config.getInt("Nanny.Chat.Reply_Gate.Follow_Up_Seconds", 45));
         globalConfig.put("Nanny_Chat_Reply_Gate_Max_Replies_Per_Minute", config.getInt("Nanny.Chat.Reply_Gate.Max_Replies_Per_Minute", 6));
+        // AI chat usage: who pays for AI replies. Off by default.
+        org.bukkit.configuration.ConfigurationSection usageSection = config.getConfigurationSection("Nanny.Chat.AI.Usage");
+        aiUsageEnabled = usageSection != null && usageSection.getBoolean("Enabled", false);
+        aiUsageSettings = com.storynook.nanny.AiUsageStore.settingsFrom(usageSection);
+        aiUsageMaxMessageLength = usageSection == null ? 300 : usageSection.getInt("Max_Message_Length", 300);
+        globalConfig.put("Nanny_Chat_AI_Usage_enabled", aiUsageEnabled);
+        if (aiUsageStore != null) {
+            aiUsageStore.configure(aiUsageEnabled, aiUsageSettings, aiUsageMaxMessageLength);
+        }
         globalConfig.put("Nanny_Behavior_enabled", config.getBoolean("Nanny.Behavior.enabled", true));
         globalConfig.put("Nanny_Behavior_Score_Decay_Per_MCDay", config.getInt("Nanny.Behavior.Score_Decay_Per_MCDay", 1));
         globalConfig.put("Nanny_Behavior_Score_Threshold_Warn", config.getInt("Nanny.Behavior.Score_Threshold_Warn", -20));

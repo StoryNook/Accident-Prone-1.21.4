@@ -45,6 +45,7 @@ order:
   - hypnosis
   - hypermess
   - membership
+  - ai_usage
   - integrations
   - tips
   - links
@@ -406,6 +407,16 @@ sections:
       If your server has membership enabled, you can unlock an AI-powered chat tier for your Nanny by linking your Patreon or Subscribestar account.
 
       Run /nanny link patreon or /nanny link subscribestar to start, or ask an admin if your server uses a different unlock method.
+
+  ai_usage:
+    heading: "Nanny's AI Chat Allowance"
+    requires: Nanny_Chat_AI_Usage_enabled
+    body: |
+      When your Nanny answers you with her AI voice, the chat uses up an allowance. The allowance refills at the start of every month.
+
+      If a friend without an allowance of their own chats with your Nanny, it comes out of yours, within a daily limit so it can't all disappear at once.
+
+      Run /nanny usage to see what is left. When it runs out, your Nanny doesn't go quiet: she just keeps talking with her own lines until the allowance refills.
 
   integrations:
     heading: "Server Integrations"

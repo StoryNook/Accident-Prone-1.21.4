@@ -287,6 +287,32 @@ Nanny:
       # context (biome, time-of-day, wet/hungry/thirsty state). Use this for
       # server-wide style notes ("no foul language", "lean wholesome", etc.).
       System_Prompt: ""
+      # Who pays for AI replies. Off by default: with Enabled false nothing below applies and
+      # AI chat works exactly as before (nothing is counted, no messages, no files written).
+      Usage:
+        # Turn the allowance system on. When on, every AI reply costs money from somebody's
+        # allowance, and when nobody can pay the Nanny talks with her own written lines instead.
+        Enabled: false
+        # What your AI provider charges, in dollars per million tokens (prompt = what is sent to
+        # the model, completion = what it answers). A local model can be priced at 0, in which
+        # case nothing is ever used up.
+        Price_In_Per_Million: 0.0
+        Price_Out_Per_Million: 0.0
+        # Monthly allowance in dollars for each membership tier. A player's tier comes from their
+        # linked membership (Patreon / Subscribestar tier title) or from the permission
+        # accidentprone.nanny.tier.<name>. The allowance refills on the 1st of each month.
+        Tiers:
+          tier1: 5.0
+          tier2: 10.0
+        # When someone without their own allowance talks to your Nanny, you pay. This is the
+        # share of your monthly allowance that guests may use per day. 1 = no limit,
+        # 0 = guests never use your allowance.
+        Guest_Daily_Share: 0.2
+        # One-time credit in dollars given to every account the first time it uses AI chat.
+        # 0 = off.
+        Starter_Credit: 0.0
+        # How many characters of a player's message are sent to the model. Longer messages are cut.
+        Max_Message_Length: 300
 
   Behavior:
     enabled: true

@@ -46,6 +46,8 @@ public class NannyCommand {
             case "reload":   return handleReload(sender);
             case "rules":    return handleRules(sender, args);
             case "aistats":  return handleAiStats(sender);
+            case "usage":    return handleUsage(sender, args);
+            case "credit":   return handleCredit(sender, args);
             case "lockroom":   return handleLockRoom(sender);
             case "unlockroom": return handleUnlockRoom(sender);
             case "link":    return handleLink(sender, args);
@@ -60,7 +62,7 @@ public class NannyCommand {
     public List<String> tabComplete(CommandSender sender, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "rules", "aistats", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
+            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "rules", "aistats", "usage", "credit", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
             return out;
@@ -70,6 +72,18 @@ public class NannyCommand {
             String prefix = args[1].toLowerCase();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
+            }
+        }
+        if ((sub.equals("usage") && args.length == 2)
+                || (sub.equals("credit") && args.length == 3)) {
+            String prefix = args[args.length - 1].toLowerCase();
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
+            }
+        }
+        if (sub.equals("credit") && args.length == 2) {
+            for (String s : Arrays.asList("add", "remove", "show")) {
+                if (s.startsWith(args[1].toLowerCase())) out.add(s);
             }
         }
         if (sub.equals("link") && args.length == 2) {
@@ -400,6 +414,147 @@ public class NannyCommand {
         sender.sendMessage(ChatColor.GRAY + "  /nanny reload");
         sender.sendMessage(ChatColor.GRAY + "  /nanny rules [player]");
         sender.sendMessage(ChatColor.GRAY + "  /nanny aistats");
+        sender.sendMessage(ChatColor.GRAY + "  /nanny usage [player]");
+        if (isAdmin(sender) || !(sender instanceof Player)) {
+            sender.sendMessage(ChatColor.GRAY + "  /nanny credit <add|remove|show> <player> [dollars] [note]");
+        }
+    }
+
+    private static boolean isAdmin(CommandSender sender) {
+        return sender.isOp() || sender.hasPermission("accidentprone.nanny.admin");
+    }
+
+    /** Online player, else an offline player who has played here; null if neither. */
+    @SuppressWarnings("deprecation")
+    private static OfflinePlayer findPlayer(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) return online;
+        OfflinePlayer off = Bukkit.getOfflinePlayer(name);
+        return off.hasPlayedBefore() ? off : null;
+    }
+
+    private boolean handleUsage(CommandSender sender, String[] args) {
+        com.storynook.nanny.AiUsageStore store = plugin.getAiUsageStore();
+        if (store == null || !store.isEnabled()) {
+            sender.sendMessage(ChatColor.GRAY + "AI chat usage is not tracked on this server.");
+            return true;
+        }
+        OfflinePlayer target;
+        if (args.length >= 2) {
+            target = findPlayer(args[1]);
+            if (target == null) {
+                sender.sendMessage(ChatColor.RED + "Unknown player: " + args[1]);
+                return true;
+            }
+            boolean self = sender instanceof Player && ((Player) sender).getUniqueId().equals(target.getUniqueId());
+            if (!self && !isAdmin(sender)) {
+                sender.sendMessage(ChatColor.RED + "No permission to view others.");
+                return true;
+            }
+        } else if (sender instanceof Player) {
+            target = (Player) sender;
+        } else {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /nanny usage <player>");
+            return true;
+        }
+        UUID id = target.getUniqueId();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        com.storynook.nanny.AiUsageBook book = store.book();
+        String tier = store.tierOf(id);
+        long allowance = book.allowance(tier);
+        long used, starterLeft, purchased;
+        boolean starterGranted;
+        synchronized (book) {
+            com.storynook.nanny.AiUsageBook.Account a = book.get(id, today);
+            used = a.usedMonth;
+            starterLeft = a.starterLeft;
+            purchased = a.purchased;
+            starterGranted = a.starterGranted;
+        }
+        String name = target.getName() != null ? target.getName() : id.toString();
+        sender.sendMessage(ChatColor.GOLD + "AI chat allowance for " + name);
+        sender.sendMessage(ChatColor.GRAY + "Tier: " + ChatColor.WHITE + (tier == null ? "none" : tier));
+        sender.sendMessage(ChatColor.GRAY + "This month: " + ChatColor.WHITE
+                + com.storynook.nanny.AiUsageStore.formatMoney(used) + " of "
+                + com.storynook.nanny.AiUsageStore.formatMoney(allowance) + " used");
+        if (starterGranted) {
+            sender.sendMessage(ChatColor.GRAY + "Starter credit left: " + ChatColor.WHITE
+                    + com.storynook.nanny.AiUsageStore.formatMoney(starterLeft));
+        }
+        sender.sendMessage(ChatColor.GRAY + "Purchased credit: " + ChatColor.WHITE
+                + com.storynook.nanny.AiUsageStore.formatMoney(purchased));
+        sender.sendMessage(ChatColor.GRAY + "Monthly allowance resets on "
+                + com.storynook.nanny.AiUsageStore.formatResetDate(
+                        com.storynook.nanny.AiUsageBook.resetDate(today)));
+        return true;
+    }
+
+    /** /nanny credit add|remove|show <player> [dollars] [note...] : console or admin only. */
+    private boolean handleCredit(CommandSender sender, String[] args) {
+        boolean console = sender instanceof org.bukkit.command.ConsoleCommandSender;
+        if (!console && !isAdmin(sender)) {
+            sender.sendMessage(ChatColor.RED + "No permission.");
+            return true;
+        }
+        com.storynook.nanny.AiUsageStore store = plugin.getAiUsageStore();
+        if (store == null || !store.isEnabled()) {
+            sender.sendMessage(ChatColor.GRAY + "AI chat usage is not tracked on this server.");
+            return true;
+        }
+        String action = args.length >= 2 ? args[1].toLowerCase() : "";
+        boolean show = action.equals("show");
+        if (!show && !action.equals("add") && !action.equals("remove")) {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /nanny credit <add|remove|show> <player> [dollars] [note...]");
+            return true;
+        }
+        if (args.length < 3 || (!show && args.length < 4)) {
+            sender.sendMessage(ChatColor.YELLOW + (show
+                    ? "Usage: /nanny credit show <player>"
+                    : "Usage: /nanny credit " + action + " <player> <dollars> [note...]"));
+            return true;
+        }
+        OfflinePlayer target = findPlayer(args[2]);
+        if (target == null) {
+            sender.sendMessage(ChatColor.RED + "Unknown player: " + args[2]);
+            return true;
+        }
+        UUID id = target.getUniqueId();
+        String name = target.getName() != null ? target.getName() : args[2];
+        java.time.LocalDate today = java.time.LocalDate.now();
+        com.storynook.nanny.AiUsageBook book = store.book();
+        if (show) {
+            long purchased;
+            synchronized (book) { purchased = book.get(id, today).purchased; }
+            sender.sendMessage(ChatColor.GRAY + name + " has purchased credit: " + ChatColor.WHITE
+                    + com.storynook.nanny.AiUsageStore.formatMoney(purchased));
+            return true;
+        }
+        double dollars;
+        try {
+            dollars = Double.parseDouble(args[3]);
+        } catch (NumberFormatException e) {
+            dollars = Double.NaN;
+        }
+        if (Double.isNaN(dollars) || Double.isInfinite(dollars) || dollars <= 0 || dollars > 1000) {
+            sender.sendMessage(ChatColor.RED + "The amount must be a number above 0 and at most 1000 dollars.");
+            return true;
+        }
+        long micros = com.storynook.nanny.AiUsageBook.toMicros(dollars);
+        if (micros <= 0) {
+            sender.sendMessage(ChatColor.RED + "That amount is too small.");
+            return true;
+        }
+        long newBalance = book.addCredit(id, action.equals("add") ? micros : -micros, today);
+        store.markDirty();
+        String note = args.length >= 5 ? joinFromIndex(args, 4) : "";
+        String by = console ? "CONSOLE" : sender.getName();
+        store.appendCreditLog(com.storynook.nanny.AiUsageStore.creditLogLine(
+                java.time.Instant.now(), by, action, name, id, micros, newBalance, note));
+        sender.sendMessage(ChatColor.GREEN + (action.equals("add") ? "Added " : "Removed ")
+                + com.storynook.nanny.AiUsageStore.formatMoney(micros) + (action.equals("add") ? " to " : " from ")
+                + name + ". Purchased credit is now "
+                + com.storynook.nanny.AiUsageStore.formatMoney(newBalance) + ".");
+        return true;
     }
 
     private static String joinFromIndex(String[] arr, int start) {

@@ -467,6 +467,16 @@ public class NannyChatEngine implements Listener {
     // Trigger evaluation
     // -------------------------------------------------------------------
 
+    /** Cuts a player's message to Usage.Max_Message_Length when usage tracking is on (0 or less = no cut). */
+    private String capUserMessage(String message) {
+        if (message == null || isSyntheticPrompt(message)) return message;
+        AiUsageStore store = plugin.getAiUsageStore();
+        if (store == null || !store.isEnabled()) return message;
+        int max = store.getMaxMessageLength();
+        if (max <= 0 || message.length() <= max) return message;
+        return message.substring(0, max);
+    }
+
     private static boolean isSyntheticPrompt(String message) {
         return message != null && (message.startsWith("*event:") || message.startsWith("*has just") || message.startsWith("*just punched"));
     }
@@ -653,7 +663,10 @@ public class NannyChatEngine implements Listener {
     // -------------------------------------------------------------------
 
     private void respond(Player speaker, NannyData data, NannyEntity nanny,
-                         String category, String userMessage) {
+                         String category, String rawUserMessage) {
+        // With AI usage tracking on, a player's message is cut to Max_Message_Length
+        // before it goes anywhere (history, model). Automatic prompts are never cut.
+        final String userMessage = capUserMessage(rawUserMessage);
         plugin.getLogger().info("[NannyChat] respond " + data.getName() + " tier=" + data.getChatTier() + " category=" + category);
         if (data.getChatTier() == NannyData.ChatTier.AI) {
             MembershipProvider provider = manager.getMembershipProvider();
@@ -664,7 +677,7 @@ public class NannyChatEngine implements Listener {
                 plugin.getLogger().info("[NannyChat] AI request -> " + endpoint
                         + " model=" + configString("Nanny_Chat_AI_Model", "gpt-4o-mini")
                         + " for: '" + truncate(userMessage, 60) + "'");
-                requestAiResponse(endpoint, data, speaker, userMessage, aiText -> {
+                final AiCallback aiCallback = aiText -> {
                     plugin.getLogger().info("[NannyChat] AI response received: "
                             + (aiText == null ? "<null>" : aiText.isEmpty() ? "<empty>" : "'" + truncate(aiText, 60) + "'"));
                     // <SKIP> sentinel — the model decides not to reply. Per system
@@ -748,7 +761,44 @@ public class NannyChatEngine implements Listener {
                             System.currentTimeMillis(), replyGateSettings());
                     recordAiTurn(data, speaker, "user", userMessage);
                     recordAiTurn(data, speaker, "assistant", resolved);
-                });
+                };
+
+                // AI usage tracking (only when Nanny.Chat.AI.Usage.Enabled). Runs on the main thread.
+                AiUsageBook.Payer usagePayer = null;
+                String usagePayerLabel = null;
+                final AiUsageStore usageStore = plugin.getAiUsageStore();
+                if (usageStore != null && usageStore.isEnabled()) {
+                    final java.time.LocalDate usageToday = java.time.LocalDate.now();
+                    final AiUsageBook usageBook = usageStore.book();
+                    final UUID usageOwner = data.getOwnerUUID();
+                    // Automatic reactions ("*event:" etc.) are nobody's message: the owner pays.
+                    final UUID usageSpeaker = isSyntheticPrompt(userMessage) ? null : speaker.getUniqueId();
+                    if (usageSpeaker != null && usageBook.grantStarter(usageSpeaker, usageToday)) usageStore.markDirty();
+                    if (usageOwner != null && usageBook.grantStarter(usageOwner, usageToday)) usageStore.markDirty();
+                    usagePayer = usageBook.choosePayer(usageSpeaker, usageStore.tierOf(usageSpeaker),
+                            usageOwner, usageStore.tierOf(usageOwner), usageToday);
+                    if (usagePayer == null) {
+                        // Nobody can pay: no request is queued; same written-line fallback as a refused request.
+                        if (usageOwner != null && (usageSpeaker == null || usageSpeaker.equals(usageOwner))) {
+                            Player ownerOnline = Bukkit.getPlayer(usageOwner);
+                            if (ownerOnline != null && usageBook.markToldEmpty(usageOwner, usageToday)) {
+                                usageStore.markDirty();
+                                ownerOnline.sendMessage(ChatColor.GRAY + data.getName()
+                                        + "'s AI chat allowance is used up until "
+                                        + AiUsageStore.formatResetDate(AiUsageBook.resetDate(usageToday))
+                                        + ". She'll keep talking with her own lines. See /nanny usage.");
+                            }
+                        }
+                        plugin.getLogger().info("[NannyChat] AI usage: nobody can pay, using written lines");
+                        Bukkit.getScheduler().runTask(plugin, () -> aiCallback.onResult(null));
+                        return;
+                    }
+                    if (com.storynook.debug.TestEvents.isEnabled()) {
+                        org.bukkit.OfflinePlayer payerPlayer = Bukkit.getOfflinePlayer(usagePayer.id);
+                        usagePayerLabel = payerPlayer.getName() != null ? payerPlayer.getName() : usagePayer.id.toString();
+                    }
+                }
+                requestAiResponse(endpoint, data, speaker, userMessage, usagePayer, usagePayerLabel, aiCallback);
                 return;
             }
         }
@@ -1078,7 +1128,8 @@ public class NannyChatEngine implements Listener {
     private interface AiCallback { void onResult(String text); }
 
     private void requestAiResponse(String endpoint, NannyData data, Player little,
-                                   String userMessage, AiCallback callback) {
+                                   String userMessage, AiUsageBook.Payer payer, String payerLabel,
+                                   AiCallback callback) {
         final String model = configString("Nanny_Chat_AI_Model", "gpt-4o-mini");
         final String apiKey = configString("Nanny_Chat_AI_API_Key", "");
         final int historyTurns = configInt("Nanny_Chat_AI_Context_Chat_Count", 10);
@@ -1137,6 +1188,7 @@ public class NannyChatEngine implements Listener {
                     }
                     long[] usage = extractTokenUsage(responseBody);
                     aiQueue.recordUsage(usage[0], usage[1], latencyMs);
+                    if (payer != null) chargeUsage(payer, payerLabel, data, usage, result, body.length());
                 } else {
                     plugin.getLogger().warning("[Nanny AI] HTTP " + code + " from "
                             + endpoint + ": " + truncate(responseBody, 200));
@@ -1163,6 +1215,32 @@ public class NannyChatEngine implements Listener {
             // Refused (queue full / shut down) — same path as "AI returned no
             // result": deliver null on the main thread so the fallback runs.
             Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(null));
+        }
+    }
+
+    /**
+     * Bills a finished reply to its payer. Runs on a queue worker: only the
+     * (synchronized) book, an atomic flag and the thread-safe test log are touched.
+     * With no token counts from the endpoint, tokens are estimated as characters / 4.
+     * A reply with neither tokens nor text (failed or empty) charges nothing.
+     */
+    private void chargeUsage(AiUsageBook.Payer payer, String payerLabel, NannyData data,
+                             long[] usage, String reply, int promptChars) {
+        AiUsageStore store = plugin.getAiUsageStore();
+        if (store == null) return;
+        long promptTokens = usage[0];
+        long completionTokens = usage[1];
+        if (promptTokens <= 0 && completionTokens <= 0) {
+            if (reply == null || reply.isEmpty()) return;
+            promptTokens = promptChars / 4;
+            completionTokens = reply.length() / 4;
+        }
+        long micros = store.book().charge(payer, promptTokens, completionTokens, java.time.LocalDate.now());
+        store.markDirty();
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("ai_charge", payerLabel != null ? payerLabel : payer.id.toString(),
+                    "nanny", data.getName(), "micros", String.valueOf(micros),
+                    "guest", String.valueOf(payer.guestCharge));
         }
     }
 
