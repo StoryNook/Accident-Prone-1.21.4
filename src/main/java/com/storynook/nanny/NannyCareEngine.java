@@ -70,11 +70,16 @@ public class NannyCareEngine {
     private final java.util.Map<String, Long> lastLowSupplyWarn = new java.util.HashMap<>();
     private static final long LOW_SUPPLY_COOLDOWN_MS = 5 * 60 * 1000L;
     private BukkitTask task;
+    /** Floating "out of ..." icon above each Nanny's head. */
+    private final NannyNeedIcon needIcon;
+    /** 2-tick task that keeps the need icons glued to their Nannies. */
+    private BukkitTask iconTask;
 
     public NannyCareEngine(Plugin plugin, NannyManager manager, NannyInventoryManager inventoryManager) {
         this.plugin = plugin;
         this.manager = manager;
         this.inventoryManager = inventoryManager;
+        this.needIcon = new NannyNeedIcon(plugin);
         // Phase B Tasks 13–16: route all four care behaviors through the arbiter.
         // The legacy cascade in evaluateAndAct is fully replaced in Task 17.
         arbiter.register(new ChangeTask(plugin, this));
@@ -123,15 +128,39 @@ public class NannyCareEngine {
 
     public NannyTaskArbiter getArbiter() { return arbiter; }
 
+    /** The floating "out of ..." icon helper (see {@link NannyNeedIcon}). */
+    public NannyNeedIcon getNeedIcon() { return needIcon; }
+
     public void start() {
         if (task != null) return;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, 40L);
+        // Keep the need icons tracking their Nannies every 2 ticks.
+        if (iconTask == null) {
+            iconTask = Bukkit.getScheduler().runTaskTimer(plugin, needIcon::follow, 2L, 2L);
+        }
     }
 
     public void stop() {
         if (task != null) {
             task.cancel();
             task = null;
+        }
+        cancelIconTask();
+    }
+
+    /**
+     * Stops the icon follow task and removes every floating need icon. Safe to
+     * call more than once and safe to call when the engine never started.
+     */
+    public void shutdownIcons() {
+        cancelIconTask();
+        needIcon.clearAll();
+    }
+
+    private void cancelIconTask() {
+        if (iconTask != null) {
+            iconTask.cancel();
+            iconTask = null;
         }
     }
 
@@ -168,6 +197,9 @@ public class NannyCareEngine {
         for (NannyEntity entity : manager.getActiveNannies().values()) {
             NannyData data = entity.getData();
 
+            // Drop the "out of ..." icon the moment she is restocked.
+            refreshNeedIcon(entity, data);
+
             checkHomeEnforcement(entity, data);
             checkFollowBoundary(entity, data);
 
@@ -182,6 +214,28 @@ public class NannyCareEngine {
                 tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
             }
+        }
+    }
+
+    /**
+     * Clears the floating "out of ..." icon as soon as the Nanny has been
+     * restocked with whatever she was flagged as missing.
+     */
+    private void refreshNeedIcon(NannyEntity entity, NannyData data) {
+        if (data == null) return;
+        UUID nannyId = data.getNannyUUID();
+        if (nannyId == null || !needIcon.isShowing(nannyId)) return;
+        String kind = needIcon.kindFor(nannyId);
+        if (kind == null) return;
+        java.util.function.Predicate<ItemStack> match;
+        switch (kind) {
+            case "diapers": match = NannyInventoryManager::isCleanDiaper; break;
+            case "food":    match = NannyInventoryManager::isAnyFood;     break;
+            case "water":   match = NannyInventoryManager::isWaterBottle; break;
+            default:        return;
+        }
+        if (inventoryManager.countAvailable(data, match) > 0) {
+            needIcon.clear(nannyId);
         }
     }
 
@@ -958,10 +1012,23 @@ public class NannyCareEngine {
      * re-privatised.
      */
     public void warnLowSupplies(NannyData data, Player little, String missing) {
+        // Floating "out of ..." icon above the Nanny's head (opt-out via config).
+        if (plugin.getConfig().getBoolean("Nanny.Need_Icon", true)) {
+            NannyEntity iconEntity = manager.getActiveNannies().get(data.getNannyUUID());
+            if (iconEntity != null) {
+                needIcon.show(iconEntity, missing);
+            }
+        }
+
         // Mood-keyed local broadcast (throttled per-(nanny, missing, little) inside speakIfNearby)
         NannyChatEngine ce = manager.getChatEngine();
         if (ce != null && little != null) {
-            ce.speakIfNearby(little, "low_supplies",
+            String category = "low_supplies";
+            if (missing != null) {
+                String specific = "low_supplies_" + missing;
+                if (ce.hasCategory(specific)) category = specific;
+            }
+            ce.speakIfNearby(little, category,
                     "low_supplies:" + missing,
                     LOW_SUPPLY_COOLDOWN_MS,
                     NannyChatEngine.PRI_LIFECYCLE);

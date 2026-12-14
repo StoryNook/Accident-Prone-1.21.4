@@ -120,6 +120,60 @@ low_supplies:
     - "Don't leave Nanny with nothing to work with."
     - "{you} let it run dry. Now fix it."
 
+low_supplies_diapers:
+  SWEET:
+    - "Oh dear, Nanny is out of clean diapers! Could {you} put some in my supplies, sweetheart?"
+    - "No clean diapers left, {little}. Bring Nanny some diapers and I'll get you changed."
+    - "Nanny needs diapers, sweetie. Pop a few in my supplies, please."
+  CARING:
+    - "{little}, I'm out of clean diapers. Could {you} put some in my supplies?"
+    - "I can't change you without diapers, dear. Bring me some clean ones."
+    - "No diapers left in my supplies. A few clean ones, please, {little}."
+  STRICT:
+    - "I'm out of diapers, {little}. Put clean ones in my supplies. Now."
+    - "No diapers, no change. Bring me clean diapers."
+    - "My supplies have no diapers. Fix that, {little}."
+  WARDEN:
+    - "No diapers left. {you}'ll stay as {you} are until {you} bring me clean ones."
+    - "Diapers. In my supplies. Don't make me ask twice, {little}."
+    - "Out of diapers. Restock them, or sit in that one."
+
+low_supplies_food:
+  SWEET:
+    - "Nanny's out of food, sweetheart! Could {you} put some in my supplies?"
+    - "No snacks left for my little one. Bring Nanny some food, {little}."
+    - "Nanny needs food to feed {you}, sweetie. Bread, melon, anything."
+  CARING:
+    - "{little}, I'm out of food. Could {you} put some in my supplies?"
+    - "I've nothing left to feed you, dear. Bring me some food."
+    - "My supplies are out of food. Bread or melon will do, {little}."
+  STRICT:
+    - "I'm out of food, {little}. Put some in my supplies."
+    - "No food left. Bring me some before mealtime."
+    - "My supplies have no food. See to it, {little}."
+  WARDEN:
+    - "No food left. {you} eat when {you} bring me some."
+    - "Food. In my supplies, {little}. Or go hungry."
+    - "Out of food. That is {little}'s problem to fix."
+
+low_supplies_water:
+  SWEET:
+    - "Nanny's out of water bottles, sweetheart! Could {you} put some in my supplies?"
+    - "No drinks left for my little one. Bring Nanny some water bottles, {little}."
+    - "Nanny needs water bottles to keep {you} hydrated, sweetie."
+  CARING:
+    - "{little}, I'm out of water bottles. Could {you} put some in my supplies?"
+    - "I've nothing left for you to drink, dear. Bring me water bottles."
+    - "My supplies are out of water. A few bottles, please, {little}."
+  STRICT:
+    - "I'm out of water bottles, {little}. Put some in my supplies."
+    - "No water left. Bring me bottles."
+    - "My supplies have no water bottles. See to it, {little}."
+  WARDEN:
+    - "No water left. {you} drink when {you} bring me bottles."
+    - "Water bottles. In my supplies, {little}."
+    - "Out of water. Fix it, {little}."
+
 discipline:
   SWEET:
     - "Sometimes Nanny has to be firm, sweetheart."

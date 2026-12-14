@@ -129,15 +129,26 @@ public class NannyTaskArbiter {
      *   6. activeTask no longer in candidates → switch.
      */
     public void applyLatch(List<ScoredCandidate> sorted) {
-        if (sorted.isEmpty()) { activeTask = null; return; }
+        if (sorted.isEmpty()) {
+            ActiveTaskRef previous = activeTask;
+            activeTask = null;
+            logTaskEnd(previous, "cleared");
+            return;
+        }
         ScoredCandidate winner = sorted.get(0);
 
         if (activeTask == null) {
+            ActiveTaskRef previous = activeTask;
             activeTask = toActive(winner);
+            logTaskEnd(previous, "replaced");
             return;
         }
         if (winner.priority() > activeTask.priority()) {
+            ActiveTaskRef previous = activeTask;
             activeTask = toActive(winner);
+            if (isDifferentTask(previous, activeTask)) {
+                logTaskEnd(previous, "replaced");
+            }
             return;
         }
         // Same task & same target as activeTask → stay. Do NOT overwrite activeTask with the
@@ -166,7 +177,37 @@ public class NannyTaskArbiter {
             }
         }
         // Incumbent gone → take winner
+        ActiveTaskRef previous = activeTask;
         activeTask = toActive(winner);
+        if (isDifferentTask(previous, activeTask)) {
+            logTaskEnd(previous, "replaced");
+        }
+    }
+
+    /**
+     * True when the two references point at genuinely different work — a different
+     * task id, or the same task bound to a different little. Used to decide whether
+     * a latch switch ends the incumbent task (result "replaced") or is just a
+     * re-selection of the very same task.
+     */
+    private static boolean isDifferentTask(ActiveTaskRef a, ActiveTaskRef b) {
+        if (a == null || b == null) return a != b;
+        if (!a.task().id().equals(b.task().id())) return true;
+        return a.little() != b.little();
+    }
+
+    /**
+     * Write the "nanny_task_end" line for a task that left the active slot without
+     * going through applyActResult (dropped or replaced by applyLatch). No-op when
+     * there was no previous task or the event log is disabled.
+     */
+    private void logTaskEnd(ActiveTaskRef old, String result) {
+        if (old == null) return;
+        if (!com.storynook.debug.TestEvents.isEnabled()) return;
+        com.storynook.debug.TestEvents.event("nanny_task_end",
+                com.storynook.debug.TestNames.of(old.little()),
+                "task", old.task().id(),
+                "result", result);
     }
 
     private ActiveTaskRef toActive(ScoredCandidate sc) {

@@ -612,6 +612,11 @@ public class NannyManager implements Listener {
         }
         entity.despawn();
 
+        // Drop any floating "out of ..." icon for this Nanny.
+        if (careEngine != null && careEngine.getNeedIcon() != null) {
+            careEngine.getNeedIcon().clear(nannyUUID);
+        }
+
         // Stop the care engine when no Nannies are left active
         if (activeNannies.isEmpty() && careEngine != null) {
             careEngine.stop();

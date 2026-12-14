@@ -222,7 +222,6 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     PaciRegistry.init();
     if (getServer().getPluginManager().getPlugin("VentureChat") != null) {
         getLogger().info("VentureChat found; enabling VC integration.");
-        getServer().getPluginManager().registerEvents(new VentureChatHook(this), this);
         VentureChat = true;
         VentureChatHook Venture = new VentureChatHook(this);
         getServer().getPluginManager().registerEvents(Venture, this);
@@ -779,6 +778,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (backpackManager != null) backpackManager.flushAll();
     if (hypermessManager != null) {
         hypermessManager.shutdown();
+    }
+    if (nannyManager != null && nannyManager.getCareEngine() != null) {
+        nannyManager.getCareEngine().shutdownIcons();
     }
     saveAllPlayerStats();
   }
