@@ -141,7 +141,7 @@ public final class ChangeTask implements NannyTask {
             nanny.faceLocation(little.getEyeLocation());
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
-                data.save(plugin.getDataFolder());
+                data.markDirty();
             }
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
             if (log != null) {

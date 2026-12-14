@@ -126,7 +126,7 @@ public final class NannyAwarenessHelper {
             if (data == null || littleId == null) return;
             data.getConsecutiveInterruptedChanges().remove(littleId);
             data.getInChangeRefusal().remove(littleId);
-            data.save(plugin.getDataFolder());
+            data.markDirty();
         } catch (Throwable ignored) {}
     }
 
@@ -165,7 +165,7 @@ public final class NannyAwarenessHelper {
                     }
                 }
             }
-            data.save(plugin.getDataFolder());
+            data.markDirty();
         } catch (Throwable ignored) {}
     }
 

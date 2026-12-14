@@ -235,7 +235,7 @@ public class BehaviorSignals implements Listener {
                             java.util.Map.of("cap", threat.capName, "source", "basic"));
                 }
                 data.getArmedThreats().remove(puncher.getUniqueId());
-                data.save(plugin.getDataFolder());
+                data.markDirty();
                 return;  // discharge happens INSTEAD of the line pick
             }
             int before = scoreboard.getScore(data, puncher.getUniqueId());
@@ -302,7 +302,7 @@ public class BehaviorSignals implements Listener {
                                     .getOrDefault("Nanny_Threats_Basic_Arm_Duration_Seconds", 60)).longValue() * 1000L;
                             data.getArmedThreats().put(puncher.getUniqueId(),
                                     new NannyData.ArmedThreat(capName, System.currentTimeMillis() + armMs));
-                            data.save(plugin.getDataFolder());
+                            data.markDirty();
                             chat.speak(nanny, data, line);
                         } else {
                             String line = NEUTRAL_PUNCH_LINES.get(punchLineRandom.nextInt(NEUTRAL_PUNCH_LINES.size()));

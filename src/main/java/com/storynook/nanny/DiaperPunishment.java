@@ -270,7 +270,7 @@ public class DiaperPunishment {
         if (active == null || !active.contains(capName)) return;
         active.remove(capName);
         if (active.isEmpty()) data.getActivePersistentPunishments().remove(littleId);
-        data.save(plugin.getDataFolder());
+        data.markDirty();
     }
 
     /** Called every 1200 ticks (60s) by the scheduler task. */

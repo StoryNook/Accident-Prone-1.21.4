@@ -362,7 +362,7 @@ public class NannyCareEngine {
                 1, // amplifier 1 = Slowness II
                 false, true, true));
         data.getLeashedUntil().put(little.getUniqueId(), until);
-        data.save(plugin.getDataFolder());
+        data.markDirty();
 
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) log.log(NannyEventLog.NannyEventType.LEASHED_WARD, little.getUniqueId(),
@@ -1111,7 +1111,7 @@ public class NannyCareEngine {
         double maxDist = data.getHomeRadius() * 2.0;
         if (owner.getLocation().distanceSquared(home) > maxDist * maxDist) {
             data.setFollowMode(false);
-            data.save(plugin.getDataFolder());
+            data.markDirty();
             NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
             if (navigator != null) {
                 navigator.cancelNavigation();
@@ -1232,7 +1232,7 @@ public class NannyCareEngine {
                                                    stats.getDiaperFullness(),
                                                    unlockMode)) {
             data.getInChangeRefusal().put(little.getUniqueId(), false);
-            data.save(plugin.getDataFolder());
+            data.markDirty();
             NannyChatEngine ce = manager.getChatEngine();
             if (ce != null) ce.speakIfNearby(little, "change_refused_exiting",
                     "change:refused:exit", 60_000L, NannyChatEngine.PRI_CARE);

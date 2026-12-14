@@ -825,6 +825,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (aiUsageStore != null) {
         aiUsageStore.shutdown();
     }
+    // Write every Nanny with unsaved changes (debounced saves) before the server stops.
+    if (nannyManager != null) {
+        nannyManager.shutdown();
+    }
     saveAllPlayerStats();
   }
 
@@ -1097,6 +1101,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Backup_Hold_Seconds", config.getInt("Nanny.Chat.AI.Backup_Hold_Seconds", 60));
         globalConfig.put("Nanny_Chat_Min_Words", config.getInt("Nanny.Chat.Min_Words", 3));
         globalConfig.put("Nanny_Chat_Ambient_Chance", config.getInt("Nanny.Chat.Ambient_Chance", 1));
+        globalConfig.put("Debug_Nanny_Chat", config.getBoolean("Debug.Nanny_Chat", false));
         globalConfig.put("Nanny_Chat_VC_Channel_Name", config.getString("Nanny.Chat.VC_Channel_Name", "Local"));
         globalConfig.put("Nanny_Chat_VC_Name_Color", config.getString("Nanny.Chat.VC_Name_Color", "&d"));
         globalConfig.put("Nanny_Chat_AI_Endpoint", config.getString("Nanny.Chat.AI.Endpoint", ""));

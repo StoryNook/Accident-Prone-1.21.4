@@ -123,30 +123,36 @@ public class NannyEventLog {
     // -------------------------------------------------------------------------
 
     private void scheduleAsyncSave() {
+        // Copy on the main thread: the list is mutated here, the write runs elsewhere.
+        final java.util.List<String> snapshot = new java.util.ArrayList<>(eventLog);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, new Runnable() {
             @Override
             public void run() {
-                saveEventLog();
+                saveEventLog(snapshot);
             }
         });
     }
 
-    private void saveEventLog() {
+    private void saveEventLog(java.util.List<String> snapshot) {
         File nanniesDir = new File(plugin.getDataFolder(), "nannies");
         if (!nanniesDir.exists()) {
             nanniesDir.mkdirs();
         }
 
         File nannyFile = new File(nanniesDir, nannyData.getNannyUUID().toString() + ".yml");
-        FileConfiguration config = YamlConfiguration.loadConfiguration(nannyFile);
+        // Same lock as NannyData's writer: both read-modify-write this file.
+        synchronized (NannyData.fileLock(nannyData.getNannyUUID())) {
+            if (nannyData.isDeleted()) return;
+            FileConfiguration config = YamlConfiguration.loadConfiguration(nannyFile);
 
-        // Set the event log
-        config.set("eventLog", eventLog);
+            // Set the event log
+            config.set("eventLog", snapshot);
 
-        try {
-            config.save(nannyFile);
-        } catch (IOException e) {
-            e.printStackTrace();
+            try {
+                NannyData.writeFileAtomic(nannyFile, config.saveToString());
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
         }
     }
 

@@ -224,14 +224,104 @@ public class NannyData {
     // save
     // -------------------------------------------------------------------------
 
-    public void save(File dataFolder) {
-        File nanniesDir = new File(dataFolder, "nannies");
-        if (!nanniesDir.exists()) {
-            nanniesDir.mkdirs();
-        }
+    // Debounced saving: markDirty() from anywhere, the manager's 5 s task takes prepareSave()
+    // on the main thread and writes the job off-thread. Direct save() stays synchronous.
+    private volatile boolean dirty;
+    private volatile boolean deleted;
+    private final java.util.concurrent.atomic.AtomicLong snapshotSeq = new java.util.concurrent.atomic.AtomicLong();
+    private volatile long lastWrittenSeq;
+    private static final java.util.concurrent.ConcurrentHashMap<UUID, Object> FILE_LOCKS =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
-        File nannyFile = new File(nanniesDir, nannyUUID.toString() + ".yml");
-        FileConfiguration config = YamlConfiguration.loadConfiguration(nannyFile);
+    /** Lock shared by every writer of nannies/&lt;uuid&gt;.yml (this class and NannyEventLog). */
+    public static Object fileLock(UUID id) {
+        return FILE_LOCKS.computeIfAbsent(id, k -> new Object());
+    }
+
+    public void markDirty() { dirty = true; }
+    public boolean isDirty() { return dirty; }
+    /** True if something is changed but not yet on disk (dirty, or snapshotted but write not finished). */
+    public boolean needsFlush() { return !deleted && (dirty || lastWrittenSeq < snapshotSeq.get()); }
+    /** After this no further write of this Nanny's data file happens (the file is being deleted). */
+    public void markDeleted() { deleted = true; }
+    public boolean isDeleted() { return deleted; }
+
+    /** Writes text to a temp file next to the target, then moves it over the target. */
+    public static void writeFileAtomic(File target, String text) throws IOException {
+        java.nio.file.Path tgt = target.toPath();
+        java.nio.file.Path tmp = tgt.resolveSibling(target.getName() + ".tmp");
+        java.nio.file.Files.write(tmp, text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            java.nio.file.Files.move(tmp, tgt, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            java.nio.file.Files.move(tmp, tgt, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /** A consistent copy of everything save() writes; safe to write from any thread. */
+    public static final class SaveJob {
+        private final NannyData owner;
+        private final UUID id;
+        private final long seq;
+        private final Map<String, Object> values;
+        SaveJob(NannyData owner, UUID id, long seq, Map<String, Object> values) {
+            this.owner = owner; this.id = id; this.seq = seq; this.values = values;
+        }
+        public void write(File dataFolder) {
+            synchronized (fileLock(id)) {
+                // Deleted Nanny, or a newer snapshot (e.g. a synchronous save) already reached disk.
+                if (owner.deleted || seq < owner.lastWrittenSeq) return;
+                File nanniesDir = new File(dataFolder, "nannies");
+                if (!nanniesDir.exists()) nanniesDir.mkdirs();
+                File nannyFile = new File(nanniesDir, id.toString() + ".yml");
+                // Load the old file so keys this class does not own (eventLog) survive.
+                FileConfiguration config = YamlConfiguration.loadConfiguration(nannyFile);
+                for (Map.Entry<String, Object> e : values.entrySet()) config.set(e.getKey(), e.getValue());
+                try {
+                    writeFileAtomic(nannyFile, config.saveToString());
+                    owner.lastWrittenSeq = seq;
+                } catch (IOException e) {
+                    e.printStackTrace();
+                    owner.dirty = true; // try again on the next tick of the save task
+                }
+            }
+        }
+    }
+
+    /** Main thread only: takes the snapshot and clears the dirty flag. */
+    public SaveJob prepareSave() {
+        dirty = false;
+        long seq = snapshotSeq.incrementAndGet();
+        return new SaveJob(this, nannyUUID, seq, buildSnapshot());
+    }
+
+    public void save(File dataFolder) {
+        prepareSave().write(dataFolder);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Object deepCopy(Object o) {
+        if (o instanceof Map) {
+            Map<Object, Object> r = new java.util.LinkedHashMap<>();
+            for (Map.Entry<Object, Object> e : ((Map<Object, Object>) o).entrySet()) r.put(e.getKey(), deepCopy(e.getValue()));
+            return r;
+        }
+        if (o instanceof List) {
+            List<Object> r = new ArrayList<>();
+            for (Object x : (List<Object>) o) r.add(deepCopy(x));
+            return r;
+        }
+        if (o instanceof ItemStack) return ((ItemStack) o).clone();
+        return o;
+    }
+
+    private Map<String, Object> buildSnapshot() {
+        final Map<String, Object> rec = new java.util.LinkedHashMap<>();
+        // Records every set() (including null = remove key) instead of touching a file.
+        FileConfiguration config = new YamlConfiguration() {
+            @Override public void set(String path, Object value) { rec.put(path, value); }
+        };
 
         config.set("nannyUUID", nannyUUID.toString());
         config.set("ownerUUID", ownerUUID.toString());
@@ -354,11 +444,9 @@ public class NannyData {
         }
         config.set("armedThreats", at);
 
-        try {
-            config.save(nannyFile);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : rec.entrySet()) out.put(e.getKey(), deepCopy(e.getValue()));
+        return out;
     }
 
     // -------------------------------------------------------------------------

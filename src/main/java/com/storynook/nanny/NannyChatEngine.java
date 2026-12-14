@@ -366,10 +366,10 @@ public class NannyChatEngine implements Listener {
      *                      unless she is addressed.
      */
     public void fireTriggers(Player speaker, String message, boolean globalChannel) {
-        if (speaker == null || message == null) { plugin.getLogger().info("[NannyChat] bail: speaker/message null"); return; }
-        if (!plugin.citizensEnabled) { plugin.getLogger().info("[NannyChat] bail: citizens disabled"); return; }
+        if (speaker == null || message == null) { chatDebug(() -> "[NannyChat] bail: speaker/message null"); return; }
+        if (!plugin.citizensEnabled) { chatDebug(() -> "[NannyChat] bail: citizens disabled"); return; }
         // Diagnostic: confirms the chat reached the engine. Comment out once stable.
-        plugin.getLogger().info("[NannyChat] fireTriggers " + speaker.getName()
+        chatDebug(() -> "[NannyChat] fireTriggers " + speaker.getName()
                 + ": '" + truncate(message, 60) + "' activeNannies="
                 + manager.getActiveNannies().size());
 
@@ -379,23 +379,24 @@ public class NannyChatEngine implements Listener {
         int ambientPct = configInt("Nanny_Chat_Ambient_Chance", 1);
 
         Location loc = speaker.getLocation();
-        if (loc == null || loc.getWorld() == null) { plugin.getLogger().info("[NannyChat] bail: speaker location/world null"); return; }
-        plugin.getLogger().info("[NannyChat] speaker at " + loc.getWorld().getName() + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ() + " — iterating " + manager.getActiveNannies().size() + " nanny entries");
+        if (loc == null || loc.getWorld() == null) { chatDebug(() -> "[NannyChat] bail: speaker location/world null"); return; }
+        chatDebug(() -> "[NannyChat] speaker at " + loc.getWorld().getName() + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ() + " — iterating " + manager.getActiveNannies().size() + " nanny entries");
 
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
+            if (eventOnlyNanny != null && !eventOnlyNanny.equals(nannyUUID)) continue; // set by speakIfNearby: one event, one Nanny
             NannyData data = nanny.getData();
-            plugin.getLogger().info("[NannyChat] loop iter: nannyUUID=" + nannyUUID + " name=" + (data != null ? data.getName() : "<null data>"));
+            chatDebug(() -> "[NannyChat] loop iter: nannyUUID=" + nannyUUID + " name=" + (data != null ? data.getName() : "<null data>"));
 
             try {
                 Location here = nanny.getLocation();
-                plugin.getLogger().info("[NannyChat]   here=" + (here == null ? "null" : here.getWorld().getName() + " " + here.getBlockX() + "," + here.getBlockY() + "," + here.getBlockZ()));
-                if (here == null) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": not spawned"); continue; }
-                if (!here.getWorld().equals(loc.getWorld())) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": different world"); continue; }
+                chatDebug(() -> "[NannyChat]   here=" + (here == null ? "null" : here.getWorld().getName() + " " + here.getBlockX() + "," + here.getBlockY() + "," + here.getBlockZ()));
+                if (here == null) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": not spawned"); continue; }
+                if (!here.getWorld().equals(loc.getWorld())) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": different world"); continue; }
                 double distSq = here.distanceSquared(loc);
-                plugin.getLogger().info("[NannyChat]   distSq=" + distSq + " radiusSq=" + (radius * radius));
-                if (distSq > radius * radius) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": out of range (" + Math.sqrt(distSq) + " > " + radius + ")"); continue; }
+                chatDebug(() -> "[NannyChat]   distSq=" + distSq + " radiusSq=" + (radius * radius));
+                if (distSq > radius * radius) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": out of range (" + Math.sqrt(distSq) + " > " + radius + ")"); continue; }
             } catch (Throwable t) {
                 plugin.getLogger().warning("[NannyChat] EXCEPTION in location check for " + (data != null ? data.getName() : "?") + ": " + t.getClass().getSimpleName() + ": " + t.getMessage());
                 continue;
@@ -407,8 +408,8 @@ public class NannyChatEngine implements Listener {
                         truncate(message, 80));
             }
 
-            if (!data.isChatEnabled()) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": chat disabled"); continue; }
-            if (!isAllowedSpeaker(speaker, data)) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": speaker not in chatRespondTo=" + data.getChatRespondTo()); continue; }
+            if (!data.isChatEnabled()) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": chat disabled"); continue; }
+            if (!isAllowedSpeaker(speaker, data)) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": speaker not in chatRespondTo=" + data.getChatRespondTo()); continue; }
             // Reply gate bookkeeping: count every real chat message she hears (AI tier only;
             // the plugin's own "*event:" prompts are not chat). fireTriggers runs on the main thread.
             final boolean gateApplies = data.getChatTier() == NannyData.ChatTier.AI && !isSyntheticPrompt(message);
@@ -425,7 +426,7 @@ public class NannyChatEngine implements Listener {
                 recitRules(speaker, data);
                 continue;
             }
-            if (countWords(message) < minWords) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": only " + countWords(message) + " words (need " + minWords + ")"); continue; }
+            if (countWords(message) < minWords) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": only " + countWords(message) + " words (need " + minWords + ")"); continue; }
 
             long now = System.currentTimeMillis();
             // Cost-control throttle for user-initiated chat. Distinct from
@@ -434,7 +435,7 @@ public class NannyChatEngine implements Listener {
             // from replying to the user for 30 seconds afterwards.
             Long last = lastChatReply.get(nannyUUID);
             if (last != null && (now - last) < throttleSec * 1000L) {
-                plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": throttle active (" + ((now - last) / 1000L) + "s since last chat reply, need " + throttleSec + "s)");
+                chatDebug(() -> "[NannyChat] skip " + data.getName() + ": throttle active (" + ((now - last) / 1000L) + "s since last chat reply, need " + throttleSec + "s)");
                 continue;
             }
 
@@ -462,7 +463,7 @@ public class NannyChatEngine implements Listener {
                             "reason", gd.reason.name());
                 }
                 if (!gd.reply) {
-                    plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": reply gate (" + gd.reason + ")");
+                    chatDebug(() -> "[NannyChat] skip " + data.getName() + ": reply gate (" + gd.reason + ")");
                     recordAiTurn(data, speaker, "user", message);
                     continue;
                 }
@@ -911,6 +912,7 @@ public class NannyChatEngine implements Listener {
             if (here.distanceSquared(loc) > r2) continue;
 
             if (!isAllowedSpeaker(little, data)) continue;
+            if (!isRelatedToNanny(little.getUniqueId(), data.getOwnerUUID(), data.getLittles())) continue;
 
             // Per-Nanny min-gap: don't fire two lines back-to-back regardless of category
             Long lastAny = lastResponse.get(nannyUUID);
@@ -930,7 +932,7 @@ public class NannyChatEngine implements Listener {
             // AI tier: route through fireTriggers as a synthetic event so the
             // reaction is in-character and reflects current behavior context.
             if (data.getChatTier() == NannyData.ChatTier.AI) {
-                fireTriggers(little, "*event: " + category + " — react briefly in character*");
+                fireEventReaction(little, nannyUUID, category);
                 continue;
             }
 
@@ -984,6 +986,7 @@ public class NannyChatEngine implements Listener {
             if (here.distanceSquared(loc) > r2) continue;
 
             if (!isAllowedSpeaker(little, data)) continue;
+            if (!isRelatedToNanny(little.getUniqueId(), data.getOwnerUUID(), data.getLittles())) continue;
 
             // Per-Nanny min-gap: don't fire two lines back-to-back regardless of category.
             // Can be bypassed for discrete player actions that should always earn a comment.
@@ -1003,7 +1006,7 @@ public class NannyChatEngine implements Listener {
             // AI tier: route through fireTriggers as a synthetic event so the
             // reaction is in-character and reflects current behavior context.
             if (data.getChatTier() == NannyData.ChatTier.AI) {
-                fireTriggers(little, "*event: " + category + " — react briefly in character*");
+                fireEventReaction(little, nannyUUID, category);
                 continue;
             }
 
@@ -1963,6 +1966,35 @@ public class NannyChatEngine implements Listener {
         Object o = plugin.getGlobalConfig().get(key);
         if (o instanceof Number) return ((Number) o).doubleValue();
         return def;
+    }
+
+    /** When non-null, fireTriggers only considers this Nanny (set by speakIfNearby around an event reaction). Main thread only. */
+    private UUID eventOnlyNanny;
+
+    /** Chat diagnostics, only when config Debug.Nanny_Chat is true; the string is not even built otherwise. */
+    private void chatDebug(java.util.function.Supplier<String> msg) {
+        Map<String, Object> gc = plugin.getGlobalConfig();
+        if (gc != null && Boolean.TRUE.equals(gc.get("Debug_Nanny_Chat"))) {
+            plugin.getLogger().info(msg.get());
+        }
+    }
+
+    /** True when the player is the Nanny's owner or one of her littles (the only people an event reaction is for). */
+    static boolean isRelatedToNanny(UUID player, UUID owner, java.util.Collection<UUID> littles) {
+        if (player == null) return false;
+        if (player.equals(owner)) return true;
+        return littles != null && littles.contains(player);
+    }
+
+    /** Runs the AI reaction for one Nanny only, so one event never fans out over every Nanny in range. */
+    private void fireEventReaction(Player little, UUID nannyUUID, String category) {
+        UUID prev = eventOnlyNanny;
+        eventOnlyNanny = nannyUUID;
+        try {
+            fireTriggers(little, "*event: " + category + " — react briefly in character*");
+        } finally {
+            eventOnlyNanny = prev;
+        }
     }
 
     private boolean configBool(String key, boolean def) {

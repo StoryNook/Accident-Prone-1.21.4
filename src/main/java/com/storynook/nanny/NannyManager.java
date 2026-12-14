@@ -69,6 +69,7 @@ public class NannyManager implements Listener {
     private final Map<UUID, NannyEventLog> eventLogs = new HashMap<>();
 
     private NannyCareEngine careEngine;
+    private org.bukkit.scheduler.BukkitTask saveTask;
     private NannyInventoryManager inventoryManager;
 
     /** nannyUUID → NannyNavigator for each currently spawned Nanny. */
@@ -122,6 +123,77 @@ public class NannyManager implements Listener {
         this.chatEngine = new NannyChatEngine(plugin, this);
         this.chatEngine.startReminderTask();
         this.chatEngine.startAmbientTask();
+        startSaveTask();
+    }
+
+    // -------------------------------------------------------------------------
+    // Debounced saving
+    // -------------------------------------------------------------------------
+
+    /** Every 5 s: snapshot dirty Nannies on the main thread, write the files on an async thread. */
+    private void startSaveTask() {
+        stopSaveTask();
+        saveTask = Bukkit.getScheduler().runTaskTimer(plugin, this::snapshotDirtyAndWriteAsync, 100L, 100L);
+    }
+
+    private void stopSaveTask() {
+        if (saveTask != null) {
+            saveTask.cancel();
+            saveTask = null;
+        }
+    }
+
+    private void snapshotDirtyAndWriteAsync() {
+        List<NannyData.SaveJob> jobs = null;
+        for (NannyData d : allNannies.values()) {
+            if (!d.isDirty()) continue;
+            try {
+                if (jobs == null) jobs = new ArrayList<>();
+                jobs.add(d.prepareSave());
+            } catch (RuntimeException e) {
+                d.markDirty();
+                plugin.getLogger().warning("[NannyManager] snapshot failed for " + d.getName() + ": " + e.getMessage());
+            }
+        }
+        if (jobs == null || jobs.isEmpty()) return;
+        final List<NannyData.SaveJob> todo = jobs;
+        final File folder = plugin.getDataFolder();
+        Runnable writer = () -> {
+            for (NannyData.SaveJob j : todo) {
+                try { j.write(folder); }
+                catch (RuntimeException e) { plugin.getLogger().warning("[NannyManager] async save failed: " + e.getMessage()); }
+            }
+        };
+        try {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, writer);
+        } catch (RuntimeException e) {
+            writer.run(); // scheduler refused (plugin disabling): write now rather than lose the data
+        }
+    }
+
+    /**
+     * Synchronously writes every Nanny that is dirty or whose async write has not finished.
+     * Main thread. Used before reload re-reads the files and on plugin disable.
+     */
+    public int flushPendingSync() {
+        int n = 0;
+        for (NannyData d : new ArrayList<>(allNannies.values())) {
+            if (!d.needsFlush()) continue;
+            try {
+                d.save(plugin.getDataFolder());
+                n++;
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyManager] flush failed for " + d.getName() + ": " + e.getMessage());
+            }
+        }
+        return n;
+    }
+
+    /** Plugin disable: stop the save task, then flush everything pending synchronously. */
+    public void shutdown() {
+        stopSaveTask();
+        int n = flushPendingSync();
+        if (n > 0) plugin.getLogger().info("[NannyManager] shutdown: flushed " + n + " nanny file(s)");
     }
 
     /**
@@ -167,6 +239,8 @@ public class NannyManager implements Listener {
                         + nannyUUID + ": " + e.getMessage());
             }
         }
+        // Despawn above marked locations dirty; write them before init() re-reads the files.
+        flushPendingSync();
         if (careEngine != null) {
             try {
                 careEngine.stop();
@@ -335,7 +409,7 @@ public class NannyManager implements Listener {
             if (isOwner) {
                 data.setLastOwnerSeen(LocalDateTime.now());
                 data.setDormant(false);
-                data.save(plugin.getDataFolder());
+                data.markDirty();
             }
 
             // Step 2: Spawn if the player is owner or little and Nanny is not dormant
@@ -415,7 +489,7 @@ public class NannyManager implements Listener {
                         data.getLastOwnerSeen(), LocalDateTime.now());
                 if (daysSinceOwner > timeoutDays) {
                     data.setDormant(true);
-                    data.save(plugin.getDataFolder());
+                    data.markDirty();
                     player.sendMessage(ChatColor.YELLOW + "[Nanny] " + data.getName()
                             + " is inactive — her owner has been away too long.");
                 }
@@ -730,7 +804,7 @@ public class NannyManager implements Listener {
                 data.setLastX(here.getX());
                 data.setLastY(here.getY());
                 data.setLastZ(here.getZ());
-                data.save(plugin.getDataFolder());
+                data.markDirty();
             }
         }
         entity.despawn();
@@ -848,10 +922,13 @@ public class NannyManager implements Listener {
         despawnNanny(nannyUUID);
         NannyData data = allNannies.remove(nannyUUID);
         if (data != null) {
+            data.markDeleted(); // pending async writes must not recreate the file
             File nannyFile = new File(plugin.getDataFolder(),
                     "nannies/" + nannyUUID.toString() + ".yml");
-            if (nannyFile.exists()) {
-                nannyFile.delete();
+            synchronized (NannyData.fileLock(nannyUUID)) {
+                if (nannyFile.exists()) {
+                    nannyFile.delete();
+                }
             }
         }
         buildLittleIndex();
@@ -961,7 +1038,7 @@ public class NannyManager implements Listener {
         if (data == null || littleUUID == null) return;
         Long until = data.getLeashedUntil().remove(littleUUID);
         if (until == null) return;
-        data.save(plugin.getDataFolder());
+        data.markDirty();
         Player little = Bukkit.getPlayer(littleUUID);
         if (little != null && little.isOnline()) {
             little.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
