@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import com.storynook.Plugin;
 import com.storynook.items.Nanny;
 import com.storynook.menus.NannyMenu;
+import com.storynook.nanny.NannyChatEngine;
 import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyManager;
 
@@ -43,6 +44,8 @@ public class NannyCommand {
             case "release":  return handleRelease(sender, args);
             case "summon":   return handleSummon(sender);
             case "reload":   return handleReload(sender);
+            case "rules":    return handleRules(sender, args);
+            case "aistats":  return handleAiStats(sender);
             case "lockroom":   return handleLockRoom(sender);
             case "unlockroom": return handleUnlockRoom(sender);
             case "link":    return handleLink(sender, args);
@@ -57,13 +60,13 @@ public class NannyCommand {
     public List<String> tabComplete(CommandSender sender, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
+            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "rules", "aistats", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
             return out;
         }
         String sub = args[0].toLowerCase();
-        if ((sub.equals("give") || sub.equals("remove") || sub.equals("info") || sub.equals("release")) && args.length == 2) {
+        if ((sub.equals("give") || sub.equals("remove") || sub.equals("info") || sub.equals("release") || sub.equals("rules")) && args.length == 2) {
             String prefix = args[1].toLowerCase();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
@@ -305,6 +308,84 @@ public class NannyCommand {
         return true;
     }
 
+    private boolean handleRules(CommandSender sender, String[] args) {
+        Player target;
+        if (args.length >= 2) {
+            if (!sender.isOp() && !sender.hasPermission("accidentprone.nanny.admin")) {
+                sender.sendMessage(ChatColor.RED + "No permission to view others.");
+                return true;
+            }
+            target = Bukkit.getPlayerExact(args[1]);
+            if (target == null) {
+                sender.sendMessage(ChatColor.RED + args[1] + " is not online.");
+                return true;
+            }
+        } else if (sender instanceof Player) {
+            target = (Player) sender;
+        } else {
+            sender.sendMessage(ChatColor.YELLOW + "Usage: /nanny rules <player>");
+            return true;
+        }
+        NannyManager mgr = plugin.getNannyManager();
+        if (mgr == null) { sender.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
+        NannyChatEngine engine = mgr.getChatEngine();
+        if (engine == null) { sender.sendMessage(ChatColor.RED + "Nanny chat is not active."); return true; }
+        UUID id = target.getUniqueId();
+        // As a little first, then as an owner (same two ways a Nanny relates to a player).
+        NannyData data = null;
+        List<UUID> nannyIds = mgr.getLittleToNannies().get(id);
+        if (nannyIds != null) {
+            for (UUID nid : nannyIds) {
+                NannyData d = mgr.getAllNannies().get(nid);
+                if (d != null) { data = d; break; }
+            }
+        }
+        if (data == null) data = mgr.getNannyForOwner(id);
+        if (data == null) {
+            sender.sendMessage(ChatColor.GRAY + target.getName() + " has no Nanny.");
+            return true;
+        }
+        String mood = data.getMoodTier() == null ? "CARING" : data.getMoodTier().name();
+        sender.sendMessage(ChatColor.GOLD + "=== " + data.getName() + "'s rules (" + mood + ") ===");
+        int n = 1;
+        for (com.storynook.nanny.NannyRules.Rule r : engine.rulesFor(data)) {
+            sender.sendMessage(ChatColor.WHITE + "" + n + ". " + r.text + ChatColor.GRAY + "  (" + r.score + ")");
+            n++;
+        }
+        if (n == 1) sender.sendMessage(ChatColor.GRAY + "No special rules.");
+        com.storynook.nanny.BehaviorScoreboard sb = mgr.getBehaviorScoreboard();
+        if (sb != null) {
+            int score = sb.getScore(data, id);
+            int streak = sb.getStreak(data, id);
+            sender.sendMessage(ChatColor.GRAY + "Your behaviour score: " + ChatColor.WHITE + score
+                    + ChatColor.GRAY + "  (streak " + streak + ")");
+            sender.sendMessage(ChatColor.GRAY + engine.describeScore(score));
+        }
+        return true;
+    }
+
+    private boolean handleAiStats(CommandSender sender) {
+        if (!sender.isOp() && !sender.hasPermission("accidentprone.nanny.admin")) {
+            sender.sendMessage(ChatColor.RED + "No permission.");
+            return true;
+        }
+        NannyManager mgr = plugin.getNannyManager();
+        NannyChatEngine engine = mgr == null ? null : mgr.getChatEngine();
+        com.storynook.nanny.AiRequestQueue.Stats s = engine == null ? null : engine.getAiStats();
+        if (s == null) {
+            sender.sendMessage(ChatColor.RED + "AI chat is not active.");
+            return true;
+        }
+        sender.sendMessage(ChatColor.GOLD + "AI queue: " + s.running + "/" + s.maxConcurrent
+                + " running, " + s.waiting + "/" + s.maxQueued + " waiting");
+        sender.sendMessage(ChatColor.GRAY + "Completed: " + s.completed + "   Refused: " + s.rejected
+                + "   Expired: " + s.expired);
+        sender.sendMessage(ChatColor.GRAY + "Average wait: " + s.avgWaitMs + " ms   Average reply time: "
+                + s.avgLatencyMs + " ms");
+        sender.sendMessage(ChatColor.GRAY + "Tokens: " + s.promptTokens + " in, " + s.completionTokens + " out");
+        return true;
+    }
+
     private void sendUsage(CommandSender sender) {
         sender.sendMessage(ChatColor.GOLD + "Nanny commands:");
         sender.sendMessage(ChatColor.GRAY + "  /nanny give <player> [name]");
@@ -317,6 +398,8 @@ public class NannyCommand {
         sender.sendMessage(ChatColor.GRAY + "  /nanny release [<player>]");
         sender.sendMessage(ChatColor.GRAY + "  /nanny summon");
         sender.sendMessage(ChatColor.GRAY + "  /nanny reload");
+        sender.sendMessage(ChatColor.GRAY + "  /nanny rules [player]");
+        sender.sendMessage(ChatColor.GRAY + "  /nanny aistats");
     }
 
     private static String joinFromIndex(String[] arr, int start) {

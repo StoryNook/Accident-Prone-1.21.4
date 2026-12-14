@@ -123,6 +123,9 @@ public class NannyChatEngine implements Listener {
     /** Flattened fragment key → prose. Built from always_on: + capabilities: in nanny_personalities.yml. */
     private Map<String, String> personalities = new HashMap<>();
 
+    /** The Nanny rule list from nanny_rules.yml. Never null. */
+    private volatile NannyRules rules = NannyRules.empty();
+
     /** nannyUUID → epoch millis of last response, for per-Nanny floor + ambient timer reset. */
     private final Map<UUID, Long> lastResponse = new HashMap<>();
 
@@ -165,6 +168,7 @@ public class NannyChatEngine implements Listener {
         this.plugin = plugin;
         this.manager = manager;
         loadMessages();
+        loadRules();
         loadPersonalities();
         warmupAiModel();
     }
@@ -214,7 +218,70 @@ public class NannyChatEngine implements Listener {
 
     public void reload() {
         loadMessages();
+        loadRules();
         loadPersonalities();
+    }
+
+    /** The loaded Nanny rules (never null). */
+    public NannyRules getRules() {
+        return rules;
+    }
+
+    /** Loads nanny_rules.yml from the data folder, or the bundled copy if it is missing. */
+    private void loadRules() {
+        try {
+            File file = new File(plugin.getDataFolder(), "nanny_rules.yml");
+            YamlConfiguration yaml;
+            if (file.exists()) {
+                yaml = YamlConfiguration.loadConfiguration(file);
+            } else {
+                InputStream in = plugin.getClass().getClassLoader().getResourceAsStream("nanny_rules.yml");
+                if (in == null) {
+                    rules = NannyRules.empty();
+                    return;
+                }
+                try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                    yaml = YamlConfiguration.loadConfiguration(reader);
+                }
+            }
+            rules = NannyRules.load(yaml);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[Nanny] could not load nanny_rules.yml: " + t.getMessage());
+            rules = NannyRules.empty();
+        }
+    }
+
+    /** The mood a Nanny's rules are judged in (CUSTOM counts as CARING inside NannyRules). */
+    private static String ruleMood(NannyData data) {
+        return data.getMoodTier() == null ? "CARING" : data.getMoodTier().name();
+    }
+
+    /** The active rules for this Nanny, in file order. */
+    public List<NannyRules.Rule> rulesFor(NannyData data) {
+        return rules.forNanny(ruleMood(data), data.isPottyEncouragement(), data.isAccidentEncouragement());
+    }
+
+    /** Public wrapper so /nanny rules can show the same wording as the AI prompt. */
+    public String describeScore(int score) {
+        return scoreGloss(score);
+    }
+
+    /** The Nanny states her rules to one speaker (no AI request, no score change). */
+    private void recitRules(Player speaker, NannyData data) {
+        String prefix = ChatColor.LIGHT_PURPLE + "[" + data.getName() + "] " + ChatColor.WHITE;
+        String mood = ruleMood(data);
+        List<NannyRules.Rule> list = rulesFor(data);
+        String name = speaker.getName();
+        if (list.isEmpty()) {
+            speaker.sendMessage(prefix + "I don't have any special rules for you, " + name + ".");
+            return;
+        }
+        speaker.sendMessage(prefix + "These are my rules, " + name + ":");
+        int n = 1;
+        for (NannyRules.Rule r : list) {
+            speaker.sendMessage(prefix + n + ". " + NannyRules.sayLine(r, mood));
+            n++;
+        }
     }
 
     private void loadMessages() {
@@ -312,6 +379,15 @@ public class NannyChatEngine implements Listener {
 
             if (!data.isChatEnabled()) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": chat disabled"); continue; }
             if (!isAllowedSpeaker(speaker, data)) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": speaker not in chatRespondTo=" + data.getChatRespondTo()); continue; }
+            // Asked about the rules: she recites them (no AI request, no score change).
+            if (NannyRules.asksAboutRules(message)
+                    && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR) {
+                long recitedAt = System.currentTimeMillis();
+                lastChatReply.put(nannyUUID, recitedAt);
+                lastResponse.put(nannyUUID, recitedAt);
+                recitRules(speaker, data);
+                continue;
+            }
             if (countWords(message) < minWords) { plugin.getLogger().info("[NannyChat] skip " + data.getName() + ": only " + countWords(message) + " words (need " + minWords + ")"); continue; }
 
             long now = System.currentTimeMillis();
@@ -1028,6 +1104,19 @@ public class NannyChatEngine implements Listener {
         sb.append("You do not perform actions in your reply — the plugin handles care, ");
         sb.append("crafting, and inventory automatically. Speak only about what you would ");
         sb.append("say, not what you do.\n\n");
+        // The written rules (nanny_rules.yml), for littles only: they are the ones judged.
+        if (data != null && speakerRel == SpeakerRelationship.LITTLE) {
+            java.util.List<NannyRules.Rule> ruleList = rulesFor(data);
+            if (!ruleList.isEmpty()) {
+                sb.append("Your rules for this little:\n");
+                int ruleNo = 1;
+                for (NannyRules.Rule r : ruleList) {
+                    sb.append(ruleNo++).append(". ").append(r.text).append("\n");
+                }
+                sb.append("Judge behaviour against these rules only. When you take points away, name the rule that was broken.\n");
+                sb.append("Never take points away for asking what the rules are or for an honest question.\n\n");
+            }
+        }
         // Relationship-aware addressing. The Nanny now hears chat from anyone
         // within local-channel range, not just owner+littles. Tell the model who
         // it is talking to so it picks the right register.

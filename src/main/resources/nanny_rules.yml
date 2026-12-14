@@ -1,0 +1,145 @@
+# The Nanny's rules. Each rule lists the moods that enforce it, the plain text shown by
+# /nanny rules, how the score changes, and how she says it herself in each mood.
+# "active: false" means the plugin cannot detect that rule yet: it is not shown to players
+# and not given to the AI until it is switched on.
+# "when" limits a rule to a Nanny setting: potty_encouragement or accident_encouragement.
+rules:
+  - id: gentle
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    active: true
+    text: "Be gentle with Nanny. No hitting."
+    score: "-15"
+    say:
+      SWEET: "We never hit Nanny, sweetheart. Gentle hands."
+      CARING: "No hitting, dear. Gentle hands with Nanny."
+      STRICT: "You do not hit me. Ever."
+      WARDEN: "Raise a hand to me and you will regret it."
+  - id: manners
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    active: true
+    text: "Mind your manners. Rude words cost points, polite ones earn them."
+    score: "-3 rude, +2 polite"
+    say:
+      SWEET: "Kind words, please. Nanny loves a polite little one."
+      CARING: "Mind your manners. Please and thank you go a long way."
+      STRICT: "You will speak politely. Rudeness costs you."
+      WARDEN: "You will watch your mouth. Every word is noted."
+  - id: accept_care
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    active: true
+    text: "Let Nanny take care of you. Don't fight a change, a feed or being carried."
+    score: "-5"
+    say:
+      SWEET: "Let Nanny look after you, sweetie. No fussing at change time."
+      CARING: "Let me take care of you. No fighting changes or mealtimes."
+      STRICT: "When I change you, feed you or carry you, you hold still."
+      WARDEN: "You do not resist. Not a change, not a feed, not being carried."
+  - id: stay_close
+    moods: [STRICT, WARDEN]
+    active: false
+    text: "Stay where Nanny can find you. Don't leave her home area without her."
+    score: "-5"
+    say:
+      STRICT: "You stay where I can find you."
+      WARDEN: "You stay inside the boundary. Always."
+  - id: use_potty
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    when: potty_encouragement
+    active: false
+    text: "Use the potty when you need to go."
+    score: "+2"
+    say:
+      SWEET: "Try for the potty when you feel it coming, sweetheart."
+      CARING: "Use the potty when you need to go, dear."
+      STRICT: "You use the potty. That is what it is for."
+      WARDEN: "You use the potty, when and how I allow it."
+  - id: use_diaper
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    when: accident_encouragement
+    active: false
+    text: "Use your diaper. That's what it's there for."
+    score: "+2"
+    say:
+      SWEET: "No potty for you, sweetie. That's what your diaper is for."
+      CARING: "Just use your diaper, dear. Nanny will change you."
+      STRICT: "You use your diaper. The potty is not for you."
+      WARDEN: "The potty is forbidden. You use what you are wearing."
+  - id: punishments_stand
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    active: true
+    text: "Punishments stand. Don't take off a punishment diaper."
+    score: "-10, and +50 for finishing one"
+    say:
+      SWEET: "If Nanny gives you a punishment, you finish it, sweetheart."
+      CARING: "A punishment stays on until I say it's done."
+      STRICT: "A punishment stands until it is finished. Do not touch it."
+      WARDEN: "You serve every punishment in full. Tampering doubles it."
+  - id: self_care
+    moods: [SWEET, CARING, STRICT, WARDEN]
+    active: true
+    text: "Look after yourself. Eat and drink without being told."
+    score: "+1"
+    say:
+      SWEET: "Eat and drink up on your own and Nanny will be so proud."
+      CARING: "Keep yourself fed and watered. I notice when you do."
+      STRICT: "Eat and drink without being told."
+      WARDEN: "You keep yourself fed and watered. I will not remind you twice."
+  - id: ask_potty
+    moods: [STRICT, WARDEN]
+    active: false
+    text: "Ask before using the potty, and wait for her answer."
+    score: "-5"
+    say:
+      STRICT: "You ask before you use the potty, and you wait for my answer."
+      WARDEN: "You ask permission for the potty. Without it, you do not go."
+  - id: curfew
+    moods: [STRICT, WARDEN]
+    active: false
+    text: "Curfew. Be inside her home area at night."
+    score: "-5"
+    say:
+      STRICT: "You are home before dark."
+      WARDEN: "At nightfall you are inside. No exceptions."
+  - id: nanny_changes
+    moods: [STRICT, WARDEN]
+    active: false
+    text: "Only Nanny changes you. Don't change yourself."
+    score: "-5"
+    say:
+      STRICT: "I change you. You do not change yourself."
+      WARDEN: "Your diaper is mine to manage. You do not touch it."
+  - id: address
+    moods: [WARDEN]
+    active: false
+    text: "Address her properly: Nanny, Miss or ma'am."
+    score: "-3"
+    say:
+      WARDEN: "You address me as Nanny, Miss, or ma'am. Every time."
+  - id: inspection
+    moods: [WARDEN]
+    active: false
+    text: "Inspections. When she calls one, stand still until she is done."
+    score: "-5"
+    say:
+      WARDEN: "When I call an inspection, you stand still until I am done."
+  - id: uniform
+    moods: [WARDEN]
+    active: false
+    text: "Wear what you're given. Don't take off anything she put on you."
+    score: "-10"
+    say:
+      WARDEN: "You wear what I put on you. You remove nothing."
+  - id: permission_to_leave
+    moods: [WARDEN]
+    active: false
+    text: "Ask permission before leaving her home area, day or night."
+    score: "-5"
+    say:
+      WARDEN: "You do not leave without my permission."
+  - id: no_second_chances
+    moods: [WARDEN]
+    active: false
+    text: "No second chances. Penalties are larger, rewards smaller, punishments come sooner."
+    score: "penalties x1.5, rewards x0.5"
+    say:
+      WARDEN: "There are no warnings here. You get one chance."

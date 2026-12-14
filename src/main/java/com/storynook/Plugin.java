@@ -282,6 +282,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     mergeConfigFiles("HyponosisWords.yml");
     mergeConfigFiles("welcomebook.yml");
     mergeConfigFiles("nanny_messages.yml");
+    mergeConfigFiles("nanny_rules.yml");
     mergeConfigFiles("nanny_personalities.yml");
     mergeConfigFiles("nanny_behavior_words.yml");
     mergeConfigFiles("integrations.yml");
