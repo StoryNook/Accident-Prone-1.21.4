@@ -17,6 +17,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -912,6 +915,50 @@ public class NannyMenu implements Listener {
         // Personal-inventory editor slots (18-35) and player's own inventory (36+) on the Supplies tab —
         // allow item movement. Slots 0-17 (tabs, mode buttons, threshold papers) stay click-locked.
         if (title.equals(TITLE_SUPPLIES)) {
+            // Double-click collect would sweep the tab/button items onto the cursor.
+            if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
+                event.setCancelled(true);
+                return;
+            }
+
+            // Shift-click / MOVE_TO_OTHER_INVENTORY must be redirected into the supply slots:
+            // vanilla would drop the stack into a decoration slot (5, 6, 7, 8, 10, 12, 14, 16),
+            // which is discarded when the menu closes.
+            if (event.isShiftClick() || event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
+                event.setCancelled(true);
+                Player clicker = (Player) event.getWhoClicked();
+                ItemStack current = event.getCurrentItem();
+                if (current == null || current.getType() == Material.AIR) return;
+
+                if (event.getRawSlot() >= 36) {
+                    // from the player's own inventory into the Nanny's supplies
+                    int left = SupplySlots.moveInto(event.getView().getTopInventory(), current);
+                    if (left <= 0) {
+                        event.setCurrentItem(null);
+                    } else {
+                        ItemStack remainder = current.clone();
+                        remainder.setAmount(left);
+                        event.setCurrentItem(remainder);
+                    }
+                } else if (SupplySlots.isSupplySlot(event.getRawSlot())) {
+                    // out of the Nanny's supplies into the player's own inventory
+                    Map<Integer, ItemStack> rest = clicker.getInventory().addItem(current.clone());
+                    if (rest.isEmpty()) {
+                        event.setCurrentItem(null);
+                    } else {
+                        event.setCurrentItem(rest.values().iterator().next());
+                    }
+                }
+                return;
+            }
+
+            // Number-key and off-hand swaps would move menu chrome items into the hotbar.
+            if ((event.getClick() == ClickType.NUMBER_KEY || event.getClick() == ClickType.SWAP_OFFHAND)
+                    && SupplySlots.isMenuSlot(event.getRawSlot())) {
+                event.setCancelled(true);
+                return;
+            }
+
             if (event.getRawSlot() >= 18) {
                 return;
             }
@@ -1021,10 +1068,35 @@ public class NannyMenu implements Listener {
     }
 
     @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!event.getView().getTitle().equals(TITLE_SUPPLIES)) return;
+        for (int slot : event.getRawSlots()) {
+            if (SupplySlots.isMenuSlot(slot)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler
     public void onInventoryClose(InventoryCloseEvent event) {
         if (!event.getView().getTitle().equals(TITLE_SUPPLIES)) return;
         Player player = (Player) event.getPlayer();
         NannyManager mgr = plugin.getNannyManager();
+
+        // Anything that snuck into a decoration slot (5, 6, 7, 8, 10, 12, 14, 16) is about to be
+        // thrown away — hand it back to the player instead of destroying it.
+        Inventory top = event.getInventory();
+        for (int deco : new int[] {5, 6, 7, 8, 10, 12, 14, 16}) {
+            ItemStack item = top.getItem(deco);
+            if (item == null || item.getType() == Material.AIR) continue;
+            top.setItem(deco, null);
+            java.util.Map<Integer, ItemStack> leftover = player.getInventory().addItem(item);
+            for (ItemStack rest : leftover.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), rest);
+            }
+        }
+
         if (mgr == null) return;
         NannyData data = mgr.getNannyForOwner(player.getUniqueId());
         if (data == null) return;
