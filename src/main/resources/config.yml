@@ -222,6 +222,16 @@ Nanny:
       # Bump higher (30+) if you're running a paid OpenAI endpoint and want
       # a hard rate ceiling.
       Chat_Cooldown_Seconds: 5
+      # How many AI requests may run at the same time for the whole server. Match this to
+      # what your model server handles well (a single local GPU: 1-4; a cloud API: 8 or more).
+      Max_Concurrent: 2
+      # Requests waiting beyond this are refused and the Nanny uses a written line instead.
+      # Automatic reactions are refused first (at half this number) so typed messages get through.
+      Max_Queued: 40
+      # A request that has waited this long is dropped: a late reply is worse than a simple one.
+      Max_Wait_Seconds: 12
+      # Give up on a single AI call after this many seconds.
+      Request_Timeout_Seconds: 20
       Context_Event_Count: 25
       Context_Chat_Count: 10
       # Number of example lines from nanny_messages.yml injected into the

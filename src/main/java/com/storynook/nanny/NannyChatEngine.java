@@ -150,7 +150,14 @@ public class NannyChatEngine implements Listener {
     private final Map<String, Deque<String[]>> aiHistory = new HashMap<>();
 
     private final Random random = new Random();
-    private final ExecutorService aiExecutor = Executors.newSingleThreadExecutor();
+    /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
+    private final AiRequestQueue aiQueue = new AiRequestQueue(
+            configInt("Nanny_Chat_AI_Max_Concurrent", 2),
+            configInt("Nanny_Chat_AI_Max_Queued", 40),
+            Math.max(1000L, configInt("Nanny_Chat_AI_Max_Wait_Seconds", 12)) * 1000L);
+    /** Dedicated single-thread executor for the warm-up ping only, so a
+     *  180 s warm-up can never block real requests. */
+    private final ExecutorService warmupExecutor = Executors.newSingleThreadExecutor();
     private org.bukkit.scheduler.BukkitTask reminderTask;
     private org.bukkit.scheduler.BukkitTask ambientTask;
 
@@ -171,7 +178,7 @@ public class NannyChatEngine implements Listener {
         final String endpoint = configString("Nanny_Chat_AI_Endpoint", "");
         final String model = configString("Nanny_Chat_AI_Model", "");
         if (endpoint == null || endpoint.isEmpty() || model == null || model.isEmpty()) return;
-        aiExecutor.submit(() -> {
+        warmupExecutor.submit(() -> {
             HttpURLConnection conn = null;
             try {
                 URL url = new URL(endpoint);
@@ -813,19 +820,28 @@ public class NannyChatEngine implements Listener {
         final String apiKey = configString("Nanny_Chat_AI_API_Key", "");
         final int historyTurns = configInt("Nanny_Chat_AI_Context_Chat_Count", 10);
         final String body = buildOpenAiRequestBody(model, data, little, userMessage, historyTurns);
+        // Synthetic prompts for automatic reactions start with "*event:" or
+        // "*has just" — those are EVENT priority; everything else is a message
+        // a player typed and gets USER priority.
+        final AiRequestQueue.Priority priority =
+                (userMessage != null
+                        && (userMessage.startsWith("*event:") || userMessage.startsWith("*has just")))
+                        ? AiRequestQueue.Priority.EVENT
+                        : AiRequestQueue.Priority.USER;
 
-        aiExecutor.submit(() -> {
+        boolean accepted = aiQueue.submit(priority, () -> {
             String result = null;
             HttpURLConnection conn = null;
             try {
+                long startMs = System.currentTimeMillis();
                 URL url = new URL(endpoint);
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("POST");
                 conn.setConnectTimeout(5000);
                 // LLMs are slower than typical HTTP — especially Ollama on
-                // modest hardware. 30s read timeout is a reasonable ceiling
-                // before we give up and fall back to BASIC.
-                conn.setReadTimeout(30_000);
+                // modest hardware. Request_Timeout_Seconds is a reasonable
+                // ceiling before we give up and fall back to BASIC.
+                conn.setReadTimeout(configInt("Nanny_Chat_AI_Request_Timeout_Seconds", 20) * 1000);
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
                 if (apiKey != null && !apiKey.isEmpty()) {
@@ -841,6 +857,7 @@ public class NannyChatEngine implements Listener {
                         ? conn.getInputStream()
                         : conn.getErrorStream();
                 String responseBody = readAll(is);
+                long latencyMs = System.currentTimeMillis() - startMs;
 
                 if (code >= 200 && code < 300) {
                     result = extractAssistantContent(responseBody);
@@ -855,6 +872,8 @@ public class NannyChatEngine implements Listener {
                                 + "Nanny.Chat.AI.Max_Tokens, otherwise pick a "
                                 + "non-thinking model (llama3.1:8b, dolphin-llama3).");
                     }
+                    long[] usage = extractTokenUsage(responseBody);
+                    aiQueue.recordUsage(usage[0], usage[1], latencyMs);
                 } else {
                     plugin.getLogger().warning("[Nanny AI] HTTP " + code + " from "
                             + endpoint + ": " + truncate(responseBody, 200));
@@ -872,7 +891,44 @@ public class NannyChatEngine implements Listener {
             }
             final String finalResult = result;
             Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(finalResult));
+        }, () -> {
+            // Expired while waiting — same path as "AI returned no result":
+            // deliver null on the main thread so the existing fallback runs.
+            Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(null));
         });
+        if (!accepted) {
+            // Refused (queue full / shut down) — same path as "AI returned no
+            // result": deliver null on the main thread so the fallback runs.
+            Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(null));
+        }
+    }
+
+    /**
+     * Pulls {@code usage.prompt_tokens} / {@code usage.completion_tokens} out
+     * of an OpenAI chat-completions response, the same way
+     * {@link #extractAssistantContent} walks the reply text. Missing values
+     * count as 0. Returns {@code {promptTokens, completionTokens}}.
+     */
+    private long[] extractTokenUsage(String responseBody) {
+        long prompt = 0;
+        long completion = 0;
+        if (responseBody == null || responseBody.isEmpty()) return new long[]{prompt, completion};
+        try {
+            JsonElement root = JsonParser.parseString(responseBody);
+            if (root.isJsonObject()) {
+                JsonElement usage = root.getAsJsonObject().get("usage");
+                if (usage != null && usage.isJsonObject()) {
+                    JsonObject u = usage.getAsJsonObject();
+                    JsonElement p = u.get("prompt_tokens");
+                    JsonElement c = u.get("completion_tokens");
+                    if (p != null && p.isJsonPrimitive()) prompt = p.getAsLong();
+                    if (c != null && c.isJsonPrimitive()) completion = c.getAsLong();
+                }
+            }
+        } catch (RuntimeException e) {
+            // Malformed usage block — count as 0, never fail the request.
+        }
+        return new long[]{prompt, completion};
     }
 
     private String buildOpenAiRequestBody(String model, NannyData data, Player little,
@@ -1604,7 +1660,13 @@ public class NannyChatEngine implements Listener {
     public void shutdown() {
         stopReminderTask();
         stopAmbientTask();
-        aiExecutor.shutdownNow();
+        aiQueue.shutdown();
+        warmupExecutor.shutdownNow();
+    }
+
+    /** Snapshot of the AI request queue stats, or null if the queue was never created. */
+    public AiRequestQueue.Stats getAiStats() {
+        return aiQueue == null ? null : aiQueue.stats();
     }
 
     /**
