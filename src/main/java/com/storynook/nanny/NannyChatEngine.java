@@ -341,6 +341,16 @@ public class NannyChatEngine implements Listener {
     }
 
     public void fireTriggers(Player speaker, String message) {
+        fireTriggers(speaker, message, false);
+    }
+
+    /**
+     * @param globalChannel true when the message was sent in a server-wide chat channel
+     *                      (for example VentureChat's Global, or a network/Discord relay)
+     *                      rather than said nearby. The reply gate keeps her quiet on those
+     *                      unless she is addressed.
+     */
+    public void fireTriggers(Player speaker, String message, boolean globalChannel) {
         if (speaker == null || message == null) { plugin.getLogger().info("[NannyChat] bail: speaker/message null"); return; }
         if (!plugin.citizensEnabled) { plugin.getLogger().info("[NannyChat] bail: citizens disabled"); return; }
         // Diagnostic: confirms the chat reached the engine. Comment out once stable.
@@ -430,7 +440,7 @@ public class NannyChatEngine implements Listener {
             if (gateApplies) {
                 ReplyGate.Settings gs = replyGateSettings();
                 ReplyGate.Decision gd = ReplyGate.decide(
-                        buildGateInput(speaker, message, data, nanny, gs, now), gs);
+                        buildGateInput(speaker, message, data, nanny, gs, now, globalChannel), gs);
                 if (com.storynook.debug.TestEvents.isEnabled()) {
                     com.storynook.debug.TestEvents.event("reply_gate", speaker.getName(),
                             "nanny", data.getName(), "reply", String.valueOf(gd.reply),
@@ -458,7 +468,7 @@ public class NannyChatEngine implements Listener {
     // -------------------------------------------------------------------
 
     private static boolean isSyntheticPrompt(String message) {
-        return message != null && (message.startsWith("*event:") || message.startsWith("*has just"));
+        return message != null && (message.startsWith("*event:") || message.startsWith("*has just") || message.startsWith("*just punched"));
     }
 
     /** Reads the reply-gate numbers from the global config each time, so a reload takes effect. */
@@ -476,15 +486,13 @@ public class NannyChatEngine implements Listener {
     }
 
     private ReplyGate.Input buildGateInput(Player speaker, String message, NannyData data,
-                                           NannyEntity nanny, ReplyGate.Settings gs, long now) {
+                                           NannyEntity nanny, ReplyGate.Settings gs, long now, boolean globalChannel) {
         UUID nannyId = data.getNannyUUID();
         UUID speakerId = speaker.getUniqueId();
         SpeakerRelationship rel = data.relationshipOf(speakerId);
         boolean ownerOrLittle = rel != SpeakerRelationship.VISITOR;
-        // The engine cannot tell chat channels apart (VentureChat's channel is not passed on, and
-        // plain chat has none). Speakers outside her hearing range or in another world never get
-        // this far (fireTriggers skips them earlier), so in practice this is always false.
-        boolean globalChannel = false;
+        // globalChannel comes from the chat bridge (VentureChat tells us the channel). Plain
+        // server chat has no channels, so there it is always false.
         long lastReplyAt = gateTracker.lastReplyTo(nannyId, speakerId);
         long msSince = lastReplyAt < 0 ? Long.MAX_VALUE : now - lastReplyAt;
         return new ReplyGate.Input(message, data.getName(), ownerOrLittle, globalChannel,

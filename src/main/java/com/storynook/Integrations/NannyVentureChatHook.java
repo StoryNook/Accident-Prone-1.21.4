@@ -50,7 +50,17 @@ public class NannyVentureChatHook implements Listener {
         chat = chat.trim();
         if (chat.isEmpty()) return;
         final String finalChat = chat;
+        // A channel with no distance limit reaches the whole server (or network): that is
+        // "global" chat, where she should only answer when addressed.
+        boolean global = false;
+        try {
+            global = e.isBungee()
+                    || (e.getChannel() != null && !Boolean.TRUE.equals(e.getChannel().hasDistance()));
+        } catch (Throwable ignored) {
+            // older or newer VentureChat without these methods: treat as nearby chat
+        }
+        final boolean finalGlobal = global;
         Bukkit.getScheduler().runTask(plugin,
-                () -> engine.fireTriggers(speaker, finalChat));
+                () -> engine.fireTriggers(speaker, finalChat, finalGlobal));
     }
 }

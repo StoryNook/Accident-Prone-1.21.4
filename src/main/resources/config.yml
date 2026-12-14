@@ -231,7 +231,8 @@ Nanny:
       Ambient_Chance: 0.25
       # Same chance for a visitor (someone who is neither her owner nor her little).
       Visitor_Chance: 0.10
-      # Chance she answers a message that came from outside her normal hearing (global chat).
+      # Chance she answers a message sent in a server-wide channel (VentureChat channels with no
+      # distance limit, network chat) when it was not aimed at her. 0 = only when addressed.
       Global_Chance: 0.0
       # When she has heard this many messages inside the window below, she stays quiet unless addressed.
       Busy_Messages: 6
