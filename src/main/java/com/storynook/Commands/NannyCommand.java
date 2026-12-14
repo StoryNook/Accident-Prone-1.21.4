@@ -546,14 +546,21 @@ public class NannyCommand {
             sender.sendMessage(ChatColor.RED + "That amount is too small.");
             return true;
         }
-        long newBalance = book.addCredit(id, action.equals("add") ? micros : -micros, today);
-        store.markDirty();
+        long oldBalance;
+        long newBalance;
+        synchronized (book) {
+            oldBalance = book.get(id, today).purchased;
+            newBalance = book.addCredit(id, action.equals("add") ? micros : -micros, today);
+        }
+        // What really changed: a removal cannot take the balance below 0.
+        long changed = Math.abs(newBalance - oldBalance);
+        store.saveSoon();
         String note = args.length >= 5 ? joinFromIndex(args, 4) : "";
         String by = console ? "CONSOLE" : sender.getName();
         store.appendCreditLog(com.storynook.nanny.AiUsageStore.creditLogLine(
-                java.time.Instant.now(), by, action, name, id, micros, newBalance, note));
+                java.time.Instant.now(), by, action, name, id, changed, newBalance, note));
         sender.sendMessage(ChatColor.GREEN + (action.equals("add") ? "Added " : "Removed ")
-                + com.storynook.nanny.AiUsageStore.formatMoney(micros) + (action.equals("add") ? " to " : " from ")
+                + com.storynook.nanny.AiUsageStore.formatMoney(changed) + (action.equals("add") ? " to " : " from ")
                 + name + ". Purchased credit is now "
                 + com.storynook.nanny.AiUsageStore.formatMoney(newBalance) + ".");
         return true;

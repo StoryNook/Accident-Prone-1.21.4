@@ -109,7 +109,8 @@ public final class RashModel {
      * Advances the meter by {@code dtSeconds}. When the rate is 0 the meter
      * decays (never below 0); otherwise it grows, capped at {@link #METER_CAP}.
      * A wet-only diaper may not grow above {@code s.badAt - 1} unless
-     * {@code s.wetOnlyCanGoBad} is set. A negative or NaN meter is treated
+     * {@code s.wetOnlyCanGoBad} is set; a meter already above that ceiling falls
+     * toward it at the recovery rate. A negative or NaN meter is treated
      * as 0.
      */
     public static double advance(double meter, int underwearType, double wetness, double fullness,
@@ -148,8 +149,8 @@ public final class RashModel {
         if (messPart == 0.0 && !s.wetOnlyCanGoBad) {
             double ceiling = s.badAt - 1.0;
             if (m > ceiling) {
-                // Already above the ceiling: leave it unchanged.
-                return m;
+                // Already above the ceiling (e.g. an old saved value): fall toward it at the recovery rate.
+                return Math.max(ceiling, m - (100.0 / s.decaySeconds) * dtSeconds);
             }
             if (grown > ceiling) {
                 grown = ceiling;

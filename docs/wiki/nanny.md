@@ -417,7 +417,7 @@ Code: `nanny/NannyRules.java`, loaded by `NannyChatEngine.loadRules()` at start 
 
 On the AI tier, a gate decides **in code** whether a message deserves a reply, before the model is asked. Without it every message she hears costs a model call.
 
-She always answers when addressed: her name, or "Nanny", "Nana", "Miss", "ma'am", "Mommy", "Mama". Otherwise, in order:
+She always answers when addressed: her name (full or first word), "Nanny" or "Nana" anywhere in the message, or "Miss", "ma'am", "Mommy", "Mummy", "Mama", "Momma" as the first or last word (so "yes ma'am" counts, "I miss my base" does not). Otherwise, in order:
 
 | Situation | Result |
 |---|---|

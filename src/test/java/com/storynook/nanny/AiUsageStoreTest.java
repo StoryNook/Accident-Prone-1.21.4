@@ -17,6 +17,41 @@ import org.junit.jupiter.api.Test;
 
 class AiUsageStoreTest {
 
+    // ---- load result ----
+
+    @Test
+    void readMissingFileIsOkAndEmpty() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("aiusage").toFile();
+        AiUsageStore.LoadResult r = AiUsageStore.read(new java.io.File(dir, "ai_usage.yml"));
+        assertTrue(r.ok);
+        assertTrue(r.accounts.isEmpty());
+    }
+
+    @Test
+    void readValidFileLoadsAccounts() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("aiusage").toFile();
+        java.io.File f = new java.io.File(dir, "ai_usage.yml");
+        UUID id = UUID.randomUUID();
+        java.nio.file.Files.writeString(f.toPath(), id + ":\n  purchased: 1500000\n  starterGranted: true\n");
+        AiUsageStore.LoadResult r = AiUsageStore.read(f);
+        assertTrue(r.ok);
+        assertEquals(1, r.accounts.size());
+        assertEquals(1500000L, r.accounts.get(id).purchased);
+        assertTrue(r.accounts.get(id).starterGranted);
+    }
+
+    @Test
+    void readGarbageFileFailsAndLeavesItUntouched() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("aiusage").toFile();
+        java.io.File f = new java.io.File(dir, "ai_usage.yml");
+        String garbage = "abc: [unclosed\n  - : : {\n\t\tbad";
+        java.nio.file.Files.writeString(f.toPath(), garbage);
+        AiUsageStore.LoadResult r = AiUsageStore.read(f);
+        assertFalse(r.ok);
+        assertTrue(r.accounts.isEmpty());
+        assertEquals(garbage, java.nio.file.Files.readString(f.toPath()));
+    }
+
     private static final Map<String, Double> TIERS = Map.of("tier1", 5.0, "tier2", 10.0);
 
     // ---- best tier ----

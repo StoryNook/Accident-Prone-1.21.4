@@ -89,7 +89,10 @@ public final class ReplyGate {
         }
     }
 
-    private static final String[] TITLES = {"nanny", "nana", "miss", "ma'am", "maam", "mommy", "mummy", "mama", "momma"};
+    /** Words that always count as addressing her, anywhere in the message. */
+    private static final String[] ALWAYS = {"nanny", "nana"};
+    /** Titles that count only as the first or the last word (otherwise "I miss my base" would count). */
+    private static final String[] EDGE_TITLES = {"miss", "ma'am", "maam", "mommy", "mummy", "mama", "momma"};
 
     /** Splits into lower-case word tokens (letters, digits, inner apostrophes). */
     private static List<String> tokens(String text) {
@@ -117,14 +120,23 @@ public final class ReplyGate {
 
     /**
      * True when the message contains, as whole words and ignoring case, her name
-     * (the full name or its first word) or one of: nanny, nana, miss, ma'am, maam, mommy, mummy, mama, momma.
+     * (the full name or its first word) or "nanny" or "nana" anywhere, or one of
+     * miss, ma'am, maam, mommy, mummy, mama, momma as the first or last word.
      */
     public static boolean isAddressed(String message, String nannyName) {
         if (message == null || message.isEmpty()) return false;
         List<String> words = tokens(message);
         if (words.isEmpty()) return false;
         for (String w : words) {
-            for (String t : TITLES) if (w.equals(t)) return true;
+            for (String t : ALWAYS) if (w.equals(t)) return true;
+        }
+        String firstWord = words.get(0);
+        String lastWord = words.get(words.size() - 1);
+        // "mama mia" is the exclamation, not someone calling for her.
+        boolean mamaMia = words.size() > 1 && words.get(1).equals("mia")
+                && (firstWord.equals("mama") || firstWord.equals("momma"));
+        for (String t : EDGE_TITLES) {
+            if ((firstWord.equals(t) && !mamaMia) || lastWord.equals(t)) return true;
         }
         List<String> nameWords = tokens(nannyName);
         if (!nameWords.isEmpty()) {

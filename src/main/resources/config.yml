@@ -223,7 +223,7 @@ Nanny:
     # Accepts the standard '&' legacy color codes and '&#RRGGBB' hex codes.
     VC_Name_Color: "&d"
     # Reply gate (AI chat): decides in code whether a message deserves a reply, before the model is asked.
-    # She always answers when spoken to by name (or "Nanny", "Miss", "ma'am", "Mommy", "Mama"). Everything else is chance-based.
+    # She always answers when spoken to by name or "Nanny"/"Nana" anywhere in the message, or when the message starts or ends with "Miss", "ma'am", "Mommy", "Mama" and the like. Everything else is chance-based.
     Reply_Gate:
       # Turn the gate off to send every heard message to the model again.
       Enabled: true

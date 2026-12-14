@@ -195,6 +195,9 @@ class ReplyGateTest {
         assertTrue(ReplyGate.isAddressed("hi mary poppins", "Mary Poppins"));
         assertTrue(ReplyGate.isAddressed("yes maam", "Waterford"));
         assertTrue(ReplyGate.isAddressed("come here nana", "Waterford"));
+        assertTrue(ReplyGate.isAddressed("Miss, may I go?", "Waterford"));
+        assertTrue(ReplyGate.isAddressed("thank you mommy!", "Waterford"));
+        assertTrue(ReplyGate.isAddressed("so I asked nanny about it", "Waterford"));
     }
 
     @Test
@@ -206,5 +209,9 @@ class ReplyGateTest {
         assertFalse(ReplyGate.isAddressed(null, "Waterford"));
         assertFalse(ReplyGate.isAddressed("hello", null));
         assertFalse(ReplyGate.isAddressed("waterfords", "Waterford"));
+        assertFalse(ReplyGate.isAddressed("I miss my base", "Waterford"));
+        assertFalse(ReplyGate.isAddressed("mama mia that was close", "Waterford"));
+        assertFalse(ReplyGate.isAddressed("my mommy said no", "Waterford"));
+        assertFalse(ReplyGate.isAddressed("oh ma'am what a day", "Waterford"));
     }
 }

@@ -11,6 +11,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -50,6 +52,8 @@ public final class AiUsageStore {
     private final AtomicBoolean dirty = new AtomicBoolean(false);
     private final Object fileLock = new Object();
     private volatile boolean enabled;
+    /** True when ai_usage.yml could not be read: tracking is paused and nothing is ever written. */
+    private volatile boolean loadFailed;
     private volatile int maxMessageLength = 300;
     private volatile Map<String, Double> tiers = java.util.Collections.emptyMap();
     private volatile Map<String, String> tierPermissions = java.util.Collections.emptyMap();
@@ -72,13 +76,31 @@ public final class AiUsageStore {
         this.tiers = settings == null ? java.util.Collections.<String, Double>emptyMap() : settings.tierAllowance;
     }
 
-    public boolean isEnabled() { return enabled; }
+    public boolean isEnabled() { return enabled && !loadFailed; }
+
+    /** True when the saved file was unreadable at enable (usage tracking paused). */
+    public boolean isLoadFailed() { return loadFailed; }
 
     public int getMaxMessageLength() { return maxMessageLength; }
 
     public AiUsageBook book() { return book; }
 
     public void markDirty() { dirty.set(true); }
+
+    /**
+     * Marks the book dirty and asks for an immediate background save (for money
+     * events: starter grant, /nanny credit). Never writes on the calling thread
+     * unless the scheduler is unavailable (plugin disabling).
+     */
+    public void saveSoon() {
+        if (loadFailed) return;
+        dirty.set(true);
+        try {
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, this::saveIfDirty);
+        } catch (RuntimeException e) {
+            saveIfDirty(); // scheduler not available (shutdown)
+        }
+    }
 
     /** Builds the book settings from the {@code Nanny.Chat.AI.Usage} section (null = all defaults). */
     public static AiUsageBook.Settings settingsFrom(ConfigurationSection usage) {
@@ -304,13 +326,30 @@ public final class AiUsageStore {
 
     private File file() { return new File(plugin.getDataFolder(), FILE_NAME); }
 
-    /** Reads {@code ai_usage.yml} into the book. Call once at enable, after the config is loaded. */
-    public void load() {
-        File f = file();
-        if (!f.exists()) return;
+    /** Result of reading the saved file: either the accounts, or the reason it failed. */
+    public static final class LoadResult {
+        public final boolean ok;
+        public final Map<UUID, AiUsageBook.Account> accounts;
+        public final String error;
+
+        LoadResult(boolean ok, Map<UUID, AiUsageBook.Account> accounts, String error) {
+            this.ok = ok;
+            this.accounts = accounts;
+            this.error = error;
+        }
+    }
+
+    /**
+     * Reads a usage file without touching it. A missing file is normal (ok, empty).
+     * A file that cannot be parsed is a failure (parse errors throw, they are not
+     * swallowed as an empty file). Pure apart from reading; unit tested.
+     */
+    public static LoadResult read(File f) {
+        Map<UUID, AiUsageBook.Account> out = new LinkedHashMap<>();
+        if (f == null || !f.exists()) return new LoadResult(true, out, null);
         try {
-            YamlConfiguration yc = YamlConfiguration.loadConfiguration(f);
-            int n = 0;
+            YamlConfiguration yc = new YamlConfiguration();
+            yc.load(f);
             for (String key : yc.getKeys(false)) {
                 ConfigurationSection s = yc.getConfigurationSection(key);
                 if (s == null) continue;
@@ -320,13 +359,38 @@ public final class AiUsageStore {
                 } catch (IllegalArgumentException e) {
                     continue;
                 }
-                book.put(id, fromMap(s.getValues(false)));
-                n++;
+                out.put(id, fromMap(s.getValues(false)));
             }
-            plugin.getLogger().info("[AiUsage] loaded " + n + " account(s).");
-        } catch (RuntimeException e) {
-            plugin.getLogger().warning("[AiUsage] could not read " + FILE_NAME + ": " + e.getMessage());
+            return new LoadResult(true, out, null);
+        } catch (IOException | org.bukkit.configuration.InvalidConfigurationException | RuntimeException e) {
+            return new LoadResult(false, new LinkedHashMap<>(), String.valueOf(e.getMessage()));
         }
+    }
+
+    /** Reads {@code ai_usage.yml} into the book. Call once at enable, after the config is loaded. */
+    public void load() {
+        File f = file();
+        LoadResult r = read(f);
+        if (!r.ok) {
+            loadFailed = true;
+            String stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+            File copy = new File(f.getParentFile(), FILE_NAME + ".broken-" + stamp);
+            String copied;
+            try {
+                Files.copy(f.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                copied = "A copy was saved as " + copy.getName() + ".";
+            } catch (IOException | RuntimeException e) {
+                copied = "Could not save a copy (" + e.getMessage() + ").";
+            }
+            plugin.getLogger().severe("[AiUsage] " + FILE_NAME + " could not be read (" + r.error + "). "
+                    + copied + " AI usage tracking is PAUSED and nothing will be written until the file is fixed"
+                    + " or removed and the server is restarted.");
+            return;
+        }
+        for (Map.Entry<UUID, AiUsageBook.Account> e : r.accounts.entrySet()) {
+            book.put(e.getKey(), e.getValue());
+        }
+        plugin.getLogger().info("[AiUsage] loaded " + r.accounts.size() + " account(s).");
     }
 
     /** Starts the repeating async save task (once; later calls do nothing). */
@@ -347,6 +411,7 @@ public final class AiUsageStore {
 
     /** Writes the file if the dirty flag is set. Safe from any thread. */
     public void saveIfDirty() {
+        if (loadFailed) return;
         if (!dirty.getAndSet(false)) return;
         try {
             writeSnapshot();
@@ -357,6 +422,7 @@ public final class AiUsageStore {
     }
 
     private void writeSnapshot() throws IOException {
+        if (loadFailed) return;
         // 1. Plain-value snapshot under the book's lock (its methods lock on the book).
         Map<String, Map<String, Object>> snap = new LinkedHashMap<>();
         synchronized (book) {

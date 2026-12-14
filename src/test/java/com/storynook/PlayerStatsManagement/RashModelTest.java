@@ -68,6 +68,18 @@ class RashModelTest {
     }
 
     @Test
+    void wetOnlyFallsFromAboveTheCeilingAndStopsAtIt() {
+        // 280 saved by an old version: 100% wet diaper, 300 s later it is at badAt - 1 = 199 (RASH)
+        double m = run(280, 2, 100, 0, 300, S);
+        assertEquals(199.0, m);
+        assertEquals(Stage.RASH, RashModel.stageFor(m, S));
+        // never below the ceiling while wet, however long
+        assertEquals(199.0, run(280, 2, 100, 0, 5000, S));
+        // it moves at the recovery rate: 10 s -> 280 - 100/300*10
+        assertEquals(280 - 100.0 / 300 * 10, run(280, 2, 100, 0, 10, S), 1e-9);
+    }
+
+    @Test
     void wetOnlyCanGoBadWhenAllowed() {
         Settings s = new Settings(1200, 600, 300, 50, 100, 200, true);
         assertEquals(Stage.BAD, RashModel.stageFor(run(0, 2, 100, 0, 2404, s), s));

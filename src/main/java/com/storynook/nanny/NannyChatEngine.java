@@ -789,8 +789,8 @@ public class NannyChatEngine implements Listener {
                     final UUID usageOwner = data.getOwnerUUID();
                     // Automatic reactions ("*event:" etc.) are nobody's message: the owner pays.
                     final UUID usageSpeaker = isSyntheticPrompt(userMessage) ? null : speaker.getUniqueId();
-                    if (usageSpeaker != null && usageBook.grantStarter(usageSpeaker, usageToday)) usageStore.markDirty();
-                    if (usageOwner != null && usageBook.grantStarter(usageOwner, usageToday)) usageStore.markDirty();
+                    if (usageSpeaker != null && usageBook.grantStarter(usageSpeaker, usageToday)) usageStore.saveSoon();
+                    if (usageOwner != null && usageBook.grantStarter(usageOwner, usageToday)) usageStore.saveSoon();
                     usagePayer = usageBook.choosePayer(usageSpeaker, usageStore.tierOf(usageSpeaker),
                             usageOwner, usageStore.tierOf(usageOwner), usageToday);
                     if (usagePayer == null) {

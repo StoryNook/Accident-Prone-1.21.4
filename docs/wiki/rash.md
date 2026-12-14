@@ -79,7 +79,7 @@ To make rash gentler, raise the two `..._Full_Minutes` values. To make the warni
 
 ## Upgrading from an older version
 
-Older versions used "rash points" with a threshold of 250. The saved number is reused as the percentage, so a player who had a high point total may start at "bad rash" until their next change. The old `threshold` key is no longer used and can be deleted from `config.yml`.
+Older versions used "rash points" with a threshold of 250. The saved number is reused as the percentage, so a player who had a high point total may start at "bad rash". It then recovers on its own (down to the wet-only limit while the diaper is only wet, to zero once it looks clean), or is reset by a change. The old `threshold` key is no longer used and can be deleted from `config.yml`.
 
 ## For developers
 
