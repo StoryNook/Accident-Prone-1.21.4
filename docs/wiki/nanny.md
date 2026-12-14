@@ -413,6 +413,32 @@ Editing note: when the plugin updates, new rules it ships are **not** merged int
 
 Code: `nanny/NannyRules.java`, loaded by `NannyChatEngine.loadRules()` at start and on `/nanny reload`.
 
+## Permissions (what she has allowed)
+
+Each Nanny remembers what she has said yes or no to for each little, for example "may I use the potty?". A little can be told no, told yes, or not yet asked.
+
+- A no always counts, however it came about.
+- A yes only counts when the little actually asked, nothing is locked as a no, and the wait after her last no has passed. A yes she gives without being asked, or straight after saying no, is ignored.
+- A yes runs out after a while, and the little has to ask again.
+- Players cannot give themselves permission by typing tags. Tags are removed from player text, and only her own replies are read for them.
+
+Two config keys under `Nanny.Permissions` in `config.yml` (apply after `/nanny reload`, including to Nannies that already exist):
+
+- `Wait_After_No_Seconds` (default 120): after she says no, how long before a yes from her can count. 0 means no wait.
+- `Yes_Lasts_Seconds` (default 300): how long a yes holds.
+
+### The first rule that uses this: ask before using the potty
+
+For strict and warden Nannies the rule `ask_potty` (see Nanny's rules) turns this on. Without a yes when the little uses the potty, the little loses 5 behaviour points and she says a scolding line. With a yes, nothing is lost and the yes is used up. Being carried to the potty by her is never punished.
+
+### Owner command
+
+`/nanny permit <player> <subject> yes|no [minutes]`. The owner of the little's Nanny (or an admin) sets a permission directly. A no set this way is locked: the Nanny's own replies cannot lift it, only the owner or its time limit (if you gave minutes) can. A yes lasts the given minutes, or the normal time if you leave minutes out.
+
+Subjects: `potty`, `leave_home`, `change_self`, `remove_clothing`. Only `potty` is enforced so far; the others are remembered and shown to the AI but nothing is punished for them yet.
+
+Code: `nanny/PermissionLedger.java` (the rules), `nanny/PermissionWiring.java` (game side), `Commands/NannyCommand.java` (`/nanny permit`).
+
 ## Reply gate
 
 On the AI tier, a gate decides **in code** whether a message deserves a reply, before the model is asked. Without it every message she hears costs a model call.

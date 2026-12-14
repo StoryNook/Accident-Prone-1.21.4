@@ -1099,6 +1099,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Backup_API_Key", readEncryptedConfigString("Nanny.Chat.AI.Backup_API_Key"));
         globalConfig.put("Nanny_Chat_AI_Backup_After_Seconds", config.getInt("Nanny.Chat.AI.Backup_After_Seconds", 6));
         globalConfig.put("Nanny_Chat_AI_Backup_Hold_Seconds", config.getInt("Nanny.Chat.AI.Backup_Hold_Seconds", 60));
+        globalConfig.put("Nanny_Permissions_Wait_After_No_Seconds", Math.max(0, config.getInt("Nanny.Permissions.Wait_After_No_Seconds", 120)));
+        globalConfig.put("Nanny_Permissions_Yes_Lasts_Seconds", Math.max(0, config.getInt("Nanny.Permissions.Yes_Lasts_Seconds", 300)));
         globalConfig.put("Nanny_Chat_Min_Words", config.getInt("Nanny.Chat.Min_Words", 3));
         globalConfig.put("Nanny_Chat_Ambient_Chance", config.getInt("Nanny.Chat.Ambient_Chance", 1));
         globalConfig.put("Debug_Nanny_Chat", config.getBoolean("Debug.Nanny_Chat", false));

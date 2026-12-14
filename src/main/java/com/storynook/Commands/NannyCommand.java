@@ -63,7 +63,7 @@ public class NannyCommand {
     public List<String> tabComplete(CommandSender sender, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "rules", "aistats", "usage", "credit", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
+            for (String s : Arrays.asList("give", "list", "remove", "info", "settings", "sethome", "clearhome", "release", "summon", "reload", "rules", "permit", "aistats", "usage", "credit", "lockroom", "unlockroom", "link", "unlink", "refresh")) {
                 if (s.startsWith(args[0].toLowerCase())) out.add(s);
             }
             return out;
@@ -80,6 +80,23 @@ public class NannyCommand {
             String prefix = args[args.length - 1].toLowerCase();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
+            }
+        }
+        if (sub.equals("permit")) {
+            String prefix = args[args.length - 1].toLowerCase();
+            if (args.length == 2) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    if (p.getName().toLowerCase().startsWith(prefix)) out.add(p.getName());
+                }
+            } else if (args.length == 3) {
+                for (com.storynook.nanny.PermissionLedger.Subject s : com.storynook.nanny.PermissionLedger.Subject.values()) {
+                    String n = s.name().toLowerCase();
+                    if (n.startsWith(prefix)) out.add(n);
+                }
+            } else if (args.length == 4) {
+                for (String s : Arrays.asList("yes", "no")) {
+                    if (s.startsWith(prefix)) out.add(s);
+                }
             }
         }
         if (sub.equals("credit") && args.length == 2) {
@@ -361,7 +378,7 @@ public class NannyCommand {
                 NannyData d = mgr.getAllNannies().get(nid);
                 if (d == null) continue;
                 if (!admin && (senderId == null || !senderId.equals(d.getOwnerUUID()))) continue;
-                com.storynook.nanny.PermissionLedger ledger = d.getPermissionLedger();
+                com.storynook.nanny.PermissionLedger ledger = com.storynook.nanny.PermissionWiring.ledgerFor(plugin, d);
                 if (yes) ledger.allowByOwner(littleId, subject, minutes * 60L, now);
                 else ledger.deny(littleId, subject, com.storynook.nanny.PermissionLedger.BY_OWNER, true,
                         minutes > 0 ? now + minutes * 60_000L : 0L, now);
@@ -473,6 +490,7 @@ public class NannyCommand {
         sender.sendMessage(ChatColor.GRAY + "  /nanny summon");
         sender.sendMessage(ChatColor.GRAY + "  /nanny reload");
         sender.sendMessage(ChatColor.GRAY + "  /nanny rules [player]");
+        sender.sendMessage(ChatColor.GRAY + "  /nanny permit <player> <subject> yes|no [minutes]");
         sender.sendMessage(ChatColor.GRAY + "  /nanny aistats");
         sender.sendMessage(ChatColor.GRAY + "  /nanny usage [player]");
         if (isAdmin(sender) || !(sender instanceof Player)) {

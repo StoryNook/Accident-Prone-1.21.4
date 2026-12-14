@@ -33,6 +33,7 @@ order:
   - hardcore
   - nanny
   - nanny_rules
+  - nanny_permissions
   - nanny_carry
   - nanny_encouragement
   - toilet_awareness
@@ -292,6 +293,16 @@ sections:
       Run /nanny rules to see her rules and your behaviour score, or just ask her "what are the rules?".
 
       Keep to them and your score climbs. Break them and it drops, and a low score has consequences.
+
+  nanny_permissions:
+    heading: "Asking Nanny's Permission"
+    requires: Nanny
+    body: |
+      A strict or warden Nanny expects you to ask before you use the potty, and to wait for her answer.
+
+      Once she says yes, it only lasts a few minutes. After that you need to ask again.
+
+      If she says no, asking again straight away will not change her mind. Wait a while before you try.
 
   toilet_awareness:
     requires: Nanny_Toilet_Awareness_enabled

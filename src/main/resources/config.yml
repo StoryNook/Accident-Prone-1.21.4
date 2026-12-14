@@ -201,6 +201,13 @@ Nanny:
       Client_ID: ""
       Client_Secret: ""
       Tier_Required: []
+  # Permissions: what Nanny has said yes or no to for each little (for example "may I use the potty?").
+  Permissions:
+    # After Nanny says no, how many seconds before a yes from her can count.
+    # This stops a little talking her round straight away. 0 = no wait.
+    Wait_After_No_Seconds: 120
+    # How many seconds a yes holds before the little has to ask again.
+    Yes_Lasts_Seconds: 300
   Chat:
     enabled: true
     Default_Tier: BASIC

@@ -33,6 +33,23 @@ public final class PermissionWiring {
     /** Nanny:little -> ms she last scolded for potty without asking (lets the praise line be skipped). */
     private static final Map<String, Long> lastScolded = new ConcurrentHashMap<>();
 
+    /**
+     * The Nanny's ledger with the configured wait-after-no and yes-lasts times
+     * applied. Done at each point of use so a config change plus /nanny reload
+     * reaches ledgers that were loaded from saved data.
+     */
+    public static PermissionLedger ledgerFor(Plugin plugin, NannyData data) {
+        PermissionLedger ledger = data.getPermissionLedger();
+        if (plugin != null) {
+            Map<String, Object> cfg = plugin.getGlobalConfig();
+            Object wait = cfg.get("Nanny_Permissions_Wait_After_No_Seconds");
+            Object lasts = cfg.get("Nanny_Permissions_Yes_Lasts_Seconds");
+            if (wait instanceof Number) ledger.setDenyLockSeconds(((Number) wait).longValue());
+            if (lasts instanceof Number) ledger.setGrantSeconds(((Number) lasts).longValue());
+        }
+        return ledger;
+    }
+
     /** True when this Nanny scolded this little for using the potty without asking in the last 30 s. */
     public static boolean scoldedRecently(UUID nanny, UUID little) {
         Long t = lastScolded.get(nanny + ":" + little);
@@ -66,7 +83,7 @@ public final class PermissionWiring {
         boolean allow = "yes".equalsIgnoreCase(action.substring(colon + 1));
         boolean asked = PermissionLedger.askedAbout(repliedTo) == subject;
         long now = System.currentTimeMillis();
-        PermissionLedger.Result result = data.getPermissionLedger()
+        PermissionLedger.Result result = ledgerFor(plugin, data)
                 .proposeFromModel(little.getUniqueId(), subject, allow, asked, now);
         if (plugin != null) {
             plugin.getLogger().info("[Permission] " + data.getName() + " proposed "
@@ -132,7 +149,7 @@ public final class PermissionWiring {
                 if (last != null && now - last < JUDGE_WINDOW_MS) continue;
                 lastJudged.put(key, now);
 
-                PermissionLedger ledger = data.getPermissionLedger();
+                PermissionLedger ledger = ledgerFor(plugin, data);
                 PermissionLedger.State st = ledger.check(lid, PermissionLedger.Subject.POTTY, now);
                 boolean allowed = st == PermissionLedger.State.ALLOWED;
                 if (allowed) {
