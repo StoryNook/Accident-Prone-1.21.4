@@ -202,6 +202,7 @@ public class NannyCareEngine {
 
             checkHomeEnforcement(entity, data);
             checkFollowBoundary(entity, data);
+            ensureFollowing(entity, data);
 
             for (UUID littleUUID : data.getLittles()) {
                 Player little = Bukkit.getPlayer(littleUUID);
@@ -1126,6 +1127,57 @@ public class NannyCareEngine {
             }
             NannyEventLog log = manager.getEventLog(data.getNannyUUID());
             if (log != null) log.log(NannyEventLog.NannyEventType.RETURNED_HOME, owner.getUniqueId(), "follow_boundary");
+        }
+    }
+
+    /**
+     * Follow watchdog: re-issues entity-follow when Citizens has dropped the
+     * target (owner sat still for a while, unreachable path, a task-driven
+     * {@code navigateTo} that finished) and she is therefore standing still.
+     *
+     * <p>No-ops while a task is active for this Nanny (the arbiter owns the
+     * navigator then), while she is carrying a little, across world changes
+     * (handled by {@code NannyManager}'s world-change listener), when she is
+     * already close to the owner, or when she is already navigating.
+     */
+    private void ensureFollowing(NannyEntity entity, NannyData data) {
+        try {
+            if (data == null || !data.isFollowMode()) return;
+            Player owner = Bukkit.getPlayer(data.getOwnerUUID());
+            if (owner == null || !owner.isOnline()) return;
+            if (entity == null || entity.getLocation() == null) return;
+            // A task owns the navigator while it runs — never fight it.
+            if (!arbiter.isIdle() || arbiter.getActiveTask() != null) return;
+            // Carrying: she must not be yanked around while a little rides her.
+            com.storynook.furniture.carry.CarryManager carryManager = plugin.getCarryManager();
+            if (carryManager != null && carryManager.isCarrying(data.getNannyUUID())) return;
+
+            Location here = entity.getLocation();
+            if (here.getWorld() == null || owner.getWorld() == null) return;
+            // Cross-world follow is handled by NannyManager's world-change listener.
+            if (!here.getWorld().equals(owner.getWorld())) return;
+
+            double distance = here.distance(owner.getLocation());
+            if (distance <= 5.0) return;
+
+            NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
+            if (navigator == null) return;
+            // Already on her way — leave her alone.
+            if (navigator.isNavigating()) return;
+
+            boolean teleported = distance > 40.0;
+            if (teleported) {
+                entity.teleportTo(owner.getLocation());
+            }
+            navigator.setFollowTarget(owner);
+            if (com.storynook.debug.TestEvents.isEnabled()) {
+                com.storynook.debug.TestEvents.event("nanny_follow_rearm", owner.getName(),
+                        "dist", String.valueOf((int) distance),
+                        "teleported", String.valueOf(teleported));
+            }
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[follow-watchdog] " + e.getClass().getSimpleName()
+                    + ": " + e.getMessage());
         }
     }
 

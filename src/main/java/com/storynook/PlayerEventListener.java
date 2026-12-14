@@ -283,14 +283,23 @@ public class PlayerEventListener implements Listener {
                             // New Nanny creation flow from a Nanny Egg
                             Bukkit.getScheduler().runTask(plugin, () -> mgr.createNanny(player, trimmedName, pending));
                         } else {
-                            // Renaming an existing Nanny via the menu
+                            // Renaming an existing Nanny via the menu.
+                            // NannyManager.updateNannyName -> NannyEntity.updateName ->
+                            // Citizens npc.setName fires NPCRenameEvent, which may only be
+                            // triggered synchronously, so the rename and everything that
+                            // belongs to it (success message + menu re-open) has to run on
+                            // the main thread.
                             NannyData data = mgr.getNannyForOwner(playerUUID);
                             if (data == null) {
                                 player.sendMessage(ChatColor.RED + "You don't own a Nanny.");
                             } else {
-                                mgr.updateNannyName(data.getNannyUUID(), trimmedName);
-                                player.sendMessage(ChatColor.GREEN + "Nanny name set to: " + trimmedName);
-                                Bukkit.getScheduler().runTask(plugin, () -> NannyMenu.openGeneral(player, plugin));
+                                final UUID nannyUUID = data.getNannyUUID();
+                                final String finalName = trimmedName;
+                                Bukkit.getScheduler().runTask(plugin, () -> {
+                                    mgr.updateNannyName(nannyUUID, finalName);
+                                    player.sendMessage(ChatColor.GREEN + "Nanny name set to: " + finalName);
+                                    NannyMenu.openGeneral(player, plugin);
+                                });
                             }
                         }
                     }
