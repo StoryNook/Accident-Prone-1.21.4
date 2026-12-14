@@ -103,7 +103,7 @@ public final class LaundryRetrieveTask implements NannyTask {
         }
 
         // Re-engage follow so the nanny returns to the little after retrieving laundry.
-        if (data.isFollowMode()) {
+        if (data.isAwayFollowing()) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav != null) nav.setFollowTarget(little);
         }

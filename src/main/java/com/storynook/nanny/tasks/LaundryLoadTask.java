@@ -133,7 +133,7 @@ public final class LaundryLoadTask implements NannyTask {
             log.log(NannyEventLog.NannyEventType.LAUNDRY_STARTED, little.getUniqueId(), "cmd=" + cmdStr);
         }
 
-        if (data.isFollowMode()) {
+        if (data.isAwayFollowing()) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav != null) nav.setFollowTarget(little);
         }

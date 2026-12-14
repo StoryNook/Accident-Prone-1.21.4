@@ -162,7 +162,7 @@ public final class RefillBottleTask implements NannyTask {
 
         // After filling, re-engage follow so she returns to the little rather than
         // standing idle at the water source.
-        if (data.isFollowMode()) {
+        if (data.isAwayFollowing()) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav != null) nav.setFollowTarget(little);
         }

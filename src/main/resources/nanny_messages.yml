@@ -94,6 +94,42 @@ arrived_home:
     - "Don't think distance changes anything."
     - "Run along. The leash is longer than {you} think."
 
+follow_leaving_home:
+  SWEET:
+    - "Off we go, then. Nanny's right behind {you}!"
+    - "Ooh, an adventure! Nanny's coming too, sweetie."
+    - "{little}! Wait for Nanny — I'm coming along!"
+  CARING:
+    - "You're heading out, little one? I'm right behind you."
+    - "Off we go, then. Nanny will keep close."
+    - "Come along, sweetie — I'm not letting {you} out of sight."
+  STRICT:
+    - "You are not wandering off alone. I'm coming."
+    - "That's far enough. Nanny's coming with {you}."
+    - "Stop right there. I'm following, {little}."
+  WARDEN:
+    - "Going somewhere? Nanny's coming too."
+    - "You don't leave without me. Not ever."
+    - "That's the edge of my home, {little}. I'm following."
+
+follow_back_home:
+  SWEET:
+    - "Home again! Nanny's going to tidy up, lovebug."
+    - "Back where I belong! Call if {you} need me, sweet thing."
+    - "Home again, home again! Nanny has chores, {little}."
+  CARING:
+    - "Home again. I'll be around if {you} need me."
+    - "Back home — Nanny has her own work to finish now."
+    - "That's far enough, sweetie. I'll stay close by."
+  STRICT:
+    - "Home. Nanny has work to finish. Don't wander."
+    - "Back where I belong. Stay out of trouble, {little}."
+    - "That's far enough. I'm done following you around."
+  WARDEN:
+    - "Home again. My home, my rules, {little}."
+    - "Back inside. Don't make me come out there again."
+    - "Home. Nanny's tasks come first now."
+
 low_supplies:
   SWEET:
     - "Oh dear, Nanny's running low on {nanny}'s supplies!"

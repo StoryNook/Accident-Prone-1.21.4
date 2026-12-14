@@ -1073,7 +1073,7 @@ public class NannyCareEngine {
     }
 
     private void checkHomeEnforcement(NannyEntity entity, NannyData data) {
-        if (data.isFollowMode()) return;
+        if (data.isAwayFollowing()) return;
         if (data.getHomeWorld() == null || data.getHomeWorld().isEmpty()) return;
         Location here = entity.getLocation();
         if (here == null) return;
@@ -1099,34 +1099,61 @@ public class NannyCareEngine {
     }
 
     private void checkFollowBoundary(NannyEntity entity, NannyData data) {
-        if (!data.isFollowMode()) return;
-        if (data.getHomeWorld() == null || data.getHomeWorld().isEmpty()) return;
-        World homeWorld = Bukkit.getWorld(data.getHomeWorld());
-        if (homeWorld == null) return;
-        Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
+        if (!data.isFollowMode()) {
+            data.clearTailing();
+            return;
+        }
         Player owner = Bukkit.getPlayer(data.getOwnerUUID());
         if (owner == null || !owner.isOnline()) return;
-        if (!owner.getWorld().equals(homeWorld)) return;
 
-        double maxDist = data.getHomeRadius() * 2.0;
-        if (owner.getLocation().distanceSquared(home) > maxDist * maxDist) {
-            data.setFollowMode(false);
-            data.markDirty();
-            NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
-            if (navigator != null) {
-                navigator.cancelNavigation();
-                navigator.navigateTo(home);
-            } else {
-                entity.teleportTo(home);
+        boolean hasHome = data.getHomeWorld() != null && !data.getHomeWorld().isEmpty()
+                && Bukkit.getWorld(data.getHomeWorld()) != null;
+        World homeWorld = hasHome ? Bukkit.getWorld(data.getHomeWorld()) : null;
+        boolean ownerInHomeWorld = hasHome && owner.getWorld() != null
+                && owner.getWorld().equals(homeWorld);
+        double dist = 0.0;
+        if (ownerInHomeWorld) {
+            Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
+            dist = owner.getLocation().distance(home);
+        }
+
+        boolean wasKnown = data.isTailingKnown();
+        boolean was = data.isTailing();
+        boolean now = FollowPolicy.shouldTail(true, hasHome, ownerInHomeWorld, dist,
+                data.getHomeRadius(), wasKnown && was);
+        if (wasKnown && was == now) return;
+
+        data.setTailing(now);
+
+        NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
+        boolean idle = arbiter.isIdle() && arbiter.getActiveTask() == null;
+        if (now) {
+            // The little has left the home area — come along.
+            if (navigator != null && idle) navigator.setFollowTarget(owner);
+            if (wasKnown) {
+                NannyChatEngine ce = manager.getChatEngine();
+                if (ce != null) {
+                    ce.speakIfNearby(owner, "follow_leaving_home",
+                            "lifecycle_follow_leaving", 60_000L,
+                            NannyChatEngine.PRI_LIFECYCLE);
+                }
             }
-            NannyChatEngine ce = manager.getChatEngine();
-            if (ce != null) {
-                ce.speakIfNearby(owner, "arrived_home",
-                        "lifecycle_arrived_home", 60_000L,
-                        NannyChatEngine.PRI_LIFECYCLE);
+        } else {
+            // The little is back inside the home area — stop tailing.
+            if (navigator != null && idle) navigator.cancelNavigation();
+            if (wasKnown) {
+                NannyChatEngine ce = manager.getChatEngine();
+                if (ce != null) {
+                    ce.speakIfNearby(owner, "follow_back_home",
+                            "lifecycle_follow_back", 60_000L,
+                            NannyChatEngine.PRI_LIFECYCLE);
+                }
             }
-            NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-            if (log != null) log.log(NannyEventLog.NannyEventType.RETURNED_HOME, owner.getUniqueId(), "follow_boundary");
+        }
+
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("nanny_follow_state", owner.getName(),
+                    "state", now ? "tail" : "home", "dist", String.valueOf((int) dist));
         }
     }
 
@@ -1143,6 +1170,7 @@ public class NannyCareEngine {
     private void ensureFollowing(NannyEntity entity, NannyData data) {
         try {
             if (data == null || !data.isFollowMode()) return;
+            if (!data.isTailing()) return;
             Player owner = Bukkit.getPlayer(data.getOwnerUUID());
             if (owner == null || !owner.isOnline()) return;
             if (entity == null || entity.getLocation() == null) return;

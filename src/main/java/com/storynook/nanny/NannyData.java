@@ -853,6 +853,23 @@ public class NannyData {
     public boolean isFollowMode() { return followMode; }
     public void setFollowMode(boolean followMode) { this.followMode = followMode; }
 
+    // -------------------------------------------------------------------------
+    // Follow-mode tailing state (runtime only — deliberately NOT saved to disk)
+    // -------------------------------------------------------------------------
+
+    /** True while she is tailing the owner in follow mode. Defaults to true. */
+    private volatile boolean tailing = true;
+    /** False until the first follow-boundary check has established {@link #tailing}. */
+    private volatile boolean tailingKnown = false;
+
+    public boolean isTailing() { return tailing; }
+    public boolean isTailingKnown() { return tailingKnown; }
+    public void setTailing(boolean tailing) { this.tailing = tailing; this.tailingKnown = true; }
+    /** Forgets the tailing state (follow mode turned off, or a fresh start). */
+    public void clearTailing() { this.tailing = true; this.tailingKnown = false; }
+    /** True when follow mode is on and she is actually tailing the owner. */
+    public boolean isAwayFollowing() { return isFollowMode() && tailing; }
+
     public int getChangeThreshold() { return changeThreshold; }
     public void setChangeThreshold(int v) { this.changeThreshold = v; }
 

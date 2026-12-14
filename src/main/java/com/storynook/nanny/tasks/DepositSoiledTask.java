@@ -99,7 +99,7 @@ public final class DepositSoiledTask implements NannyTask {
         }
 
         // After deposit, re-engage follow so she returns to the little.
-        if (data.isFollowMode()) {
+        if (data.isAwayFollowing()) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav != null) nav.setFollowTarget(little);
         }
