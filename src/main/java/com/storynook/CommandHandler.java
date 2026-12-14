@@ -767,6 +767,62 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 return true;
             }
 
+            // Testing aid: stock a Nanny's personal supplies directly, so test
+            // scripts can set up a Nanny without opening her menu.
+            if (args.length >= 1 && args[0].equalsIgnoreCase("nannygive")) {
+                if (!sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
+                if (args.length < 4) {
+                    sender.sendMessage("Usage (testing): /debug nannygive <player> <item> <count> [variation]");
+                    return true;
+                }
+                int count;
+                try { count = Integer.parseInt(args[3]); }
+                catch (NumberFormatException e) {
+                    sender.sendMessage("Usage (testing): /debug nannygive <player> <item> <count> [variation]");
+                    return true;
+                }
+                if (count < 1 || count > 64) {
+                    sender.sendMessage("Usage (testing): /debug nannygive <player> <item> <count> [variation]");
+                    return true;
+                }
+                Player target = plugin.getServer().getPlayer(args[1]);
+                if (target == null) { sender.sendMessage("Player not found."); return true; }
+                com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+                if (mgr == null) { sender.sendMessage("Nanny system not available."); return true; }
+                com.storynook.nanny.NannyData nd = mgr.getNannyForOwner(target.getUniqueId());
+                if (nd == null) {
+                    java.util.List<java.util.UUID> nannyIds = mgr.getLittleToNannies().get(target.getUniqueId());
+                    if (nannyIds != null) {
+                        for (java.util.UUID nannyId : nannyIds) {
+                            com.storynook.nanny.NannyData littleNanny = mgr.getAllNannies().get(nannyId);
+                            if (littleNanny != null) { nd = littleNanny; break; }
+                        }
+                    }
+                }
+                if (nd == null) { sender.sendMessage(target.getName() + " has no Nanny."); return true; }
+                String item = args[2];
+                String variation = args.length >= 5 ? args[4] : "";
+                ItemStack stack = Give.buildItem(item, variation, count);
+                if (stack == null) { sender.sendMessage("Unknown item: " + item); return true; }
+                int requested = stack.getAmount();
+                com.storynook.nanny.NannyInventoryManager invMgr = mgr.getInventoryManager();
+                if (invMgr == null) { sender.sendMessage("Nanny inventory system not available."); return true; }
+                invMgr.addToPersonalInventory(nd, stack);
+                nd.save(plugin.getDataFolder());
+                // addToPersonalInventory returns nothing and zeroes what it took.
+                int added = requested - stack.getAmount();
+                if (added < requested) {
+                    sender.sendMessage("Supplies full: added " + added + " of " + count + ".");
+                } else {
+                    sender.sendMessage("Added " + count + " x " + item + " to " + nd.getName() + "'s supplies.");
+                }
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("nanny_supplies_add", target.getName(),
+                            "item", item, "count", String.valueOf(count));
+                }
+                return true;
+            }
+
             if (args.length >= 1 && args[0].equalsIgnoreCase("state")) {
                 if (!isConsole && !sender.isOp()) { sender.sendMessage("§cOp-only."); return true; }
                 if (args.length < 2) {
@@ -977,7 +1033,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     targetStats.setDiaperFullness(value);
                     sender.sendMessage("Set diaper fullness to: " + value);
                     break;
-                case "Laxeffectduration":
+                case "laxeffectduration":
                     targetStats.setLaxEffectDuration((int)value);
                     sender.sendMessage("Set duration to: " + value);
                     break;
@@ -1203,6 +1259,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 completions.add("nuke_new_cribs");
                 completions.add("release_highchair");
                 completions.add("score");
+                completions.add("nannygive");
                 completions.add("punish");
                 completions.add("unpunish");
                 // completions.add("showfill");

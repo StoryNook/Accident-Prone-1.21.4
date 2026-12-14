@@ -156,6 +156,88 @@ public class Give {
     }
 
     /**
+     * Build the ItemStack that {@link #GiveItem} would hand out for the given
+     * item name and design {@code variation}, without touching any player.
+     *
+     * <p>Supported: the simple plugin items {@code underwear}, {@code pullup},
+     * {@code diaper}, {@code thick_diaper} and {@code laxative} (honouring the
+     * optional design variation), plus {@code water} (a plain water bottle) and
+     * any vanilla {@link Material} name that is an item (e.g. {@code bread}).
+     *
+     * <p>The amount is capped to the stack's max stack size. Returns
+     * {@code null} for an unknown item, and for the plugin items that build
+     * more than one stack or that need a player (crib, pants, nanny, paci,
+     * highchair, changing_table, diaper_pail, washer, toilet).
+     *
+     * @param item      item name, case-insensitive
+     * @param variation design variation, may be null
+     * @param qty       requested amount (1..64 is clamped to the max stack size)
+     * @return the built stack, or null when the item is unknown/unsupported
+     */
+    public static ItemStack buildItem(String item, String variation, int qty) {
+        if (item == null) return null;
+        int amount = Math.max(1, qty);
+        switch (item.toLowerCase()) {
+            case "underwear":
+                return buildCategoryItem(0, variation, amount, underwear.Underwear());
+            case "pullup":
+                return buildCategoryItem(1, variation, amount, underwear.Pullup());
+            case "diaper":
+                return buildCategoryItem(2, variation, amount, underwear.Diaper());
+            case "thick_diaper":
+                return buildCategoryItem(3, variation, amount, underwear.ThickDiaper());
+            case "laxative": {
+                ItemStack stack = ItemManager.Laxative();
+                if (stack == null) return null;
+                stack.setAmount(Math.min(amount, stack.getMaxStackSize()));
+                return stack;
+            }
+            case "water": {
+                ItemStack stack = new ItemStack(Material.POTION);
+                org.bukkit.inventory.meta.PotionMeta meta =
+                        (org.bukkit.inventory.meta.PotionMeta) stack.getItemMeta();
+                if (meta == null) return null;
+                meta.setBasePotionType(org.bukkit.potion.PotionType.WATER);
+                stack.setItemMeta(meta);
+                stack.setAmount(Math.min(amount, stack.getMaxStackSize()));
+                return stack;
+            }
+            default:
+                break;
+        }
+        // Fall back to any vanilla item (bread, apple, ...).
+        Material material = Material.matchMaterial(item);
+        if (material == null || !material.isItem()) return null;
+        ItemStack stack = new ItemStack(material);
+        stack.setAmount(Math.min(amount, stack.getMaxStackSize()));
+        return stack;
+    }
+
+    /**
+     * Build one category item (underwear/pullup/diaper/thick_diaper) for
+     * {@link #buildItem}: the legacy stack for an empty/"default" variation,
+     * otherwise the registered design. Returns null for an unknown variation.
+     */
+    private static ItemStack buildCategoryItem(int category, String variation, int amount,
+                                               ItemStack defaultItem) {
+        boolean wantsDefault = variation == null || variation.isEmpty()
+                || variation.equalsIgnoreCase("default");
+        ItemStack stack;
+        if (wantsDefault) {
+            stack = defaultItem;
+        } else {
+            com.storynook.DesignRegistry.DesignDef def =
+                    com.storynook.DesignRegistry.findByGiveKey(category, variation);
+            if (def == null) return null;
+            stack = com.storynook.DesignRegistry.createItem(def);
+        }
+        if (stack == null) return null;
+        ItemStack result = stack.clone();
+        result.setAmount(Math.min(amount, result.getMaxStackSize()));
+        return result;
+    }
+
+    /**
      * Resolve a category item (underwear/pullup/diaper/thick_diaper) into an
      * ItemStack, honoring the optional design `variation`. An empty/null/"default"
      * variation produces the legacy item via the supplied {@code defaultItem}.

@@ -1,3 +1,4 @@
+# One trigger per line. Use / to list alternatives: "owo/uwu/:3" fires on any one of them.
 words:
   - tree
   - diaper

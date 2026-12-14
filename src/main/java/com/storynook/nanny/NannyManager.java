@@ -451,9 +451,12 @@ public class NannyManager implements Listener {
                 ? event.getClickedBlock().getLocation().add(0.5, 1, 0.5)
                 : player.getLocation();
 
-        // Determine Nanny name from item display name
+        // Determine Nanny name from item display name. The egg's display name
+        // carries a colour code (ChatColor.GOLD + "Nanny Egg"), so compare the
+        // stripped name; pass the original (coloured) name to createNanny.
         String displayName = meta.hasDisplayName() ? meta.getDisplayName() : null;
-        if (displayName != null && !displayName.isEmpty() && !displayName.equals("Nanny Egg")) {
+        String plainName = displayName == null ? null : ChatColor.stripColor(displayName).trim();
+        if (plainName != null && !plainName.isEmpty() && !plainName.equalsIgnoreCase("Nanny Egg")) {
             // Named egg — create immediately
             createNanny(player, displayName, spawnLocation);
         } else {

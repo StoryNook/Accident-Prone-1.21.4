@@ -69,6 +69,8 @@ public class BehaviorSignals implements Listener {
             "If you hit me again you'll be in serious trouble.", "LEASH_WARD"
     );
     private final java.util.Random punchLineRandom = new java.util.Random();
+    /** Gate that filters out non-attack arm swings and duplicate punch reports. */
+    private final PunchGate punchGate = new PunchGate();
 
     public BehaviorSignals(Plugin plugin, BehaviorScoreboard scoreboard, NannyManager nannyManager) {
         this.plugin = plugin;
@@ -120,7 +122,19 @@ public class BehaviorSignals implements Listener {
                     e -> e != null && !e.equals(p) && e instanceof org.bukkit.entity.LivingEntity);
             org.bukkit.entity.Entity target = rtr == null ? null : rtr.getHitEntity();
             if (target == null || !CitizensAPI.getNPCRegistry().isNPC(target)) return;
-            applyPunchScore(p, target, "swing");
+            // The swing packet can arrive in the same tick BEFORE the interact/drop
+            // event is processed, so defer one tick: by then a same-tick non-attack
+            // mark is in place and the gate rejects it.
+            final Player puncher = p;
+            final org.bukkit.entity.Entity npc = target;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                try {
+                    applyPunchScore(puncher, npc, "swing");
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("[BehaviorSignals] onPlayerAnimation error: "
+                            + t.getClass().getSimpleName() + ": " + t.getMessage());
+                }
+            });
         } catch (Throwable t) {
             plugin.getLogger().warning("[BehaviorSignals] onPlayerAnimation error: "
                     + t.getClass().getSimpleName() + ": " + t.getMessage());
@@ -135,6 +149,40 @@ public class BehaviorSignals implements Listener {
         if (!plugin.citizensEnabled) return;
         if (!CitizensAPI.getNPCRegistry().isNPC(event.getEntity())) return;
         applyPunchScore((Player) event.getDamager(), event.getEntity(), "damage");
+    }
+
+    // -------------------------------------------------------------------------
+    // Non-attack arm-swing markers — these actions swing the arm but are NOT
+    // punches. LOWEST priority and NOT ignoreCancelled: we must see the action
+    // even when another handler cancels it.
+    // -------------------------------------------------------------------------
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteractSwingMarker(org.bukkit.event.player.PlayerInteractEvent event) {
+        org.bukkit.event.block.Action action = event.getAction();
+        if (action != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                && action != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        punchGate.markNonAttack(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteractEntitySwingMarker(org.bukkit.event.player.PlayerInteractEntityEvent event) {
+        punchGate.markNonAttack(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onDropItemSwingMarker(org.bukkit.event.player.PlayerDropItemEvent event) {
+        punchGate.markNonAttack(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBlockPlaceSwingMarker(org.bukkit.event.block.BlockPlaceEvent event) {
+        punchGate.markNonAttack(event.getPlayer().getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerQuitPunchGateCleanup(org.bukkit.event.player.PlayerQuitEvent event) {
+        punchGate.forget(event.getPlayer().getUniqueId());
     }
 
     /** True if the Nanny (given mood + config flag + custom-cap toggles) may
@@ -172,6 +220,7 @@ public class BehaviorSignals implements Listener {
         for (NannyEntity nanny : nannyManager.getActiveNannies().values()) {
             if (!npcEntity.equals(nanny.getNpcEntity())) continue;
             NannyData data = nanny.getData();
+            if (!punchGate.allowPunch(puncher.getUniqueId(), data.getNannyUUID(), System.currentTimeMillis())) return;
             // BASIC threat discharge — if an ArmedThreat is set for this little and not
             // expired, enact it now and discharge instead of picking a punch line.
             NannyData.ArmedThreat threat = data.getArmedThreats().get(puncher.getUniqueId());

@@ -344,6 +344,12 @@ Secret_Menu:
   Hypnosis: true
   Hypno_Duration_Days: 3
   Hypno_Max_Triggers: 0
+  # How hypnosis trigger words are matched in chat.
+  # Whole word matching: "pee" no longer fires inside "speed". Set false for the old "anywhere in the text" behaviour.
+  Hypno_Whole_Word_Matching: true
+  # Cute spellings: a trigger also fires on stretched, stuttered and r/l -> w spellings,
+  # so "please" also matches "pleeease", "p-please" and "pwease".
+  Hypno_Cute_Spelling_Matching: true
   # Catastrophic-fullness lockdown. When a player wearing a real diaper
   # (underwear type 2 or 3) accumulates this much DiaperFullness without
   # changing, they get stuck on a giant soiled-diaper "block" of vanilla

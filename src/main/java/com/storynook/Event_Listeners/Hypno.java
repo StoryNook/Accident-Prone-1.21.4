@@ -371,6 +371,9 @@ public class Hypno implements Listener {
         Object durationObj = plugin.getGlobalConfig().get("Hypno_Duration_Days");
         long durationDays = (durationObj instanceof Long) ? (Long) durationObj : 3L;
 
+        boolean wholeWords = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Whole_Word_Matching", true);
+        boolean cuteSpellings = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Cute_Spelling_Matching", true);
+
         for (Player target : Bukkit.getOnlinePlayers()) {
             PlayerStats targetStats = plugin.getPlayerStats(target.getUniqueId());
             if (targetStats == null) continue;
@@ -382,7 +385,7 @@ public class Hypno implements Listener {
             boolean messingFired = false;
 
             for (HypnoTrigger trigger : new ArrayList<>(targetStats.getHypnoTriggers())) {
-                if (message.toLowerCase().contains(trigger.getWord().toLowerCase())) {
+                if (HypnoMatcher.matches(message, trigger.getWord(), wholeWords, cuteSpellings)) {
                     trigger.setExpiry(LocalDateTime.now().plusDays(durationDays));
                 if (com.storynook.debug.TestEvents.isEnabled()) {
                     com.storynook.debug.TestEvents.event("hypnosis_trigger",
