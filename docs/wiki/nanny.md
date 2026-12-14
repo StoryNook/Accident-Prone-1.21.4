@@ -397,6 +397,86 @@ So spam-dosing during punishment now compounds — both longer AND harder each t
 
 ---
 
+## Nanny's rules
+
+Each Nanny has a list of rules that depends on her mood. They are data, in `plugins/Accident-Prone/nanny_rules.yml`, so a host can reword them.
+
+- `/nanny rules [player]` shows a player's Nanny's rules, what each one is worth, and their behaviour score.
+- Asking her in chat ("what are the rules?") makes her recite them privately. This needs no AI and does not change the score.
+- On the AI tier the rules are given to the model, which is told to judge behaviour against them only and to name the rule when it takes points away.
+
+Each rule has `moods` (which of SWEET, CARING, STRICT, WARDEN enforce it), `text` (shown by the command), `score`, a `say` line per mood, an optional `when` (`potty_encouragement` or `accident_encouragement`, tying it to that Nanny setting), and `active`.
+
+`active: false` marks a rule the plugin cannot detect yet. It is not shown to players or the model. The shipped file contains several of these for the stricter moods; they are switched on as their detection is added. A CUSTOM-mood Nanny uses the CARING rules.
+
+Editing note: when the plugin updates, new rules it ships are **not** merged into an existing `nanny_rules.yml`. Delete the file (or copy the new rules across) to pick them up.
+
+Code: `nanny/NannyRules.java`, loaded by `NannyChatEngine.loadRules()` at start and on `/nanny reload`.
+
+## Reply gate
+
+On the AI tier, a gate decides **in code** whether a message deserves a reply, before the model is asked. Without it every message she hears costs a model call.
+
+She always answers when addressed: her name, or "Nanny", "Nana", "Miss", "ma'am", "Mommy", "Mama". Otherwise, in order:
+
+| Situation | Result |
+|---|---|
+| She has already replied `Max_Replies_Per_Minute` times this minute | Quiet |
+| The speaker's next message within `Follow_Up_Seconds` of her answering them, with nobody else speaking in between | Replies |
+| A question from her owner or little when they are the only one of her people nearby | Replies |
+| The message was sent in a server-wide channel | Replies with chance `Global_Chance` (default 0) |
+| `Busy_Messages` or more heard within `Busy_Window_Seconds` | Quiet |
+| Anything else | Replies with chance `Ambient_Chance` (owner/little) or `Visitor_Chance` |
+
+A message she does not answer is still remembered, so she knows what was said when she next replies. Word-based behaviour scoring is separate and always runs.
+
+**Server-wide channels.** With VentureChat, a channel with no distance limit (or a network channel) counts as server-wide. Without VentureChat there are no channels: she only hears players within `Local_Radius`.
+
+```yaml
+Nanny:
+  Chat:
+    Reply_Gate:
+      Enabled: true
+      Ambient_Chance: 0.25
+      Visitor_Chance: 0.10
+      Global_Chance: 0.0
+      Busy_Messages: 6
+      Busy_Window_Seconds: 30
+      Follow_Up_Seconds: 45
+      Max_Replies_Per_Minute: 6
+```
+
+`Enabled: false` restores the old behaviour, where the model sees every message and is asked to stay quiet itself.
+
+Code: `nanny/ReplyGate.java` (pure, unit tested); wired in `NannyChatEngine.fireTriggers`. The test event log records `reply_gate` with the reason.
+
+## AI request queue
+
+All AI requests from every Nanny on the server go through one shared queue.
+
+| Key (`Nanny.Chat.AI`) | Default | Meaning |
+|---|---|---|
+| `Max_Concurrent` | 2 | Requests running at once. A single local GPU: 1–4. A cloud API: 8 or more. |
+| `Max_Queued` | 40 | Requests allowed to wait. Beyond this she uses a written line. |
+| `Max_Wait_Seconds` | 12 | A request that has waited this long is dropped. |
+| `Request_Timeout_Seconds` | 20 | Give up on a single call after this long. |
+
+Messages typed by players are served before the Nanny's own automatic reactions, and automatic reactions are refused first when the queue is half full.
+
+`/nanny aistats` (admin) shows what is running and waiting, how many requests were refused or expired, average wait and reply time, and total tokens. If "Refused" or "Expired" keep climbing, raise `Max_Concurrent` if your model server can take it, or make her talk less with the reply gate.
+
+Code: `nanny/AiRequestQueue.java`.
+
+## AI chat allowances
+
+Per-player dollar allowances, tiers, guest charges and purchased credit are described on their own page: [Nanny AI chat allowances](ai-usage.md).
+
+## Low-supply icon
+
+When a Nanny cannot do a job because she has run out of something (diapers, food, drink), the item floats above her head for about 20 seconds and she says what she needs. Restock her through her supplies menu.
+
+Code: `nanny/NannyNeedIcon.java`.
+
 ## Pending work
 
 - **Naughty/nice points + AI-mediated discipline** — see "Behavior scoring & discipline" section above. Per-(Nanny, little) behavior score, BASIC threshold ladder, AI tag emission, diaper-punishment subsystem with cursed-pants escalation. 11 new `AccidentProneActionEvent` action IDs.

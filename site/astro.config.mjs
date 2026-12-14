@@ -63,6 +63,7 @@ export default defineConfig({
           label: "Admin",
           items: [
             { label: "Membership setup", link: "/membership-setup" },
+            { label: "AI chat allowances", link: "/wiki/ai-usage" },
             { label: "Security hardening", link: "/security/hardening" },
           ],
         },

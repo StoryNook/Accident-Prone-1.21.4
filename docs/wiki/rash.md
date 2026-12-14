@@ -1,124 +1,96 @@
 ---
 title: Rash system
-description: RP accumulation tiers, threshold-driven effects, persistence, and config keys.
+description: The staged rash meter — how it builds, what each stage does, and the config keys.
 ---
 
 # Rash system
 
-Tracks skin irritation caused by wearing a wet or soiled diaper over time. Rash points (RP) accumulate while the diaper is in a bad state and decay while it is clean and dry. When RP crosses a configurable threshold the server-chosen health effect fires. Getting changed resets RP to 0.
+Rash is the cost of staying in a used diaper too long. It builds slowly, gives a warning before anything happens, and gets worse in stages. Getting changed resets it.
 
-## RP accumulation
+## How it builds
 
-The tick runs every **2 seconds** (40-game-tick `UpdateStats` loop). Each tick a net `rpTick` is computed and applied to the player's `rashPoints` float, clamped to a floor of 0.
+Each player has a **rash meter** from 0% to 300%.
 
-### Base recovery
+- The meter only rises while the diaper **visibly looks used** — from the first point at which its icon changes. A diaper that still looks clean never causes rash.
+- A fuller diaper builds faster: a half-wet diaper builds at half the speed of a fully wet one.
+- Wet and messy add together.
+- When the diaper no longer looks used, the meter falls again.
+- A change resets it to 0.
 
-`-5 RP/tick` always. This is the value when the player is perfectly clean and dry.
+Where "looks used" starts, by what is worn:
 
-### Mess contribution (`diaperFullness`)
+| Worn | Wet counts from | Mess counts from |
+|---|---|---|
+| Underwear | 100% | 100% |
+| Pull-up | 34% | 100% |
+| Diaper | 25% | 50% |
+| Thick diaper | 20% | 34% |
 
-| Fullness | RP/tick added |
+With the default settings:
+
+| Situation | Time to reach "rash" |
 |---|---|
-| 0–19 | 0 |
-| 20–49 | +10 |
-| 50–99 | +25 |
-| 100+ (overloaded) | +40 |
+| 100% wet diaper | 20 minutes (one Minecraft day) |
+| 50% wet diaper | 40 minutes |
+| 100% messy diaper | 10 minutes |
+| Recovering from 100% once clean | 5 minutes |
 
-### Wetness contribution (`diaperWetness`)
+## Stages
 
-| Wetness | Effect |
+| Meter | Stage | What the player notices |
+|---|---|---|
+| below 50% | None | Nothing |
+| 50% | Irritated | A warning message. No effect. |
+| 100% | Rash | Slowness I (if `rash_slowness` is on) |
+| 200% | Bad rash | The health effect chosen by `mode`, plus the slowness |
+
+A diaper that is **only wet** stops just short of "bad rash" unless `Wet_Only_Can_Go_Bad` is turned on. Mess is what makes a rash turn bad.
+
+A message is sent each time a player moves up a stage, and once when the rash has cleared. `/stats` shows the current stage and percentage.
+
+## What a bad rash does (`mode`)
+
+| Mode | Behaviour |
 |---|---|
-| 0–39 | no modifier (recovery proceeds normally) |
-| 40–79 | clamps net `rpTick` to ≥ 0 — stops recovery, adds no RP |
-| 80–94 | +8 RP/tick |
-| 95–100+ | +20 RP/tick |
+| `none` | No health effect. The meter is still tracked and shown. |
+| `poison` | Poison I. Cannot kill. |
+| `damage` | `amount` HP of damage every 2 seconds, through armour. Stops at half a heart, so it cannot kill. |
+| `health_reduction` | Maximum health is lowered by `amount` hearts until the rash is no longer bad. |
 
-### Underwear recovery bonus
+Rash slowness is only applied when the player has no slowness already, so it never weakens the stronger slowness from a very full diaper.
 
-If `underwearType == 1` (plain underwear/panties) **and** `diaperFullness < 20` **and** `diaperWetness < 40`, an additional **-20 RP/tick** is applied on top of the base. This means clean underwear recovers at -25 RP/tick total.
-
-### Example net rates
-
-| State | Net RP/tick |
-|---|---|
-| Clean underwear, dry | -25 |
-| Clean diaper, dry | -5 |
-| Wetness 40–79 | 0 |
-| Wetness 80–94 | +3 (8 − 5) |
-| Wetness 95+ | +15 (20 − 5) |
-| Fullness 50–99, dry | +20 (25 − 5) |
-| Fullness 100+, wetness 95+ | +55 (40 + 20 − 5) |
-
-## Threshold crossing and effects
-
-When `rashPoints` crosses from below to above `threshold`:
-- The `Rash` message fires (defined in `messages.yml`).
-- The health effect starts.
-
-When `rashPoints` drops back below `threshold` (player was changed):
-- The `Rash_Clear` message fires.
-- The health effect stops; any active modifiers are removed.
-
-### Modes
-
-Configured by `Rash.mode` in `config.yml`.
-
-| Mode | Behavior |
-|---|---|
-| `none` | No health effect. RP still accumulates and is visible in `/stats`. |
-| `poison` | `POISON I` (`amplifier 0`, 50-tick duration) re-applied each tick. Cannot kill (existing Bukkit poison behavior). |
-| `damage` | `player.damage(amount)` per tick. Goes through armor. Capped so the player cannot die: damage is min'd to `player.getHealth() − 0.5`. |
-| `health_reduction` | Reduces max health by `amount` hearts (1 heart = 2 HP) via an `AttributeModifier` (`GENERIC_MAX_HEALTH`, `ADD_NUMBER`, value = `−amount * 2`). No direct damage; player just cannot heal above the reduced ceiling. Modifier is reconciled every tick so server restarts re-apply it automatically if RP is still above threshold. |
-
-### Slowness
-
-When `Rash.rash_slowness: true` (default) and rash is active, `SLOWNESS I` is applied **only if the player has no slowness already active**. This avoids downgrading the diaper-fullness-based slowness (which can reach Slowness IV). When rash clears, the fullness-slowness block naturally cleans up the residual Slowness I on the next tick.
-
-## Config keys (`config.yml`)
+## Config (`config.yml`)
 
 ```yaml
 Rash:
-  mode: poison          # none | poison | damage | health_reduction
-  threshold: 250        # RP before effects start
-  amount: 1             # damage mode: HP/tick  |  health_reduction: hearts removed
-  rash_slowness: true   # apply Slowness I while above threshold
+  Wet_Full_Minutes: 20      # minutes for a 100% wet diaper to reach "rash"
+  Mess_Full_Minutes: 10     # minutes for a 100% messy diaper to reach "rash"
+  Recover_Minutes: 5        # minutes to recover from 100% once the diaper no longer looks used
+  Irritated_At: 50
+  Rash_At: 100
+  Bad_At: 200
+  Wet_Only_Can_Go_Bad: false
+  mode: poison              # none | poison | damage | health_reduction
+  amount: 1                 # damage: HP every 2 s | health_reduction: hearts removed
+  rash_slowness: true
 ```
 
-All four keys are loaded in `Plugin.loadGlobalConfig` as `Rash_Mode`, `Rash_Threshold`, `Rash_Amount`, `Rash_Slowness`.
+To make rash gentler, raise the two `..._Full_Minutes` values. To make the warning come earlier, lower `Irritated_At`.
 
-## Persistence
+## Upgrading from an older version
 
-`rashPoints` is a `float` field on `PlayerStats`. It is saved/loaded as `RashPoints` in the per-player YAML under the `Accidents` feature gate (same gate as `diaperWetness`, `diaperFullness`, etc.). It defaults to `0` for new players and for existing players whose YAML pre-dates this field.
+Older versions used "rash points" with a threshold of 250. The saved number is reused as the percentage, so a player who had a high point total may start at "bad rash" until their next change. The old `threshold` key is no longer used and can be deleted from `config.yml`.
 
-Old saves that still have a `TimeWorn` key are harmlessly ignored — the field is no longer read.
+## For developers
 
-## Resetting RP
+| Concern | Where |
+|---|---|
+| The rules (pure, unit tested) | `PlayerStatsManagement/RashModel.java`, `RashModelTest` |
+| Applying it every 2 seconds, messages, effects | `PlayerStatsManagement/UpdateStats.java` |
+| Settings | `Plugin.getRashSettings()`, rebuilt on config reload |
+| Stored value | `PlayerStats.rashPoints` (key `RashPoints` in the player file) |
+| Reset on change | `Event_Listeners/Changing.java` |
+| Messages | `messages.yml`: `Rash_Irritated`, `Rash`, `Rash_Poison`, `Rash_Damage`, `Rash_Health_Reduction`, `Rash_None`, `Rash_Clear` |
+| Testing | `/debug rash <percent>`; the test event log records `rash_stage` |
 
-`stats.setRashPoints(0)` is called in `Changing.java` when a player receives a fresh diaper. This immediately drops RP to 0 and, on the next tick, clears the health effect if it was active.
-
-The debug command `/debug rash <value>` sets RP to any number, useful for testing threshold behavior.
-
-## Item lore
-
-Stinky/wet diapers and soiled underwear produced during a change display `Rash Points: X` in their lore, where X is the player's RP at the moment of changing (cast to int).
-
-## Code locations
-
-| Concern | File | Notes |
-|---|---|---|
-| RP field + accessors | `PlayerStatsManagement/PlayerStats.java` | `rashPoints` float, `getRashPoints()`, `setRashPoints()` |
-| Accumulation + effects | `PlayerStatsManagement/UpdateStats.java` | Inside the 40-tick `Update()` loop |
-| Persistence (load) | `PlayerStatsManagement/LoadStats.java` | Key `RashPoints` under `Accidents` gate |
-| Persistence (save) | `PlayerStatsManagement/SavePlayerStats.java` | Same key and gate |
-| Persistence (defaults) | `PlayerStatsManagement/CreateDefaultStats.java` | Default 0 |
-| Reset on change | `Event_Listeners/Changing.java` | `stats.setRashPoints(0)` |
-| Item lore | `items/underwear.java` | All `create*` methods |
-| Config loading | `Plugin.java` → `loadGlobalConfig` | Four `Rash_*` keys |
-| Debug command | `CommandHandler.java` | `/debug rash <n>` |
-| Messages | `messages.yml` | `Rash`, `Rash_Clear` |
-
-## Extension notes
-
-- **Barrier cream / baby powder** — discussed during design but not implemented. Would require new `CustomModelData` slots, resource pack entries, and recipes. RP manipulation (`setRashPoints`) is the hook point.
-- **Aftermess wetting multiplier** — skipped. Would require a state flag tracking whether mess was present before a wet accident.
-- **Non-linear HP loss curve** — skipped in favor of a flat damage-on-interval model that admins can tune via `amount`.
+Used diapers and underwear produced by a change still carry a "Rash Points" line in their lore: it is the meter percentage at the moment of the change.
