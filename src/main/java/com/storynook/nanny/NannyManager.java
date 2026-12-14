@@ -284,7 +284,8 @@ public class NannyManager implements Listener {
         int respawned = 0;
         for (Player player : Bukkit.getOnlinePlayers()) {
             try {
-                handleJoin(player);
+                reattachingAfterReload = true;
+                try { handleJoin(player); } finally { reattachingAfterReload = false; }
                 respawned++;
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyManager] reload: failed to re-arm Nannies for "
@@ -392,6 +393,9 @@ public class NannyManager implements Listener {
      * the greeting. Extracted from {@link #onPlayerJoin} so {@link #reload()}
      * can re-run the exact same logic for every online player.
      */
+    /** True only while reload() is re-attaching online players. Main thread only. */
+    private boolean reattachingAfterReload = false;
+
     private void handleJoin(Player player) {
         if (membershipProvider != null) {
             membershipProvider.refresh(player.getUniqueId());
@@ -501,7 +505,11 @@ public class NannyManager implements Listener {
         // the greeting reflects current behavior context (score, active punishments, etc.) and
         // varies naturally rather than repeating the same canned line.
         final Player joinPlayer = player;
+        // No greeting when this is /nanny reload re-attaching players who never left
+        // (on the AI tier a greeting is a paid model call).
+        final boolean greet = !reattachingAfterReload;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!greet) return;
             if (!joinPlayer.isOnline() || chatEngine == null) return;
             boolean anyAi = false;
             for (NannyData d : allNannies.values()) {

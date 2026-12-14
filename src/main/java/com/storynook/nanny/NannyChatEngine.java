@@ -155,6 +155,9 @@ public class NannyChatEngine implements Listener {
     private final Random random = new Random();
     /** "nannyUUID:speakerUUID" -> when she last recited her rules to that speaker. Main thread only. */
     private final Map<String, Long> lastRulesRecital = new HashMap<>();
+    /** "nannyUUID:speakerUUID" -> follow-up replies given in a row. Main thread only. */
+    private final Map<String, Integer> followUpRuns = new HashMap<>();
+    private static final int MAX_FOLLOW_UPS_IN_A_ROW = 2;
     /** Reply-gate bookkeeping (heard messages, her replies). Built in the constructor. */
     private final ReplyGateTracker gateTracker;
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
@@ -470,6 +473,13 @@ public class NannyChatEngine implements Listener {
                             "nanny", data.getName(), "reply", String.valueOf(gd.reply),
                             "reason", gd.reason.name());
                 }
+                String runKey = data.getNannyUUID() + ":" + speaker.getUniqueId();
+                if (gd.reply && gd.reason == ReplyGate.Reason.FOLLOW_UP) {
+                    followUpRuns.merge(runKey, 1, Integer::sum);
+                } else if (gd.reply || gd.reason != ReplyGate.Reason.OVER_BUDGET) {
+                    // any other answer, or a message she let pass, ends the run
+                    followUpRuns.remove(runKey);
+                }
                 if (!gd.reply) {
                     chatDebug(() -> "[NannyChat] skip " + data.getName() + ": reply gate (" + gd.reason + ")");
                     recordAiTurn(data, speaker, "user", cleanPlayerText(message));
@@ -557,6 +567,10 @@ public class NannyChatEngine implements Listener {
         // server chat has no channels, so there it is always false.
         long lastReplyAt = gateTracker.lastReplyTo(nannyId, speakerId);
         long msSince = lastReplyAt < 0 ? Long.MAX_VALUE : now - lastReplyAt;
+        // A follow-up is for the next thing someone says after she answers them, not a licence
+        // to answer everything from then on: after two in a row it goes back to chance.
+        Integer run = followUpRuns.get(nannyId + ":" + speakerId);
+        if (run != null && run >= MAX_FOLLOW_UPS_IN_A_ROW) msSince = Long.MAX_VALUE;
         return new ReplyGate.Input(message, data.getName(), ownerOrLittle, globalChannel,
                 gateTracker.heardInWindow(nannyId, now, gs.busyWindowSeconds * 1000L),
                 msSince,

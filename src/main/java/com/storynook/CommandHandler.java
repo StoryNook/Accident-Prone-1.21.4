@@ -244,7 +244,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 if(stats.getMessing()){sender.sendMessage("Bowel incontinence: " + Math.round(stats.getBowelIncontinence()) + "/10");}
                 {
                     String rashStage = com.storynook.PlayerStatsManagement.RashModel.stageFor(stats.getRashPoints(), plugin.getRashSettings()).name();
-                    sender.sendMessage("Rash: " + rashStage.charAt(0) + rashStage.substring(1).toLowerCase() + " (" + Math.round(stats.getRashPoints()) + "%)");
+                    sender.sendMessage("Rash: " + rashStage.charAt(0) + rashStage.substring(1).toLowerCase() + " (" + (int) Math.floor(stats.getRashPoints()) + "%)");
                 }
                 sender.sendMessage("Stuffers Added: " + ChatColor.GREEN + stats.getLayers());
                 // if(stats.getEffectDuration() > 0){sender.sendMessage("You still have: " + stats.getEffectDuration());}
