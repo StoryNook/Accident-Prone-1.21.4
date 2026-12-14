@@ -124,6 +124,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
   public com.storynook.nanny.crypto.CryptoService getCryptoService() { return cryptoService; }
   public com.storynook.nanny.membership.OAuthHelper getOAuthHelper() { return oauthHelper; }
+  private volatile com.storynook.PlayerStatsManagement.RashModel.Settings rashSettings =
+      com.storynook.PlayerStatsManagement.RashModel.Settings.defaults();
+
+  /** Tuning for the rash meter, rebuilt whenever the config is (re)loaded. Never null. */
+  public com.storynook.PlayerStatsManagement.RashModel.Settings getRashSettings() {
+    return rashSettings;
+  }
+
   public Map<String, Object> getGlobalConfig() {
     return globalConfig;
   }
@@ -969,6 +977,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Rash_Threshold", config.getDouble("Rash.threshold", 250.0));
         globalConfig.put("Rash_Amount", config.getDouble("Rash.amount", 1.0));
         globalConfig.put("Rash_Slowness", config.getBoolean("Rash.rash_slowness", true));
+        rashSettings = new com.storynook.PlayerStatsManagement.RashModel.Settings(
+            Math.max(0.1, config.getDouble("Rash.Wet_Full_Minutes", 20.0)) * 60.0,
+            Math.max(0.1, config.getDouble("Rash.Mess_Full_Minutes", 10.0)) * 60.0,
+            Math.max(0.1, config.getDouble("Rash.Recover_Minutes", 5.0)) * 60.0,
+            config.getDouble("Rash.Irritated_At", 50.0),
+            config.getDouble("Rash.Rash_At", 100.0),
+            config.getDouble("Rash.Bad_At", 200.0),
+            config.getBoolean("Rash.Wet_Only_Can_Go_Bad", false));
 
         // Load URLs
         String DiscordURL = config.getString("Links.Discord_Link", null);

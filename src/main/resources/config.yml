@@ -25,17 +25,27 @@ Nursery_Items: true
 # Health effects fire when RP crosses the threshold and stop when it drops back down.
 # Getting changed resets RP to 0.
 Rash:
-  # none     - no health effect (RP still accumulates, visible in /stats)
-  # poison   - Poison I while above threshold (cannot kill)
-  # damage   - direct damage per 2s tick (goes through armor, cannot kill)
-  # health_reduction - reduces max health by a fixed number of hearts while above threshold
+  # Rash builds slowly while a diaper is visibly used, and never while it still looks clean.
+  # The rash meter goes 0-300%: 50% = irritated (warning only), 100% = rash (slowness),
+  # 200% = bad rash (the health effect chosen by "mode"). Getting changed resets it to 0.
+  # A Minecraft day is 20 minutes.
+  Wet_Full_Minutes: 20      # minutes for a 100% wet diaper to reach "rash"; a half wet one takes twice as long
+  Mess_Full_Minutes: 10     # minutes for a 100% messy diaper to reach "rash"
+  Recover_Minutes: 5        # minutes to recover from 100% once the diaper no longer looks used
+  Irritated_At: 50
+  Rash_At: 100
+  Bad_At: 200
+  Wet_Only_Can_Go_Bad: false  # false: a diaper that is only wet never goes past "rash"
+  # What a BAD rash does:
+  # none     - no health effect (the meter is still visible in /stats)
+  # poison   - Poison I (cannot kill)
+  # damage   - direct damage every 2 seconds (goes through armor, cannot kill)
+  # health_reduction - reduces max health by a fixed number of hearts
   mode: poison
-  # RP to accumulate before effects begin
-  threshold: 250
-  # damage mode: HP dealt per 2s tick (bottoms out at half a heart, cannot kill)
-  # health_reduction mode: hearts of max health removed while above threshold (1 heart = 2 HP)
+  # damage mode: HP dealt every 2 seconds (bottoms out at half a heart, cannot kill)
+  # health_reduction mode: hearts of max health removed (1 heart = 2 HP)
   amount: 1
-  # Apply Slowness I while rash is active (stacks with diaper-fullness slowness)
+  # Apply Slowness I from the "rash" stage onward (stacks with diaper-fullness slowness)
   rash_slowness: true
 
 #Control what other players can change

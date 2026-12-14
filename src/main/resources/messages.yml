@@ -74,6 +74,10 @@ Rash_Health_Reduction:
 Rash_None:
 - §6An uncomfortable rash is forming.
 - §6Your skin feels raw and irritated.
+Rash_Irritated:
+- §eYour skin is starting to feel irritated. A change soon would be a good idea.
+- §eIt's getting itchy down there. Time to think about a change.
+- §eYou've been in this one a while. Your skin is starting to complain.
 Rash_Clear:
 - §aYour rash seems to be clearing up.
 Hypno_Wetting:

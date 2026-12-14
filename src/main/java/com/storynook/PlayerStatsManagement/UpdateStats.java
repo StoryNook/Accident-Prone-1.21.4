@@ -209,22 +209,14 @@ public class UpdateStats {
                 bowelfill.put(player.getUniqueId(), Math.round((adjustedRate * 100)) / 100.0);
               }
               
-              // Capture RP before accumulation so the effects block can detect threshold crossings
-              float prevRP = stats.getRashPoints();
-              {
-                double rpTick = -5.0;
-                double rpFullness = stats.getDiaperFullness();
-                double rpWetness = stats.getDiaperWetness();
-                if (rpFullness >= 100) rpTick += 40;
-                else if (rpFullness >= 50) rpTick += 25;
-                else if (rpFullness >= 20) rpTick += 10;
-                if (rpWetness >= 95) rpTick += 20;
-                else if (rpWetness >= 80) rpTick += 8;
-                else if (rpWetness >= 40) rpTick = Math.max(rpTick, 0);
-                // Plain underwear (type 1) accelerates recovery when clean and dry
-                if (stats.getUnderwearType() == 1 && rpFullness < 20 && rpWetness < 40) rpTick -= 20;
-                stats.setRashPoints((float) Math.max(0, prevRP + rpTick));
-              }
+              // Rash meter (0-300%): builds only while the diaper looks used, recovers otherwise.
+              RashModel.Settings rashSettings = plugin.getRashSettings();
+              double rashBefore = stats.getRashPoints();
+              RashModel.Stage rashOld = RashModel.stageFor(rashBefore, rashSettings);
+              double rashAfter = RashModel.advance(rashBefore, stats.getUnderwearType(),
+                  stats.getDiaperWetness(), stats.getDiaperFullness(), 2.0, rashSettings);
+              stats.setRashPoints((float) rashAfter);
+              RashModel.Stage rashNow = RashModel.stageFor(rashAfter, rashSettings);
               if (stats.getDiaperFullness() > 0) {
                 
                 int underweartype = stats.getUnderwearType();
@@ -263,32 +255,43 @@ public class UpdateStats {
               }
               {
                 Map<String, Object> gc = plugin.getGlobalConfig();
-                double rashThreshold = ((Number) gc.getOrDefault("Rash_Threshold", 250.0)).doubleValue();
                 String rashMode = (String) gc.getOrDefault("Rash_Mode", "poison");
                 double rashAmount = ((Number) gc.getOrDefault("Rash_Amount", 1.0)).doubleValue();
                 boolean rashSlowness = (Boolean) gc.getOrDefault("Rash_Slowness", Boolean.TRUE);
-                float newRP = stats.getRashPoints();
-                boolean wasAbove = prevRP >= rashThreshold;
-                boolean isAbove = newRP >= rashThreshold;
+                boolean rashBad = rashNow == RashModel.Stage.BAD;
 
-                if (!wasAbove && isAbove) {
-                  String rashKey;
-                  switch (rashMode) {
-                    case "damage":           rashKey = "Rash_Damage"; break;
-                    case "poison":           rashKey = "Rash_Poison"; break;
-                    case "health_reduction": rashKey = "Rash_Health_Reduction"; break;
-                    case "none":             rashKey = "Rash_None"; break;
-                    default:                 rashKey = "Rash"; break;
+                if (rashNow != rashOld) {
+                  String rashKey = null;
+                  if (rashNow.ordinal() > rashOld.ordinal()) {
+                    if (rashNow == RashModel.Stage.IRRITATED) {
+                      rashKey = "Rash_Irritated";
+                    } else if (rashNow == RashModel.Stage.RASH) {
+                      rashKey = "Rash";
+                    } else {
+                      switch (rashMode) {
+                        case "damage":           rashKey = "Rash_Damage"; break;
+                        case "poison":           rashKey = "Rash_Poison"; break;
+                        case "health_reduction": rashKey = "Rash_Health_Reduction"; break;
+                        case "none":             rashKey = "Rash_None"; break;
+                        default:                 rashKey = "Rash"; break;
+                      }
+                    }
+                  } else if (rashNow == RashModel.Stage.NONE) {
+                    rashKey = "Rash_Clear";
                   }
-                  String rashMsg = plugin.getRandomMessage(rashKey);
-                  if (rashMsg == null) rashMsg = plugin.getRandomMessage("Rash");
-                  if (rashMsg != null) player.sendMessage(rashMsg);
-                } else if (wasAbove && !isAbove) {
-                  String clearMsg = plugin.getRandomMessage("Rash_Clear");
-                  if (clearMsg != null) player.sendMessage(clearMsg);
+                  if (rashKey != null) {
+                    String rashMsg = plugin.getRandomMessage(rashKey);
+                    if (rashMsg == null && rashNow != RashModel.Stage.NONE) rashMsg = plugin.getRandomMessage("Rash");
+                    if (rashMsg != null) player.sendMessage(rashMsg);
+                  }
+                  if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("rash_stage", player.getName(),
+                        "stage", rashNow.name(), "meter", String.valueOf((int) rashAfter));
+                  }
                 }
 
-                if (isAbove) {
+                // Irritated: warning only. Rash: slowness. Bad: the configured health effect too.
+                if (rashBad) {
                   switch (rashMode) {
                     case "poison":
                       player.removePotionEffect(PotionEffectType.POISON);
@@ -303,11 +306,13 @@ public class UpdateStats {
                     default:
                       break;
                   }
-                  if (rashSlowness && player.getPotionEffect(PotionEffectType.SLOWNESS) == null) {
-                    player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0), true);
-                  }
-                } else {
+                } else if (rashOld == RashModel.Stage.BAD) {
+                  // only clear poison we applied ourselves, on the way down
                   player.removePotionEffect(PotionEffectType.POISON);
+                }
+                if (rashSlowness && rashNow.ordinal() >= RashModel.Stage.RASH.ordinal()
+                    && player.getPotionEffect(PotionEffectType.SLOWNESS) == null) {
+                  player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0), true);
                 }
 
                 // health_reduction: reconcile max-health attribute modifier each tick
@@ -320,7 +325,7 @@ public class UpdateStats {
                       if (rashModifierId.equals(m.getUniqueId())) { toRemove = m; break; }
                     }
                     if (toRemove != null) attr.removeModifier(toRemove);
-                    if (isAbove) {
+                    if (rashBad) {
                       attr.addModifier(new org.bukkit.attribute.AttributeModifier(
                         rashModifierId,
                         "rash_max_health", -(rashAmount * 2.0),
