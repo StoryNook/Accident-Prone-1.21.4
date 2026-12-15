@@ -67,6 +67,10 @@ public class NannyData {
     private List<UUID> littles;
     private ChestMode chestMode;
     private List<String> selectedChests;
+    /** Furnace work orders, each one an encoded HouseJob line. */
+    private List<String> houseJobs = new ArrayList<>();
+    /** What she carries for furnace work (9 slots), apart from her personal inventory. */
+    private ItemStack[] workBag = new ItemStack[9];
     private CraftingMode craftingMode;
     private boolean blockOtherCaregivers;
     private boolean pottyEscort = false;
@@ -179,6 +183,8 @@ public class NannyData {
         this.chestMode = parsedChestMode;
 
         this.selectedChests = new ArrayList<>();
+        this.houseJobs = new ArrayList<>();
+        this.workBag = new ItemStack[9];
 
         CraftingMode parsedCraftingMode = CraftingMode.BASIC;
         try {
@@ -359,6 +365,7 @@ public class NannyData {
 
         config.set("chestMode", chestMode != null ? chestMode.name() : ChestMode.INVENTORY_ONLY.name());
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
+        config.set("houseJobs", houseJobs != null ? houseJobs : new ArrayList<String>());
         config.set("craftingMode", craftingMode != null ? craftingMode.name() : CraftingMode.BASIC.name());
         config.set("blockOtherCaregivers", blockOtherCaregivers);
         config.set("pottyEscort", pottyEscort);
@@ -384,6 +391,12 @@ public class NannyData {
             invList.add(stack);
         }
         config.set("personalInventory", invList);
+
+        List<ItemStack> bagList = new ArrayList<>();
+        for (ItemStack stack : getWorkBag()) {
+            bagList.add(stack);
+        }
+        config.set("workBag", bagList);
 
         Map<String, Object> cs = new HashMap<>();
         for (Map.Entry<String, Boolean> e : getCustomSettings().entrySet()) {
@@ -547,6 +560,7 @@ public class NannyData {
         }
 
         data.selectedChests = config.getStringList("selectedChests");
+        data.houseJobs = new ArrayList<>(config.getStringList("houseJobs"));
 
         try {
             data.craftingMode = CraftingMode.valueOf(config.getString("craftingMode", "BASIC"));
@@ -599,6 +613,16 @@ public class NannyData {
             }
         }
         data.personalInventory = inv;
+
+        @SuppressWarnings("unchecked")
+        List<ItemStack> savedBag = (List<ItemStack>) config.getList("workBag");
+        ItemStack[] bag = new ItemStack[9];
+        if (savedBag != null) {
+            for (int i = 0; i < Math.min(9, savedBag.size()); i++) {
+                bag[i] = savedBag.get(i);
+            }
+        }
+        data.workBag = bag;
 
         Map<String, Boolean> cs = new HashMap<>();
         org.bukkit.configuration.ConfigurationSection csSec = config.getConfigurationSection("customSettings");
@@ -840,6 +864,25 @@ public class NannyData {
 
     public List<String> getSelectedChests() { return selectedChests; }
     public void setSelectedChests(List<String> selectedChests) { this.selectedChests = selectedChests; }
+
+    /** Encoded furnace work orders; never null. */
+    public List<String> getHouseJobs() {
+        if (houseJobs == null) houseJobs = new ArrayList<>();
+        return houseJobs;
+    }
+    public void setHouseJobs(List<String> jobs) {
+        this.houseJobs = jobs == null ? new ArrayList<>() : new ArrayList<>(jobs);
+    }
+
+    /** The furnace-work bag; never null, always 9 slots. */
+    public ItemStack[] getWorkBag() {
+        if (workBag == null || workBag.length != 9) {
+            ItemStack[] fixed = new ItemStack[9];
+            if (workBag != null) System.arraycopy(workBag, 0, fixed, 0, Math.min(9, workBag.length));
+            workBag = fixed;
+        }
+        return workBag;
+    }
 
     public CraftingMode getCraftingMode() { return craftingMode; }
     public void setCraftingMode(CraftingMode craftingMode) { this.craftingMode = craftingMode; }

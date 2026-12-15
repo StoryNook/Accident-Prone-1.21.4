@@ -396,6 +396,7 @@ public class NannyChatEngine implements Listener {
         if (loc == null || loc.getWorld() == null) { chatDebug(() -> "[NannyChat] bail: speaker location/world null"); return; }
         chatDebug(() -> "[NannyChat] speaker at " + loc.getWorld().getName() + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ() + " — iterating " + manager.getActiveNannies().size() + " nanny entries");
 
+        boolean houseHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -445,6 +446,36 @@ public class NannyChatEngine implements Listener {
                     recitRules(speaker, data);
                 }
                 continue;
+            }
+            // Furnace work ("I need 1,000 smooth stone", "stop the furnace work", ...):
+            // only the first Nanny that hears it answers, and no AI reply follows.
+            try {
+                com.storynook.nanny.house.HouseWork houseWork = manager.getHouseWork();
+                if (houseWork != null
+                        && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    com.storynook.nanny.house.HouseRequestParser.Request houseReq =
+                            com.storynook.nanny.house.HouseRequestParser.parse(message, houseWork.book());
+                    if (houseReq != null) {
+                        if (!houseHandled) {
+                            houseHandled = true;
+                            String houseReply = houseWork.handleRequest(data, speaker, houseReq);
+                            long houseNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, houseNow);
+                            lastResponse.put(nannyUUID, houseNow);
+                            broadcast(nanny, data, houseReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_house_request", speaker.getName(),
+                                        "kind", houseReq.kind().name(),
+                                        "output", String.valueOf(houseReq.output()),
+                                        "count", String.valueOf(houseReq.count()));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] furnace work request failed: " + e);
             }
             // Written-line tiers (no AI): a request for a drink, food or a change is answered
             // with a canned line and, when she agrees, the real action.
@@ -1144,6 +1175,18 @@ public class NannyChatEngine implements Listener {
      * Logging of {@code NANNY_CHAT} and the ambient-timer reset happen here once
      * regardless of routing path.
      */
+    /** Say one plain line aloud (no AI, no placeholders) as this Nanny, to the given player. */
+    public void sayPlain(NannyData data, Player to, String line) {
+        try {
+            if (data == null || to == null || line == null) return;
+            NannyEntity entity = manager.getActiveNannies().get(data.getNannyUUID());
+            if (entity == null) return;
+            broadcast(entity, data, line, to);
+        } catch (RuntimeException e) {
+            // A failed line is not worth breaking the work for.
+        }
+    }
+
     private void broadcast(NannyEntity nanny, NannyData data, String line, Player primary) {
         if (line == null || line.isEmpty()) return;
         Location here = nanny.getLocation();

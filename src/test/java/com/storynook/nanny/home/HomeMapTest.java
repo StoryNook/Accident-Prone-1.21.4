@@ -3,6 +3,7 @@ package com.storynook.nanny.home;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -441,5 +442,138 @@ public class HomeMapTest {
         assertNull(map.bestSource("BREAD", 0.5, 0.5, 0.5));
         // The contents are still remembered; only the source lookup skips it.
         assertEquals(3, map.contentsAt(1, 0, 0).get("BREAD"));
+    }
+
+    @Test
+    public void rememberFurnaceIgnoredForStorageAndUnknownPositions() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        HomeMap.FurnaceState state = new HomeMap.FurnaceState(
+                "FURNACE", "COBBLESTONE", 64, "COAL", 8, "STONE", 64, 100L, 200L);
+        map.rememberFurnace(1, 0, 0, state);
+        assertNull(map.furnaceAt(1, 0, 0), "a chest never holds a furnace state");
+        // Unknown position: nothing remembered either.
+        map.rememberFurnace(9, 9, 9, state);
+        assertNull(map.furnaceAt(9, 9, 9));
+    }
+
+    @Test
+    public void rememberFurnaceAndFurnaceAtRoundTrip() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.FURNACE, 2, 0, 0);
+        assertNull(map.furnaceAt(2, 0, 0), "never seen");
+
+        HomeMap.FurnaceState state = new HomeMap.FurnaceState(
+                "FURNACE", "COBBLESTONE", 64, "COAL", 8, "STONE", 64, 100L, 200L);
+        map.rememberFurnace(2, 0, 0, state);
+        HomeMap.FurnaceState seen = map.furnaceAt(2, 0, 0);
+        assertEquals("FURNACE", seen.station);
+        assertEquals("COBBLESTONE", seen.inputKey);
+        assertEquals(64, seen.inputCount);
+        assertEquals("COAL", seen.fuelKey);
+        assertEquals(8, seen.fuelCount);
+        assertEquals("STONE", seen.resultKey);
+        assertEquals(64, seen.resultCount);
+        assertEquals(100L, seen.seenMs);
+        assertEquals(200L, seen.doneAtMs);
+
+        // A null state forgets it again.
+        map.rememberFurnace(2, 0, 0, null);
+        assertNull(map.furnaceAt(2, 0, 0));
+    }
+
+    @Test
+    public void removeAndClearDropFurnaceStates() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.FURNACE, 2, 0, 0);
+        map.put(Kind.FURNACE, 3, 0, 0);
+        HomeMap.FurnaceState state = new HomeMap.FurnaceState(
+                "FURNACE", null, 0, null, 0, null, 0, 100L, 0L);
+        map.rememberFurnace(2, 0, 0, state);
+        map.rememberFurnace(3, 0, 0, state);
+
+        assertTrue(map.remove(2, 0, 0));
+        assertNull(map.furnaceAt(2, 0, 0));
+        assertNotNull(map.furnaceAt(3, 0, 0));
+
+        map.clear();
+        assertNull(map.furnaceAt(3, 0, 0));
+    }
+
+    @Test
+    public void nearestUnseenFurnaceSkipsSeenOnes() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.FURNACE, 10, 0, 0);
+        map.put(Kind.FURNACE, 20, 0, 0);
+        map.put(Kind.FURNACE, 30, 0, 0);
+        map.put(Kind.STORAGE, 5, 0, 0);
+        HomeMap.FurnaceState state = new HomeMap.FurnaceState(
+                "FURNACE", null, 0, null, 0, null, 0, 100L, 0L);
+        map.rememberFurnace(10, 0, 0, state);
+
+        assertEquals(new Pos(20, 0, 0), map.nearestUnseenFurnace(11.0, 0.5, 0.5));
+        assertEquals(new Pos(30, 0, 0), map.nearestUnseenFurnace(31.0, 0.5, 0.5));
+        map.rememberFurnace(20, 0, 0, state);
+        map.rememberFurnace(30, 0, 0, state);
+        assertNull(map.nearestUnseenFurnace(0.5, 0.5, 0.5), "every furnace has been seen");
+    }
+
+    @Test
+    public void storageTotalsSumsChestsAndIgnoresFurnaceContents() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        map.put(Kind.FURNACE, 3, 0, 0);
+        Map<String, Integer> a = new LinkedHashMap<>();
+        a.put("BREAD", 2);
+        a.put("STONE", 4);
+        Map<String, Integer> b = new LinkedHashMap<>();
+        b.put("BREAD", 5);
+        Map<String, Integer> furnaceItems = new LinkedHashMap<>();
+        furnaceItems.put("STONE", 64);
+        furnaceItems.put("COBBLESTONE", 64);
+        map.rememberContents(1, 0, 0, a, 100L);
+        map.rememberContents(2, 0, 0, b, 100L);
+        map.rememberContents(3, 0, 0, furnaceItems, 100L);
+
+        Map<String, Integer> totals = map.storageTotals();
+        assertEquals(7, totals.get("BREAD"));
+        assertEquals(4, totals.get("STONE"), "furnace contents are not a supply");
+        assertFalse(totals.containsKey("COBBLESTONE"));
+    }
+
+    @Test
+    public void bestSourceWithPredicateSkipsDisallowedChests() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        map.put(Kind.STORAGE, 3, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 3);
+        map.rememberContents(1, 0, 0, items, 100L);
+        map.rememberContents(2, 0, 0, items, 100L);
+        map.rememberContents(3, 0, 0, items, 100L);
+
+        // 1 is nearest but disallowed, so 2 wins.
+        assertEquals(new Pos(2, 0, 0),
+                map.bestSource("BREAD", 0.5, 0.5, 0.5, p -> !p.equals(new Pos(1, 0, 0))));
+        // A null predicate behaves like the three-argument method.
+        assertEquals(map.bestSource("BREAD", 0.5, 0.5, 0.5),
+                map.bestSource("BREAD", 0.5, 0.5, 0.5, null));
+        // Rejecting everything finds nothing.
+        assertNull(map.bestSource("BREAD", 0.5, 0.5, 0.5, p -> false));
+    }
+
+    @Test
+    public void nearestUnseenStorageWithPredicateSkipsDisallowedChests() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+
+        assertEquals(new Pos(2, 0, 0),
+                map.nearestUnseenStorage(0.5, 0.5, 0.5, p -> !p.equals(new Pos(1, 0, 0))));
+        assertEquals(map.nearestUnseenStorage(0.5, 0.5, 0.5),
+                map.nearestUnseenStorage(0.5, 0.5, 0.5, null));
+        assertNull(map.nearestUnseenStorage(0.5, 0.5, 0.5, p -> false));
     }
 }

@@ -82,6 +82,9 @@ public class NannyManager implements Listener {
     /** What the Nannies know about their home areas (chests, furnaces, beds, ...). */
     private final com.storynook.nanny.home.HomeScanner homeScanner;
 
+    /** Furnace work: jobs, work bag and the planner inputs (one for the server). */
+    private final com.storynook.nanny.house.HouseWork houseWork;
+
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -128,6 +131,7 @@ public class NannyManager implements Listener {
         // Water under an iron trapdoor is a toilet, not a water source.
         this.homeScanner.setToiletCheck(block ->
                 block.getRelative(org.bukkit.block.BlockFace.UP).getType() == org.bukkit.Material.IRON_TRAPDOOR);
+        this.houseWork = new com.storynook.nanny.house.HouseWork(plugin, homeScanner);
     }
 
     // -------------------------------------------------------------------------
@@ -840,6 +844,7 @@ public class NannyManager implements Listener {
         NannyEntity entity = activeNannies.remove(nannyUUID);
         NannyNavigator navigator = navigators.remove(nannyUUID);
         homeScanner.forget(nannyUUID);
+        houseWork.forget(nannyUUID);
         if (navigator != null) {
             navigator.stop();
         }
@@ -1187,6 +1192,11 @@ public class NannyManager implements Listener {
 
     public NannyChatEngine getChatEngine() {
         return chatEngine;
+    }
+
+    /** The furnace work service shared by every Nanny. */
+    public com.storynook.nanny.house.HouseWork getHouseWork() {
+        return houseWork;
     }
 
     /** The home knowledge scanner shared by every Nanny. */

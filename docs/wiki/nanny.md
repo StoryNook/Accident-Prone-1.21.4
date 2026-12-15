@@ -455,6 +455,19 @@ A Nanny with a home learns it the way someone living there would.
 
 Code: `nanny/home/HomeMap` and `HomeScanCursor` (pure, tested), `HomeScanner`, `HomeBlockListener`, `SupplyRunPolicy` (pure, tested), `tasks/SupplyRunTask`, `NannyCareEngine.tickHomeKnowledge`. Test events: `nanny_home_scan`, `nanny_supply_run`.
 
+## Furnace work
+
+A Nanny with a home and chest access (chest mode All or Selected) does furnace work on request, the way a housemate would.
+
+- **Asking.** Say it in chat near her: "Nana, I need 1,000 smooth stone", "smelt 2 stacks of iron ore", "cook the beef". An amount or a furnace word (smelt, cook, bake) must be in the message, so "I need a glass of water" is not an order for glass. "Stop the smelting" cancels; "how is the smelting going?" gives progress. She answers these herself, without the AI model, and says what she is short of.
+- **What she does.** She works out the route (smooth stone comes from stone, stone from cobblestone), walks to a chest she remembers holding the material, takes up to a stack, fetches fuel, loads a free furnace, comes back when it should be done, reloads the next stage, and puts the result in a chest: one that already holds that item and has room, otherwise the nearest chest with room. She uses every furnace, smoker and blast furnace in her home for what each can smelt, never a washer.
+- **Fuel.** Charcoal, coal, dried kelp blocks, blaze rods, planks, bamboo blocks, then logs; a coal block only for 40 or more items. She takes only as much as the load needs. She never burns lava buckets, tools, sticks or saplings.
+- **When she is stuck** she says so once: out of the raw material, out of fuel, no furnace she can use, or nowhere to put the result. Restocking a chest is enough to get her going again.
+- **Cooking for herself.** With fewer than 2 food items of her own and raw meat, fish or potatoes she knows of, she cooks up to 8 and keeps them.
+- **Limits.** Up to 3 open orders, 10,000 items per order. Work items travel in a separate 9-slot work bag, never in her 18 care slots. Orders and the bag are saved with her and survive a restart. Furnace work has the lowest priority (30): any care for a little comes first, and it pauses while she follows someone away from home.
+
+Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
+
 Each Nanny also keeps her own task state (current job, injected requests, give-up timers) in `NannyTaskArbiter`; before, all Nannies on a server shared one.
 
 ## Pet names

@@ -47,6 +47,14 @@ public final class HomeScanner {
     public static final String CAT_DIAPERS = "@diapers";
     public static final String CAT_FOOD = "@food";
     public static final String CAT_WATER = "@water";
+    /** Pseudo item key: how many empty slots a (non-furnace) container has. */
+    public static final String FREE_KEY = "@free";
+
+    /** How long one item takes in the given station, in milliseconds. */
+    public static long cookMs(String station) {
+        if ("SMOKER".equals(station) || "BLAST_FURNACE".equals(station)) return 5000L;
+        return 10000L;
+    }
 
     /**
      * Maps a stack to the category it belongs to, or null when it belongs to
@@ -292,6 +300,7 @@ public final class HomeScanner {
         Block block = world.getBlockAt(pos.x, pos.y, pos.z);
         if (block.getState() instanceof InventoryHolder holder) {
             rememberContentsOf(holder, pos.x, pos.y, pos.z, map, nowMs);
+            rememberFurnaceState(block, map, nowMs);
             return true;
         }
         // The block is no longer a container: forget it.
@@ -310,6 +319,7 @@ public final class HomeScanner {
         HomeMap map = mapFor(data.getNannyUUID());
         if (block.getState() instanceof InventoryHolder holder) {
             rememberContentsOf(holder, block.getX(), block.getY(), block.getZ(), map, nowMs);
+            rememberFurnaceState(block, map, nowMs);
         } else {
             map.remove(block.getX(), block.getY(), block.getZ());
         }
@@ -331,7 +341,44 @@ public final class HomeScanner {
                 }
             }
         }
+        if (!(holder instanceof org.bukkit.block.Furnace)) {
+            int empty = 0;
+            for (ItemStack stack : holder.getInventory().getStorageContents()) {
+                if (stack == null || stack.getType() == Material.AIR) empty++;
+            }
+            if (empty > 0) counts.put(FREE_KEY, empty);
+        }
         map.rememberContents(x, y, z, counts, nowMs);
+    }
+
+    /** What is in a furnace right now (input, fuel, result, expected finish time). */
+    private void rememberFurnaceState(Block block, HomeMap map, long nowMs) {
+        if (!(block.getState() instanceof org.bukkit.block.Furnace f)) return;
+        if (map.kindAt(block.getX(), block.getY(), block.getZ()) != HomeMap.Kind.FURNACE) return;
+        org.bukkit.inventory.FurnaceInventory fi = f.getInventory();
+        ItemStack in = fi.getSmelting();
+        ItemStack fuel = fi.getFuel();
+        ItemStack out = fi.getResult();
+        String station = block.getType().name();
+        String inKey = stackName(in);
+        int inCount = inKey == null ? 0 : in.getAmount();
+        String fuelKey = stackName(fuel);
+        int fuelCount = fuelKey == null ? 0 : fuel.getAmount();
+        String outKey = stackName(out);
+        int outCount = outKey == null ? 0 : out.getAmount();
+        long doneAt = 0;
+        if (inCount > 0 && (f.getBurnTime() > 0 || fuelCount > 0)) {
+            doneAt = nowMs + (long) inCount * cookMs(station) + 2000L;
+        }
+        map.rememberFurnace(block.getX(), block.getY(), block.getZ(),
+                new HomeMap.FurnaceState(station, inKey, inCount, fuelKey, fuelCount,
+                        outKey, outCount, nowMs, doneAt));
+    }
+
+    /** The material name of a stack; null for null or air. */
+    private static String stackName(ItemStack stack) {
+        if (stack == null || stack.getType() == Material.AIR) return null;
+        return stack.getType().name();
     }
 
     /**

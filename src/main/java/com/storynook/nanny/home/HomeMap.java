@@ -55,12 +55,51 @@ public final class HomeMap {
         }
     }
 
+    /**
+     * What she last saw inside one furnace station. Pure data; item names are
+     * Minecraft material names in upper case.
+     */
+    public static final class FurnaceState {
+        /** FURNACE, SMOKER or BLAST_FURNACE. */
+        public final String station;
+        /** What is burning in the input slot; null when empty. */
+        public final String inputKey;
+        public final int inputCount;
+        /** What is feeding the fire; null when empty. */
+        public final String fuelKey;
+        public final int fuelCount;
+        /** What came out; null when empty. */
+        public final String resultKey;
+        public final int resultCount;
+        /** When the state was last seen. */
+        public final long seenMs;
+        /** When she expects the input to be finished; 0 = unknown / nothing cooking. */
+        public final long doneAtMs;
+
+        public FurnaceState(String station, String inputKey, int inputCount,
+                            String fuelKey, int fuelCount,
+                            String resultKey, int resultCount,
+                            long seenMs, long doneAtMs) {
+            this.station = station;
+            this.inputKey = inputKey;
+            this.inputCount = inputCount;
+            this.fuelKey = fuelKey;
+            this.fuelCount = fuelCount;
+            this.resultKey = resultKey;
+            this.resultCount = resultCount;
+            this.seenMs = seenMs;
+            this.doneAtMs = doneAtMs;
+        }
+    }
+
     /** block position -> kind of block known there */
     private final Map<Pos, Kind> kinds = new HashMap<>();
     /** block position -> remembered item counts (only STORAGE and FURNACE) */
     private final Map<Pos, Map<String, Integer>> contents = new HashMap<>();
     /** block position -> when the contents were last seen (0 = never) */
     private final Map<Pos, Long> seenMs = new HashMap<>();
+    /** block position -> last remembered furnace state (only FURNACE positions) */
+    private final Map<Pos, FurnaceState> furnaces = new HashMap<>();
     /** scan bookkeeping */
     private boolean scanned;
     private long lastScanMs;
@@ -115,6 +154,7 @@ public final class HomeMap {
         boolean hadKind = kinds.remove(pos) != null;
         contents.remove(pos);
         seenMs.remove(pos);
+        furnaces.remove(pos);
         return hadKind;
     }
 
@@ -166,6 +206,7 @@ public final class HomeMap {
         kinds.clear();
         contents.clear();
         seenMs.clear();
+        furnaces.clear();
         scanned = false;
         lastScanMs = 0L;
     }
@@ -247,11 +288,22 @@ public final class HomeMap {
      * into), or null when she has looked into every container she knows about.
      */
     public synchronized Pos nearestUnseenStorage(double px, double py, double pz) {
+        return nearestUnseenStorage(px, py, pz, null);
+    }
+
+    /**
+     * Like {@link #nearestUnseenStorage(double, double, double)} but skips
+     * positions for which {@code allowed} is false (null predicate = all
+     * allowed).
+     */
+    public synchronized Pos nearestUnseenStorage(double px, double py, double pz,
+                                                 java.util.function.Predicate<Pos> allowed) {
         Pos best = null;
         double bestDist = Double.MAX_VALUE;
         for (Map.Entry<Pos, Kind> e : kinds.entrySet()) {
             if (e.getValue() != Kind.STORAGE) continue;
             Pos pos = e.getKey();
+            if (allowed != null && !allowed.test(pos)) continue;
             if (seenMs.getOrDefault(pos, 0L) != 0L) continue;
             double d = pos.distanceSquared(px, py, pz);
             if (d < bestDist) {
@@ -268,6 +320,16 @@ public final class HomeMap {
      * remembers none. Furnaces and washers are never a source.
      */
     public synchronized Pos bestSource(String itemKey, double px, double py, double pz) {
+        return bestSource(itemKey, px, py, pz, null);
+    }
+
+    /**
+     * Like {@link #bestSource(String, double, double, double)} but skips
+     * positions for which {@code allowed} is false (null predicate = all
+     * allowed).
+     */
+    public synchronized Pos bestSource(String itemKey, double px, double py, double pz,
+                                       java.util.function.Predicate<Pos> allowed) {
         if (itemKey == null) return null;
         Pos best = null;
         double bestDist = Double.MAX_VALUE;
@@ -277,6 +339,7 @@ public final class HomeMap {
             // Only real storage: a supply run must never pull items out of a
             // furnace (or a washer, which is a furnace to the map).
             if (kinds.get(e.getKey()) != Kind.STORAGE) continue;
+            if (allowed != null && !allowed.test(e.getKey())) continue;
             double d = e.getKey().distanceSquared(px, py, pz);
             if (d < bestDist) {
                 bestDist = d;
@@ -308,5 +371,61 @@ public final class HomeMap {
             }
         }
         return best;
+    }
+
+    /**
+     * Remember what she last saw inside a furnace. Stored only when the
+     * position's kind is FURNACE; a null state forgets it.
+     */
+    public synchronized void rememberFurnace(int x, int y, int z, FurnaceState state) {
+        Pos pos = new Pos(x, y, z);
+        if (kinds.get(pos) != Kind.FURNACE) return;
+        if (state == null) {
+            furnaces.remove(pos);
+        } else {
+            furnaces.put(pos, state);
+        }
+    }
+
+    /** What she last saw inside the furnace at the position; null when never seen. */
+    public synchronized FurnaceState furnaceAt(int x, int y, int z) {
+        return furnaces.get(new Pos(x, y, z));
+    }
+
+    /**
+     * The nearest FURNACE position whose state she has never seen, or null
+     * when she has seen every furnace she knows about.
+     */
+    public synchronized Pos nearestUnseenFurnace(double px, double py, double pz) {
+        Pos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (Map.Entry<Pos, Kind> e : kinds.entrySet()) {
+            if (e.getValue() != Kind.FURNACE) continue;
+            Pos pos = e.getKey();
+            if (furnaces.containsKey(pos)) continue;
+            double d = pos.distanceSquared(px, py, pz);
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Item key -> total count over all remembered contents of STORAGE positions
+     * only (furnace contents are not a supply).
+     */
+    public synchronized Map<String, Integer> storageTotals() {
+        Map<String, Integer> totals = new LinkedHashMap<>();
+        for (Map.Entry<Pos, Map<String, Integer>> e : contents.entrySet()) {
+            if (kinds.get(e.getKey()) != Kind.STORAGE) continue;
+            for (Map.Entry<String, Integer> item : e.getValue().entrySet()) {
+                if (item.getValue() != null && item.getValue() > 0) {
+                    totals.merge(item.getKey(), item.getValue(), Integer::sum);
+                }
+            }
+        }
+        return totals;
     }
 }
