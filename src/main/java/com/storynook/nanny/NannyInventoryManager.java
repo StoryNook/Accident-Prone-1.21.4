@@ -196,6 +196,15 @@ public class NannyInventoryManager {
             return out;
         }
         if (data.getChestMode() == NannyData.ChestMode.ALL) {
+            com.storynook.nanny.home.HomeMap map = scannedHomeMap(data);
+            if (map != null) {
+                // She knows exactly where her containers are: no guessing.
+                for (com.storynook.nanny.home.HomeMap.Pos p
+                        : map.positions(com.storynook.nanny.home.HomeMap.Kind.STORAGE)) {
+                    out.add(world.getBlockAt(p.x, p.y, p.z));
+                }
+                return out;
+            }
             int r = data.getHomeRadius();
             int hx = (int) data.getHomeX();
             int hy = (int) data.getHomeY();
@@ -336,8 +345,33 @@ public class NannyInventoryManager {
         }
     }
 
+    /**
+     * The Nanny's home map, but only once a full scan has finished — until then
+     * the callers fall back to their own brute-force search. Null when the
+     * plugin/manager is not available or anything goes wrong.
+     */
+    private com.storynook.nanny.home.HomeMap scannedHomeMap(NannyData data) {
+        try {
+            if (plugin == null) return null;
+            NannyManager manager = plugin.getNannyManager();
+            if (manager == null) return null;
+            com.storynook.nanny.home.HomeScanner scanner = manager.getHomeScanner();
+            if (scanner == null) return null;
+            com.storynook.nanny.home.HomeMap map = scanner.mapFor(data.getNannyUUID());
+            return map.isScanned() ? map : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     private boolean craftingTableInRange(NannyData data) {
-        World world = Bukkit.getWorld(data.getHomeWorld());
+        com.storynook.nanny.home.HomeMap map = scannedHomeMap(data);
+        if (map != null) {
+            return !map.positions(com.storynook.nanny.home.HomeMap.Kind.CRAFTING_TABLE).isEmpty();
+        }
+        String homeWorld = data.getHomeWorld();
+        if (homeWorld == null || homeWorld.isEmpty()) return false;
+        World world = Bukkit.getWorld(homeWorld);
         if (world == null) return false;
         int r = data.getHomeRadius();
         int hx = (int) data.getHomeX();

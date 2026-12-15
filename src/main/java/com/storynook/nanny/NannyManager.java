@@ -79,6 +79,9 @@ public class NannyManager implements Listener {
     private NannyReactiveListener reactiveListener;
     private MembershipProvider membershipProvider;
 
+    /** What the Nannies know about their home areas (chests, furnaces, beds, ...). */
+    private final com.storynook.nanny.home.HomeScanner homeScanner;
+
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -97,6 +100,7 @@ public class NannyManager implements Listener {
         this.activeNannies = new HashMap<>();
         this.littleToNannies = new HashMap<>();
         this.pendingNannyCreations = new HashMap<>();
+        this.homeScanner = new com.storynook.nanny.home.HomeScanner(plugin.getLogger());
     }
 
     // -------------------------------------------------------------------------
@@ -277,6 +281,17 @@ public class NannyManager implements Listener {
                 plugin.getLogger().warning("[NannyManager] reload: failed to register new chat engine: "
                         + e.getMessage());
             }
+        }
+
+        // The home block listener is registered once, in the constructor; it reads
+        // the live Nanny list through a supplier so it survives reloads.
+        try {
+            plugin.getServer().getPluginManager().registerEvents(
+                    new com.storynook.nanny.home.HomeBlockListener(homeScanner, () -> getAllNannies().values()),
+                    plugin);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[NannyManager] failed to register home block listener: "
+                    + e.getMessage());
         }
 
         // (f) Re-run the join logic for every online player so their Nannies
@@ -797,6 +812,7 @@ public class NannyManager implements Listener {
     private void despawnNanny(UUID nannyUUID) {
         NannyEntity entity = activeNannies.remove(nannyUUID);
         NannyNavigator navigator = navigators.remove(nannyUUID);
+        homeScanner.forget(nannyUUID);
         if (navigator != null) {
             navigator.stop();
         }
@@ -1144,6 +1160,11 @@ public class NannyManager implements Listener {
 
     public NannyChatEngine getChatEngine() {
         return chatEngine;
+    }
+
+    /** The home knowledge scanner shared by every Nanny. */
+    public com.storynook.nanny.home.HomeScanner getHomeScanner() {
+        return homeScanner;
     }
 
     public NannyReactiveListener getReactiveListener() {

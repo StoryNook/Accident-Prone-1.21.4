@@ -83,6 +83,13 @@ public class NannyCareEngine {
     private final NannyNeedIcon needIcon;
     /** 2-tick task that keeps the need icons glued to their Nannies. */
     private BukkitTask iconTask;
+    /**
+     * Blocks of the home area looked at per tick, shared by every Nanny so a
+     * server full of Nannies can never stall the main thread.
+     */
+    private static final int HOME_SCAN_BUDGET_PER_TICK = 6000;
+    /** Rotating start index so every Nanny gets a turn with the scan budget. */
+    private int homeScanStart = 0;
 
     public NannyCareEngine(Plugin plugin, NannyManager manager, NannyInventoryManager inventoryManager) {
         this.plugin = plugin;
@@ -208,6 +215,7 @@ public class NannyCareEngine {
 
     private void tick() {
         if (!plugin.citizensEnabled) return;
+        tickHomeKnowledge();
         for (NannyEntity entity : manager.getActiveNannies().values()) {
             NannyData data = entity.getData();
 
@@ -229,6 +237,51 @@ public class NannyCareEngine {
                 tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
             }
+        }
+    }
+
+    /**
+     * Keeps every Nanny's home knowledge (chests, furnaces, beds, doors, ...)
+     * up to date: a slice of the shared per-tick block budget is spent on each
+     * Nanny in turn, and every spawned Nanny gets to look into the nearest
+     * container she has not seen for a while. Never lets a failure here stop
+     * her care work.
+     */
+    private void tickHomeKnowledge() {
+        try {
+            com.storynook.nanny.home.HomeScanner scanner = manager.getHomeScanner();
+            if (scanner == null) return;
+            java.util.List<NannyEntity> entities =
+                    new java.util.ArrayList<>(manager.getActiveNannies().values());
+            if (entities.isEmpty()) return;
+            long now = System.currentTimeMillis();
+            int budget = HOME_SCAN_BUDGET_PER_TICK;
+            int start = homeScanStart % entities.size();
+            homeScanStart++;
+            for (int i = 0; i < entities.size(); i++) {
+                NannyEntity entity = entities.get((start + i) % entities.size());
+                if (entity == null) continue;
+                NannyData data = entity.getData();
+                if (data != null && budget > 0) {
+                    int looked = scanner.scanStep(data, budget, now);
+                    budget -= looked;
+                    if (looked > 0 && scanner.mapFor(data.getNannyUUID()).isScanned()
+                            && com.storynook.debug.TestEvents.isEnabled()) {
+                        com.storynook.nanny.home.HomeMap map = scanner.mapFor(data.getNannyUUID());
+                        com.storynook.debug.TestEvents.event("nanny_home_scan", data.getName(),
+                                "storage", String.valueOf(map.positions(com.storynook.nanny.home.HomeMap.Kind.STORAGE).size()),
+                                "furnace", String.valueOf(map.positions(com.storynook.nanny.home.HomeMap.Kind.FURNACE).size()),
+                                "crafting", String.valueOf(map.positions(com.storynook.nanny.home.HomeMap.Kind.CRAFTING_TABLE).size()),
+                                "bed", String.valueOf(map.positions(com.storynook.nanny.home.HomeMap.Kind.BED).size()),
+                                "door", String.valueOf(map.positions(com.storynook.nanny.home.HomeMap.Kind.DOOR).size()));
+                    }
+                }
+                if (data != null && entity.isSpawned() && entity.getLocation() != null) {
+                    scanner.lookAround(data, entity.getLocation(), now);
+                }
+            }
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[NannyCareEngine] home knowledge tick failed: " + e.getMessage());
         }
     }
 
