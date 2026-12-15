@@ -1,0 +1,292 @@
+package com.storynook.nanny.home;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import com.storynook.nanny.home.HomeMap.Kind;
+import com.storynook.nanny.home.HomeMap.Pos;
+
+/**
+ * Plain-Java coverage for {@link HomeMap}: the knowledge layer is pure, so
+ * every branch is exercised without a Bukkit server.
+ */
+public class HomeMapTest {
+
+    @Test
+    public void kindOf_storageMaterials() {
+        assertEquals(Kind.STORAGE, HomeMap.kindOf("CHEST"));
+        assertEquals(Kind.STORAGE, HomeMap.kindOf("TRAPPED_CHEST"));
+        assertEquals(Kind.STORAGE, HomeMap.kindOf("BARREL"));
+    }
+
+    @Test
+    public void kindOf_furnaceMaterials() {
+        assertEquals(Kind.FURNACE, HomeMap.kindOf("FURNACE"));
+        assertEquals(Kind.FURNACE, HomeMap.kindOf("SMOKER"));
+        assertEquals(Kind.FURNACE, HomeMap.kindOf("BLAST_FURNACE"));
+    }
+
+    @Test
+    public void kindOf_craftingTable() {
+        assertEquals(Kind.CRAFTING_TABLE, HomeMap.kindOf("CRAFTING_TABLE"));
+    }
+
+    @Test
+    public void kindOf_beds() {
+        assertEquals(Kind.BED, HomeMap.kindOf("RED_BED"));
+        assertEquals(Kind.BED, HomeMap.kindOf("WHITE_BED"));
+    }
+
+    @Test
+    public void kindOf_doors() {
+        assertEquals(Kind.DOOR, HomeMap.kindOf("OAK_DOOR"));
+        assertEquals(Kind.DOOR, HomeMap.kindOf("IRON_DOOR"));
+    }
+
+    @Test
+    public void kindOf_trapdoorIsNotADoor() {
+        assertEquals(Kind.TRAPDOOR, HomeMap.kindOf("OAK_TRAPDOOR"));
+    }
+
+    @Test
+    public void kindOf_leverAndButtons() {
+        assertEquals(Kind.LEVER, HomeMap.kindOf("LEVER"));
+        assertEquals(Kind.BUTTON, HomeMap.kindOf("STONE_BUTTON"));
+    }
+
+    @Test
+    public void kindOf_isCaseInsensitive() {
+        assertEquals(Kind.STORAGE, HomeMap.kindOf("chest"));
+    }
+
+    @Test
+    public void kindOf_unknownIsNothing() {
+        assertNull(HomeMap.kindOf("STONE"));
+        assertNull(HomeMap.kindOf(null));
+    }
+
+    @Test
+    public void putKindAtPositionsSize() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 2, 3);
+        map.put(Kind.BED, 10, 20, 30);
+        map.put(Kind.BED, 11, 20, 30);
+
+        assertEquals(Kind.STORAGE, map.kindAt(1, 2, 3));
+        assertEquals(Kind.BED, map.kindAt(10, 20, 30));
+        assertNull(map.kindAt(5, 5, 5));
+        assertEquals(3, map.size());
+
+        List<Pos> beds = map.positions(Kind.BED);
+        assertEquals(2, beds.size());
+        assertTrue(beds.contains(new Pos(10, 20, 30)));
+        assertTrue(beds.contains(new Pos(11, 20, 30)));
+        // positions() returns a copy: changing it must not affect the map.
+        beds.clear();
+        assertEquals(2, map.positions(Kind.BED).size());
+    }
+
+    @Test
+    public void putOfADifferentKindReplaces() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 1, 1);
+        assertEquals(Kind.STORAGE, map.kindAt(1, 1, 1));
+        map.put(Kind.BED, 1, 1, 1);
+        assertEquals(Kind.BED, map.kindAt(1, 1, 1));
+        assertEquals(1, map.size());
+        assertTrue(map.positions(Kind.STORAGE).isEmpty());
+    }
+
+    @Test
+    public void removeAlsoDropsRememberedContents() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 1, 1);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 3);
+        map.rememberContents(1, 1, 1, items, 100L);
+        assertEquals(3, map.contentsAt(1, 1, 1).get("BREAD"));
+
+        assertTrue(map.remove(1, 1, 1));
+        assertNull(map.kindAt(1, 1, 1));
+        assertTrue(map.contentsAt(1, 1, 1).isEmpty());
+        assertEquals(0L, map.contentsSeenMs(1, 1, 1));
+        assertFalse(map.remove(1, 1, 1), "removing twice reports nothing removed");
+    }
+
+    @Test
+    public void nearestPicksTheCloserAndNullForUnknownKind() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 10, 0, 0);
+        map.put(Kind.STORAGE, 20, 0, 0);
+        map.put(Kind.BED, 15, 0, 0);
+
+        Pos near = map.nearest(Kind.STORAGE, 11.0, 0.5, 0.5);
+        assertEquals(new Pos(10, 0, 0), near);
+        Pos fromFar = map.nearest(Kind.STORAGE, 21.0, 0.5, 0.5);
+        assertEquals(new Pos(20, 0, 0), fromFar);
+        assertNull(map.nearest(Kind.FURNACE, 11.0, 0.5, 0.5));
+    }
+
+    @Test
+    public void clearResetsEverything() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 1, 1);
+        map.markScanComplete(500L);
+        assertTrue(map.isScanned());
+        assertEquals(500L, map.lastScanMs());
+
+        map.clear();
+        assertEquals(0, map.size());
+        assertFalse(map.isScanned());
+        assertEquals(0L, map.lastScanMs());
+    }
+
+    @Test
+    public void rememberContentsIgnoredForCraftingTableAndUnknownPositions() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.CRAFTING_TABLE, 1, 1, 1);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 2);
+        map.rememberContents(1, 1, 1, items, 100L);
+        assertTrue(map.contentsAt(1, 1, 1).isEmpty());
+        assertEquals(0L, map.contentsSeenMs(1, 1, 1));
+
+        // Unknown position (never put): nothing remembered either.
+        map.rememberContents(9, 9, 9, items, 100L);
+        assertTrue(map.contentsAt(9, 9, 9).isEmpty());
+        assertEquals(0L, map.contentsSeenMs(9, 9, 9));
+    }
+
+    @Test
+    public void contentsAtIsACopy() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 1, 1);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 3);
+        map.rememberContents(1, 1, 1, items, 100L);
+
+        Map<String, Integer> copy = map.contentsAt(1, 1, 1);
+        assertNotSame(items, copy);
+        copy.put("BREAD", 99);
+        copy.remove("BREAD");
+        assertEquals(3, map.contentsAt(1, 1, 1).get("BREAD"));
+    }
+
+    @Test
+    public void zeroAndNegativeCountsAreDropped() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 1, 1);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 3);
+        items.put("STONE", 0);
+        items.put("DIRT", -5);
+        map.rememberContents(1, 1, 1, items, 100L);
+
+        Map<String, Integer> remembered = map.contentsAt(1, 1, 1);
+        assertEquals(1, remembered.size());
+        assertEquals(3, remembered.get("BREAD"));
+        assertFalse(remembered.containsKey("STONE"));
+        assertFalse(remembered.containsKey("DIRT"));
+    }
+
+    @Test
+    public void whereIsOrdersByCount() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        map.put(Kind.STORAGE, 3, 0, 0);
+        Map<String, Integer> a = new LinkedHashMap<>();
+        a.put("BREAD", 2);
+        Map<String, Integer> b = new LinkedHashMap<>();
+        b.put("BREAD", 7);
+        Map<String, Integer> c = new LinkedHashMap<>();
+        c.put("BREAD", 5);
+        c.put("STONE", 1);
+        map.rememberContents(1, 0, 0, a, 100L);
+        map.rememberContents(2, 0, 0, b, 100L);
+        map.rememberContents(3, 0, 0, c, 100L);
+
+        List<Pos> where = map.whereIs("BREAD");
+        assertEquals(3, where.size());
+        assertEquals(new Pos(2, 0, 0), where.get(0));
+        assertEquals(new Pos(3, 0, 0), where.get(1));
+        assertEquals(new Pos(1, 0, 0), where.get(2));
+        assertTrue(map.whereIs("STONE").equals(List.of(new Pos(3, 0, 0))));
+        assertTrue(map.whereIs("NOTHING").isEmpty());
+    }
+
+    @Test
+    public void rememberedCountSumsAcrossContainers() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.FURNACE, 2, 0, 0);
+        Map<String, Integer> a = new LinkedHashMap<>();
+        a.put("BREAD", 2);
+        Map<String, Integer> b = new LinkedHashMap<>();
+        b.put("BREAD", 5);
+        b.put("STONE", 4);
+        map.rememberContents(1, 0, 0, a, 100L);
+        map.rememberContents(2, 0, 0, b, 100L);
+
+        assertEquals(7, map.rememberedCount("BREAD"));
+        assertEquals(4, map.rememberedCount("STONE"));
+        assertEquals(0, map.rememberedCount("NOTHING"));
+    }
+
+    @Test
+    public void stalestStorageNeverSeenWinsOverSeen() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 1);
+        map.rememberContents(2, 0, 0, items, 500L);
+
+        // olderThanMs = 1000: the seen one (500) qualifies, the never-seen one
+        // counts as 0 and is the stalest.
+        Pos stalest = map.stalestStorage(0.5, 0.5, 0.5, 100.0, 1000L);
+        assertEquals(new Pos(1, 0, 0), stalest);
+    }
+
+    @Test
+    public void stalestStorageIgnoresOutOfRange() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 100, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        Pos stalest = map.stalestStorage(0.5, 0.5, 0.5, 5.0, 1000L);
+        assertEquals(new Pos(2, 0, 0), stalest);
+    }
+
+    @Test
+    public void stalestStorageIgnoresRecentlySeen() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 1);
+        map.rememberContents(1, 0, 0, items, 1500L);
+
+        // olderThanMs = 1000: seen at 1500, which is not before 1000.
+        assertNull(map.stalestStorage(0.5, 0.5, 0.5, 100.0, 1000L));
+    }
+
+    @Test
+    public void stalestStorageNullWhenNone() {
+        HomeMap map = new HomeMap();
+        // No containers at all.
+        assertNull(map.stalestStorage(0.5, 0.5, 0.5, 100.0, 1000L));
+
+        // Only a bed: not a container.
+        HomeMap beds = new HomeMap();
+        beds.put(Kind.BED, 1, 0, 0);
+        assertNull(beds.stalestStorage(0.5, 0.5, 0.5, 100.0, 1000L));
+    }
+}
