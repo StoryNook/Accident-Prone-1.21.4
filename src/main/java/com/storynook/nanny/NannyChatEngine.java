@@ -951,6 +951,10 @@ public class NannyChatEngine implements Listener {
                 ? data.getName() : "Nanny";
         line = line.replace("{little}", littleName);
         line = line.replace("{you}", "you");
+        if (line.contains("{pet}")) {
+            line = line.replace("{pet}", PetNames.pick(PetNames.parse(petNamesOf(data, little)),
+                    java.util.concurrent.ThreadLocalRandom.current(), "little one"));
+        }
         line = line.replace("{nanny}", nannyName);
         if (line.contains("{biome}") && little != null && little.getLocation() != null) {
             org.bukkit.block.Biome b = little.getLocation().getBlock().getBiome();
@@ -1580,7 +1584,8 @@ public class NannyChatEngine implements Listener {
             case LITTLE:
                 sb.append("They are your little. React in character as their caregiver — ");
                 sb.append("discipline, comfort, and behavior tags are all on the table. ");
-                sb.append("Address them by name (\"").append(speakerName).append("\").\n\n");
+                sb.append("Address them by name (\"").append(speakerName).append("\"). ");
+                sb.append(PetNames.promptLine(PetNames.parse(petNamesOf(data, little)))).append("\n\n");
                 break;
             case OWNER:
                 sb.append("They are your owner — the human who placed you here. Reply with ");
@@ -2118,6 +2123,16 @@ public class NannyChatEngine implements Listener {
     private String truncate(String s, int max) {
         if (s == null) return "";
         return s.length() <= max ? s : s.substring(0, max) + "...";
+    }
+
+    /** What this Nanny calls the given player, or "" when nothing was chosen. Never throws. */
+    private String petNamesOf(NannyData data, Player p) {
+        try {
+            if (data == null || p == null) return "";
+            return data.getPetNames(p.getUniqueId());
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /**

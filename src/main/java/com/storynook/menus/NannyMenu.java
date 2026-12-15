@@ -376,11 +376,17 @@ public class NannyMenu implements Listener {
             if (hm != null) {
                 hm.setOwningPlayer(other);
                 hm.setDisplayName((isLittle ? ChatColor.GREEN : ChatColor.GRAY) + other.getName());
-                hm.setLore(Arrays.asList(
-                    isLittle ? ChatColor.GREEN + "✔ Little of this Nanny"
-                           : ChatColor.GRAY + "✘ Not a little",
-                    ChatColor.YELLOW + "Click to toggle"
-                ));
+                List<String> headLore = new ArrayList<>();
+                headLore.add(isLittle ? ChatColor.GREEN + "✔ Little of this Nanny"
+                                      : ChatColor.GRAY + "✘ Not a little");
+                headLore.add(ChatColor.YELLOW + "Click to toggle");
+                if (isLittle) {
+                    String pet = data.getPetNames(otherUUID);
+                    headLore.add(ChatColor.GRAY + "Pet names: " + ChatColor.WHITE
+                            + (pet.isEmpty() ? "none (she uses their name)" : pet));
+                    headLore.add(ChatColor.YELLOW + "Right-click to choose pet names");
+                }
+                hm.setLore(headLore);
                 head.setItemMeta(hm);
             }
             if (isLittle) glow(head);
@@ -1149,6 +1155,15 @@ public class NannyMenu implements Listener {
         } else if (type == Material.PLAYER_HEAD) {
             UUID targetUUID = littleHeadMap.get(displayName);
             if (targetUUID == null) return;
+            if (event.getClick().isRightClick()) {
+                if (!data.getLittles().contains(targetUUID)) return;
+                plugin.setAwaitingInput(player.getUniqueId(), "nannyPetNames:" + targetUUID);
+                player.closeInventory();
+                player.sendMessage(ChatColor.YELLOW + "Type what the Nanny should call " + displayName
+                        + " in chat, up to 5 separated by commas (for example: pup, good girl)."
+                        + " Type 'clear' to remove them.");
+                return;
+            }
             if (data.getLittles().contains(targetUUID)) {
                 mgr.removeLittle(nannyUUID, targetUUID);
                 player.sendMessage("Removed " + displayName + " as a little.");

@@ -271,6 +271,33 @@ public class PlayerEventListener implements Listener {
                     player.sendMessage(ChatColor.GREEN + "Bowel Incontinence set to: " + newBowelincon);
                     plugin.clearAwaitingInput(playerUUID);
                     Bukkit.getScheduler().runTask(plugin, () ->  IncontinenceMenu.IncontinenceSettings(player, plugin));
+                } else if (inputType != null && inputType.startsWith("nannyPetNames:")) {
+                    plugin.clearAwaitingInput(playerUUID);
+                    NannyManager petMgr = plugin.getNannyManager();
+                    NannyData petData = petMgr == null ? null : petMgr.getNannyForOwner(playerUUID);
+                    UUID petTarget;
+                    try { petTarget = UUID.fromString(inputType.substring("nannyPetNames:".length())); }
+                    catch (IllegalArgumentException ex) { petTarget = null; }
+                    if (petData == null || petTarget == null) {
+                        player.sendMessage(ChatColor.RED + "You don't own a Nanny.");
+                    } else {
+                        final String stored = "clear".equalsIgnoreCase(message) ? ""
+                                : com.storynook.nanny.PetNames.store(com.storynook.nanny.PetNames.parse(message));
+                        final UUID target = petTarget;
+                        final boolean cleared = "clear".equalsIgnoreCase(message);
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            if (!cleared && stored.isEmpty()) {
+                                player.sendMessage(ChatColor.RED + "Use plain words, for example: pup, good girl");
+                            } else {
+                                petData.setPetNames(target, stored);
+                                petData.save(plugin.getDataFolder());
+                                player.sendMessage(stored.isEmpty()
+                                        ? ChatColor.GREEN + "Pet names cleared. She will use their name and neutral words."
+                                        : ChatColor.GREEN + "She will call them: " + stored);
+                            }
+                            com.storynook.menus.NannyMenu.openLittles(player, plugin, 0);
+                        });
+                    }
                 } else if ("nannyName".equals(inputType)) {
                     NannyManager mgr = plugin.getNannyManager();
                     plugin.clearAwaitingInput(playerUUID);

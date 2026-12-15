@@ -84,6 +84,8 @@ public class NannyData {
     private ItemStack[] personalInventory;
     private Map<String, Boolean> customSettings;
     private Map<UUID, Boolean> lockedArmor;
+    /** little UUID -> what this Nanny calls them (cleaned list, see PetNames). */
+    private Map<UUID, String> petNames = new HashMap<>();
     private List<String> lockedRoomBlocks;
     private Map<UUID, Integer> consecutiveInterruptedChanges;
     private Map<UUID, Boolean> inChangeRefusal;
@@ -424,6 +426,11 @@ public class NannyData {
             la.put(e.getKey().toString(), e.getValue());
         }
         config.set("lockedArmor", la);
+        Map<String, Object> pn = new HashMap<>();
+        for (Map.Entry<UUID, String> e : getPetNamesMap().entrySet()) {
+            if (e.getValue() != null && !e.getValue().isEmpty()) pn.put(e.getKey().toString(), e.getValue());
+        }
+        config.set("petNames", pn);
         config.set("lockedRoomBlocks", lockedRoomBlocks != null ? lockedRoomBlocks : new ArrayList<String>());
 
         Map<String, Object> cic = new HashMap<>();
@@ -674,6 +681,17 @@ public class NannyData {
             }
         }
         data.lockedArmor = la;
+        Map<UUID, String> pn = new HashMap<>();
+        org.bukkit.configuration.ConfigurationSection pnSec = config.getConfigurationSection("petNames");
+        if (pnSec != null) {
+            for (String key : pnSec.getKeys(false)) {
+                try {
+                    String v = PetNames.store(PetNames.parse(pnSec.getString(key, "")));
+                    if (!v.isEmpty()) pn.put(UUID.fromString(key), v);
+                } catch (IllegalArgumentException e) { /* skip malformed */ }
+            }
+        }
+        data.petNames = pn;
 
         data.lockedRoomBlocks = config.getStringList("lockedRoomBlocks");
         if (data.lockedRoomBlocks == null) data.lockedRoomBlocks = new ArrayList<>();
@@ -921,6 +939,22 @@ public class NannyData {
         return lockedArmor;
     }
     public void setLockedArmor(Map<UUID, Boolean> v) { this.lockedArmor = v; }
+
+    public Map<UUID, String> getPetNamesMap() {
+        if (petNames == null) petNames = new HashMap<>();
+        return petNames;
+    }
+    /** What this Nanny calls the given little; "" when nothing was chosen. */
+    public String getPetNames(UUID little) {
+        if (little == null) return "";
+        String v = getPetNamesMap().get(little);
+        return v == null ? "" : v;
+    }
+    public void setPetNames(UUID little, String names) {
+        if (little == null) return;
+        if (names == null || names.isEmpty()) getPetNamesMap().remove(little);
+        else getPetNamesMap().put(little, names);
+    }
 
     public Map<UUID, Integer> getConsecutiveInterruptedChanges() {
         if (consecutiveInterruptedChanges == null) consecutiveInterruptedChanges = new HashMap<>();
