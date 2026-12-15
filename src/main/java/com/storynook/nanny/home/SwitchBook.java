@@ -94,7 +94,9 @@ public final class SwitchBook {
      * nothing else is worth remembering.
      */
     public static Kind classify(int pistons, boolean honey, int doorsChanged) {
-        if (pistons > 0 && honey) return Kind.TRAP;
+        // A trap closes in on someone standing on honey: with pistons, or with
+        // trapdoors that flip up around a honey floor.
+        if ((pistons > 0 || doorsChanged > 0) && honey) return Kind.TRAP;
         if (pistons > 0) return Kind.MACHINE;
         if (doorsChanged > 0) return Kind.DOOR;
         return Kind.NOTHING;

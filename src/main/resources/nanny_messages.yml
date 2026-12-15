@@ -112,6 +112,60 @@ supply_run_fetched:
     - "I have what I need. Keep going."
     - "Stocked. Nanny is never caught short."
 
+mining_danger_creeper:
+  SWEET:
+    - "Creeper! Get back, lovebug, right now!"
+    - "{little}, there's a creeper close! Come behind Nanny!"
+    - "Oh no, a creeper! Back away, sweet thing!"
+  CARING:
+    - "Creeper close by. Step back, little one."
+    - "There's a creeper near {you}. Come back this way, quickly."
+    - "Careful, {little}! Creeper! Get back."
+  STRICT:
+    - "Creeper. Back away now."
+    - "{little}, a creeper is right there. Get back. Now."
+    - "Creeper close. Do as Nanny says and step back."
+  WARDEN:
+    - "Creeper. Behind me. Move."
+    - "A creeper is near. {you} will get back here, now."
+    - "Creeper! Nanny said back away, {little}."
+
+mining_danger_hostile:
+  SWEET:
+    - "Something nasty is near, sweetie. Stay close to Nanny."
+    - "I hear something hostile, lovebug. Stay behind me."
+    - "Stay close, {little}. There's something out there."
+  CARING:
+    - "Something hostile is close. Stay near me, little one."
+    - "Keep behind me, {little}. There's something nearby."
+    - "Careful, {you} have company down here. Stay close."
+  STRICT:
+    - "Something hostile is near. Stay behind me."
+    - "{little}, keep close. There's something out there."
+    - "Stop digging and stay close. We are not alone."
+  WARDEN:
+    - "Hostile nearby. Stay behind Nanny."
+    - "Something is coming. {you} stay close to me."
+    - "Stay close, {little}. Nanny will handle it."
+
+mining_vein_done:
+  SWEET:
+    - "All done, lovebug! Nanny dug out the rest of that vein."
+    - "There, I got the rest of the ore for {you}!"
+    - "Whole vein finished, sweetie. I've got it all safe."
+  CARING:
+    - "That's the rest of the vein dug out. I'm carrying it."
+    - "All the ore from there is in my bag, {little}."
+    - "Vein finished. I've got it all for {you}."
+  STRICT:
+    - "Vein finished. The ore is in my bag."
+    - "That's the rest of it dug out. Keep going."
+    - "All done here, {little}. I have the ore."
+  WARDEN:
+    - "Vein cleared. I have the ore."
+    - "That's all of it. Nanny has it safe."
+    - "Finished. {you} can keep moving."
+
 follow_leaving_home:
   SWEET:
     - "Off we go, then. Nanny's right behind {you}!"

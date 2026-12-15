@@ -24,6 +24,8 @@ public final class TrapRequestParser {
             "\\b(open|release)\\b[^.?!]{0,20}\\btrap\\b");
     private static final Pattern RELEASE_NAME = Pattern.compile(
             "\\b(let|release)\\s+(\\w+)\\s+out\\b");
+    /** A little shut in who asks for help: "i'm stuck", "help i am stuck". */
+    private static final Pattern STUCK = Pattern.compile("\\b(i'?m|i am)\\s+stuck\\b");
     private static final Pattern TRAP_WORD = Pattern.compile("\\btrap\\b");
 
     private static final Pattern HOLD_IN = Pattern.compile(
@@ -47,6 +49,7 @@ public final class TrapRequestParser {
             if (rn.find()) name = cleanName(rn.group(2));
             return new Request(Kind.RELEASE, name);
         }
+        if (STUCK.matcher(m).find()) return new Request(Kind.RELEASE, "me");
 
         Matcher to = HOLD_TIMEOUT.matcher(m);
         boolean hold = HOLD_IN.matcher(m).find();

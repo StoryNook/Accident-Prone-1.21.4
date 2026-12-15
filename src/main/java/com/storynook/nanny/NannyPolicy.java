@@ -12,7 +12,7 @@ import java.util.Map;
  * <ul>
  *   <li>SWEET — basic care only.</li>
  *   <li>CARING — basic care + potty reminders.</li>
- *   <li>STRICT — CARING + armor lock + crib + caregiver block (default ON).</li>
+ *   <li>STRICT — CARING + armor lock + crib + caregiver block (default ON) + traps.</li>
  *   <li>WARDEN — STRICT + every Phase 5b capability.</li>
  *   <li>CUSTOM — read from {@code data.customSettings}; missing key = false.</li>
  * </ul>
@@ -54,6 +54,7 @@ public final class NannyPolicy {
             case ARMOR_LOCK:
             case CRIB_PLACEMENT:
             case BLOCK_CAREGIVERS:
+            case TRAP_USE:
                 return NannyData.MoodTier.STRICT;
             default:
                 return NannyData.MoodTier.WARDEN;
@@ -65,7 +66,7 @@ public final class NannyPolicy {
         m.put("SWEET", set(Capability.BASIC_CARE));
         m.put("CARING", set(Capability.BASIC_CARE, Capability.POTTY_REMINDERS));
         m.put("STRICT", set(Capability.BASIC_CARE, Capability.POTTY_REMINDERS,
-                Capability.ARMOR_LOCK, Capability.CRIB_PLACEMENT));
+                Capability.ARMOR_LOCK, Capability.CRIB_PLACEMENT, Capability.TRAP_USE));
         m.put("WARDEN", set(Capability.BASIC_CARE, Capability.POTTY_REMINDERS,
                 Capability.ARMOR_LOCK, Capability.CRIB_PLACEMENT,
                 Capability.FORCE_FEED_LAXATIVE, Capability.BINDING_LEGGINGS,

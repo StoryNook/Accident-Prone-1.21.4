@@ -71,6 +71,8 @@ public class NannyData {
     private List<String> houseJobs = new ArrayList<>();
     /** What each switch in her home does, each one an encoded SwitchBook line. */
     private List<String> switches = new ArrayList<>();
+    /** Traps she has closed on someone and must open again, each one an encoded TrapHold line. */
+    private List<String> trapHolds = new ArrayList<>();
     /** What she carries for furnace work (9 slots), apart from her personal inventory. */
     private ItemStack[] workBag = new ItemStack[9];
     private CraftingMode craftingMode;
@@ -84,6 +86,7 @@ public class NannyData {
     private ChatTier chatTier;
     private boolean followMode;
     private boolean seekEnabled;
+    private boolean miningHelp;
     private int changeThreshold;
     private int feedThreshold;
     private int hydrationThreshold;
@@ -187,6 +190,7 @@ public class NannyData {
         this.selectedChests = new ArrayList<>();
         this.houseJobs = new ArrayList<>();
         this.switches = new ArrayList<>();
+        this.trapHolds = new ArrayList<>();
         this.workBag = new ItemStack[9];
 
         CraftingMode parsedCraftingMode = CraftingMode.BASIC;
@@ -213,6 +217,7 @@ public class NannyData {
         this.chatTier = ChatTier.BASIC;
         this.followMode = false;
         this.seekEnabled = true;
+        this.miningHelp = true;
         this.skinUrl = "";
 
         Object changeObj = globalConfig.getOrDefault("Nanny_Default_Change_Threshold", 70);
@@ -370,6 +375,7 @@ public class NannyData {
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
         config.set("houseJobs", houseJobs != null ? houseJobs : new ArrayList<String>());
         config.set("switches", switches != null ? switches : new ArrayList<String>());
+        config.set("trapHolds", trapHolds != null ? trapHolds : new ArrayList<String>());
         config.set("craftingMode", craftingMode != null ? craftingMode.name() : CraftingMode.BASIC.name());
         config.set("blockOtherCaregivers", blockOtherCaregivers);
         config.set("pottyEscort", pottyEscort);
@@ -386,6 +392,7 @@ public class NannyData {
         config.set("chatTier", chatTier != null ? chatTier.name() : ChatTier.BASIC.name());
         config.set("followMode", followMode);
         config.set("seekEnabled", seekEnabled);
+        config.set("miningHelp", miningHelp);
         config.set("changeThreshold", changeThreshold);
         config.set("feedThreshold", feedThreshold);
         config.set("hydrationThreshold", hydrationThreshold);
@@ -566,6 +573,7 @@ public class NannyData {
         data.selectedChests = config.getStringList("selectedChests");
         data.houseJobs = new ArrayList<>(config.getStringList("houseJobs"));
         data.switches = new ArrayList<>(config.getStringList("switches"));
+        data.trapHolds = new ArrayList<>(config.getStringList("trapHolds"));
 
         try {
             data.craftingMode = CraftingMode.valueOf(config.getString("craftingMode", "BASIC"));
@@ -604,6 +612,7 @@ public class NannyData {
 
         data.followMode = config.getBoolean("followMode", false);
         data.seekEnabled = config.getBoolean("seekEnabled", true);
+        data.miningHelp = config.getBoolean("miningHelp", true);
 
         data.changeThreshold = config.getInt("changeThreshold", 70);
         data.feedThreshold = config.getInt("feedThreshold", 14);
@@ -888,6 +897,15 @@ public class NannyData {
         this.switches = switches == null ? new ArrayList<>() : new ArrayList<>(switches);
     }
 
+    /** Encoded trap holds (one line each); never null. */
+    public List<String> getTrapHolds() {
+        if (trapHolds == null) trapHolds = new ArrayList<>();
+        return trapHolds;
+    }
+    public void setTrapHolds(List<String> lines) {
+        this.trapHolds = lines == null ? new ArrayList<>() : new ArrayList<>(lines);
+    }
+
     /** The furnace-work bag; never null, always 9 slots. */
     public ItemStack[] getWorkBag() {
         if (workBag == null || workBag.length != 9) {
@@ -975,6 +993,9 @@ public class NannyData {
 
     public boolean isSeekEnabled() { return seekEnabled; }
     public void setSeekEnabled(boolean v) { this.seekEnabled = v; }
+    /** Whether she helps while the owner or a little is mining (vein, torches, warnings). */
+    public boolean isMiningHelp() { return miningHelp; }
+    public void setMiningHelp(boolean v) { this.miningHelp = v; }
 
     public Map<String, Boolean> getCustomSettings() {
         if (customSettings == null) customSettings = new HashMap<>();

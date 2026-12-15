@@ -90,6 +90,8 @@ public class NannyManager implements Listener {
 
     /** Orders to put a little in a trap, and the traps she holds closed (one for the server). */
     private final com.storynook.nanny.house.TrapService trapService;
+    /** Helps while mining: vein queue, torches, danger call-outs, bag chat (one for the server). */
+    private final com.storynook.nanny.mining.MineHelp mineHelp;
 
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -141,6 +143,7 @@ public class NannyManager implements Listener {
         this.switchWatcher = new com.storynook.nanny.home.SwitchWatcher(
                 plugin, homeScanner, () -> getAllNannies().values());
         this.trapService = new com.storynook.nanny.house.TrapService(plugin, switchWatcher);
+        this.mineHelp = new com.storynook.nanny.mining.MineHelp(plugin, this, houseWork);
         registerHomeListeners();
     }
 
@@ -251,6 +254,14 @@ public class NannyManager implements Listener {
                     plugin);
         } catch (RuntimeException e) {
             plugin.getLogger().warning("[NannyManager] failed to register home block listener: "
+                    + e.getMessage());
+        }
+
+        // Mining help watches ore being broken so she can dig out the rest of the vein.
+        try {
+            plugin.getServer().getPluginManager().registerEvents(mineHelp, plugin);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[NannyManager] failed to register mining help: "
                     + e.getMessage());
         }
 
@@ -877,6 +888,7 @@ public class NannyManager implements Listener {
         houseWork.forget(nannyUUID);
         switchWatcher.forget(nannyUUID);
         trapService.forget(nannyUUID);
+        mineHelp.forget(nannyUUID);
         if (navigator != null) {
             navigator.stop();
         }
@@ -1244,6 +1256,11 @@ public class NannyManager implements Listener {
     /** The trap orders and holds shared by every Nanny. */
     public com.storynook.nanny.house.TrapService getTrapService() {
         return trapService;
+    }
+
+    /** Mining help shared by every Nanny. */
+    public com.storynook.nanny.mining.MineHelp getMineHelp() {
+        return mineHelp;
     }
 
     public NannyReactiveListener getReactiveListener() {

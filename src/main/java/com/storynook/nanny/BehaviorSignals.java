@@ -212,6 +212,7 @@ public class BehaviorSignals implements Listener {
             case "BINDING_LEGGINGS":     return "binding";
             case "HYPNOSIS_USE":         return "hypno";
             case "DIAPER_PUNISHMENT":    return "diaper";
+            case "TRAP_USE":             return "trap";
             default:                     return capName.toLowerCase();
         }
     }

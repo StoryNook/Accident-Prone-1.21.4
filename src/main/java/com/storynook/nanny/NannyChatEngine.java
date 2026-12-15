@@ -398,6 +398,7 @@ public class NannyChatEngine implements Listener {
 
         boolean houseHandled = false;
         boolean trapHandled = false;
+        boolean bagHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -486,6 +487,11 @@ public class NannyChatEngine implements Listener {
                         && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
                         && !isSyntheticPrompt(message)) {
                     TrapRequestParser.Request trapReq = TrapRequestParser.parse(message);
+                    // A held little's own plea ("let me out", "i'm stuck") goes to the Nanny
+                    // holding them; "let me out" from anyone not shut in is ordinary talk.
+                    if (trapReq != null && !trapService.shouldHandle(data, speaker, trapReq)) {
+                        trapReq = null;
+                    }
                     if (trapReq != null) {
                         if (!trapHandled) {
                             trapHandled = true;
@@ -505,6 +511,38 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] trap request failed: " + e);
+            }
+            // What she carries: "what are you carrying", "give me the coal", "carry this".
+            // Plain code, no AI; only when she carries something (or the ask is "carry this").
+            try {
+                com.storynook.nanny.mining.MineHelp mineHelp = manager.getMineHelp();
+                com.storynook.nanny.house.HouseWork bagWork = manager.getHouseWork();
+                if (mineHelp != null && bagWork != null
+                        && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    com.storynook.nanny.mining.BagRequestParser.Request bagReq =
+                            com.storynook.nanny.mining.BagRequestParser.parse(message,
+                                    bagWork.bagCounts(data).keySet());
+                    if (bagReq != null && (!bagWork.bagEmpty(data)
+                            || bagReq.kind() == com.storynook.nanny.mining.BagRequestParser.Kind.TAKE)) {
+                        if (!bagHandled) {
+                            bagHandled = true;
+                            String bagReply = mineHelp.handleBagRequest(data, speaker, bagReq);
+                            long bagNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, bagNow);
+                            lastResponse.put(nannyUUID, bagNow);
+                            broadcast(nanny, data, bagReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_bag_request", speaker.getName(),
+                                        "kind", bagReq.kind().name(),
+                                        "item", String.valueOf(bagReq.item()));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] bag request failed: " + e);
             }
             // Written-line tiers (no AI): a request for a drink, food or a change is answered
             // with a canned line and, when she agrees, the real action.
@@ -1954,6 +1992,7 @@ public class NannyChatEngine implements Listener {
              + "  <PUNISH:binding>            - equip a binding-cursed diaper\n"
              + "  <PUNISH:hypno>              - speak a hypno trigger word\n"
              + "  <PUNISH:diaper:Nd>          - diaper-punishment for N Minecraft days (1-30)\n"
+             + "  <PUNISH:trap>               - a time out in the trap you know (only if TRAP_USE is listed above)\n"
              + "  <REWARD:praise>             - suppress your next queued punishment for 5 minutes\n"
              + "  <REWARD:forgive>            - LIFT an ACTIVE diaper-punishment (only if you decide they've learned)\n"
              + "  <REWARD:unbind>             - remove a NON-punishment binding diaper the little asked\n"

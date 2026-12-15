@@ -161,8 +161,8 @@ public class NannyMenu implements Listener {
         CAP_INFO.put(Capability.TRAP_USE, new String[] {
             "Use Traps",
             "Nanny can put a little in a trap she has",
-            "seen used in her home, and let them out again.",
-            "Only on the owner's word."
+            "seen used in her home: on the owner's word,",
+            "or as a discipline of her own."
         });
         CAP_INFO.put(Capability.BASIC_CARE, new String[] {
             "Basic Care",
@@ -496,6 +496,24 @@ public class NannyMenu implements Listener {
         }
         if (seekOn) glow(seek);
         menu.setItem(25, seek);
+
+        boolean mineOn = data.isMiningHelp();
+        ItemStack mine = new ItemStack(Material.IRON_PICKAXE);
+        ItemMeta mineMeta = mine.getItemMeta();
+        if (mineMeta != null) {
+            mineMeta.setDisplayName((mineOn ? ChatColor.GREEN : ChatColor.GRAY) + "Helps While Mining");
+            mineMeta.setLore(Arrays.asList(
+                mineOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "Digs out the rest of an ore vein you start,",
+                ChatColor.GRAY + "places torches in the dark and warns of danger.",
+                ChatColor.GRAY + "She needs a pickaxe and torches in her supplies.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            mineMeta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES);
+            mine.setItemMeta(mineMeta);
+        }
+        if (mineOn) glow(mine);
+        menu.setItem(26, mine);
 
         com.storynook.nanny.MembershipProvider provider =
                 plugin.getNannyManager() != null
@@ -1226,6 +1244,12 @@ public class NannyMenu implements Listener {
             data.save(plugin.getDataFolder());
             player.sendMessage("Hide and seek: "
                     + (data.isSeekEnabled() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+        } else if (type == Material.IRON_PICKAXE) {
+            data.setMiningHelp(!data.isMiningHelp());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Helps while mining: "
+                    + (data.isMiningHelp() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         } else if (type == Material.WRITABLE_BOOK || type == Material.BOOK) {
             ItemMeta meta = event.getCurrentItem().getItemMeta();

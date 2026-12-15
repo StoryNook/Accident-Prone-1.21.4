@@ -1,0 +1,411 @@
+package com.storynook.nanny.mining;
+
+import com.storynook.Plugin;
+import com.storynook.debug.TestEvents;
+import com.storynook.nanny.NannyChatEngine;
+import com.storynook.nanny.NannyData;
+import com.storynook.nanny.NannyEntity;
+import com.storynook.nanny.NannyManager;
+import com.storynook.nanny.house.HouseWork;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+
+/**
+ * Helps while the owner or a little is mining, the way another player would:
+ * when an ore block is broken she remembers the rest of that vein so the mining
+ * task can dig it out, she puts a torch down where it is dark, and she calls out
+ * a creeper or other danger. Also answers the three bag requests in chat
+ * (what she carries, hand it over, carry this for me).
+ *
+ * <p>One instance per server. All state is per Nanny and is only touched on the
+ * main thread. The choosing of what is an ore, a vein, a good enough pickaxe
+ * or a danger lives in {@link MiningPolicy}; this class only does the Bukkit side.
+ */
+public final class MineHelp implements Listener {
+
+    /** Longest queue of vein blocks kept per Nanny. */
+    private static final int MAX_QUEUE = 12;
+    /** How far from the broken block she must be to take the job. */
+    private static final double JOIN_RADIUS = 24.0;
+    private static final long TORCH_GAP_MS = 6_000L;
+    private static final long DANGER_GAP_MS = 4_000L;
+    private static final long REMARK_GAP_MS = 5L * 60_000L;
+
+    /** One block of a vein waiting to be dug out, and the player she is helping. */
+    public record Queued(String world, int x, int y, int z, String ore, UUID player) {}
+
+    private final Plugin plugin;
+    private final NannyManager manager;
+    private final HouseWork houseWork;
+
+    private final Map<UUID, ConcurrentLinkedDeque<Queued>> queues = new ConcurrentHashMap<>();
+    private final Map<UUID, Location> lastTorch = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastTorchMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastDangerMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastNoPickMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastBagFullMs = new ConcurrentHashMap<>();
+
+    /** True while the mining task fires its own break event, so this class ignores it. */
+    private boolean firing = false;
+
+    public MineHelp(Plugin plugin, NannyManager manager, HouseWork houseWork) {
+        this.plugin = plugin;
+        this.manager = manager;
+        this.houseWork = houseWork;
+    }
+
+    /** Forget everything about a Nanny (she was despawned or removed). */
+    public void forget(UUID nannyId) {
+        queues.remove(nannyId);
+        lastTorch.remove(nannyId);
+        lastTorchMs.remove(nannyId);
+        lastDangerMs.remove(nannyId);
+        lastNoPickMs.remove(nannyId);
+        lastBagFullMs.remove(nannyId);
+    }
+
+    /** Set by the mining task around the break event it fires for protection plugins. */
+    public void setFiring(boolean value) {
+        this.firing = value;
+    }
+
+    // ------------------------------------------------------------------
+    // Queue
+    // ------------------------------------------------------------------
+
+    /** The next block to dig, or null. Not removed until {@link #done}. */
+    public Queued next(UUID nannyId) {
+        ConcurrentLinkedDeque<Queued> q = queues.get(nannyId);
+        return q == null ? null : q.peekFirst();
+    }
+
+    public void done(UUID nannyId, Queued item) {
+        ConcurrentLinkedDeque<Queued> q = queues.get(nannyId);
+        if (q != null && item != null) q.remove(item);
+    }
+
+    public void clear(UUID nannyId) {
+        queues.remove(nannyId);
+    }
+
+    /** True at most once per 5 minutes per Nanny: lets her say the "no pickaxe" line. */
+    public boolean mayRemarkNoPick(UUID nannyId, long now) {
+        return gate(lastNoPickMs, nannyId, now);
+    }
+
+    /** True at most once per 5 minutes per Nanny: lets her say the "bag is full" line. */
+    public boolean mayRemarkBagFull(UUID nannyId, long now) {
+        return gate(lastBagFullMs, nannyId, now);
+    }
+
+    private static boolean gate(Map<UUID, Long> map, UUID id, long now) {
+        Long last = map.get(id);
+        if (last != null && now - last < REMARK_GAP_MS) return false;
+        map.put(id, now);
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Pickaxes
+    // ------------------------------------------------------------------
+
+    public static boolean isPickaxe(ItemStack stack) {
+        return stack != null && stack.getType().name().endsWith("_PICKAXE");
+    }
+
+    /** True when she carries any pickaxe at all. */
+    public boolean hasAnyPickaxe(NannyData data) {
+        for (ItemStack s : data.getPersonalInventory()) if (isPickaxe(s)) return true;
+        for (ItemStack s : data.getWorkBag()) if (isPickaxe(s)) return true;
+        return false;
+    }
+
+    /**
+     * The pickaxe she would use for this ore (the cheapest one that can mine it),
+     * as the real stack in her inventory or bag. Not removed. Null when none can.
+     */
+    public ItemStack pickFor(NannyData data, String ore) {
+        if (data == null) return null;
+        List<String> names = new ArrayList<>();
+        for (ItemStack s : data.getPersonalInventory()) if (isPickaxe(s)) names.add(s.getType().name());
+        for (ItemStack s : data.getWorkBag()) if (isPickaxe(s)) names.add(s.getType().name());
+        String best = MiningPolicy.bestPick(names, ore);
+        if (best == null) return null;
+        for (ItemStack s : data.getPersonalInventory()) {
+            if (isPickaxe(s) && s.getType().name().equals(best)) return s;
+        }
+        for (ItemStack s : data.getWorkBag()) {
+            if (isPickaxe(s) && s.getType().name().equals(best)) return s;
+        }
+        return null;
+    }
+
+    /** Remove exactly this stack (by identity) from her inventory or bag. */
+    public void removeStack(NannyData data, ItemStack stack) {
+        ItemStack[] inv = data.getPersonalInventory();
+        for (int i = 0; i < inv.length; i++) if (inv[i] == stack) { inv[i] = null; data.markDirty(); return; }
+        ItemStack[] bag = data.getWorkBag();
+        for (int i = 0; i < bag.length; i++) if (bag[i] == stack) { bag[i] = null; data.markDirty(); return; }
+    }
+
+    // ------------------------------------------------------------------
+    // Listener: remember the rest of a vein
+    // ------------------------------------------------------------------
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (firing) return;
+        Player breaker = event.getPlayer();
+        if (breaker == null) return;
+        Block block = event.getBlock();
+        String ore = block.getType().name();
+        if (!MiningPolicy.isOre(ore)) return;
+
+        List<UUID> nannyIds = manager.getLittleToNannies().get(breaker.getUniqueId());
+        if (nannyIds == null || nannyIds.isEmpty()) return;
+        World world = block.getWorld();
+        double r2 = JOIN_RADIUS * JOIN_RADIUS;
+        List<int[]> vein = null;
+        for (UUID nannyId : new ArrayList<>(nannyIds)) {
+            NannyEntity entity = manager.getActiveNannies().get(nannyId);
+            if (entity == null) continue;
+            NannyData data = entity.getData();
+            if (data == null || !data.isMiningHelp()) continue;
+            Location here = entity.getLocation();
+            if (here == null || here.getWorld() == null || !here.getWorld().equals(world)) continue;
+            if (here.distanceSquared(block.getLocation()) > r2) continue;
+            if (vein == null) {
+                vein = MiningPolicy.vein(block.getX(), block.getY(), block.getZ(), ore,
+                        (x, y, z) -> typeAt(world, x, y, z), MAX_QUEUE);
+            }
+            ConcurrentLinkedDeque<Queued> q = new ConcurrentLinkedDeque<>();
+            for (int[] p : vein) {
+                if (q.size() >= MAX_QUEUE) break;
+                q.add(new Queued(world.getName(), p[0], p[1], p[2], ore, breaker.getUniqueId()));
+            }
+            if (q.isEmpty()) queues.remove(nannyId);
+            else queues.put(nannyId, q);
+        }
+    }
+
+    /** The material name at a position, or null when its chunk is not loaded. */
+    public static String typeAt(World world, int x, int y, int z) {
+        if (world == null || !world.isChunkLoaded(x >> 4, z >> 4)) return null;
+        return world.getBlockAt(x, y, z).getType().name();
+    }
+
+    // ------------------------------------------------------------------
+    // Tick: torches and danger call-outs
+    // ------------------------------------------------------------------
+
+    public void tick(Collection<NannyEntity> active, long now) {
+        if (active == null) return;
+        for (NannyEntity entity : active) {
+            try {
+                tickOne(entity, now);
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[MineHelp] tick failed: " + e);
+            }
+        }
+    }
+
+    private void tickOne(NannyEntity entity, long now) {
+        if (entity == null) return;
+        NannyData data = entity.getData();
+        if (data == null || !data.isMiningHelp() || !data.isAwayFollowing()) return;
+        Player owner = Bukkit.getPlayer(data.getOwnerUUID());
+        if (owner == null || !owner.isOnline()) return;
+        Location here = entity.getLocation();
+        if (here == null || here.getWorld() == null) return;
+        Location ownerLoc = owner.getLocation();
+        if (!here.getWorld().equals(ownerLoc.getWorld())) return;
+        if (here.distanceSquared(ownerLoc) > 16.0 * 16.0) return;
+        UUID id = data.getNannyUUID();
+
+        // Torch: where the owner stands it is dark and the last torch is far enough behind.
+        Long torchAt = lastTorchMs.get(id);
+        if (torchAt == null || now - torchAt >= TORCH_GAP_MS) {
+            int light = ownerLoc.getBlock().getLightLevel();
+            boolean hasTorch = hasTorch(data);
+            Location prev = lastTorch.get(id);
+            double dist = prev == null || prev.getWorld() == null || !prev.getWorld().equals(here.getWorld())
+                    ? 1.0e9 : prev.distance(here);
+            if (MiningPolicy.shouldPlaceTorch(light, dist, hasTorch)) placeTorch(entity, data, owner, here, now);
+        }
+
+        // Danger: a creeper or hostile close to the owner.
+        Long dangerAt = lastDangerMs.get(id);
+        if (dangerAt == null || now - dangerAt >= DANGER_GAP_MS) {
+            lastDangerMs.put(id, now);
+            MiningPolicy.Threat worst = MiningPolicy.Threat.NONE;
+            for (Entity e : owner.getNearbyEntities(10, 6, 10)) {
+                if (!(e instanceof LivingEntity)) continue;
+                worst = MiningPolicy.worse(worst,
+                        MiningPolicy.threat(e.getType().name(), e.getLocation().distance(ownerLoc)));
+            }
+            if (worst != MiningPolicy.Threat.NONE) {
+                NannyChatEngine chat = manager.getChatEngine();
+                String category = worst == MiningPolicy.Threat.CREEPER
+                        ? "mining_danger_creeper" : "mining_danger_hostile";
+                if (chat != null) {
+                    chat.speakIfNearby(owner, category, "mining_danger", 15_000L, NannyChatEngine.PRI_CARE);
+                }
+                if (TestEvents.isEnabled()) {
+                    TestEvents.event("nanny_danger", owner.getName(), "threat", worst.name());
+                }
+            }
+        }
+    }
+
+    private void placeTorch(NannyEntity entity, NannyData data, Player owner, Location here, long now) {
+        Block spot = here.getBlock();
+        if (!spot.getType().isAir()) return;
+        if (!spot.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) return;
+        if (!takeTorch(data)) return;
+        spot.setType(Material.TORCH);
+        UUID id = data.getNannyUUID();
+        lastTorch.put(id, spot.getLocation());
+        lastTorchMs.put(id, now);
+        if (TestEvents.isEnabled()) {
+            TestEvents.event("nanny_torch", owner.getName(), "at",
+                    spot.getX() + "," + spot.getY() + "," + spot.getZ());
+        }
+    }
+
+    private static boolean hasTorch(NannyData data) {
+        for (ItemStack s : data.getPersonalInventory()) if (s != null && s.getType() == Material.TORCH) return true;
+        for (ItemStack s : data.getWorkBag()) if (s != null && s.getType() == Material.TORCH) return true;
+        return false;
+    }
+
+    /** Takes one torch from her inventory first, then her bag (never from a chest). */
+    private static boolean takeTorch(NannyData data) {
+        if (takeOneFrom(data.getPersonalInventory())) { data.markDirty(); return true; }
+        if (takeOneFrom(data.getWorkBag())) { data.markDirty(); return true; }
+        return false;
+    }
+
+    private static boolean takeOneFrom(ItemStack[] slots) {
+        for (int i = 0; i < slots.length; i++) {
+            ItemStack s = slots[i];
+            if (s == null || s.getType() != Material.TORCH) continue;
+            if (s.getAmount() > 1) s.setAmount(s.getAmount() - 1);
+            else slots[i] = null;
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // Chat: what she carries
+    // ------------------------------------------------------------------
+
+    /** Carry out a bag request and return the sentence she says; never null. */
+    public String handleBagRequest(NannyData data, Player speaker, BagRequestParser.Request req) {
+        if (data == null || speaker == null || req == null) return "I'm not sure what you mean.";
+        switch (req.kind()) {
+            case LIST:
+                return listSentence(houseWork.bagCounts(data));
+            case GIVE_ALL: {
+                int moved = 0;
+                for (String name : new ArrayList<>(houseWork.bagCounts(data).keySet())) {
+                    Material m = Material.matchMaterial(name);
+                    if (m != null) moved += giveMaterial(data, speaker, m);
+                }
+                return moved > 0 ? "Here you go." : "I'm not carrying anything.";
+            }
+            case GIVE: {
+                Material m = req.item() == null ? null : Material.matchMaterial(req.item());
+                int moved = m == null ? 0 : giveMaterial(data, speaker, m);
+                return moved > 0 ? "Here you go."
+                        : "I'm not carrying any " + HouseWork.pretty(req.item()) + ".";
+            }
+            case TAKE:
+                return takeSentence(data, speaker);
+            default:
+                return "I'm not sure what you mean.";
+        }
+    }
+
+    /** "I'm carrying 34 raw iron, 12 coal and 3 diamond." */
+    public static String listSentence(Map<String, Integer> counts) {
+        if (counts == null || counts.isEmpty()) return "I'm not carrying anything.";
+        List<String> parts = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            parts.add(String.format(Locale.ROOT, "%,d", e.getValue()) + " " + plural(HouseWork.pretty(e.getKey()), e.getValue()));
+        }
+        StringBuilder sb = new StringBuilder("I'm carrying ");
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) sb.append(i == parts.size() - 1 ? " and " : ", ");
+            sb.append(parts.get(i));
+        }
+        return sb.append('.').toString();
+    }
+
+    /** "torch" -> "torches" for more than one of a tool or made thing; raw materials stay as they are ("12 coal"). */
+    static String plural(String name, int count) {
+        if (count == 1 || name == null || name.isEmpty()) return name;
+        if (name.endsWith("torch")) return name + "es";
+        if (name.endsWith("pickaxe") || name.endsWith("diamond") || name.endsWith("emerald")
+                || name.endsWith("bucket") || name.endsWith("block") || name.endsWith("ingot")) return name + "s";
+        return name;
+    }
+
+    /** Moves all of one material from her bag to the player; what does not fit is dropped at their feet. */
+    private int giveMaterial(NannyData data, Player player, Material type) {
+        int moved = 0;
+        for (int guard = 0; guard < 64; guard++) {
+            ItemStack got = houseWork.takeFromBag(data, type, type.getMaxStackSize());
+            if (got == null) break;
+            moved += got.getAmount();
+            Map<Integer, ItemStack> left = player.getInventory().addItem(got);
+            for (ItemStack rest : left.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), rest);
+            }
+        }
+        return moved;
+    }
+
+    private String takeSentence(NannyData data, Player player) {
+        PlayerInventory inv = player.getInventory();
+        ItemStack hand = inv.getItemInMainHand();
+        if (hand == null || hand.getType() == Material.AIR || hand.getAmount() <= 0) {
+            return "Hand me what? Hold it and ask again.";
+        }
+        ItemMeta meta = hand.getItemMeta();
+        if (meta != null && meta.hasCustomModelData()) return "I can only carry plain things.";
+        int put = houseWork.addToBag(data, hand);
+        if (put <= 0) return "My bag is full.";
+        int rest = hand.getAmount() - put;
+        if (rest <= 0) {
+            inv.setItemInMainHand(null);
+        } else {
+            ItemStack left = hand.clone();
+            left.setAmount(rest);
+            inv.setItemInMainHand(left);
+        }
+        return "Got it, I'll carry that.";
+    }
+}

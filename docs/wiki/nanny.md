@@ -468,15 +468,36 @@ A Nanny with a home and chest access (chest mode All or Selected) does furnace w
 
 Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
 
+## Helping while mining
+
+- **Switch.** The "Helps While Mining" toggle on the Behavior page (on by default). It needs a pickaxe, and torches if you want light, in her supplies.
+- **Veins.** When her owner or one of her littles breaks an ore block near her, she digs out the rest of that vein (up to 12 blocks, never more than 6 blocks from the first). The ore goes into her work bag; what does not fit drops at her feet.
+- **Pickaxe.** She uses the cheapest pickaxe she carries that can mine that ore, so a diamond pickaxe is not worn out on coal. It loses one point of durability per block and she says so when it breaks. With no pickaxe good enough she says so once every 5 minutes and does not dig.
+- **Permission.** Before every block she asks other plugins (claims, protection) as if the player she helps had broken it. If one says no, she leaves the block alone.
+- **Torches.** While following an owner who stands in the dark (light 5 or less), she places a torch at her feet, at least 7 blocks from her last one, and at most one every 6 seconds. She only places it on air above a solid block.
+- **Danger.** She calls out a creeper (within 8 blocks) or another hostile mob (within 10 blocks) near the owner, in her mood's voice, at most every 15 seconds.
+- **What she carries.** Ask in chat: "what are you carrying?" lists it ("I'm carrying 34 raw iron, 12 coal and 3 diamond."); "give me the coal" or "give me everything" hands it over; "carry this for me" takes the item in your main hand (plain items only). The first two need a non-empty bag.
+- **Back home** she puts the bag away in a chest with room, like any furnace work (pickaxes and torches in the bag go with it).
+
+Code: `nanny/mining/MiningPolicy`, `BagRequestParser` (pure, tested), `MineHelp` (vein queue, torches, danger, bag chat), `tasks/MineHelpTask`, setting `NannyData.miningHelp`. Test events: `nanny_mine`, `nanny_torch`, `nanny_danger`, `nanny_bag_request`.
+
 ## Switches and traps
 
 - **She learns by watching.** A lever or button means nothing to her until a player uses it in her home while she is there. She then works out what it did: a door switch, a trap (pistons with honey blocks) or another machine.
 - **She never guesses.** She does not press a switch she has not seen used, and she no longer flips levers she walks past.
-- **Use Traps permission.** Warden has it by default; toggle it on the permissions page for Custom. With it, the owner can say "Nana, put Alex in the trap" (or "put me in the trap", "time out for Sam"). She carries the little to the trap, closes it, and opens it again after `Nanny.Trap.Hold_Seconds` (default 60, 10 to 600) or when told "let Alex out" or "open the trap".
-- **Only the owner decides.** Anyone else gets "Only <owner> decides that." If she has not seen a trap used, or does not know where someone would stand in it, she says so.
-- **Nobody is left shut in.** Traps she is holding closed are opened if she leaves or the server stops. A button trap is a short pulse and needs no opening.
+- **Use Traps permission.** Strict and Warden have it by default; toggle it on the permissions page for Custom. The owner can say "Nana, put Alex in the trap" (or "put me in the trap", "time out for Sam"). A Nanny who may use traps also chooses it herself as a discipline, like the leash: "That's enough, Alex. Time out." (see below). She carries the little to the trap, closes it, and opens it again after `Nanny.Trap.Hold_Seconds` (default 60, 10 to 600) or when told "let Alex out" or "open the trap". Letting someone out never needs the permission.
+- **Her own discipline.** The written-line tiers pick it by behaviour score, together with the leash (same band, same weight, shared discipline cooldown); the AI tier uses `<PUNISH:trap>`, and `TRAP_USE` is listed to the model only when she may use it. It happens only if she knows a trap with a known cell and the little is not already held or ordered; otherwise nothing happens and it does not count as a discipline.
+- **Only the owner decides.** Anyone else asking to put someone in gets "Only <owner> decides that." If she has not seen a trap used, or does not know where someone would stand in it, she says so.
+- **Nobody is left shut in.**
+  - Holds are saved with the Nanny, so a restart or crash does not forget them.
+  - Traps she is holding closed are opened if she leaves or the server stops. A button trap is a short pulse and needs no opening.
+  - Every cycle she checks: if the little is offline or she is not spawned, the trap is opened at once, without walking.
+  - If the little is in danger (health 6.0 or less, on fire, or half their air gone) she opens it at once: "That's enough of that. Out you come, Alex."
+  - Eight seconds after any trap is opened for a little, if they are still standing in the cell, she teleports them to herself: "Stuck? Here, I've got you, Alex."
+  - Every 10 seconds she looks for a little shut in by someone else (a player closed the lever). She says "I see you in there" and lets them out after the hold time. This works in any mood.
+  - A held little can ask ("let me out", "i'm stuck"). Sweet and Caring Nannies, and any hold she only noticed, open at once; Strict and Warden answer "Not yet, Alex. 20 more seconds." The owner's own request always works.
 
-Code: `nanny/TrapRequestParser` (pure, tested), `nanny/house/TrapService` (orders, holds, replies), `nanny/tasks/carry/TrapDestination`, `tasks/TrapReleaseTask`, `nanny/home/SwitchBook`, `SwitchWatcher`, `NannyHands`. Test events: `nanny_switch_learned`, `nanny_trap_request`, `nanny_trap`.
+Code: `nanny/TrapRequestParser` (pure, tested), `nanny/house/TrapService` (orders, holds, replies), `nanny/tasks/carry/TrapDestination`, `tasks/TrapReleaseTask`, `nanny/home/SwitchBook`, `SwitchWatcher`, `NannyHands`. Saved holds: `nanny/house/TrapHold` (pure, tested). Test events: `nanny_switch_learned`, `nanny_trap_request`, `nanny_trap` (actions `close`, `open`, `opened_alone`, `opened_danger`, `noticed`, `helped_out`).
 
 ## At home with nothing to do
 

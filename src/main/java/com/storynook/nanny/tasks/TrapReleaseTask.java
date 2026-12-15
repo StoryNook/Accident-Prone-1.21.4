@@ -39,6 +39,7 @@ public final class TrapReleaseTask implements NannyTask {
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         TrapService s = service();
         if (s == null || data == null || little == null) return null;
+        s.ensureLoaded(data);
         TrapService.Hold hold = s.dueHold(data.getNannyUUID(), System.currentTimeMillis());
         if (hold == null) return null;
         World world = Bukkit.getWorld(hold.world);

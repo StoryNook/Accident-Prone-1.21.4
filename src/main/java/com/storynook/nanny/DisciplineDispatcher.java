@@ -32,6 +32,8 @@ public class DisciplineDispatcher {
 
     private static final List<String> PERSISTENT_ACTIONS =
             List.of("LEASH_WARD", "BINDING_LEGGINGS", "DIAPER_PUNISHMENT");
+    /** The trap as a discipline: a time out in a trap she knows. */
+    private static final String TRAP_ACTION = "TRAP_USE";
     private static final List<String> EVENT_ACTIONS =
             List.of("FORCE_FEED_LAXATIVE", "HYPNOSIS_USE");
 
@@ -97,6 +99,7 @@ public class DisciplineDispatcher {
             case "LEASH_WARD":          return -40;
             case "BINDING_LEGGINGS":    return -65;
             case "DIAPER_PUNISHMENT":   return -90;
+            case "TRAP_USE":            return -40;
             default:                    return 0;
         }
     }
@@ -133,6 +136,9 @@ public class DisciplineDispatcher {
                 if (isInCooldown(data, little, act)) continue;
                 candidates.add(act);
             }
+            // The trap is not kept in the persistent list (she lets them out by herself),
+            // but it is offered here with the same weight as the leash.
+            if (trapOffered(data, little)) candidates.add(TRAP_ACTION);
             if (!candidates.isEmpty()) {
                 String pick = candidates.get(random.nextInt(candidates.size()));
                 enact(data, little, pick, null);
@@ -147,6 +153,7 @@ public class DisciplineDispatcher {
             if (isInCooldown(data, little, act)) continue;
             events.add(act);
         }
+        if (trapOffered(data, little)) events.add(TRAP_ACTION);
         if (!events.isEmpty()) {
             String pick = events.get(random.nextInt(events.size()));
             enact(data, little, pick, null);
@@ -211,6 +218,10 @@ public class DisciplineDispatcher {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " disallowed by policy");
             return;
         }
+        if (TRAP_ACTION.equals(capName) && !trapAvailable(data, little)) {
+            plugin.getLogger().info("[Discipline] tag " + tagAction + " has no trap to use");
+            return;
+        }
         if (isInCooldown(data, little, capName) && !bypassCooldown(little, capName)) {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " on cooldown");
             return;
@@ -258,6 +269,10 @@ public class DisciplineDispatcher {
     // -------------------------------------------------------------------------
 
     private void enact(NannyData data, Player little, String capName, Integer duration) {
+        if (TRAP_ACTION.equals(capName)) {
+            enactTrap(data, little);
+            return;
+        }
         boolean persistent = PERSISTENT_ACTIONS.contains(capName);
 
         // Apply cooldown immediately so concurrent enacts can't double-fire
@@ -285,6 +300,38 @@ public class DisciplineDispatcher {
                 plugin.getDiaperPunishment().start(data, little, days);
                 break;
         }
+    }
+
+    /** The time out: only counts as a discipline (cooldown, saying it) when an order was made. */
+    private void enactTrap(NannyData data, Player little) {
+        com.storynook.nanny.house.TrapService ts = trapService();
+        if (ts == null || !ts.orderHold(data, little)) return;
+        long cooldownMs = configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5) * 60_000L;
+        data.getDisciplineCooldowns()
+                .computeIfAbsent(little.getUniqueId(), k -> new HashMap<>())
+                .put(TRAP_ACTION, System.currentTimeMillis() + cooldownMs);
+        try {
+            NannyChatEngine chat = plugin.getNannyManager().getChatEngine();
+            if (chat != null) chat.sayPlain(data, little, "That's enough, " + little.getName() + ". Time out.");
+        } catch (RuntimeException e) {
+            // The order stands even if the line could not be said.
+        }
+    }
+
+    private com.storynook.nanny.house.TrapService trapService() {
+        return plugin.getNannyManager() == null ? null : plugin.getNannyManager().getTrapService();
+    }
+
+    private boolean trapAvailable(NannyData data, Player little) {
+        com.storynook.nanny.house.TrapService ts = trapService();
+        return ts != null && ts.canOrderHold(data, little);
+    }
+
+    /** True when the trap can be chosen now: allowed, not cooling down, and a trap is known. */
+    private boolean trapOffered(NannyData data, Player little) {
+        return isAllowed(data, TRAP_ACTION)
+                && !isInCooldown(data, little, TRAP_ACTION)
+                && trapAvailable(data, little);
     }
 
     private int randomDays() {
@@ -316,6 +363,7 @@ public class DisciplineDispatcher {
             case "binding":  return "BINDING_LEGGINGS";
             case "hypno":    return "HYPNOSIS_USE";
             case "diaper":   return "DIAPER_PUNISHMENT";
+            case "trap":     return "TRAP_USE";
             default:         return null;
         }
     }

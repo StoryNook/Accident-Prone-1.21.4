@@ -22,6 +22,13 @@ class TrapRequestParserTest {
     @Test void openTheTrap() { check("open the trap", TrapRequestParser.Kind.RELEASE, null); }
     @Test void curlyApostropheIsHandled() { check("Nana, don’t forget: lock Sam in the trap", TrapRequestParser.Kind.HOLD, "sam"); }
 
+    @Test void letMeOut() { check("let me out", TrapRequestParser.Kind.RELEASE, "me"); }
+    @Test void pleaseLetMeOut() { check("please let me out", TrapRequestParser.Kind.RELEASE, "me"); }
+    @Test void imStuck() { check("I'm stuck", TrapRequestParser.Kind.RELEASE, "me"); }
+    @Test void helpImStuck() { check("help I'm stuck", TrapRequestParser.Kind.RELEASE, "me"); }
+    @Test void helpIAmStuckCurly() { check("help, I’m stuck!", TrapRequestParser.Kind.RELEASE, "me"); }
+    @Test void stuckWithoutIsNothing() { assertNull(TrapRequestParser.parse("the door is stuck")); }
+
     @Test void fellInATrap() { assertNull(TrapRequestParser.parse("I fell in a trap in the cave")); }
     @Test void breadInChest() { assertNull(TrapRequestParser.parse("put the bread in the chest")); }
     @Test void nullMessage() { assertNull(TrapRequestParser.parse(null)); }

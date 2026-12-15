@@ -107,7 +107,7 @@ public final class HouseWorkTask implements NannyTask {
             remaining = 8;
             forSelf = true;
             isJob = false;
-        } else if (!hw.bagEmpty(data)) {
+        } else if (hasThingsToPutAway(data)) {
             // Left-overs after a stopped or finished order: put them away.
             HomeMap.Pos pos = map.bestSource(HomeScanner.FREE_KEY, nannyLoc.getX(), nannyLoc.getY(),
                     nannyLoc.getZ(), hw.allowedChests(data));
@@ -155,6 +155,19 @@ public final class HouseWorkTask implements NannyTask {
                 step.item, step.count, step.fuel, step.fuelCount, forSelf, isJob));
         Location target = hasPos ? centre(world, step.pos.x, step.pos.y, step.pos.z) : nannyLoc;
         return new Candidate(30, little, target, this.id());
+    }
+
+    /** Her mining kit: not put away with the rest of the bag. */
+    private static boolean isKeptTool(ItemStack stack) {
+        Material type = stack.getType();
+        return type == Material.TORCH || type.name().endsWith("_PICKAXE");
+    }
+
+    private static boolean hasThingsToPutAway(NannyData data) {
+        for (ItemStack stack : data.getWorkBag()) {
+            if (stack != null && stack.getType() != Material.AIR && !isKeptTool(stack)) return true;
+        }
+        return false;
     }
 
     private static Location centre(World world, int x, int y, int z) {
@@ -253,6 +266,7 @@ public final class HouseWorkTask implements NannyTask {
                     for (int i = 0; i < bag.length; i++) {
                         ItemStack stack = bag[i];
                         if (stack == null || stack.getType() == Material.AIR) continue;
+                        if (isKeptTool(stack)) continue; // her pickaxe and torches stay with her
                         int before = stack.getAmount();
                         Map<Integer, ItemStack> left = inv.addItem(stack.clone());
                         int back = 0;

@@ -92,6 +92,12 @@ public class DisciplineDispatcherTest {
     }
 
     @Test
+    public void scoreFloorForTrapMatchesLeash() {
+        assertEquals(DisciplineDispatcher.scoreFloorForCapability("LEASH_WARD"),
+                DisciplineDispatcher.scoreFloorForCapability("TRAP_USE"));
+    }
+
+    @Test
     public void scoreFloorForHypnoIsWarnBand() {
         assertEquals(-20, DisciplineDispatcher.scoreFloorForCapability("HYPNOSIS_USE"));
     }

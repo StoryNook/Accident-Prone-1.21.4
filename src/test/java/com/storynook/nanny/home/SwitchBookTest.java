@@ -41,6 +41,8 @@ public class SwitchBookTest {
     @Test
     public void classifyDoorsIsADoor() {
         assertEquals(Kind.DOOR, SwitchBook.classify(0, false, 1));
+        // Trapdoors that move next to honey are a trap, with no piston involved.
+        assertEquals(Kind.TRAP, SwitchBook.classify(0, true, 4));
     }
 
     @Test

@@ -111,6 +111,8 @@ public class NannyCareEngine {
         arbiter.register(new com.storynook.nanny.tasks.SupplyRunTask(plugin, this));
         // Furnace work on request (smelting, cooking for herself) and putting left-overs away.
         arbiter.register(new com.storynook.nanny.tasks.HouseWorkTask(plugin, this));
+        // Dig out the rest of an ore vein the player she follows has started.
+        arbiter.register(new com.storynook.nanny.tasks.MineHelpTask(plugin, this));
         // Nothing else to do at home: potter about, check chests, keep company, sleep at night.
         arbiter.register(new com.storynook.nanny.tasks.IdleTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
@@ -225,6 +227,8 @@ public class NannyCareEngine {
     private void tick() {
         if (!plugin.citizensEnabled) return;
         tickHomeKnowledge();
+        tickTraps();
+        tickMining();
         for (NannyEntity entity : manager.getActiveNannies().values()) {
             NannyData data = entity.getData();
 
@@ -246,6 +250,36 @@ public class NannyCareEngine {
                 tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
             }
+        }
+    }
+
+    /**
+     * Welfare check for traps (see TrapService.tick): nobody is left shut in.
+     * Never lets a failure here stop her care work.
+     */
+    private void tickTraps() {
+        try {
+            com.storynook.nanny.house.TrapService traps = manager.getTrapService();
+            if (traps == null) return;
+            traps.tick(new java.util.ArrayList<>(manager.getActiveNannies().values()),
+                    System.currentTimeMillis());
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[Trap] welfare check failed: " + t);
+        }
+    }
+
+    /**
+     * Mining help: torches and danger call-outs while she follows an owner who
+     * is mining. Never lets a failure here stop her care work.
+     */
+    private void tickMining() {
+        try {
+            com.storynook.nanny.mining.MineHelp mining = manager.getMineHelp();
+            if (mining == null) return;
+            mining.tick(new java.util.ArrayList<>(manager.getActiveNannies().values()),
+                    System.currentTimeMillis());
+        } catch (Throwable t) {
+            plugin.getLogger().warning("[MineHelp] tick failed: " + t);
         }
     }
 
