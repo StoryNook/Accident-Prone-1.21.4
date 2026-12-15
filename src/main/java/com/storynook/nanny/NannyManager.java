@@ -101,6 +101,22 @@ public class NannyManager implements Listener {
         this.littleToNannies = new HashMap<>();
         this.pendingNannyCreations = new HashMap<>();
         this.homeScanner = new com.storynook.nanny.home.HomeScanner(plugin.getLogger());
+        // Teach the scanner what counts as a diaper, a drink or food, so her
+        // memory can answer "where did I see food?" — the predicates in
+        // NannyInventoryManager stay the single source of truth.
+        this.homeScanner.setCategoriser(stack -> {
+            if (!NannyInventoryManager.isUsableItem(stack)) return null;
+            if (NannyInventoryManager.isCleanDiaper(stack)) {
+                return com.storynook.nanny.home.HomeScanner.CAT_DIAPERS;
+            }
+            if (NannyInventoryManager.isWaterBottle(stack)) {
+                return com.storynook.nanny.home.HomeScanner.CAT_WATER;
+            }
+            if (NannyInventoryManager.isAnyFood(stack)) {
+                return com.storynook.nanny.home.HomeScanner.CAT_FOOD;
+            }
+            return null;
+        });
     }
 
     // -------------------------------------------------------------------------

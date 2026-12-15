@@ -94,6 +94,24 @@ arrived_home:
     - "Don't think distance changes anything."
     - "Run along. The leash is longer than {you} think."
 
+supply_run_fetched:
+  SWEET:
+    - "There, all stocked up again, lovebug!"
+    - "Nanny got everything she needed. All better now!"
+    - "All tidy and ready for {you}, sweet thing."
+  CARING:
+    - "There, all stocked up again."
+    - "I've got what I need now, little one."
+    - "All sorted. I'll be ready if {you} need me."
+  STRICT:
+    - "Restocked. No excuses now."
+    - "I have what I need. Stop testing me."
+    - "Stocked up. That's an end of that."
+  WARDEN:
+    - "Restocked. {you} won't catch me unprepared."
+    - "I have what I need. Keep going."
+    - "Stocked. Nanny is never caught short."
+
 follow_leaving_home:
   SWEET:
     - "Off we go, then. Nanny's right behind {you}!"

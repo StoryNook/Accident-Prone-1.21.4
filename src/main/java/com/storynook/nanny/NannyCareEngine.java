@@ -107,6 +107,8 @@ public class NannyCareEngine {
         arbiter.register(this.hydrateTask);
         // Phase C Task 18: background refill is now first-class.
         arbiter.register(new RefillBottleTask(plugin, this));
+        // Restock from a container she remembers holding what she is low on.
+        arbiter.register(new com.storynook.nanny.tasks.SupplyRunTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
         arbiter.register(new DepositSoiledTask(plugin, this));
         // Laundry: retrieve finished washes (60) then load soiled items (35).

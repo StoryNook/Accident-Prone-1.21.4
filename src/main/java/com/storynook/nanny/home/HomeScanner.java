@@ -6,6 +6,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
@@ -34,6 +35,31 @@ public final class HomeScanner {
     public static final double LOOK_DISTANCE = 4.0;
     /** A container is not looked into again before this long. */
     public static final long LOOK_AGAIN_AFTER_MS = 60_000L;
+
+    /**
+     * Pseudo item keys for "what kind of thing did I see in here", added to the
+     * remembered contents next to the real item keys so
+     * {@link HomeMap#bestSource(String, double, double, double)} can answer
+     * "where did I see food?".
+     */
+    public static final String CAT_DIAPERS = "@diapers";
+    public static final String CAT_FOOD = "@food";
+    public static final String CAT_WATER = "@water";
+
+    /**
+     * Maps a stack to the category it belongs to, or null when it belongs to
+     * none. Set by {@link com.storynook.nanny.NannyManager} so the Bukkit
+     * predicates stay the single source of truth.
+     */
+    private volatile java.util.function.Function<org.bukkit.inventory.ItemStack, String> categoriser = s -> null;
+
+    /**
+     * Install the category lookup. Passing null (or a null function) resets it
+     * to "nothing is categorised".
+     */
+    public void setCategoriser(java.util.function.Function<org.bukkit.inventory.ItemStack, String> categoriser) {
+        this.categoriser = categoriser == null ? s -> null : categoriser;
+    }
 
     private final Logger logger;
     private final Map<UUID, HomeMap> maps = new ConcurrentHashMap<>();
@@ -168,18 +194,47 @@ public final class HomeScanner {
         World world = nannyLocation.getWorld();
         Block block = world.getBlockAt(pos.x, pos.y, pos.z);
         if (block.getState() instanceof InventoryHolder holder) {
-            Map<String, Integer> counts = new HashMap<>();
-            for (ItemStack stack : holder.getInventory().getContents()) {
-                String key = itemKey(stack);
-                if (key == null) continue;
-                counts.merge(key, stack.getAmount(), Integer::sum);
-            }
-            map.rememberContents(pos.x, pos.y, pos.z, counts, nowMs);
+            rememberContentsOf(holder, pos.x, pos.y, pos.z, map, nowMs);
             return true;
         }
         // The block is no longer a container: forget it.
         map.remove(pos.x, pos.y, pos.z);
         return false;
+    }
+
+    /**
+     * Count what the container at {@code block} holds right now and store it in
+     * the Nanny's memory. Called after a supply run so what she remembers
+     * matches what is actually in there. Does nothing when the block is not a
+     * container any more.
+     */
+    public void remember(NannyData data, Block block, long nowMs) {
+        if (data == null || block == null) return;
+        HomeMap map = mapFor(data.getNannyUUID());
+        if (block.getState() instanceof InventoryHolder holder) {
+            rememberContentsOf(holder, block.getX(), block.getY(), block.getZ(), map, nowMs);
+        } else {
+            map.remove(block.getX(), block.getY(), block.getZ());
+        }
+    }
+
+    /** Count the holder's stacks (item keys plus categories) and remember them. */
+    private void rememberContentsOf(InventoryHolder holder, int x, int y, int z,
+                                    HomeMap map, long nowMs) {
+        Map<String, Integer> counts = new HashMap<>();
+        java.util.function.Function<org.bukkit.inventory.ItemStack, String> cat = categoriser;
+        for (ItemStack stack : holder.getInventory().getContents()) {
+            String key = itemKey(stack);
+            if (key == null) continue;
+            counts.merge(key, stack.getAmount(), Integer::sum);
+            if (cat != null) {
+                String category = cat.apply(stack);
+                if (category != null) {
+                    counts.merge(category, stack.getAmount(), Integer::sum);
+                }
+            }
+        }
+        map.rememberContents(x, y, z, counts, nowMs);
     }
 
     /**

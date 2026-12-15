@@ -232,6 +232,46 @@ public final class HomeMap {
     }
 
     /**
+     * The nearest STORAGE block whose contents she has never seen (never looked
+     * into), or null when she has looked into every container she knows about.
+     */
+    public synchronized Pos nearestUnseenStorage(double px, double py, double pz) {
+        Pos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (Map.Entry<Pos, Kind> e : kinds.entrySet()) {
+            if (e.getValue() != Kind.STORAGE) continue;
+            Pos pos = e.getKey();
+            if (seenMs.getOrDefault(pos, 0L) != 0L) continue;
+            double d = pos.distanceSquared(px, py, pz);
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Among the positions remembered as holding {@code itemKey} (count &gt; 0),
+     * the nearest one to the point; null when she remembers none.
+     */
+    public synchronized Pos bestSource(String itemKey, double px, double py, double pz) {
+        if (itemKey == null) return null;
+        Pos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (Map.Entry<Pos, Map<String, Integer>> e : contents.entrySet()) {
+            Integer count = e.getValue().get(itemKey);
+            if (count == null || count <= 0) continue;
+            double d = e.getKey().distanceSquared(px, py, pz);
+            if (d < bestDist) {
+                bestDist = d;
+                best = e.getKey();
+            }
+        }
+        return best;
+    }
+
+    /**
      * Among STORAGE and FURNACE blocks within {@code maxDistance} of the point
      * whose contents were last seen before {@code olderThanMs} (never seen
      * counts as 0), the one seen longest ago; null when none.

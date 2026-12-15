@@ -289,4 +289,91 @@ public class HomeMapTest {
         beds.put(Kind.BED, 1, 0, 0);
         assertNull(beds.stalestStorage(0.5, 0.5, 0.5, 100.0, 1000L));
     }
+
+    @Test
+    public void nearestUnseenStorageSkipsSeenContainers() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        map.put(Kind.STORAGE, 3, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 1);
+        // 1 and 3 have been looked into; 2 has not.
+        map.rememberContents(1, 0, 0, items, 500L);
+        map.rememberContents(3, 0, 0, items, 500L);
+
+        assertEquals(new Pos(2, 0, 0), map.nearestUnseenStorage(0.5, 0.5, 0.5));
+    }
+
+    @Test
+    public void nearestUnseenStoragePicksTheNearestOfSeveral() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 10, 0, 0);
+        map.put(Kind.STORAGE, 20, 0, 0);
+        map.put(Kind.STORAGE, 30, 0, 0);
+
+        assertEquals(new Pos(10, 0, 0), map.nearestUnseenStorage(11.0, 0.5, 0.5));
+        assertEquals(new Pos(30, 0, 0), map.nearestUnseenStorage(31.0, 0.5, 0.5));
+    }
+
+    @Test
+    public void nearestUnseenStorageIgnoresFurnacesAndNullWhenAllSeen() {
+        HomeMap map = new HomeMap();
+        // A furnace is a container but not STORAGE.
+        map.put(Kind.FURNACE, 1, 0, 0);
+        assertNull(map.nearestUnseenStorage(0.5, 0.5, 0.5));
+
+        map.put(Kind.STORAGE, 2, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 1);
+        map.rememberContents(2, 0, 0, items, 500L);
+        assertNull(map.nearestUnseenStorage(0.5, 0.5, 0.5), "every container has been looked into");
+    }
+
+    @Test
+    public void bestSourceIsTheNearestHolderOfTheItem() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 1, 0, 0);
+        map.put(Kind.STORAGE, 2, 0, 0);
+        map.put(Kind.STORAGE, 3, 0, 0);
+        Map<String, Integer> a = new LinkedHashMap<>();
+        a.put("BREAD", 2);
+        Map<String, Integer> b = new LinkedHashMap<>();
+        b.put("BREAD", 7);
+        Map<String, Integer> c = new LinkedHashMap<>();
+        c.put("STONE", 5);
+        map.rememberContents(1, 0, 0, a, 100L);
+        map.rememberContents(2, 0, 0, b, 100L);
+        map.rememberContents(3, 0, 0, c, 100L);
+
+        // Nearest to x=0.5 is 1, even though 2 holds more.
+        assertEquals(new Pos(1, 0, 0), map.bestSource("BREAD", 0.5, 0.5, 0.5));
+        assertEquals(new Pos(2, 0, 0), map.bestSource("BREAD", 2.5, 0.5, 0.5));
+        // From x=3.5 the nearest bread holder is still 2 (3 holds no bread).
+        assertEquals(new Pos(2, 0, 0), map.bestSource("BREAD", 3.5, 0.5, 0.5));
+        assertNull(map.bestSource("NOTHING", 0.5, 0.5, 0.5));
+        assertNull(map.bestSource(null, 0.5, 0.5, 0.5));
+
+        // A map where nothing holds bread at all.
+        HomeMap empty = new HomeMap();
+        empty.put(Kind.STORAGE, 1, 0, 0);
+        Map<String, Integer> stone = new LinkedHashMap<>();
+        stone.put("STONE", 5);
+        empty.rememberContents(1, 0, 0, stone, 100L);
+        assertNull(empty.bestSource("BREAD", 0.5, 0.5, 0.5));
+    }
+
+    @Test
+    public void bestSourceFindsCategoriesAndForgetsRemovedBlocks() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.STORAGE, 4, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 3);
+        items.put(HomeScanner.CAT_FOOD, 3);
+        map.rememberContents(4, 0, 0, items, 100L);
+
+        assertEquals(new Pos(4, 0, 0), map.bestSource(HomeScanner.CAT_FOOD, 0.5, 0.5, 0.5));
+        assertTrue(map.remove(4, 0, 0));
+        assertNull(map.bestSource(HomeScanner.CAT_FOOD, 0.5, 0.5, 0.5));
+    }
 }

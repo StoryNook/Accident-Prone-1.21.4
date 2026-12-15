@@ -79,6 +79,8 @@ public class NannyInventoryManager {
         }
         if (FOOD_WHITELIST.contains(item.getType())) return true;
         if (item.getType() == Material.LEATHER_LEGGINGS) return true;
+        // Water bottles are supplies too; without this she could never take one from a chest.
+        if (isWaterBottle(item)) return true;
         return false;
     }
 

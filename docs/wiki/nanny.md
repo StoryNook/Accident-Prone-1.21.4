@@ -439,6 +439,21 @@ Subjects: `potty`, `leave_home`, `change_self`, `remove_clothing`. Only `potty` 
 
 Code: `nanny/PermissionLedger.java` (the rules), `nanny/PermissionWiring.java` (game side), `Commands/NannyCommand.java` (`/nanny permit`).
 
+## Home knowledge and supply runs
+
+A Nanny with a home learns it the way someone living there would.
+
+- **The map.** She scans her home area (the home radius, 6 blocks below to 10 above the home point) a little each care tick and remembers where the chests, barrels, furnaces, crafting tables, beds, doors, trapdoors, levers and buttons are. All Nannies on the server share a budget of 6000 blocks per tick, so a full server cannot stall; one home takes well under a minute. Blocks placed or broken by players update the map at once, and the area is rescanned every 10 minutes for anything else (pistons, explosions). Chunks that are not loaded are skipped, never loaded.
+- **Chest memory.** When she stands within 4 blocks of a container she notes what is in it, at most once a minute per container. She does not know what is in a chest she has never been near.
+- **Supply runs** (`SupplyRunTask`, priority 45, below all direct care). When her own inventory is low (fewer than 2 diapers, 1 water bottle or 2 food) she walks to the nearest container she remembers holding it and takes enough to fill up (4 diapers, 3 water, 4 food). If she remembers no source she walks to a container she has not looked into yet, to check it. She says a `supply_run_fetched` line when she comes back with something. A trip that brings nothing back is followed by a 30 second rest. Needs chest mode **All** or **Selected** (in Selected only the chosen chests); in **Inventory only** she never touches chests. She does not go while she is out following her owner.
+- **Uses of the map elsewhere.** In chest mode All, the list of chests she may use and the "is there a crafting table" check now come from the map. Before, both looked at every fourth block only and missed most single chests.
+- Water bottles now count as supplies she can take from a chest (they were left out of `isUsableItem`).
+- The map and the chest memory live in memory only and are rebuilt after a restart.
+
+Code: `nanny/home/HomeMap` and `HomeScanCursor` (pure, tested), `HomeScanner`, `HomeBlockListener`, `SupplyRunPolicy` (pure, tested), `tasks/SupplyRunTask`, `NannyCareEngine.tickHomeKnowledge`. Test events: `nanny_home_scan`, `nanny_supply_run`.
+
+Each Nanny also keeps her own task state (current job, injected requests, give-up timers) in `NannyTaskArbiter`; before, all Nannies on a server shared one.
+
 ## Pet names
 
 What a Nanny calls each little is set per Nanny and per little. Her owner opens her menu, goes to the **Littles** tab and right-clicks a little's head, then types up to five names in chat separated by commas (`pup, good girl, fox`), or `clear`. Left-click still adds or removes the little.
