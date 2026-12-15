@@ -293,6 +293,35 @@ Nanny:
       # After a failure or slow answer, send requests straight to the backup for this
       # many seconds, then try the main address again.
       Backup_Hold_Seconds: 60
+      # More than two AI providers (optional). List provider names in Order, in the order they
+      # should be tried, and describe each one under Providers. When Order is empty the
+      # Endpoint / Backup_Endpoint settings above are used as before. When Order has names,
+      # those settings are ignored and only this list is used.
+      # Each provider is tried for Backup_After_Seconds (the last one gets the full
+      # Request_Timeout_Seconds). One that fails or is too slow is skipped for Backup_Hold_Seconds.
+      # API_Key is stored encrypted after the first start, like API_Key above.
+      # Price_In_Per_Million / Price_Out_Per_Million are optional per provider (used by the
+      # Usage allowance below); leave them out to use the prices set there.
+      # Example:
+      #   Order: [local1, local2, haiku, chatgpt, grok]
+      #   Providers:
+      #     local1:
+      #       Endpoint: "http://192.168.1.10:11434/v1/chat/completions"
+      #       Model: "qwen3:14b"
+      #     haiku:
+      #       Endpoint: "https://api.anthropic.com/v1/chat/completions"
+      #       Model: "claude-haiku-4-5"
+      #       API_Key: "sk-ant-..."
+      #     chatgpt:
+      #       Endpoint: "https://api.openai.com/v1/chat/completions"
+      #       Model: "gpt-4o-mini"
+      #       API_Key: "sk-..."
+      #     grok:
+      #       Endpoint: "https://api.x.ai/v1/chat/completions"
+      #       Model: "grok-3-mini"
+      #       API_Key: "xai-..."
+      Order: []
+      Providers: {}
       Context_Event_Count: 25
       Context_Chat_Count: 10
       # Number of example lines from nanny_messages.yml injected into the

@@ -311,9 +311,21 @@ public final class AiUsageBook {
      * A null payer returns 0 and changes nothing.
      */
     public synchronized long charge(Payer p, long promptTokens, long completionTokens, LocalDate today) {
+        return charge(p, promptTokens, completionTokens, today, -1.0, -1.0);
+    }
+
+    /**
+     * As {@link #charge(Payer, long, long, LocalDate)}, but an AI provider with its own
+     * prices is billed at those: a price of 0 or more replaces the configured one for
+     * this charge only; a negative price means "use the configured price".
+     */
+    public synchronized long charge(Payer p, long promptTokens, long completionTokens, LocalDate today,
+                                    double priceInPerMillion, double priceOutPerMillion) {
         if (p == null) return 0;
         Account a = roll(p.id, today);
-        long cost = cost(promptTokens, completionTokens);
+        double in = priceInPerMillion >= 0 ? priceInPerMillion : settings.priceInPerMillion;
+        double out = priceOutPerMillion >= 0 ? priceOutPerMillion : settings.priceOutPerMillion;
+        long cost = (long) Math.ceil(Math.max(0, promptTokens) * in + Math.max(0, completionTokens) * out);
         a.promptTokens += Math.max(0, promptTokens);
         a.completionTokens += Math.max(0, completionTokens);
 

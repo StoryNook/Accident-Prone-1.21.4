@@ -547,6 +547,35 @@ Typical use: a home GPU as the main address, and a second machine or a cloud pro
 
 Code: `nanny/AiEndpointPicker.java` (pure, unit tested); used by `NannyChatEngine.requestAiResponse`.
 
+
+### More than two AI providers
+
+For a longer list (say two local machines, then cloud providers), name them in `Order` and describe each under `Providers`. Requests go to the first name; if it fails or has not answered within `Backup_After_Seconds`, the same request goes to the next, and so on. The last one tried gets the full `Request_Timeout_Seconds`. A provider that failed is skipped for `Backup_Hold_Seconds`. To change the order, change the `Order` line. A request that has already taken twice `Request_Timeout_Seconds` gives up and she uses a written line.
+
+```yaml
+Nanny:
+  Chat:
+    AI:
+      Order: [local1, local2, haiku, chatgpt, grok]
+      Providers:
+        local1:
+          Endpoint: "http://192.168.1.10:11434/v1/chat/completions"
+          Model: "qwen3:14b"
+        haiku:
+          Endpoint: "https://api.anthropic.com/v1/chat/completions"
+          Model: "claude-haiku-4-5"
+          API_Key: "sk-ant-..."
+          Price_In_Per_Million: 1.0      # optional, for the Usage allowance
+          Price_Out_Per_Million: 5.0
+```
+
+- Any provider that speaks the OpenAI chat-completions format works (Ollama, LM Studio, OpenAI, xAI, Anthropic's compatibility address). Check the provider's own page for its current address, model names and prices; the values above are examples.
+- When `Order` has names, `Endpoint`, `API_Key` and the `Backup_*` address settings are ignored. When `Order` is empty they are used exactly as before (internally they become the providers `main` and `backup`).
+- `Model` left out uses the main `Model`. `API_Key` is encrypted in place on the next start, like the other keys (`.crypto.key`, or `Crypto.Key_Path`).
+- Per-provider prices replace the `Usage` prices for replies that provider wrote; leave them out to use the `Usage` prices. Local providers usually want `0`.
+- The model warm-up at start goes to the first provider only.
+- `/nanny aistats` shows who is answering, for example `haiku (local1 retried in 40s)`, and the server log gets one line whenever the answering provider changes. Code: `AiProviderChain` (pure, tested), `Plugin.buildAiProviders`, the loop in `NannyChatEngine.requestAiResponse`.
+
 ## AI chat allowances
 
 Per-player dollar allowances, tiers, guest charges and purchased credit are described on their own page: [Nanny AI chat allowances](ai-usage.md).

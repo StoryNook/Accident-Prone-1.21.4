@@ -168,8 +168,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
   /** The AI usage store, or null when the Nanny system is not running. */
   public com.storynook.nanny.AiUsageStore getAiUsageStore() {
-    return aiUsageStore;
+      return aiUsageStore;
   }
+
   public NannyManager getNannyManager() {
     return nannyManager;
   }
@@ -687,6 +688,58 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
           saveConfig();
       }
       return raw;
+  }
+
+  /**
+   * Builds the ordered list of AI providers to try for a reply.
+   *
+   * <p>When {@code Nanny.Chat.AI.Order} names providers, only that list is
+   * used. Otherwise the legacy {@code Endpoint} + {@code Backup_Endpoint}
+   * settings are used (main first, then the backup when it has an address).
+   * A provider with no Model of its own uses {@code Nanny.Chat.AI.Model}.
+   */
+  public java.util.List<com.storynook.nanny.AiProviderChain.Provider> buildAiProviders() {
+      java.util.List<com.storynook.nanny.AiProviderChain.Provider> out = new java.util.ArrayList<>();
+      String mainModel = getConfig().getString("Nanny.Chat.AI.Model", "gpt-4o-mini");
+      java.util.Set<String> seen = new java.util.HashSet<>();
+      for (String raw : getConfig().getStringList("Nanny.Chat.AI.Order")) {
+          if (raw == null) continue;
+          String name = raw.trim();
+          if (name.isEmpty() || !seen.add(name)) continue;
+          String path = "Nanny.Chat.AI.Providers." + name;
+          org.bukkit.configuration.ConfigurationSection sec = getConfig().getConfigurationSection(path);
+          if (sec == null) {
+              getLogger().warning("[Nanny AI] Order names provider '" + name + "' but " + path
+                      + " is missing; it is not used.");
+              continue;
+          }
+          String endpoint = sec.getString("Endpoint", "").trim();
+          if (endpoint.isEmpty()) {
+              getLogger().warning("[Nanny AI] Order names provider '" + name + "' but its Endpoint is empty; it is not used.");
+              continue;
+          }
+          String model = sec.getString("Model", "").trim();
+          if (model.isEmpty()) model = mainModel;
+          out.add(new com.storynook.nanny.AiProviderChain.Provider(name, endpoint, model,
+                  readEncryptedConfigString(path + ".API_Key"),
+                  sec.getDouble("Price_In_Per_Million", -1.0),
+                  sec.getDouble("Price_Out_Per_Million", -1.0)));
+      }
+      if (!out.isEmpty()) return out;
+      // Legacy: the single main address, plus the backup when one is configured.
+      String mainEndpoint = getConfig().getString("Nanny.Chat.AI.Endpoint", "").trim();
+      if (!mainEndpoint.isEmpty()) {
+          out.add(new com.storynook.nanny.AiProviderChain.Provider("main", mainEndpoint, mainModel,
+                  readEncryptedConfigString("Nanny.Chat.AI.API_Key"), -1.0, -1.0));
+      }
+      String backupEndpoint = getConfig().getString("Nanny.Chat.AI.Backup_Endpoint", "").trim();
+      if (!backupEndpoint.isEmpty()) {
+          String backupModel = getConfig().getString("Nanny.Chat.AI.Backup_Model", "").trim();
+          if (backupModel.isEmpty()) backupModel = mainModel;
+          out.add(new com.storynook.nanny.AiProviderChain.Provider("backup", backupEndpoint, backupModel,
+                  readEncryptedConfigString("Nanny.Chat.AI.Backup_API_Key"), -1.0, -1.0));
+      }
+      return out;
   }
 
   public com.storynook.nanny.MembershipProvider buildMembershipProvider() {
