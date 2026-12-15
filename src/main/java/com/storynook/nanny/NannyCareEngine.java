@@ -139,6 +139,9 @@ public class NannyCareEngine {
 
     public NannyTaskArbiter getArbiter() { return arbiter; }
 
+    /** Drops the arbiter state (active task, injected tasks, cooldowns) of a despawned Nanny. */
+    public void forgetNanny(UUID nannyUUID) { arbiter.removeNanny(nannyUUID); }
+
     /** The floating "out of ..." icon helper (see {@link NannyNeedIcon}). */
     public NannyNeedIcon getNeedIcon() { return needIcon; }
 
@@ -261,24 +264,25 @@ public class NannyCareEngine {
         // for task-driven nav; lifecycle nav (checkHomeEnforcement,
         // checkFollowBoundary) still calls the navigator directly but gates on
         // arbiter.isIdle().
-        arbiter.setNavigator(manager.getNavigator(data.getNannyUUID()));
+        final UUID nannyId = data.getNannyUUID();
+        arbiter.setNavigator(nannyId, manager.getNavigator(nannyId));
 
         // Build candidates across all registered tasks. Any registered task winning
         // means we dispatch through the arbiter — no per-task whitelist needed.
         java.util.List<NannyTaskArbiter.ScoredCandidate> sorted =
-                arbiter.buildAndSortCandidatesAt(entity.getLocation(), entity, data, java.util.List.of(little));
-        arbiter.applyLatch(sorted);
+                arbiter.buildAndSortCandidatesAt(nannyId, entity.getLocation(), entity, data, java.util.List.of(little));
+        arbiter.applyLatch(nannyId, sorted);
 
-        NannyTaskArbiter.ActiveTaskRef active = arbiter.getActiveTask();
+        NannyTaskArbiter.ActiveTaskRef active = arbiter.getActiveTask(nannyId);
         if (active != null) {
-            if (arbiter.withinActionRange(entity)) {
+            if (arbiter.withinActionRange(nannyId, entity)) {
                 Result r = active.task().act(entity, data, little);
-                arbiter.applyActResult(r);
+                arbiter.applyActResult(nannyId, r);
             } else {
-                arbiter.navigateToActiveTarget();
+                arbiter.navigateToActiveTarget(nannyId);
             }
         }
-        arbiter.tickTransientTTL();
+        arbiter.tickTransientTTL(nannyId);
 
         // Side-effects (not arbitrated): seek-arrival check + chat-tag scans.
         checkSeekArrival(entity, data, little);
@@ -499,13 +503,11 @@ public class NannyCareEngine {
     }
 
     private ItemStack spawnDefaultDiaper() {
-        // CMD 626006 = baseline thick diaper. Cursed in doEquipBindingLeggings.
-        ItemStack diaper = new ItemStack(Material.LEATHER_LEGGINGS, 1);
-        ItemMeta meta = diaper.getItemMeta();
-        if (meta == null) return null;
-        meta.setCustomModelData(626006);
-        diaper.setItemMeta(meta);
-        return diaper;
+        // The plugin's own Thick Diaper item (a registered design), cursed in
+        // doEquipBindingLeggings. The old hand-built leggings with CMD 626006 were not a
+        // registered design, so Changing.applyChange left the little counted as wearing
+        // nothing (see conjureDiaper).
+        return com.storynook.items.underwear.ThickDiaper();
     }
 
     // ---------------------------------------------------------------
@@ -570,7 +572,7 @@ public class NannyCareEngine {
         }
         if (delegate == null) return false;
         recentCareRequests.put(key, now);
-        arbiter.injectReactive(
+        arbiter.injectReactive(data.getNannyUUID(),
                 new com.storynook.nanny.tasks.RequestedCareTask(data.getNannyUUID(), little.getUniqueId(), kind, delegate),
                 CARE_REQUEST_TTL);
         if (com.storynook.debug.TestEvents.isEnabled()) {
@@ -1229,7 +1231,7 @@ public class NannyCareEngine {
      * <p>Kept for reaction-side-effect handlers (triggerPunishmentOverdose,
      * tryReactiveScans helpers) that need a "is the Nanny here?" check without
      * going through the arbiter. Task-driven range checks should use
-     * {@link NannyTaskArbiter#withinActionRange(NannyEntity)} instead.
+     * {@link NannyTaskArbiter#withinActionRange(UUID, NannyEntity)} instead.
      */
     private boolean isWithinActionRange(NannyEntity entity, Player little) {
         if (!plugin.citizensEnabled) return true;
@@ -1293,7 +1295,7 @@ public class NannyCareEngine {
         data.setTailing(now);
 
         NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
-        boolean idle = arbiter.isIdle() && arbiter.getActiveTask() == null;
+        boolean idle = arbiter.isIdle(data.getNannyUUID());
         if (now) {
             // The little has left the home area — come along.
             if (navigator != null && idle) navigator.setFollowTarget(owner);
@@ -1342,7 +1344,7 @@ public class NannyCareEngine {
             if (owner == null || !owner.isOnline()) return;
             if (entity == null || entity.getLocation() == null) return;
             // A task owns the navigator while it runs — never fight it.
-            if (!arbiter.isIdle() || arbiter.getActiveTask() != null) return;
+            if (!arbiter.isIdle(data.getNannyUUID())) return;
             // Carrying: she must not be yanked around while a little rides her.
             com.storynook.furniture.carry.CarryManager carryManager = plugin.getCarryManager();
             if (carryManager != null && carryManager.isCarrying(data.getNannyUUID())) return;

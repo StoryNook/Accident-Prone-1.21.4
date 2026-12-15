@@ -7,32 +7,74 @@ import com.storynook.nanny.tasks.TransientTask;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 /**
- * Owns task selection and navigation gating for one Nanny. Built incrementally —
- * this skeleton just holds the registered-tasks list and reports idle state. See
- * docs/superpowers/specs/2026-05-16-nanny-task-dispatch-design.md.
+ * Owns task selection and navigation gating for every Nanny. The list of registered
+ * tasks is shared (the tasks hold no per-Nanny state), but everything that changes while
+ * a Nanny works is kept per Nanny, keyed by her UUID: the active task (latch), the
+ * injected (transient) tasks with their time-to-live, the failure cooldowns and the
+ * navigator. One Nanny's latch, injected task or failure can therefore never block or
+ * leak into another Nanny. Call {@link #removeNanny(UUID)} when a Nanny is despawned.
+ * See docs/superpowers/specs/2026-05-16-nanny-task-dispatch-design.md.
  */
 public class NannyTaskArbiter {
 
+    /** Everything the arbiter remembers about one Nanny. Main-thread only, like the care loop. */
+    private static final class NannyState {
+        final List<TransientTask> transients = new ArrayList<>();
+        final Map<String, Long> failureCooldown = new java.util.HashMap<>();
+        NannyNavigator navigator;
+        /**
+         * Active-task reference. In-memory only: re-evaluated on server restart, which is
+         * correct (don't try to resume a half-walked path that may no longer be reachable).
+         */
+        ActiveTaskRef activeTask;
+    }
+
     private final List<NannyTask> registered = new ArrayList<>();
-    private final List<TransientTask> transients = new ArrayList<>();
-    private NannyNavigator navigator;
+    private final Map<UUID, NannyState> states = new ConcurrentHashMap<>();
+
+    private NannyState state(UUID nannyId) {
+        if (nannyId == null) throw new IllegalArgumentException("nannyId");
+        return states.computeIfAbsent(nannyId, k -> new NannyState());
+    }
+
+    /** Read-only lookup: does not create state for a Nanny the arbiter has not seen. */
+    private NannyState peek(UUID nannyId) {
+        return nannyId == null ? null : states.get(nannyId);
+    }
 
     public void register(NannyTask task) {
         registered.add(task);
     }
 
     /**
-     * Inject the per-Nanny navigator. Set once per Nanny when its arbiter is wired —
-     * NannyManager creates the navigator after the NPC entity exists, so the
-     * constructor-injection alternative would order this badly.
+     * Forget everything held for this Nanny (active task, injected tasks, cooldowns,
+     * navigator). Call when she is despawned or deleted.
      */
-    public void setNavigator(NannyNavigator nav) {
-        this.navigator = nav;
+    public void removeNanny(UUID nannyId) {
+        if (nannyId != null) states.remove(nannyId);
+    }
+
+    /** Package-private test accessor: number of Nannies the arbiter currently holds state for. */
+    int trackedNannyCount() {
+        return states.size();
+    }
+
+    /**
+     * Inject the navigator of one Nanny. NannyManager creates the navigator after the NPC
+     * entity exists, so the engine re-sets it on each care cycle (it is replaced when a
+     * Nanny is despawned and respawned).
+     */
+    public void setNavigator(UUID nannyId, NannyNavigator nav) {
+        if (nannyId == null) return;
+        if (nav == null && peek(nannyId) == null) return;
+        state(nannyId).navigator = nav;
     }
 
     /**
@@ -41,7 +83,9 @@ public class NannyTaskArbiter {
      * are always "in range" — they act immediately. Returns false when no
      * activeTask is set.
      */
-    public boolean withinActionRange(NannyEntity nanny) {
+    public boolean withinActionRange(UUID nannyId, NannyEntity nanny) {
+        NannyState st = peek(nannyId);
+        ActiveTaskRef activeTask = st == null ? null : st.activeTask;
         if (activeTask == null) return false;
         Location target = activeTask.target();
         if (target == null) return true;
@@ -58,17 +102,22 @@ public class NannyTaskArbiter {
      * null, has no target, or the navigator has not been wired. Uses the existing
      * isNavigatingToward no-thrash guard so re-issuing every tick is safe.
      */
-    public void navigateToActiveTarget() {
+    public void navigateToActiveTarget(UUID nannyId) {
+        NannyState st = peek(nannyId);
+        if (st == null) return;
+        ActiveTaskRef activeTask = st.activeTask;
         if (activeTask == null) return;
         if (activeTask.target() == null) return;
+        NannyNavigator navigator = st.navigator;
         if (navigator == null) return;
         if (!navigator.isNavigatingToward(activeTask.target(), 3.0)) {
             navigator.navigateTo(activeTask.target());
         }
     }
 
-    public void injectReactive(NannyTask task, int ttlTicks) {
-        transients.add(new TransientTask(task, ttlTicks));
+    /** Inject a one-off task for this Nanny only. It is never offered to any other Nanny. */
+    public void injectReactive(UUID nannyId, NannyTask task, int ttlTicks) {
+        state(nannyId).transients.add(new TransientTask(task, ttlTicks));
     }
 
     /**
@@ -77,45 +126,61 @@ public class NannyTaskArbiter {
      * candidates — e.g. little walked away, washer broken — would sit forever). Call once
      * per arbiter tick.
      */
-    public void tickTransientTTL() {
-        for (TransientTask t : transients) t.decrement();
-        transients.removeIf(TransientTask::expired);
-        failureCooldown.entrySet().removeIf(e -> e.getValue() <= System.currentTimeMillis());
+    public void tickTransientTTL(UUID nannyId) {
+        NannyState st = peek(nannyId);
+        if (st == null) return;
+        for (TransientTask t : st.transients) t.decrement();
+        st.transients.removeIf(TransientTask::expired);
+        long now = System.currentTimeMillis();
+        st.failureCooldown.entrySet().removeIf(e -> e.getValue() <= now);
     }
 
-    /** Package-private test accessor — current size of the failure-cooldown map. */
-    int failureCooldownSize() {
-        return failureCooldown.size();
+    /** Package-private test accessor — current size of this Nanny's failure-cooldown map. */
+    int failureCooldownSize(UUID nannyId) {
+        NannyState st = peek(nannyId);
+        return st == null ? 0 : st.failureCooldown.size();
+    }
+
+    /** Package-private test accessor — number of injected tasks still waiting for this Nanny. */
+    int transientCount(UUID nannyId) {
+        NannyState st = peek(nannyId);
+        return st == null ? 0 : st.transients.size();
     }
 
     public List<NannyTask> registered() {
         return List.copyOf(registered);
     }
 
-    /** True when no activeTask is set. The next tickFor will rebuild candidates from scratch. */
-    public boolean isIdle() {
-        return activeTask == null;
+    /** True when this Nanny has no activeTask. The next cycle will rebuild candidates from scratch. */
+    public boolean isIdle(UUID nannyId) {
+        return getActiveTask(nannyId) == null;
     }
 
-    /**
-     * Per-Nanny active-task reference. In-memory only — re-evaluated on server
-     * restart, which is correct (don't try to resume a half-walked path that
-     * may no longer be reachable).
-     */
+    /** Active-task reference of one Nanny. */
     public record ActiveTaskRef(NannyTask task, Player little, Location target, int priority) {}
 
-    private ActiveTaskRef activeTask;
+    public String activeTaskId(UUID nannyId) {
+        ActiveTaskRef a = getActiveTask(nannyId);
+        return a == null ? null : a.task().id();
+    }
 
-    public String activeTaskId() { return activeTask == null ? null : activeTask.task().id(); }
-
-    /** Current activeTask reference (may be null if idle). Consumed by Phase E nav integration. */
-    public ActiveTaskRef getActiveTask() { return activeTask; }
+    /** This Nanny's current activeTask reference (null if idle). Consumed by Phase E nav integration. */
+    public ActiveTaskRef getActiveTask(UUID nannyId) {
+        NannyState st = peek(nannyId);
+        return st == null ? null : st.activeTask;
+    }
 
     /** Package-private test accessor — current activeTask target (may be null). */
-    Location getActiveTarget() { return activeTask == null ? null : activeTask.target(); }
+    Location getActiveTarget(UUID nannyId) {
+        ActiveTaskRef a = getActiveTask(nannyId);
+        return a == null ? null : a.target();
+    }
 
     /** Package-private test accessor — current activeTask priority, or -1 if idle. */
-    int getActivePriority() { return activeTask == null ? -1 : activeTask.priority(); }
+    int getActivePriority(UUID nannyId) {
+        ActiveTaskRef a = getActiveTask(nannyId);
+        return a == null ? -1 : a.priority();
+    }
 
     /**
      * Apply the hybrid latch rule against a sorted candidate list. Mutates activeTask.
@@ -128,25 +193,25 @@ public class NannyTaskArbiter {
      *   5. activeTask still in candidates (same priority tier or below) → stay.
      *   6. activeTask no longer in candidates → switch.
      */
-    public void applyLatch(List<ScoredCandidate> sorted) {
+    public void applyLatch(UUID nannyId, List<ScoredCandidate> sorted) {
+        NannyState st = state(nannyId);
+        ActiveTaskRef activeTask = st.activeTask;
         if (sorted.isEmpty()) {
             ActiveTaskRef previous = activeTask;
-            activeTask = null;
+            st.activeTask = null;
             logTaskEnd(previous, "cleared");
             return;
         }
         ScoredCandidate winner = sorted.get(0);
 
         if (activeTask == null) {
-            ActiveTaskRef previous = activeTask;
-            activeTask = toActive(winner);
-            logTaskEnd(previous, "replaced");
+            st.activeTask = toActive(winner);
             return;
         }
         if (winner.priority() > activeTask.priority()) {
             ActiveTaskRef previous = activeTask;
-            activeTask = toActive(winner);
-            if (isDifferentTask(previous, activeTask)) {
+            st.activeTask = toActive(winner);
+            if (isDifferentTask(previous, st.activeTask)) {
                 logTaskEnd(previous, "replaced");
             }
             return;
@@ -158,7 +223,7 @@ public class NannyTaskArbiter {
                 && sameTarget(winner.candidate().target(), activeTask.target())) {
             Player winnerLittle = winner.little();
             if (winnerLittle != activeTask.little()) {
-                activeTask = new ActiveTaskRef(
+                st.activeTask = new ActiveTaskRef(
                         activeTask.task(), winnerLittle, activeTask.target(), activeTask.priority());
             }
             return;
@@ -171,15 +236,15 @@ public class NannyTaskArbiter {
             if (sc.task().id().equals(activeTask.task().id())
                     && (activeTask.little() == null
                         || (sc.little() != null && sc.little().getUniqueId().equals(activeTask.little().getUniqueId())))) {
-                activeTask = new ActiveTaskRef(activeTask.task(), activeTask.little(),
+                st.activeTask = new ActiveTaskRef(activeTask.task(), activeTask.little(),
                         sc.candidate().target(), activeTask.priority());
                 return;
             }
         }
         // Incumbent gone → take winner
         ActiveTaskRef previous = activeTask;
-        activeTask = toActive(winner);
-        if (isDifferentTask(previous, activeTask)) {
+        st.activeTask = toActive(winner);
+        if (isDifferentTask(previous, st.activeTask)) {
             logTaskEnd(previous, "replaced");
         }
     }
@@ -232,7 +297,10 @@ public class NannyTaskArbiter {
      * Process the Result of activeTask.act(). Mutates activeTask and (for
      * FAIL_GIVEUP) failureCooldown.
      */
-    public void applyActResult(Result result) {
+    public void applyActResult(UUID nannyId, Result result) {
+        NannyState st = peek(nannyId);
+        if (st == null) return;
+        ActiveTaskRef activeTask = st.activeTask;
         if (activeTask == null) return;
         switch (result) {
             case DONE -> {
@@ -242,25 +310,23 @@ public class NannyTaskArbiter {
                             "task", activeTask.task().id(),
                             "result", result.name());
                 }
-                activeTask = null;
+                st.activeTask = null;
             }
             case CONTINUE -> { /* keep activeTask */ }
             case FAIL_RETRY -> { /* keep activeTask */ }
             case FAIL_GIVEUP -> {
                 long expiry = System.currentTimeMillis() + activeTask.task().failureCooldownMs();
-                failureCooldown.put(cooldownKey(activeTask.task().id(), activeTask.target()), expiry);
+                st.failureCooldown.put(cooldownKey(activeTask.task().id(), activeTask.target()), expiry);
                 if (com.storynook.debug.TestEvents.isEnabled()) {
                     com.storynook.debug.TestEvents.event("nanny_task_end",
                             com.storynook.debug.TestNames.of(activeTask.little()),
                             "task", activeTask.task().id(),
                             "result", result.name());
                 }
-                activeTask = null;
+                st.activeTask = null;
             }
         }
     }
-
-    private final java.util.Map<String, Long> failureCooldown = new java.util.HashMap<>();
 
     private static String cooldownKey(String taskId, Location target) {
         if (target == null) return taskId + "@<no-target>";
@@ -279,8 +345,10 @@ public class NannyTaskArbiter {
 
     /** Caller-provided origin (Nanny location) for distance tie-break. */
     public List<ScoredCandidate> buildAndSortCandidatesAt(
-            Location nannyLoc, NannyEntity nanny, NannyData data, List<Player> littles) {
+            UUID nannyId, Location nannyLoc, NannyEntity nanny, NannyData data, List<Player> littles) {
         List<ScoredCandidate> out = new ArrayList<>();
+        NannyState st = state(nannyId);
+        Map<String, Long> failureCooldown = st.failureCooldown;
         long now = System.currentTimeMillis();
         for (Player little : littles) {
             for (NannyTask task : registered) {
@@ -294,7 +362,7 @@ public class NannyTaskArbiter {
         }
         // Transient (event-injected) tasks
         for (Player little : littles) {
-            for (TransientTask t : transients) {
+            for (TransientTask t : st.transients) {
                 Candidate c = t.task().evaluate(nanny, data, little);
                 if (c == null) continue;
                 Long expiry = failureCooldown.get(cooldownKey(t.task().id(), c.target()));
@@ -320,7 +388,7 @@ public class NannyTaskArbiter {
 
     /** Convenience overload for tests that don't need distance tie-break. Delegates with null origin. */
     public List<ScoredCandidate> buildAndSortCandidates(
-            NannyEntity nanny, NannyData data, List<Player> littles) {
-        return buildAndSortCandidatesAt(null, nanny, data, littles);
+            UUID nannyId, NannyEntity nanny, NannyData data, List<Player> littles) {
+        return buildAndSortCandidatesAt(nannyId, null, nanny, data, littles);
     }
 }

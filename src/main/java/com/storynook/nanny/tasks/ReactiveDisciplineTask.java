@@ -33,6 +33,8 @@ public final class ReactiveDisciplineTask implements NannyTask {
     @SuppressWarnings("unused")
     private final Plugin plugin;
     private final NannyCareEngine engine;
+    /** The Nanny this reaction was injected for; null = not bound (any Nanny). */
+    private final UUID boundNannyUUID;
     private final UUID boundLittleUUID;
     @SuppressWarnings("unused")
     private final Severity severity;
@@ -40,8 +42,14 @@ public final class ReactiveDisciplineTask implements NannyTask {
 
     public ReactiveDisciplineTask(Plugin plugin, NannyCareEngine engine,
                                    UUID boundLittleUUID, Severity severity, String reason) {
+        this(plugin, engine, null, boundLittleUUID, severity, reason);
+    }
+
+    public ReactiveDisciplineTask(Plugin plugin, NannyCareEngine engine, UUID boundNannyUUID,
+                                   UUID boundLittleUUID, Severity severity, String reason) {
         this.plugin = plugin;
         this.engine = engine;
+        this.boundNannyUUID = boundNannyUUID;
         this.boundLittleUUID = boundLittleUUID;
         this.severity = severity;
         this.reason = reason;
@@ -53,6 +61,8 @@ public final class ReactiveDisciplineTask implements NannyTask {
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (!little.getUniqueId().equals(boundLittleUUID)) return null;
+        // Only the Nanny who was struck reacts (the arbiter also keeps injected tasks per Nanny).
+        if (boundNannyUUID != null && (data == null || !boundNannyUUID.equals(data.getNannyUUID()))) return null;
         int priority = 100 + moodModifier(data);
         return new Candidate(priority, little, little.getLocation(), reason);
     }

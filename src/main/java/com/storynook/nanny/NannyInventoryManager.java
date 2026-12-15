@@ -37,6 +37,21 @@ public class NannyInventoryManager {
         626006, 626007, 626008, 626012, 626013      // diaper / stuffer / tape / parts
     ));
 
+    /**
+     * CustomModelData of items that are a clean, ready-to-wear diaper-family item: the four
+     * legacy clean items made by {@code items.underwear}. Registered designs are added through
+     * {@link DesignRegistry#isAnyCleanCmd}. Stuffers, tape, wet/dirty items and the old
+     * hand-built 626006 leggings are NOT clean diapers.
+     */
+    private static final Set<Integer> CLEAN_DIAPER_MODEL_DATA = new HashSet<>(Arrays.asList(
+        626001, 626002, 626003, 626009
+    ));
+
+    /** Ingredients of the player diaper recipe (items/underwear.createDiaperRecipe). */
+    static final int DIAPER_STUFFERS = 3;
+    static final int DIAPER_TAPE = 2;
+    static final int DIAPER_PAPER = 2;
+
     /** Vanilla materials the Nanny will use to feed littles. */
     private static final Set<Material> FOOD_WHITELIST = new HashSet<>(Arrays.asList(
         Material.BREAD, Material.COOKIE, Material.MELON_SLICE,
@@ -72,8 +87,9 @@ public class NannyInventoryManager {
         ItemMeta meta = item.getItemMeta();
         if (meta == null || !meta.hasCustomModelData()) return false;
         int cmd = meta.getCustomModelData();
-        // Soiled-pants states are 626015..626018 — those are NOT clean diapers
-        return DIAPER_MODEL_DATA.contains(cmd) && (cmd < 626015 || cmd > 626018);
+        // Only a clean item the plugin can put on (Changing.applyChange needs a registered
+        // design). Before this, stuffers, tape and wet/dirty items counted as clean diapers.
+        return CLEAN_DIAPER_MODEL_DATA.contains(cmd) || DesignRegistry.isAnyCleanCmd(cmd);
     }
 
     /**
@@ -369,10 +385,11 @@ public class NannyInventoryManager {
     }
 
     /**
-     * For craftingMode in {ALL, EVIL}. Crafts a basic diaper from a stuffer
-     * (CMD 626007) + tape (CMD 626008) + a leather-leggings base. Returns
-     * the crafted ItemStack, or {@code null} if disallowed / no table / no
-     * ingredients. EVIL-specific recipes (Curse of Binding, laxative food)
+     * For craftingMode in {ALL, EVIL}. Crafts a basic diaper from the same
+     * ingredients a player needs ({@code underwear.createDiaperRecipe}): 3 diaper
+     * stuffers (CMD 626007), 2 tape (CMD 626008) and 2 paper. Returns the plugin's
+     * own {@code underwear.Diaper()} item, or {@code null} if disallowed / no table /
+     * not enough ingredients (nothing is consumed then). EVIL-specific recipes (Curse of Binding, laxative food)
      * are deferred to Phase 5.
      */
     public ItemStack tryCraftDiaper(NannyData data) {
@@ -388,27 +405,26 @@ public class NannyInventoryManager {
             ItemMeta m = stack.getItemMeta();
             return m != null && m.hasCustomModelData() && m.getCustomModelData() == 626008;
         };
-        Predicate<ItemStack> isBaseLeggings = stack -> stack.getType() == Material.LEATHER_LEGGINGS;
+        // Same ingredients as the player recipe: shape "TST"," S ","PSP" = 3 stuffers, 2 tape, 2 paper.
+        if (countAvailable(data, isStuffer) < DIAPER_STUFFERS) return null;
+        if (countAvailable(data, isTape) < DIAPER_TAPE) return null;
+        if (countAvailable(data, s -> s.getType() == Material.PAPER) < DIAPER_PAPER) return null;
 
-        if (countAvailable(data, isStuffer) < 1) return null;
-        if (countAvailable(data, isTape) < 1) return null;
-        if (countAvailable(data, isBaseLeggings) < 1) return null;
+        for (int i = 0; i < DIAPER_STUFFERS; i++) takeOne(data, isStuffer);
+        for (int i = 0; i < DIAPER_TAPE; i++) takeOne(data, isTape);
+        consumeFromAnywhere(data, Material.PAPER, DIAPER_PAPER);
 
-        takeOne(data, isStuffer);
-        takeOne(data, isTape);
-        takeOne(data, isBaseLeggings);
-
-        ItemStack diaper = new ItemStack(Material.LEATHER_LEGGINGS, 1);
-        ItemMeta meta = diaper.getItemMeta();
-        if (meta != null) {
-            meta.setCustomModelData(626006);
-            meta.setDisplayName(net.md_5.bungee.api.ChatColor.WHITE + "Diaper");
-            if (data.getCraftingMode() == NannyData.CraftingMode.EVIL) {
+        // The plugin's own Diaper item (a registered design); Changing.applyChange reads
+        // its CustomModelData to set the little's underwear type.
+        ItemStack diaper = com.storynook.items.underwear.Diaper();
+        if (data.getCraftingMode() == NannyData.CraftingMode.EVIL) {
+            ItemMeta meta = diaper.getItemMeta();
+            if (meta != null) {
                 meta.addEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1, true);
                 meta.setLore(java.util.Arrays.asList(
                         net.md_5.bungee.api.ChatColor.RED + "Curse of Binding"));
+                diaper.setItemMeta(meta);
             }
-            diaper.setItemMeta(meta);
         }
         return diaper;
     }

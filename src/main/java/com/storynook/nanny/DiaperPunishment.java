@@ -409,7 +409,10 @@ public class DiaperPunishment {
      * not removed because we additionally require the CMD to be in the
      * 626xxx range (cursed pants CMD or the binding-thick-diaper CMD 626006).
      */
-    private static boolean isPunishmentLeggings(ItemStack stack) {
+    // Kept recognising the legacy binding diaper (CMD 626006) on purpose: players may still be
+    // wearing it, and expiry/forgive must remove it. The punishment sets the leggings slot and
+    // the stats itself (it never goes through Changing.applyChange), so 626006 is self-consistent here.
+    static boolean isPunishmentLeggings(ItemStack stack) {
         if (stack == null || stack.getType() != Material.LEATHER_LEGGINGS) return false;
         ItemMeta meta = stack.getItemMeta();
         if (meta == null) return false;

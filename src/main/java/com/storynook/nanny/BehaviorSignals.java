@@ -322,9 +322,9 @@ public class BehaviorSignals implements Listener {
             // care tick. TTL=3 (~6s) is enough for the next 40-tick cycle to fire.
             // Priority defaults to 100 + mood modifier (see ReactiveDisciplineTask).
             if (care != null && care.getArbiter() != null) {
-                care.getArbiter().injectReactive(
+                care.getArbiter().injectReactive(data.getNannyUUID(),
                         new com.storynook.nanny.tasks.ReactiveDisciplineTask(
-                                plugin, care, puncher.getUniqueId(),
+                                plugin, care, data.getNannyUUID(), puncher.getUniqueId(),
                                 com.storynook.nanny.tasks.ReactiveDisciplineTask.Severity.MODERATE,
                                 "nanny_assaulted"),
                         3);

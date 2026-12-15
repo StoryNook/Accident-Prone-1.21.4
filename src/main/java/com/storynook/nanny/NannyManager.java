@@ -821,6 +821,10 @@ public class NannyManager implements Listener {
         if (careEngine != null && careEngine.getNeedIcon() != null) {
             careEngine.getNeedIcon().clear(nannyUUID);
         }
+        // Forget her active task, injected tasks and failure cooldowns.
+        if (careEngine != null) {
+            careEngine.forgetNanny(nannyUUID);
+        }
 
         // Stop the care engine when no Nannies are left active
         if (activeNannies.isEmpty() && careEngine != null) {
