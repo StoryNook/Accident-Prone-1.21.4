@@ -468,6 +468,19 @@ A Nanny with a home and chest access (chest mode All or Selected) does furnace w
 
 Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
 
+## Building farms
+
+She can build a small farm from a fixed plan, fetching the materials herself.
+
+- **What she can build today.** A sugar cane farm and a bamboo farm: a row of five plants, cut by pistons one block up when the lever is pulled.
+- **Asking.** Stand where it should go, face the way it should point, and say "Nana, build a sugar cane farm here". Also: "what farms can you build?", "what do you still need for the farm?", "stop building".
+- **Where.** Only inside her home area, on flat solid ground, into empty space (tall grass and flowers are replaced). She never digs and never replaces a block. She needs chest access (chest mode All or Selected).
+- **Materials, sugar cane farm.** 5 pistons, 5 redstone dust, 5 sugar cane, 5 dirt, 3 water buckets (she keeps the empty buckets in her bag), 1 lever and 25 building blocks. Building blocks are cobblestone, stone, deepslate, dirt or planks; she uses what you have. The bamboo farm needs no water and 18 building blocks.
+- **How she works.** She fetches what the next block needs from a chest she remembers and places one block every couple of seconds. If she is short of something she says so once and carries on when it turns up. The build survives a restart. Other plugins are asked before each block.
+- **Afterwards.** She already knows what she built as a farm and can run it (see Farms).
+
+Code: `nanny/build/Blueprint`, `BlueprintLibrary`, `BuildPlan`, `BuildPolicy`, `BuildRequestParser` (pure, tested), `BuildService`, `tasks/BuildTask`. Test events: `nanny_build_request`, `nanny_build`.
+
 ## Farms
 
 - **Learning a farm.** When a player uses a lever or button inside a Nanny's home, she watches it for 12 seconds. She looks within 16 blocks for crops or other produce (wheat, sugar cane, pumpkins, eggs, honey and so on) appearing, for pistons and dispensers moving, and for produce going into a chest or barrel (her collection chest). If produce appeared, she remembers the switch, what it gave, the area it works in and the chests.

@@ -93,6 +93,8 @@ public class NannyManager implements Listener {
     /** Helps while mining: vein queue, torches, danger call-outs, bag chat (one for the server). */
     private final com.storynook.nanny.mining.MineHelp mineHelp;
     private final com.storynook.nanny.farm.FarmService farmService;
+    /** The farms she is learning to build from plans (one for the server). */
+    private final com.storynook.nanny.build.BuildService buildService;
 
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -147,6 +149,8 @@ public class NannyManager implements Listener {
         this.mineHelp = new com.storynook.nanny.mining.MineHelp(plugin, this, houseWork);
         this.farmService = new com.storynook.nanny.farm.FarmService(
                 plugin, homeScanner, switchWatcher, () -> getAllNannies().values());
+        this.buildService = new com.storynook.nanny.build.BuildService(
+                plugin, homeScanner, houseWork, farmService);
         registerHomeListeners();
     }
 
@@ -901,6 +905,7 @@ public class NannyManager implements Listener {
         trapService.forget(nannyUUID);
         mineHelp.forget(nannyUUID);
         farmService.forget(nannyUUID);
+        buildService.forget(nannyUUID);
         if (careEngine != null) careEngine.forgetFarmRun(nannyUUID);
         if (navigator != null) {
             navigator.stop();
@@ -1274,6 +1279,11 @@ public class NannyManager implements Listener {
     /** Farms she knows and keeps, shared by every Nanny. */
     public com.storynook.nanny.farm.FarmService getFarmService() {
         return farmService;
+    }
+
+    /** The farms she is learning to build from plans, shared by every Nanny. */
+    public com.storynook.nanny.build.BuildService getBuildService() {
+        return buildService;
     }
 
     /** Mining help shared by every Nanny. */

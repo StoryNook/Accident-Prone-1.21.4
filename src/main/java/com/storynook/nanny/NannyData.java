@@ -75,6 +75,8 @@ public class NannyData {
     private List<String> farms = new ArrayList<>();
     /** Switch positions ("x,y,z") of the farms she keeps going. */
     private List<String> farmJobs = new ArrayList<>();
+    /** The build in progress, encoded; "" when she is not building. */
+    private String buildPlan = "";
     /** Traps she has closed on someone and must open again, each one an encoded TrapHold line. */
     private List<String> trapHolds = new ArrayList<>();
     /** What she carries for furnace work (9 slots), apart from her personal inventory. */
@@ -196,6 +198,7 @@ public class NannyData {
         this.switches = new ArrayList<>();
         this.farms = new ArrayList<>();
         this.farmJobs = new ArrayList<>();
+        this.buildPlan = "";
         this.trapHolds = new ArrayList<>();
         this.workBag = new ItemStack[9];
 
@@ -400,6 +403,7 @@ public class NannyData {
         config.set("chatTier", chatTier != null ? chatTier.name() : ChatTier.BASIC.name());
         config.set("followMode", followMode);
         config.set("seekEnabled", seekEnabled);
+        config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
         config.set("changeThreshold", changeThreshold);
         config.set("feedThreshold", feedThreshold);
@@ -622,6 +626,7 @@ public class NannyData {
 
         data.followMode = config.getBoolean("followMode", false);
         data.seekEnabled = config.getBoolean("seekEnabled", true);
+        data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
 
         data.changeThreshold = config.getInt("changeThreshold", 70);
@@ -1021,6 +1026,12 @@ public class NannyData {
 
     public boolean isSeekEnabled() { return seekEnabled; }
     public void setSeekEnabled(boolean v) { this.seekEnabled = v; }
+    /** The build in progress, encoded (see BuildPlan); never null. */
+    public String getBuildPlan() {
+        if (buildPlan == null) buildPlan = "";
+        return buildPlan;
+    }
+    public void setBuildPlan(String buildPlan) { this.buildPlan = buildPlan == null ? "" : buildPlan; }
     /** Whether she helps while the owner or a little is mining (vein, torches, warnings). */
     public boolean isMiningHelp() { return miningHelp; }
     public void setMiningHelp(boolean v) { this.miningHelp = v; }

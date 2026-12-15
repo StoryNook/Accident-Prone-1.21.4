@@ -107,7 +107,7 @@ public final class HouseWorkTask implements NannyTask {
             remaining = 8;
             forSelf = true;
             isJob = false;
-        } else if (hasThingsToPutAway(data)) {
+        } else if (hasThingsToPutAway(data) && data.getBuildPlan().isEmpty()) {
             // Left-overs after a stopped or finished order: put them away.
             HomeMap.Pos pos = map.bestSource(HomeScanner.FREE_KEY, nannyLoc.getX(), nannyLoc.getY(),
                     nannyLoc.getZ(), hw.allowedChests(data));

@@ -400,6 +400,7 @@ public class NannyChatEngine implements Listener {
         boolean trapHandled = false;
         boolean bagHandled = false;
         boolean farmHandled = false;
+        boolean buildHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -544,6 +545,37 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] bag request failed: " + e);
+            }
+            // Building: "build a sugar cane farm here", "what farms can you build", "what do
+            // you still need for the farm", "stop building". Checked before the farm hook
+            // because these messages contain the word "farm" too. Plain code, no AI.
+            try {
+                com.storynook.nanny.build.BuildService buildService = manager.getBuildService();
+                if (buildService != null
+                        && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    com.storynook.nanny.build.BuildRequestParser.Request buildReq =
+                            com.storynook.nanny.build.BuildRequestParser.parse(message,
+                                    com.storynook.nanny.build.BlueprintLibrary.phrases());
+                    if (buildReq != null) {
+                        if (!buildHandled) {
+                            buildHandled = true;
+                            String buildReply = buildService.handleRequest(data, speaker, buildReq);
+                            long buildNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, buildNow);
+                            lastResponse.put(nannyUUID, buildNow);
+                            broadcast(nanny, data, buildReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_build_request", speaker.getName(),
+                                        "kind", buildReq.kind().name(),
+                                        "plan", String.valueOf(buildReq.blueprintId()));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] build request failed: " + e);
             }
             // Farms: "run the wheat farm", "keep the farm going", "stop the farm", "what farms
             // do you know". Plain code, no AI.

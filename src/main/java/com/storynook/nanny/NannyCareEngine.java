@@ -117,6 +117,8 @@ public class NannyCareEngine {
         // Run a farm she knows when asked, or when a kept farm is ripe.
         this.farmTask = new com.storynook.nanny.tasks.FarmTask(plugin, this);
         arbiter.register(this.farmTask);
+        // Build a small farm from a plan, one block at a time.
+        arbiter.register(new com.storynook.nanny.tasks.BuildTask(plugin, this));
         // Nothing else to do at home: potter about, check chests, keep company, sleep at night.
         arbiter.register(new com.storynook.nanny.tasks.IdleTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
