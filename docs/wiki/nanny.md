@@ -468,6 +468,17 @@ A Nanny with a home and chest access (chest mode All or Selected) does furnace w
 
 Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
 
+## Farms
+
+- **Learning a farm.** When a player uses a lever or button inside a Nanny's home, she watches it for 12 seconds. She looks within 16 blocks for crops or other produce (wheat, sugar cane, pumpkins, eggs, honey and so on) appearing, for pistons and dispensers moving, and for produce going into a chest or barrel (her collection chest). If produce appeared, she remembers the switch, what it gave, the area it works in and the chests.
+- **What she will not treat as a farm.** A switch she already knows as a trap, and a switch that produced nothing (if she already knows it as a farm, it only counts as a run that gave nothing).
+- **Asking her.** In chat: "run the wheat farm", "harvest the sugar cane", "keep the pumpkin farm going", "stop the wheat farm", "what farms do you know?". With only one farm she knows, no name is needed; with several she asks which. Only her owner and littles can ask.
+- **Keep it going.** She looks at the field: it is ready when at least 4 plants are ripe and at least 70% of the plants are ripe (a farm with no crops, such as eggs or honey, is always ready). When it is not ready she looks again after 1 minute; after a run she looks again after 3 minutes, or 10 minutes after a run that gave nothing.
+- **A run.** She goes to the switch and uses it (a lever is put back after 8 seconds), picks up the produce lying on the ground (at most 40 stacks, while her bag has room), then replants from the seeds she picked up (wheat seeds, carrots, potatoes, beetroot seeds, nether wart). The rest of the bag is put away in a chest later, like other work. Anything that went into a collection chest by itself stays there.
+- **Only at home.** She never runs a farm while she is away following someone, or outside her home world. A run that takes longer than 3 minutes is dropped, and a lever she left flipped is put back.
+
+Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `FarmService` (watching, readiness, jobs, chat replies), `tasks/FarmTask`; saved as `farms` and `farmJobs` in the Nanny's data. Test events: `nanny_farm_learned`, `nanny_farm_request`, `nanny_farm`.
+
 ## Helping while mining
 
 - **Switch.** The "Helps While Mining" toggle on the Behavior page (on by default). It needs a pickaxe, and torches if you want light, in her supplies.

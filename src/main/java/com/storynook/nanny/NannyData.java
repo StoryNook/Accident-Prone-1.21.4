@@ -71,6 +71,10 @@ public class NannyData {
     private List<String> houseJobs = new ArrayList<>();
     /** What each switch in her home does, each one an encoded SwitchBook line. */
     private List<String> switches = new ArrayList<>();
+    /** Farms she has learned, each one an encoded FarmBook.Farm line. */
+    private List<String> farms = new ArrayList<>();
+    /** Switch positions ("x,y,z") of the farms she keeps going. */
+    private List<String> farmJobs = new ArrayList<>();
     /** Traps she has closed on someone and must open again, each one an encoded TrapHold line. */
     private List<String> trapHolds = new ArrayList<>();
     /** What she carries for furnace work (9 slots), apart from her personal inventory. */
@@ -190,6 +194,8 @@ public class NannyData {
         this.selectedChests = new ArrayList<>();
         this.houseJobs = new ArrayList<>();
         this.switches = new ArrayList<>();
+        this.farms = new ArrayList<>();
+        this.farmJobs = new ArrayList<>();
         this.trapHolds = new ArrayList<>();
         this.workBag = new ItemStack[9];
 
@@ -375,6 +381,8 @@ public class NannyData {
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
         config.set("houseJobs", houseJobs != null ? houseJobs : new ArrayList<String>());
         config.set("switches", switches != null ? switches : new ArrayList<String>());
+        config.set("farms", farms != null ? farms : new ArrayList<String>());
+        config.set("farmJobs", farmJobs != null ? farmJobs : new ArrayList<String>());
         config.set("trapHolds", trapHolds != null ? trapHolds : new ArrayList<String>());
         config.set("craftingMode", craftingMode != null ? craftingMode.name() : CraftingMode.BASIC.name());
         config.set("blockOtherCaregivers", blockOtherCaregivers);
@@ -573,6 +581,8 @@ public class NannyData {
         data.selectedChests = config.getStringList("selectedChests");
         data.houseJobs = new ArrayList<>(config.getStringList("houseJobs"));
         data.switches = new ArrayList<>(config.getStringList("switches"));
+        data.farms = new ArrayList<>(config.getStringList("farms"));
+        data.farmJobs = new ArrayList<>(config.getStringList("farmJobs"));
         data.trapHolds = new ArrayList<>(config.getStringList("trapHolds"));
 
         try {
@@ -895,6 +905,24 @@ public class NannyData {
     }
     public void setSwitches(List<String> switches) {
         this.switches = switches == null ? new ArrayList<>() : new ArrayList<>(switches);
+    }
+
+    /** Encoded farms she knows (one line each); never null. */
+    public List<String> getFarms() {
+        if (farms == null) farms = new ArrayList<>();
+        return farms;
+    }
+    public void setFarms(List<String> farms) {
+        this.farms = farms == null ? new ArrayList<>() : new ArrayList<>(farms);
+    }
+
+    /** Switch positions ("x,y,z") of the farms she keeps going; never null. */
+    public List<String> getFarmJobs() {
+        if (farmJobs == null) farmJobs = new ArrayList<>();
+        return farmJobs;
+    }
+    public void setFarmJobs(List<String> jobs) {
+        this.farmJobs = jobs == null ? new ArrayList<>() : new ArrayList<>(jobs);
     }
 
     /** Encoded trap holds (one line each); never null. */

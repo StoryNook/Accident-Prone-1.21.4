@@ -399,6 +399,7 @@ public class NannyChatEngine implements Listener {
         boolean houseHandled = false;
         boolean trapHandled = false;
         boolean bagHandled = false;
+        boolean farmHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -543,6 +544,36 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] bag request failed: " + e);
+            }
+            // Farms: "run the wheat farm", "keep the farm going", "stop the farm", "what farms
+            // do you know". Plain code, no AI.
+            try {
+                com.storynook.nanny.farm.FarmService farmService = manager.getFarmService();
+                if (farmService != null
+                        && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    com.storynook.nanny.farm.FarmRequestParser.Request farmReq =
+                            com.storynook.nanny.farm.FarmRequestParser.parse(message,
+                                    farmService.knownProduce(data));
+                    if (farmReq != null) {
+                        if (!farmHandled) {
+                            farmHandled = true;
+                            String farmReply = farmService.handleRequest(data, speaker, farmReq);
+                            long farmNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, farmNow);
+                            lastResponse.put(nannyUUID, farmNow);
+                            broadcast(nanny, data, farmReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_farm_request", speaker.getName(),
+                                        "kind", farmReq.kind().name(),
+                                        "produce", String.valueOf(farmReq.produce()));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] farm request failed: " + e);
             }
             // Written-line tiers (no AI): a request for a drink, food or a change is answered
             // with a canned line and, when she agrees, the real action.

@@ -252,7 +252,14 @@ public final class MineHelp implements Listener {
             Location prev = lastTorch.get(id);
             double dist = prev == null || prev.getWorld() == null || !prev.getWorld().equals(here.getWorld())
                     ? 1.0e9 : prev.distance(here);
-            if (MiningPolicy.shouldPlaceTorch(light, dist, hasTorch)) placeTorch(entity, data, owner, here, now);
+            if (MiningPolicy.shouldPlaceTorch(light, dist, hasTorch)) {
+                placeTorch(entity, data, owner, here, now);
+            } else if (TestEvents.isEnabled() && light <= 7) {
+                // Test aid: why no torch went down although it is dim.
+                lastTorchMs.put(id, now);
+                TestEvents.event("nanny_torch_skip", owner.getName(), "light", String.valueOf(light),
+                        "dist", String.valueOf((int) Math.min(dist, 9999)), "hasTorch", String.valueOf(hasTorch));
+            }
         }
 
         // Danger: a creeper or hostile close to the owner.

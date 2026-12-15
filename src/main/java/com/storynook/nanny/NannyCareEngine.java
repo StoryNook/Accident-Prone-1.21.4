@@ -48,6 +48,7 @@ public class NannyCareEngine {
     private final NannyManager manager;
     private final NannyInventoryManager inventoryManager;
     private final NannyTaskArbiter arbiter = new NannyTaskArbiter();
+    private com.storynook.nanny.tasks.FarmTask farmTask;
     /**
      * HydrateTask instance held for direct invocation by
      * {@link #triggerPunishmentOverdose(NannyData, Player)} — the punishment
@@ -113,6 +114,9 @@ public class NannyCareEngine {
         arbiter.register(new com.storynook.nanny.tasks.HouseWorkTask(plugin, this));
         // Dig out the rest of an ore vein the player she follows has started.
         arbiter.register(new com.storynook.nanny.tasks.MineHelpTask(plugin, this));
+        // Run a farm she knows when asked, or when a kept farm is ripe.
+        this.farmTask = new com.storynook.nanny.tasks.FarmTask(plugin, this);
+        arbiter.register(this.farmTask);
         // Nothing else to do at home: potter about, check chests, keep company, sleep at night.
         arbiter.register(new com.storynook.nanny.tasks.IdleTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
@@ -257,6 +261,11 @@ public class NannyCareEngine {
      * Welfare check for traps (see TrapService.tick): nobody is left shut in.
      * Never lets a failure here stop her care work.
      */
+    /** A Nanny despawns: drop her farm run and put back a lever she left flipped. */
+    public void forgetFarmRun(UUID nannyId) {
+        if (farmTask != null) farmTask.forget(nannyId);
+    }
+
     private void tickTraps() {
         try {
             com.storynook.nanny.house.TrapService traps = manager.getTrapService();

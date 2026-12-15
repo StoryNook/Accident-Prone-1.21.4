@@ -92,6 +92,7 @@ public class NannyManager implements Listener {
     private final com.storynook.nanny.house.TrapService trapService;
     /** Helps while mining: vein queue, torches, danger call-outs, bag chat (one for the server). */
     private final com.storynook.nanny.mining.MineHelp mineHelp;
+    private final com.storynook.nanny.farm.FarmService farmService;
 
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -144,6 +145,8 @@ public class NannyManager implements Listener {
                 plugin, homeScanner, () -> getAllNannies().values());
         this.trapService = new com.storynook.nanny.house.TrapService(plugin, switchWatcher);
         this.mineHelp = new com.storynook.nanny.mining.MineHelp(plugin, this, houseWork);
+        this.farmService = new com.storynook.nanny.farm.FarmService(
+                plugin, homeScanner, switchWatcher, () -> getAllNannies().values());
         registerHomeListeners();
     }
 
@@ -262,6 +265,14 @@ public class NannyManager implements Listener {
             plugin.getServer().getPluginManager().registerEvents(mineHelp, plugin);
         } catch (RuntimeException e) {
             plugin.getLogger().warning("[NannyManager] failed to register mining help: "
+                    + e.getMessage());
+        }
+
+        // Farms are learned by watching a switch for a few seconds.
+        try {
+            plugin.getServer().getPluginManager().registerEvents(farmService, plugin);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[NannyManager] failed to register farm service: "
                     + e.getMessage());
         }
 
@@ -889,6 +900,8 @@ public class NannyManager implements Listener {
         switchWatcher.forget(nannyUUID);
         trapService.forget(nannyUUID);
         mineHelp.forget(nannyUUID);
+        farmService.forget(nannyUUID);
+        if (careEngine != null) careEngine.forgetFarmRun(nannyUUID);
         if (navigator != null) {
             navigator.stop();
         }
@@ -1256,6 +1269,11 @@ public class NannyManager implements Listener {
     /** The trap orders and holds shared by every Nanny. */
     public com.storynook.nanny.house.TrapService getTrapService() {
         return trapService;
+    }
+
+    /** Farms she knows and keeps, shared by every Nanny. */
+    public com.storynook.nanny.farm.FarmService getFarmService() {
+        return farmService;
     }
 
     /** Mining help shared by every Nanny. */
