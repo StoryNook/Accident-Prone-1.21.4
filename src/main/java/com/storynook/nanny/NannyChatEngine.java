@@ -551,7 +551,7 @@ public class NannyChatEngine implements Listener {
             // because these messages contain the word "farm" too. Plain code, no AI.
             try {
                 com.storynook.nanny.build.BuildService buildService = manager.getBuildService();
-                if (buildService != null
+                if (buildService != null && com.storynook.nanny.build.BuildService.ENABLED
                         && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
                         && !isSyntheticPrompt(message)) {
                     com.storynook.nanny.build.BuildRequestParser.Request buildReq =

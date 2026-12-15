@@ -81,6 +81,7 @@ public final class BuildTask implements NannyTask {
 
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
+        if (!BuildService.ENABLED) return null; // held back for a later release
         if (nanny == null || engine == null || data == null || little == null) return null;
         if (engine.getManager() == null) return null;
         BuildService build = engine.getManager().getBuildService();

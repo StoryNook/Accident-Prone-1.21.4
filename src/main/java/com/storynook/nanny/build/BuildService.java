@@ -30,6 +30,12 @@ import org.bukkit.entity.Player;
 public final class BuildService {
 
     /**
+     * Farm building is finished and tested but held back for a later release.
+     * While this is false she does not take build requests and never builds.
+     */
+    public static final boolean ENABLED = false;
+
+    /**
      * The blocks a plan may be built into: empty space and the small plants
      * that grow over it. Compared by name so a name missing in some version
      * cannot break compiling.

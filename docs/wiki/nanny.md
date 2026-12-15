@@ -468,7 +468,9 @@ A Nanny with a home and chest access (chest mode All or Selected) does furnace w
 
 Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
 
-## Building farms
+## Building farms (not in this release)
+
+**Held back for a later release:** the code is in place and tested but switched off (`BuildService.ENABLED`). What follows describes how it works when it is switched on.
 
 She can build a small farm from a fixed plan, fetching the materials herself.
 
