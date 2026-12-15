@@ -32,6 +32,8 @@ public class DiaperPunishment {
 
     public static final long TICKS_PER_MC_DAY = 24000L;
     public static final int  CURSED_PANTS_CMD = 626015;
+    /** Clean-item model number of the Thick Diaper (items/underwear.ThickDiaper). */
+    static final int THICK_DIAPER_CLEAN_CMD = 626001;
 
     private final Plugin plugin;
     private BukkitTask tickTask;
@@ -69,9 +71,11 @@ public class DiaperPunishment {
         // Force-equip binding-cursed thick diaper. Bypass Changing.applyChange
         // (which synthesizes a stats-typed diaper from the registry and would
         // not equip our specific cursed item). Drop existing leggings on the floor.
-        ItemStack dia = buildBindingThickDiaper();
+        ItemStack dia = buildBindingThickDiaper(little, stats);
         ItemStack existing = little.getInventory().getLeggings();
-        if (existing != null && existing.getType() != Material.AIR) {
+        // Real leggings go on the floor; a worn diaper is not an item, it is simply replaced.
+        if (existing != null && existing.getType() != Material.AIR
+                && !com.storynook.items.CustomItemCheck.isDiaper(existing)) {
             little.getWorld().dropItemNaturally(little.getLocation(), existing);
         }
         little.getInventory().setLeggings(dia);
@@ -369,7 +373,7 @@ public class DiaperPunishment {
                 if (current != null && current.getType() != Material.AIR) {
                     little.getWorld().dropItemNaturally(little.getLocation(), current);
                 }
-                little.getInventory().setLeggings(buildBindingThickDiaper());
+                little.getInventory().setLeggings(buildBindingThickDiaper(little, stats));
                 plugin.getLogger().info("[DiaperPunishment] re-equipped binding diaper for " + little.getName());
             }
         }
@@ -451,7 +455,33 @@ public class DiaperPunishment {
         return pants;
     }
 
-    private ItemStack buildBindingThickDiaper() {
+    /**
+     * The punishment diaper is the plugin's ordinary Thick Diaper, worn the ordinary way
+     * (same item a change would put on, so it has the real model and soils like any other).
+     * What makes it a punishment is the state in PlayerStats, which blocks changes.
+     * Falls back to the old hand-built leggings only if the design cannot be resolved.
+     */
+    private ItemStack buildBindingThickDiaper(Player little, PlayerStats stats) {
+        try {
+            com.storynook.DesignRegistry.DesignDef def = com.storynook.DesignRegistry.findByCleanCmd(
+                    THICK_DIAPER_CLEAN_CMD);
+            if (stats != null && def != null) {
+                if (stats.getUnderwearType() != def.category) {
+                    int resolved = com.storynook.DesignGate.resolveDesignOnEquip(
+                            plugin, little, def.category, def.designId, def.giveKey);
+                    stats.applyUnderwear(def.category, resolved);
+                }
+                ItemStack worn = com.storynook.Event_Listeners.PantsCrafting.buildWornLeggings(stats);
+                if (worn != null) return worn;
+            }
+        } catch (RuntimeException | LinkageError e) {
+            plugin.getLogger().warning("[DiaperPunishment] could not build the thick diaper, "
+                    + "using the plain fallback: " + e);
+        }
+        return buildLegacyBindingDiaper();
+    }
+
+    private ItemStack buildLegacyBindingDiaper() {
         ItemStack diaper = new ItemStack(Material.LEATHER_LEGGINGS, 1);
         ItemMeta meta = diaper.getItemMeta();
         if (meta != null) {

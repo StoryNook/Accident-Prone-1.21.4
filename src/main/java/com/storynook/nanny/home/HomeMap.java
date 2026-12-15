@@ -17,7 +17,7 @@ import java.util.Map;
 public final class HomeMap {
 
     /** The kinds of block the Nanny is interested in. */
-    public enum Kind { STORAGE, FURNACE, CRAFTING_TABLE, BED, DOOR, TRAPDOOR, LEVER, BUTTON }
+    public enum Kind { STORAGE, FURNACE, CRAFTING_TABLE, BED, DOOR, TRAPDOOR, LEVER, BUTTON, WASHER, WATER }
 
     /** An immutable block position. */
     public static final class Pos {
@@ -83,6 +83,8 @@ public final class HomeMap {
                 return Kind.FURNACE;
             case "CRAFTING_TABLE":
                 return Kind.CRAFTING_TABLE;
+            case "WATER_CAULDRON":
+                return Kind.WATER;
             case "LEVER":
                 return Kind.LEVER;
             default:
@@ -133,6 +135,15 @@ public final class HomeMap {
     /** How many blocks she knows about. */
     public synchronized int size() {
         return kinds.size();
+    }
+
+    /** How many positions of that kind she knows about. */
+    public synchronized int count(Kind kind) {
+        int n = 0;
+        for (Kind k : kinds.values()) {
+            if (k == kind) n++;
+        }
+        return n;
     }
 
     /** The nearest known block of that kind, or null when she knows none. */
@@ -252,8 +263,9 @@ public final class HomeMap {
     }
 
     /**
-     * Among the positions remembered as holding {@code itemKey} (count &gt; 0),
-     * the nearest one to the point; null when she remembers none.
+     * Among the positions remembered as holding {@code itemKey} (count &gt; 0)
+     * that she knows as STORAGE, the nearest one to the point; null when she
+     * remembers none. Furnaces and washers are never a source.
      */
     public synchronized Pos bestSource(String itemKey, double px, double py, double pz) {
         if (itemKey == null) return null;
@@ -262,6 +274,9 @@ public final class HomeMap {
         for (Map.Entry<Pos, Map<String, Integer>> e : contents.entrySet()) {
             Integer count = e.getValue().get(itemKey);
             if (count == null || count <= 0) continue;
+            // Only real storage: a supply run must never pull items out of a
+            // furnace (or a washer, which is a furnace to the map).
+            if (kinds.get(e.getKey()) != Kind.STORAGE) continue;
             double d = e.getKey().distanceSquared(px, py, pz);
             if (d < bestDist) {
                 bestDist = d;

@@ -376,4 +376,70 @@ public class HomeMapTest {
         assertTrue(map.remove(4, 0, 0));
         assertNull(map.bestSource(HomeScanner.CAT_FOOD, 0.5, 0.5, 0.5));
     }
+
+    @Test
+    public void kindOf_waterCauldronIsWaterAndOpenWaterIsNothing() {
+        assertEquals(Kind.WATER, HomeMap.kindOf("WATER_CAULDRON"));
+        // Open water is decided by the scanner, not by the material name.
+        assertNull(HomeMap.kindOf("WATER"));
+    }
+
+    @Test
+    public void countCountsPositionsOfAKind() {
+        HomeMap map = new HomeMap();
+        assertEquals(0, map.count(Kind.WATER));
+        map.put(Kind.WATER, 1, 0, 0);
+        map.put(Kind.WATER, 2, 0, 0);
+        map.put(Kind.STORAGE, 3, 0, 0);
+        assertEquals(2, map.count(Kind.WATER));
+        assertEquals(1, map.count(Kind.STORAGE));
+        assertEquals(0, map.count(Kind.BED));
+
+        assertTrue(map.remove(1, 0, 0));
+        assertEquals(1, map.count(Kind.WATER));
+        // Re-placing the same position does not add a second one.
+        map.put(Kind.WATER, 1, 0, 0);
+        assertEquals(2, map.count(Kind.WATER), "1 and 2 are water again");
+        map.remove(2, 0, 0);
+        assertEquals(1, map.count(Kind.WATER));
+        map.remove(1, 0, 0);
+        assertEquals(0, map.count(Kind.WATER));
+    }
+
+    @Test
+    public void bestSourceNeverReturnsAFurnace() {
+        HomeMap map = new HomeMap();
+        // The furnace is nearer to x=0.5 than the chest, but holds the item too.
+        map.put(Kind.FURNACE, 1, 0, 0);
+        map.put(Kind.STORAGE, 3, 0, 0);
+        Map<String, Integer> furnaceItems = new LinkedHashMap<>();
+        furnaceItems.put("BREAD", 1);
+        Map<String, Integer> chestItems = new LinkedHashMap<>();
+        chestItems.put("BREAD", 2);
+        map.rememberContents(1, 0, 0, furnaceItems, 100L);
+        map.rememberContents(3, 0, 0, chestItems, 100L);
+
+        assertEquals(new Pos(3, 0, 0), map.bestSource("BREAD", 0.5, 0.5, 0.5));
+
+        // A washer is a furnace to the map, so it is not a source either.
+        HomeMap washers = new HomeMap();
+        washers.put(Kind.WASHER, 1, 0, 0);
+        Map<String, Integer> washerItems = new LinkedHashMap<>();
+        washerItems.put("BREAD", 9);
+        washers.rememberContents(1, 0, 0, washerItems, 100L);
+        assertNull(washers.bestSource("BREAD", 0.5, 0.5, 0.5));
+    }
+
+    @Test
+    public void bestSourceNullWhenOnlyAFurnaceHoldsTheItem() {
+        HomeMap map = new HomeMap();
+        map.put(Kind.FURNACE, 1, 0, 0);
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put("BREAD", 3);
+        map.rememberContents(1, 0, 0, items, 100L);
+
+        assertNull(map.bestSource("BREAD", 0.5, 0.5, 0.5));
+        // The contents are still remembered; only the source lookup skips it.
+        assertEquals(3, map.contentsAt(1, 0, 0).get("BREAD"));
+    }
 }

@@ -117,6 +117,17 @@ public class NannyManager implements Listener {
             }
             return null;
         });
+        // A FURNACE carrying this custom model data is a washer, not a furnace.
+        final org.bukkit.NamespacedKey washerKey = new NamespacedKey(plugin, "CustomModelData");
+        this.homeScanner.setWasherCheck(block -> {
+            if (!(block.getState() instanceof org.bukkit.block.Furnace f)) return false;
+            Integer cmd = f.getPersistentDataContainer().get(washerKey,
+                    org.bukkit.persistence.PersistentDataType.INTEGER);
+            return cmd != null && cmd == 626014;
+        });
+        // Water under an iron trapdoor is a toilet, not a water source.
+        this.homeScanner.setToiletCheck(block ->
+                block.getRelative(org.bukkit.block.BlockFace.UP).getType() == org.bukkit.Material.IRON_TRAPDOOR);
     }
 
     // -------------------------------------------------------------------------

@@ -130,6 +130,51 @@ public class PantsCrafting implements Listener{
             default: return null;
         }
     }
+    /**
+     * The leggings a player visibly wears for their current underwear (type, design,
+     * wetness and fullness from {@code stats}). Shared by the normal equip path and the
+     * Nanny's diaper punishment so both put on the same real item.
+     */
+    public static ItemStack buildWornLeggings(PlayerStats stats) {
+        ItemStack leggings = new ItemStack(Material.LEATHER_LEGGINGS);
+
+        LeatherArmorMeta meta = (LeatherArmorMeta) leggings.getItemMeta();
+
+        Color color = Color.fromRGB(Integer.parseInt("F7FFF4", 16));
+        meta.setColor(color);
+        int category = stats.getUnderwearType();
+        int visibleCmd = com.storynook.DesignRegistry.getVisibleCmd(
+            category, stats.getUnderwearDesign(),
+            stats.getDiaperWetness(), stats.getDiaperFullness());
+        meta.setCustomModelData(visibleCmd);
+        String equipId = Changing.equipmentIdForCmd(visibleCmd);
+        if (equipId != null) {
+            EquippableComponent equip = meta.getEquippable();
+            equip.setSlot(EquipmentSlot.LEGS);
+            equip.setModel(NamespacedKey.minecraft(equipId));
+            meta.setEquippable(equip);
+        }
+        switch (category) {
+            case 0: meta.setDisplayName("Underwear"); break;
+            case 1: meta.setDisplayName("Pullup"); break;
+            case 2: meta.setDisplayName("Diaper"); break;
+            case 3: meta.setDisplayName("Thick Diaper"); break;
+            default: break;
+        }
+
+        meta.setUnbreakable(true);
+
+        meta.addEnchant(Enchantment.BINDING_CURSE, 1, true);
+        meta.addEnchant(Enchantment.VANISHING_CURSE, 1, true);
+        
+        meta.addItemFlags(ItemFlag.HIDE_ENCHANTS,ItemFlag.HIDE_UNBREAKABLE,ItemFlag.HIDE_ATTRIBUTES);
+        AttributeModifier modifier = new AttributeModifier(UUID.randomUUID(), "generic.armor", 0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlot.LEGS);
+        meta.addAttributeModifier(Attribute.ARMOR, modifier);
+
+        leggings.setItemMeta(meta);
+        return leggings;
+    }
+
     public static void equipDiaperArmor(Player target, boolean changed, boolean accident) {
         if (target.hasMetadata("NPC")) return;
         PlayerStats stats = plugin.getPlayerStats(target.getUniqueId());
@@ -149,43 +194,7 @@ public class PantsCrafting implements Listener{
             }
         }
         if (stats.getvisableUnderwear() && inventory.getLeggings() == null) {
-            ItemStack leggings = new ItemStack(Material.LEATHER_LEGGINGS);
-
-            LeatherArmorMeta meta = (LeatherArmorMeta) leggings.getItemMeta();
-
-            Color color = Color.fromRGB(Integer.parseInt("F7FFF4", 16));
-            meta.setColor(color);
-            int category = stats.getUnderwearType();
-            int visibleCmd = com.storynook.DesignRegistry.getVisibleCmd(
-                category, stats.getUnderwearDesign(),
-                stats.getDiaperWetness(), stats.getDiaperFullness());
-            meta.setCustomModelData(visibleCmd);
-            String equipId = Changing.equipmentIdForCmd(visibleCmd);
-            if (equipId != null) {
-                EquippableComponent equip = meta.getEquippable();
-                equip.setSlot(EquipmentSlot.LEGS);
-                equip.setModel(NamespacedKey.minecraft(equipId));
-                meta.setEquippable(equip);
-            }
-            switch (category) {
-                case 0: meta.setDisplayName("Underwear"); break;
-                case 1: meta.setDisplayName("Pullup"); break;
-                case 2: meta.setDisplayName("Diaper"); break;
-                case 3: meta.setDisplayName("Thick Diaper"); break;
-                default: break;
-            }
-
-            meta.setUnbreakable(true);
-
-            meta.addEnchant(Enchantment.BINDING_CURSE, 1, true);
-            meta.addEnchant(Enchantment.VANISHING_CURSE, 1, true);
-            
-            meta.addItemFlags(ItemFlag.HIDE_ENCHANTS,ItemFlag.HIDE_UNBREAKABLE,ItemFlag.HIDE_ATTRIBUTES);
-            AttributeModifier modifier = new AttributeModifier(UUID.randomUUID(), "generic.armor", 0, AttributeModifier.Operation.ADD_NUMBER, EquipmentSlot.LEGS);
-            meta.addAttributeModifier(Attribute.ARMOR, modifier);
-
-            leggings.setItemMeta(meta);
-            inventory.setLeggings(leggings);
+            inventory.setLeggings(buildWornLeggings(stats));
         }
     }
                 

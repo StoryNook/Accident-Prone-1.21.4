@@ -35,6 +35,8 @@ public final class HomeScanner {
     public static final double LOOK_DISTANCE = 4.0;
     /** A container is not looked into again before this long. */
     public static final long LOOK_AGAIN_AFTER_MS = 60_000L;
+    /** At most this many open-water positions are remembered per home. */
+    public static final int MAX_OPEN_WATER = 24;
 
     /**
      * Pseudo item keys for "what kind of thing did I see in here", added to the
@@ -59,6 +61,68 @@ public final class HomeScanner {
      */
     public void setCategoriser(java.util.function.Function<org.bukkit.inventory.ItemStack, String> categoriser) {
         this.categoriser = categoriser == null ? s -> null : categoriser;
+    }
+
+    /**
+     * True when a FURNACE block is really a "washer" (a resource pack model
+     * with a custom model data tag) rather than a furnace. Set by
+     * {@link com.storynook.nanny.NannyManager}; a washer is remembered as
+     * {@link HomeMap.Kind#WASHER}, never as a furnace.
+     */
+    private volatile java.util.function.Predicate<Block> washerCheck = b -> false;
+
+    /** Install the washer check. Passing null resets it to "nothing is a washer". */
+    public void setWasherCheck(java.util.function.Predicate<Block> washerCheck) {
+        this.washerCheck = washerCheck == null ? b -> false : washerCheck;
+    }
+
+    /**
+     * True when a water block is really a toilet (an iron trapdoor above it)
+     * and must not be remembered as a water source. Set by
+     * {@link com.storynook.nanny.NannyManager}.
+     */
+    private volatile java.util.function.Predicate<Block> toiletCheck = b -> false;
+
+    /** Install the toilet check. Passing null resets it to "nothing is a toilet". */
+    public void setToiletCheck(java.util.function.Predicate<Block> toiletCheck) {
+        this.toiletCheck = toiletCheck == null ? b -> false : toiletCheck;
+    }
+
+    /**
+     * What the Nanny makes of the block at {@code block}: the plain material
+     * kind, refined with the washer and toilet checks and with the open-water
+     * cap. Null when she does not care about it (or when a toilet is involved).
+     */
+    private HomeMap.Kind kindOfBlock(Block block, HomeMap map) {
+        Material m = block.getType();
+        HomeMap.Kind k = HomeMap.kindOf(m.name());
+        if (k == HomeMap.Kind.FURNACE && m == Material.FURNACE && safeTest(washerCheck, block)) {
+            return HomeMap.Kind.WASHER;
+        }
+        if (k == HomeMap.Kind.WATER && safeTest(toiletCheck, block)) {
+            // A toilet is not a water source.
+            return null;
+        }
+        if (k == null && m == Material.WATER) {
+            // Open water: only the surface counts, and only up to a cap so a
+            // big lake does not flood her memory.
+            if (block.getRelative(org.bukkit.block.BlockFace.UP).getType() == Material.WATER) return null;
+            if (map.kindAt(block.getX(), block.getY(), block.getZ()) == HomeMap.Kind.WATER) {
+                return HomeMap.Kind.WATER;
+            }
+            if (map.count(HomeMap.Kind.WATER) < MAX_OPEN_WATER) return HomeMap.Kind.WATER;
+            return null;
+        }
+        return k;
+    }
+
+    /** Run a check predicate; a failing check counts as "no". */
+    private static boolean safeTest(java.util.function.Predicate<Block> check, Block block) {
+        try {
+            return check.test(block);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private final Logger logger;
@@ -129,8 +193,7 @@ public final class HomeScanner {
                 looked++;
                 continue;
             }
-            Material m = world.getBlockAt(x, y, z).getType();
-            HomeMap.Kind k = HomeMap.kindOf(m.name());
+            HomeMap.Kind k = kindOfBlock(world.getBlockAt(x, y, z), map);
             if (k != null) {
                 map.put(k, x, y, z);
             } else if (map.kindAt(x, y, z) != null) {
@@ -145,6 +208,40 @@ public final class HomeScanner {
             cursors.remove(id);
         }
         return looked;
+    }
+
+    /**
+     * Keep every Nanny's map up to date after a block changed in the world.
+     * Like the coordinate-based overload, but the kind is decided from the
+     * block itself (washer and toilet checks, open-water cap), so it is the
+     * one to use for placed blocks.
+     */
+    public void onBlockChanged(Collection<NannyData> nannies, Block block) {
+        if (nannies == null || nannies.isEmpty()) return;
+        if (block == null || block.getWorld() == null) return;
+        String worldName = block.getWorld().getName();
+        if (worldName == null || worldName.isEmpty()) return;
+        int x = block.getX();
+        int y = block.getY();
+        int z = block.getZ();
+        for (NannyData data : nannies) {
+            String homeWorld = data.getHomeWorld();
+            if (homeWorld == null || !homeWorld.equals(worldName)) continue;
+            int homeX = (int) Math.floor(data.getHomeX());
+            int homeY = (int) Math.floor(data.getHomeY());
+            int homeZ = (int) Math.floor(data.getHomeZ());
+            int radius = data.getHomeRadius();
+            if (Math.abs(x - homeX) > radius) continue;
+            if (Math.abs(z - homeZ) > radius) continue;
+            if (y < homeY - DOWN || y > homeY + UP) continue;
+            HomeMap map = mapFor(data.getNannyUUID());
+            HomeMap.Kind kind = kindOfBlock(block, map);
+            if (kind != null) {
+                map.put(kind, x, y, z);
+            } else {
+                map.remove(x, y, z);
+            }
+        }
     }
 
     /**
