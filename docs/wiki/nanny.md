@@ -545,7 +545,7 @@ A second AI address that keeps the Nanny talking when the main one is down or sl
 
 Typical use: a home GPU as the main address, and a second machine or a cloud provider as the backup. Players do not notice a switch; the server log gets one line when it switches to the backup and one when it returns. `/nanny aistats` shows `AI address: main` or `AI address: backup (main retried in <n>s)` once a backup is set. Tokens are charged from whichever reply was used. Changes apply after `/nanny reload`.
 
-Code: `nanny/AiEndpointPicker.java` (pure, unit tested); used by `NannyChatEngine.requestAiResponse`.
+Code: `nanny/AiProviderChain.java` (pure, unit tested); used by `NannyChatEngine.requestAiResponse`.
 
 
 ### More than two AI providers
