@@ -85,6 +85,12 @@ public class NannyManager implements Listener {
     /** Furnace work: jobs, work bag and the planner inputs (one for the server). */
     private final com.storynook.nanny.house.HouseWork houseWork;
 
+    /** What each lever and button in the Nannies' homes does (one for the server). */
+    private final com.storynook.nanny.home.SwitchWatcher switchWatcher;
+
+    /** Orders to put a little in a trap, and the traps she holds closed (one for the server). */
+    private final com.storynook.nanny.house.TrapService trapService;
+
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -132,6 +138,10 @@ public class NannyManager implements Listener {
         this.homeScanner.setToiletCheck(block ->
                 block.getRelative(org.bukkit.block.BlockFace.UP).getType() == org.bukkit.Material.IRON_TRAPDOOR);
         this.houseWork = new com.storynook.nanny.house.HouseWork(plugin, homeScanner);
+        this.switchWatcher = new com.storynook.nanny.home.SwitchWatcher(
+                plugin, homeScanner, () -> getAllNannies().values());
+        this.trapService = new com.storynook.nanny.house.TrapService(plugin, switchWatcher);
+        registerHomeListeners();
     }
 
     // -------------------------------------------------------------------------
@@ -224,6 +234,36 @@ public class NannyManager implements Listener {
         return n;
     }
 
+    private boolean homeListenersRegistered = false;
+
+    /**
+     * Registers the listeners that keep her home knowledge current (placed and broken
+     * blocks, and what levers and buttons do). Called once from the constructor.
+     */
+    private void registerHomeListeners() {
+        if (homeListenersRegistered) return;
+        homeListenersRegistered = true;
+        // The home block listener reads
+        // the live Nanny list through a supplier so it survives reloads.
+        try {
+            plugin.getServer().getPluginManager().registerEvents(
+                    new com.storynook.nanny.home.HomeBlockListener(homeScanner, () -> getAllNannies().values()),
+                    plugin);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[NannyManager] failed to register home block listener: "
+                    + e.getMessage());
+        }
+
+        // The switch watcher learns what each lever and button does; it is
+        // registered once, like the home block listener.
+        try {
+            plugin.getServer().getPluginManager().registerEvents(switchWatcher, plugin);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[NannyManager] failed to register switch watcher: "
+                    + e.getMessage());
+        }
+    }
+
     /** Plugin disable: stop the save task, then flush everything pending synchronously. */
     public void shutdown() {
         stopSaveTask();
@@ -314,16 +354,6 @@ public class NannyManager implements Listener {
             }
         }
 
-        // The home block listener is registered once, in the constructor; it reads
-        // the live Nanny list through a supplier so it survives reloads.
-        try {
-            plugin.getServer().getPluginManager().registerEvents(
-                    new com.storynook.nanny.home.HomeBlockListener(homeScanner, () -> getAllNannies().values()),
-                    plugin);
-        } catch (RuntimeException e) {
-            plugin.getLogger().warning("[NannyManager] failed to register home block listener: "
-                    + e.getMessage());
-        }
 
         // (f) Re-run the join logic for every online player so their Nannies
         // respawn against the freshly loaded data.
@@ -845,6 +875,8 @@ public class NannyManager implements Listener {
         NannyNavigator navigator = navigators.remove(nannyUUID);
         homeScanner.forget(nannyUUID);
         houseWork.forget(nannyUUID);
+        switchWatcher.forget(nannyUUID);
+        trapService.forget(nannyUUID);
         if (navigator != null) {
             navigator.stop();
         }
@@ -1202,6 +1234,16 @@ public class NannyManager implements Listener {
     /** The home knowledge scanner shared by every Nanny. */
     public com.storynook.nanny.home.HomeScanner getHomeScanner() {
         return homeScanner;
+    }
+
+    /** The switch watcher shared by every Nanny. */
+    public com.storynook.nanny.home.SwitchWatcher getSwitchWatcher() {
+        return switchWatcher;
+    }
+
+    /** The trap orders and holds shared by every Nanny. */
+    public com.storynook.nanny.house.TrapService getTrapService() {
+        return trapService;
     }
 
     public NannyReactiveListener getReactiveListener() {

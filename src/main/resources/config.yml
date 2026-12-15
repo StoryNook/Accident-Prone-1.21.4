@@ -105,6 +105,9 @@ Nanny:
   Default_Home_Radius: 50
   Default_Mood: CARING
   Default_Chest_Mode: INVENTORY_ONLY
+  # Honey-block trap she has learned: how long she keeps a little in it (10-600 seconds)
+  Trap:
+    Hold_Seconds: 60
   Default_Crafting_Mode: BASIC
   # Care thresholds — when to act on each little
   Default_Change_Threshold: 70   # diaper wetness/fullness % at which Nanny initiates a change

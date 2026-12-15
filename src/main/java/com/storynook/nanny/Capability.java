@@ -21,5 +21,6 @@ public enum Capability {
     HYPNOSIS_USE,
     ROOM_LOCKDOWN,
     EVIL_CRAFTING,
-    DIAPER_PUNISHMENT
+    DIAPER_PUNISHMENT,
+    TRAP_USE
 }

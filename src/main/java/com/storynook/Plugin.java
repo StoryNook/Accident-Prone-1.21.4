@@ -886,6 +886,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (nannyManager != null && nannyManager.getCareEngine() != null) {
         nannyManager.getCareEngine().shutdownIcons();
     }
+    // Open every trap a Nanny is holding closed, so nobody is left shut in.
+    if (nannyManager != null && nannyManager.getTrapService() != null) {
+        try {
+            nannyManager.getTrapService().releaseAll();
+        } catch (RuntimeException e) {
+            getLogger().warning("Could not open the Nanny traps: " + e.getMessage());
+        }
+    }
     // Stop the chat engine and its AI queue first and give replies already on the wire
     // up to 2 s to finish, so their token usage is in the book before it is saved below.
     if (nannyManager != null && nannyManager.getChatEngine() != null) {
@@ -1142,6 +1150,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny", nannyEnabled);
         globalConfig.put("Nanny_Owner_Timeout_Days", config.getLong("Nanny.Owner_Timeout_Days", 14L));
         globalConfig.put("Nanny_Max_Server_Nannies", config.getInt("Nanny.Max_Server_Nannies", 50));
+        globalConfig.put("Nanny_Trap_Hold_Seconds", config.getInt("Nanny.Trap.Hold_Seconds", 60));
         globalConfig.put("Nanny_Default_Home_Radius", config.getInt("Nanny.Default_Home_Radius", 50));
         globalConfig.put("Nanny_Default_Mood", config.getString("Nanny.Default_Mood", "CARING"));
         globalConfig.put("Nanny_Default_Chest_Mode", config.getString("Nanny.Default_Chest_Mode", "INVENTORY_ONLY"));

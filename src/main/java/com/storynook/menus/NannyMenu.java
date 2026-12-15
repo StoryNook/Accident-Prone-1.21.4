@@ -158,6 +158,12 @@ public class NannyMenu implements Listener {
             "toilet use for 1-30 Minecraft days. 3 violations",
             "escalate to cursed indestructible pants."
         });
+        CAP_INFO.put(Capability.TRAP_USE, new String[] {
+            "Use Traps",
+            "Nanny can put a little in a trap she has",
+            "seen used in her home, and let them out again.",
+            "Only on the owner's word."
+        });
         CAP_INFO.put(Capability.BASIC_CARE, new String[] {
             "Basic Care",
             "Always-on baseline behavior - feeding,",
@@ -802,7 +808,8 @@ public class NannyMenu implements Listener {
             Capability.HYPNOSIS_USE,
             Capability.ROOM_LOCKDOWN,
             Capability.EVIL_CRAFTING,
-            Capability.DIAPER_PUNISHMENT
+            Capability.DIAPER_PUNISHMENT,
+            Capability.TRAP_USE
         };
 
         int slot = 9;

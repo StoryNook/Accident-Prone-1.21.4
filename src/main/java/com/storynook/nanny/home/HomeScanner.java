@@ -219,6 +219,25 @@ public final class HomeScanner {
     }
 
     /**
+     * True when the position lies inside the Nanny's home area: same world,
+     * within the radius on x and z, and within {@link #DOWN} below /
+     * {@link #UP} above the home y. False when she has no home.
+     */
+    public boolean inHome(NannyData data, String worldName, int x, int y, int z) {
+        if (data == null) return false;
+        String homeWorld = data.getHomeWorld();
+        if (homeWorld == null || homeWorld.isEmpty()) return false;
+        if (worldName == null || !homeWorld.equals(worldName)) return false;
+        int homeX = (int) Math.floor(data.getHomeX());
+        int homeY = (int) Math.floor(data.getHomeY());
+        int homeZ = (int) Math.floor(data.getHomeZ());
+        int radius = data.getHomeRadius();
+        if (Math.abs(x - homeX) > radius) return false;
+        if (Math.abs(z - homeZ) > radius) return false;
+        return y >= homeY - DOWN && y <= homeY + UP;
+    }
+
+    /**
      * Keep every Nanny's map up to date after a block changed in the world.
      * Like the coordinate-based overload, but the kind is decided from the
      * block itself (washer and toilet checks, open-water cap), so it is the
@@ -233,15 +252,7 @@ public final class HomeScanner {
         int y = block.getY();
         int z = block.getZ();
         for (NannyData data : nannies) {
-            String homeWorld = data.getHomeWorld();
-            if (homeWorld == null || !homeWorld.equals(worldName)) continue;
-            int homeX = (int) Math.floor(data.getHomeX());
-            int homeY = (int) Math.floor(data.getHomeY());
-            int homeZ = (int) Math.floor(data.getHomeZ());
-            int radius = data.getHomeRadius();
-            if (Math.abs(x - homeX) > radius) continue;
-            if (Math.abs(z - homeZ) > radius) continue;
-            if (y < homeY - DOWN || y > homeY + UP) continue;
+            if (!inHome(data, worldName, x, y, z)) continue;
             HomeMap map = mapFor(data.getNannyUUID());
             HomeMap.Kind kind = kindOfBlock(block, map);
             if (kind != null) {
@@ -262,15 +273,7 @@ public final class HomeScanner {
         if (worldName == null || worldName.isEmpty()) return;
         HomeMap.Kind kind = HomeMap.kindOf(newType.name());
         for (NannyData data : nannies) {
-            String homeWorld = data.getHomeWorld();
-            if (homeWorld == null || !homeWorld.equals(worldName)) continue;
-            int homeX = (int) Math.floor(data.getHomeX());
-            int homeY = (int) Math.floor(data.getHomeY());
-            int homeZ = (int) Math.floor(data.getHomeZ());
-            int radius = data.getHomeRadius();
-            if (Math.abs(x - homeX) > radius) continue;
-            if (Math.abs(z - homeZ) > radius) continue;
-            if (y < homeY - DOWN || y > homeY + UP) continue;
+            if (!inHome(data, worldName, x, y, z)) continue;
             HomeMap map = mapFor(data.getNannyUUID());
             if (kind != null) {
                 map.put(kind, x, y, z);

@@ -69,6 +69,8 @@ public class NannyData {
     private List<String> selectedChests;
     /** Furnace work orders, each one an encoded HouseJob line. */
     private List<String> houseJobs = new ArrayList<>();
+    /** What each switch in her home does, each one an encoded SwitchBook line. */
+    private List<String> switches = new ArrayList<>();
     /** What she carries for furnace work (9 slots), apart from her personal inventory. */
     private ItemStack[] workBag = new ItemStack[9];
     private CraftingMode craftingMode;
@@ -184,6 +186,7 @@ public class NannyData {
 
         this.selectedChests = new ArrayList<>();
         this.houseJobs = new ArrayList<>();
+        this.switches = new ArrayList<>();
         this.workBag = new ItemStack[9];
 
         CraftingMode parsedCraftingMode = CraftingMode.BASIC;
@@ -366,6 +369,7 @@ public class NannyData {
         config.set("chestMode", chestMode != null ? chestMode.name() : ChestMode.INVENTORY_ONLY.name());
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
         config.set("houseJobs", houseJobs != null ? houseJobs : new ArrayList<String>());
+        config.set("switches", switches != null ? switches : new ArrayList<String>());
         config.set("craftingMode", craftingMode != null ? craftingMode.name() : CraftingMode.BASIC.name());
         config.set("blockOtherCaregivers", blockOtherCaregivers);
         config.set("pottyEscort", pottyEscort);
@@ -561,6 +565,7 @@ public class NannyData {
 
         data.selectedChests = config.getStringList("selectedChests");
         data.houseJobs = new ArrayList<>(config.getStringList("houseJobs"));
+        data.switches = new ArrayList<>(config.getStringList("switches"));
 
         try {
             data.craftingMode = CraftingMode.valueOf(config.getString("craftingMode", "BASIC"));
@@ -872,6 +877,15 @@ public class NannyData {
     }
     public void setHouseJobs(List<String> jobs) {
         this.houseJobs = jobs == null ? new ArrayList<>() : new ArrayList<>(jobs);
+    }
+
+    /** Encoded switch knowledge; never null. */
+    public List<String> getSwitches() {
+        if (switches == null) switches = new ArrayList<>();
+        return switches;
+    }
+    public void setSwitches(List<String> switches) {
+        this.switches = switches == null ? new ArrayList<>() : new ArrayList<>(switches);
     }
 
     /** The furnace-work bag; never null, always 9 slots. */

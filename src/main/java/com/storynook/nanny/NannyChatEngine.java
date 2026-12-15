@@ -397,6 +397,7 @@ public class NannyChatEngine implements Listener {
         chatDebug(() -> "[NannyChat] speaker at " + loc.getWorld().getName() + " " + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ() + " — iterating " + manager.getActiveNannies().size() + " nanny entries");
 
         boolean houseHandled = false;
+        boolean trapHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -476,6 +477,34 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] furnace work request failed: " + e);
+            }
+            // Trap orders ("put Alex in the trap", "let Alex out"): the first Nanny that
+            // hears it answers, in code, and no AI reply follows.
+            try {
+                com.storynook.nanny.house.TrapService trapService = manager.getTrapService();
+                if (trapService != null
+                        && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    TrapRequestParser.Request trapReq = TrapRequestParser.parse(message);
+                    if (trapReq != null) {
+                        if (!trapHandled) {
+                            trapHandled = true;
+                            String trapReply = trapService.handleRequest(data, speaker, trapReq);
+                            long trapNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, trapNow);
+                            lastResponse.put(nannyUUID, trapNow);
+                            broadcast(nanny, data, trapReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_trap_request", speaker.getName(),
+                                        "kind", trapReq.kind().name(),
+                                        "name", String.valueOf(trapReq.name()));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] trap request failed: " + e);
             }
             // Written-line tiers (no AI): a request for a drink, food or a change is answered
             // with a canned line and, when she agrees, the real action.

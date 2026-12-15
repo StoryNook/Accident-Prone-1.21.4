@@ -111,6 +111,8 @@ public class NannyCareEngine {
         arbiter.register(new com.storynook.nanny.tasks.SupplyRunTask(plugin, this));
         // Furnace work on request (smelting, cooking for herself) and putting left-overs away.
         arbiter.register(new com.storynook.nanny.tasks.HouseWorkTask(plugin, this));
+        // Nothing else to do at home: potter about, check chests, keep company, sleep at night.
+        arbiter.register(new com.storynook.nanny.tasks.IdleTask(plugin, this));
         // Phase C Task 19: background pail deposit is now first-class.
         arbiter.register(new DepositSoiledTask(plugin, this));
         // Laundry: retrieve finished washes (60) then load soiled items (35).
@@ -130,8 +132,11 @@ public class NannyCareEngine {
             new com.storynook.nanny.tasks.carry.TableDestination(plugin),
             new com.storynook.nanny.tasks.carry.CribDestination(plugin),
             new com.storynook.nanny.tasks.carry.ToiletDestination(
-                plugin, littleId -> plugin.isOnToilet(littleId)));
+                plugin, littleId -> plugin.isOnToilet(littleId)),
+            new com.storynook.nanny.tasks.carry.TrapDestination(plugin));
         arbiter.register(new com.storynook.nanny.tasks.CarryTask(plugin, carryDests));
+        // Lets a little out of the trap she closed (time up, told to, or little gone).
+        arbiter.register(new com.storynook.nanny.tasks.TrapReleaseTask(plugin, this));
         // Phase C Task 21: passive discipline pulse at lowest priority.
         arbiter.register(new DisciplineTask(plugin, this));
     }

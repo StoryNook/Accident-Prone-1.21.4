@@ -468,6 +468,22 @@ A Nanny with a home and chest access (chest mode All or Selected) does furnace w
 
 Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
 
+## Switches and traps
+
+- **She learns by watching.** A lever or button means nothing to her until a player uses it in her home while she is there. She then works out what it did: a door switch, a trap (pistons with honey blocks) or another machine.
+- **She never guesses.** She does not press a switch she has not seen used, and she no longer flips levers she walks past.
+- **Use Traps permission.** Warden has it by default; toggle it on the permissions page for Custom. With it, the owner can say "Nana, put Alex in the trap" (or "put me in the trap", "time out for Sam"). She carries the little to the trap, closes it, and opens it again after `Nanny.Trap.Hold_Seconds` (default 60, 10 to 600) or when told "let Alex out" or "open the trap".
+- **Only the owner decides.** Anyone else gets "Only <owner> decides that." If she has not seen a trap used, or does not know where someone would stand in it, she says so.
+- **Nobody is left shut in.** Traps she is holding closed are opened if she leaves or the server stops. A button trap is a short pulse and needs no opening.
+
+Code: `nanny/TrapRequestParser` (pure, tested), `nanny/house/TrapService` (orders, holds, replies), `nanny/tasks/carry/TrapDestination`, `tasks/TrapReleaseTask`, `nanny/home/SwitchBook`, `SwitchWatcher`, `NannyHands`. Test events: `nanny_switch_learned`, `nanny_trap_request`, `nanny_trap`.
+
+## At home with nothing to do
+
+When no little needs anything she does not just stand still: she checks chests she has not looked into for a while, keeps a little company, potters between pieces of furniture, and lies down in a bed at night once her littles are asleep or away.
+
+Code: `nanny/IdlePolicy` (pure, tested), `tasks/IdleTask`. Test event: `nanny_idle`.
+
 Each Nanny also keeps her own task state (current job, injected requests, give-up timers) in `NannyTaskArbiter`; before, all Nannies on a server shared one.
 
 ## Pet names

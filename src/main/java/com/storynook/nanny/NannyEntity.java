@@ -26,6 +26,8 @@ public class NannyEntity {
     private final Plugin plugin;
     /** Null when Citizens2 is absent or the NPC has not been created yet. */
     private NPC npc;
+    /** True while she is lying down in a bed (Citizens' SleepTrait). */
+    private volatile boolean lyingDown = false;
 
     // -------------------------------------------------------------------------
     // Constructor
@@ -190,6 +192,53 @@ public class NannyEntity {
         } catch (Throwable ignored) {
             // No-op if Citizens API doesn't expose faceLocation in this build.
         }
+    }
+
+    /**
+     * Lays the NPC down in the given bed using Citizens' SleepTrait.
+     *
+     * <p>Best effort: a Citizens build without the trait simply does nothing
+     * and this returns {@code false}.
+     *
+     * @param bed the bed block to lie in
+     * @return {@code true} when she is now lying down
+     */
+    public boolean lieDown(Location bed) {
+        if (!plugin.citizensEnabled || npc == null || !npc.isSpawned() || bed == null) {
+            return false;
+        }
+        try {
+            npc.getOrAddTrait(net.citizensnpcs.trait.SleepTrait.class).setSleeping(bed);
+            lyingDown = true;
+            return true;
+        } catch (Throwable ignored) {
+            // Trait API varies across Citizens versions — best effort.
+            return false;
+        }
+    }
+
+    /**
+     * Wakes the NPC up (SleepTrait with a null location) when she was lying
+     * down. Does nothing when she was not.
+     */
+    public void wakeUp() {
+        if (!lyingDown) return;
+        lyingDown = false;
+        if (!plugin.citizensEnabled || npc == null || !npc.isSpawned()) {
+            return;
+        }
+        try {
+            npc.getOrAddTrait(net.citizensnpcs.trait.SleepTrait.class).setSleeping(null);
+        } catch (Throwable ignored) {
+            // Trait API varies across Citizens versions — best effort.
+        }
+    }
+
+    /**
+     * Returns {@code true} while she is lying down in a bed.
+     */
+    public boolean isLyingDown() {
+        return lyingDown;
     }
 
     /**

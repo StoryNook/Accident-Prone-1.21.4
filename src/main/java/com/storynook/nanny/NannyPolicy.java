@@ -71,7 +71,7 @@ public final class NannyPolicy {
                 Capability.FORCE_FEED_LAXATIVE, Capability.BINDING_LEGGINGS,
                 Capability.LEASH_WARD, Capability.HYPNOSIS_USE,
                 Capability.ROOM_LOCKDOWN, Capability.EVIL_CRAFTING,
-                Capability.DIAPER_PUNISHMENT));
+                Capability.DIAPER_PUNISHMENT, Capability.TRAP_USE));
         return m;
     }
 

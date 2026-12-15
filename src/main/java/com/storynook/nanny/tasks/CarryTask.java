@@ -330,6 +330,7 @@ public final class CarryTask implements NannyTask {
         if (mgr == null) return;
         NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
         if (log == null) return;
+        if ("trap".equals(destId)) return;   // no event type for the trap
         NannyEventLog.NannyEventType type = switch (destId) {
             case "table"  -> NannyEventLog.NannyEventType.CARRIED_TO_TABLE;
             case "crib"   -> NannyEventLog.NannyEventType.CARRIED_TO_CRIB;

@@ -99,6 +99,7 @@ public class NannyNavigator {
      */
     public void navigateTo(Location dest) {
         if (dest == null) return;
+        entity.wakeUp();
         if (!plugin.citizensEnabled || !entity.isSpawned()) {
             entity.teleportTo(dest);
             return;
@@ -122,6 +123,7 @@ public class NannyNavigator {
      */
     public void navigateToAllowWater(Location dest) {
         if (dest == null) return;
+        entity.wakeUp();
         if (!plugin.citizensEnabled || !entity.isSpawned()) {
             entity.teleportTo(dest);
             return;
@@ -149,6 +151,7 @@ public class NannyNavigator {
      */
     public void setFollowTarget(Player little) {
         if (little == null) return;
+        entity.wakeUp();
         if (!plugin.citizensEnabled || !entity.isSpawned()) {
             entity.teleportTo(little.getLocation());
             return;
@@ -270,9 +273,10 @@ public class NannyNavigator {
                     Block block = loc.getWorld().getBlockAt(x + dx, y + dy, z + dz);
                     if (DOOR_TYPES.contains(block.getType())) {
                         handleDoor(block);
-                    } else if (block.getType() == Material.LEVER) {
-                        handleLever(block);
                     }
+                    // She no longer flips every lever she walks past: a lever can be wired
+                    // to anything (a trap, TNT). Switches are used only on purpose, from
+                    // what she has learned they do (home/SwitchBook).
                 }
             }
         }
