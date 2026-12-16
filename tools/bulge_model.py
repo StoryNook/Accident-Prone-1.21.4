@@ -30,7 +30,11 @@ BRIEF_X, BRIEF_Y, BRIEF_Z = 0.31, 0.18, 0.25     # half sizes of the level 0 dia
 BRIEF_ZC = -0.08            # its centre sits a little behind the body
 BAND_H = 0.125              # waistband height
 BAND_X, BAND_Z, BAND_ZC = 0.31, 0.19, -0.02
-SACK_TOP = 0.06             # the sag starts this far under the top of the waistband
+SACK_TOP = 0.03             # the sag starts this far under the top of the waistband
+SACK_TAPER_FROM = 0.45      # 0-1 up the top half: below this the sag keeps its full width (no shelf)
+SACK_TOP_KEEP = 0.78        # how much of its width and depth the sag keeps at the very top
+LEG_SWING = 0.62            # room behind the legs for walking: blocks back per block below the hips
+HIP_Y = 0.75                # the legs turn about this height
 DISH_X, DISH_Z, DISH_ZC, DISH_DEPTH = 0.36, 0.34, 0.05, 0.25   # where the player sits once lifted
 
 PALETTE = {
@@ -58,7 +62,10 @@ class Shape:
 
     def notch(self, x, y, z):
         """Leg holes: channels at the front for the legs, from the hips down."""
-        return not lifted(self.l) and z > -0.02 and y < WAIST_Y - 0.19 and 0.07 < abs(x) < 0.25
+        if lifted(self.l) or y >= WAIST_Y - 0.19 or abs(x) >= 0.25: return False
+        if z > -0.02 and abs(x) > 0.07: return True                                 # the leg holes themselves
+        # and room for the legs to swing back: a wedge that widens towards the feet
+        return -0.125 - (HIP_Y - y) * LEG_SWING < z <= -0.02 and y < HIP_Y - 0.12
 
     def body(self, x, y, z):
         l = self.l
@@ -72,10 +79,10 @@ class Shape:
         top, bottom = WAIST_Y - SACK_TOP, WAIST_Y - self.h
         s = (y - (top + bottom) / 2) / ((top - bottom) / 2)
         if abs(s) > 1: return False
-        u = max(0.0, s); e = u * u * (3 - 2 * u)
+        u = max(0.0, (s - SACK_TAPER_FROM) / (1 - SACK_TAPER_FROM)); e = u * u * (3 - 2 * u)
         a, c = self.w / 2, self.d / 2
-        rx, rz = lerp(1.0, BRIEF_X / a, e), lerp(1.0, BRIEF_Z / c, e)
-        zc = lerp(-back(l), BRIEF_ZC, e)
+        rx, rz = lerp(1.0, max(SACK_TOP_KEEP, BRIEF_X / a), e), lerp(1.0, max(SACK_TOP_KEEP, BRIEF_Z / c), e)
+        zc = -back(l)
         return sup(x / (a * rx), s, (z - zc) / (c * rz))
 
     def inside(self, i, j, k):
@@ -99,7 +106,8 @@ class Shape:
             if z > DISH_ZC + DISH_Z and self.h - 0.50 < y <= self.h - DISH_DEPTH + 0.13 and abs(x) < 0.50:
                 return "tape" if abs(x) > 0.26 else "panel"
         else:
-            if y > WAIST_Y - BAND_H: return "band2" if y > WAIST_Y - self.v else "band"
+            if y > WAIST_Y - BAND_H and abs(x / BAND_X) ** 4 + abs((z - BAND_ZC) / BAND_Z) ** 4 <= 1.0:
+                return "band2" if y > WAIST_Y - self.v else "band"                  # only the band itself, not the sag beside it
             if z > 0.09 and y > WAIST_Y - 0.32 and abs(x) <= BRIEF_X:               # upper front
                 return "tape" if 0.13 < abs(x) < 0.26 else "panel"
             if y > WAIST_Y - 0.40:
