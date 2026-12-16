@@ -41,8 +41,13 @@ PALETTE = {
     "white":  (244, 244, 247), "white2": (232, 233, 240), "shade": (214, 216, 226),
     "band":   (203, 221, 246), "band2": (181, 204, 240),      # waistband and leg cuffs
     "panel":  (190, 214, 245), "tape":  (86, 140, 214),       # front panel and the tapes on it
-    "stain":  (226, 212, 170), "stain2": (201, 178, 124),     # lower back
+    "stain":  (233, 222, 172), "stain2": (219, 200, 128),     # wet: pale yellow, deeper yellow
+    "mess":   (176, 142, 92),  "mess2":  (141, 106, 66),      # the load showing through at the back
+    "grey":   (205, 203, 200),                                # worn, sagging padding
 }
+# How used it looks grows with the level (0 = fresh, 1 = level 10).
+WET_START, WET_END = 1.05, -0.35     # the yellow climbs from the bottom to above the middle
+MESS_START, MESS_END = 1.45, 0.30    # the brown spreads from the lower back
 NAMES = list(PALETTE)
 
 def sup(*terms): return sum(abs(t) ** POWER for t in terms) <= 1.0
@@ -60,10 +65,14 @@ class Shape:
         z = (k + 0.5 - self.nz / 2) * self.v - back(self.l)
         return x, y, z
 
+    def hole(self, x, y, z):
+        """The leg holes themselves."""
+        return not lifted(self.l) and y < WAIST_Y - 0.19 and 0.07 < abs(x) < 0.25 and z > -0.02
+
     def notch(self, x, y, z):
         """Leg holes: channels at the front for the legs, from the hips down."""
-        if lifted(self.l) or y >= WAIST_Y - 0.19 or abs(x) >= 0.25: return False
-        if z > -0.02 and abs(x) > 0.07: return True                                 # the leg holes themselves
+        if self.hole(x, y, z): return True
+        if lifted(self.l) or self.l < 2 or y >= WAIST_Y - 0.19 or abs(x) >= 0.25: return False
         # and room for the legs to swing back: a wedge that widens towards the feet
         return -0.125 - (HIP_Y - y) * LEG_SWING < z <= -0.02 and y < HIP_Y - 0.12
 
@@ -114,10 +123,20 @@ class Shape:
                 for a, b, c in nb:
                     if 0 <= a < self.nx and 0 <= b < self.ny and 0 <= c < self.nz:
                         p = self.pos(a, b, c)
-                        if self.body(*p) and self.notch(*p): return "band"          # leg cuffs
-        if zn < -0.10 and yn < -0.15:                                               # lower back
-            return "stain2" if (yn < -0.45 and zn < -0.35 and rnd.random() < 0.75) else "stain"
+                        if self.body(*p) and self.hole(*p): return "band"          # leg cuffs
+        # A used look that grows with the level: blotchy (2-pixel patches plus speckle), never a clean edge.
+        f = l / MAX_LEVEL
+        patch = random.Random((i // 2) * 7349 + (j // 2) * 911 + (k // 2) * 31337 + l * 13).random()
+        noise = 0.22 * patch + 0.10 * rnd.random()
+        mess = -zn * 0.65 - yn * 0.75 + noise - lerp(MESS_START, MESS_END, f)
+        if mess > 0.34: return "mess2"
+        if mess > 0.14: return "mess"
+        if mess > 0.0: return "stain2"
+        wet = -yn + noise - lerp(WET_START, WET_END, f)
+        if wet > 0.38: return "stain2"
+        if wet > 0.0: return "stain"
         if yn < -0.55: return "shade"
+        if f > 0.3 and patch < 0.10 + 0.25 * f: return "grey"
         return "white2" if rnd.random() < 0.14 else "white"
 
 def png(path, pixels, size):
@@ -166,7 +185,7 @@ def main():
                   open(os.path.join(base, "models/item", name + ".json"), "w"), separators=(",", ":"))
         print("level %2d: %2dx%2dx%2d voxels, %4d elements" % (level, sh.nx, sh.ny, sh.nz, len(elements)))
         if level in show:
-            sym = {None: " ", "white": "#", "white2": "#", "shade": "=", "band": "~", "band2": "~", "panel": "+", "tape": "T", "stain": ":", "stain2": "%"}
+            sym = {None: " ", "white": "#", "white2": "#", "shade": "=", "band": "~", "band2": "~", "panel": "+", "tape": "T", "stain": ":", "stain2": "%", "mess": "m", "mess2": "M", "grey": "#"}
             print(" side (front is right)")
             for j in reversed(Y): print("   " + "".join(sym[next((col[i][j][k] for i in reversed(X) if col[i][j][k]), None)] * 2 for k in Z))
             print(" front")

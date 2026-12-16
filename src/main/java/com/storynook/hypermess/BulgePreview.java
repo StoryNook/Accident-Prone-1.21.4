@@ -200,14 +200,24 @@ public final class BulgePreview implements Listener {
                 if (s.mode.equals("glue")) glue(p, s, false);
                 s.ground = feet.clone();
                 s.ground.setPitch(0);
-                s.ground.setYaw((float) PlayerEffects.bodyYaw(p));
-                s.part.teleport(s.ground);
+                s.ground.setYaw(Float.isNaN(s.body) ? (float) PlayerEffects.bodyYaw(p) : s.body);
+                // Taken off the player, a client leaves it where it rode (above the head) until the
+                // server next sends a position, and a server that thinks it never moved sends none.
+                // So it is moved a touch now and set down exactly two ticks later.
+                s.part.setTeleportDuration(0);
+                s.part.teleport(s.ground.clone().add(0, 0.05, 0));
+                final ItemDisplay part = s.part;
+                final Location rest = s.ground.clone();
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    if (part.isValid() && s.lifted && s.part == part) part.teleport(rest);
+                }, 2L);
             }
             s.lifted = true;
             seat(p, s);
         } else if (s.lifted) {
             unseat(p, s);
             s.lifted = false;
+            s.part.setTeleportDuration(2);
             s.glueNew = true;
             s.rideHeight = Double.NaN;
             s.lastYaw = Float.NaN;
