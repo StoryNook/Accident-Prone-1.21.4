@@ -1,10 +1,11 @@
 package com.storynook.hypermess;
 
 /**
- * Pure shape maths for the hyper mess bulge prototype (no Bukkit types, unit tested).
- * The bulge is a flattened ball built from stacked slices. It grows with the level (0..10).
- * Below LIFT_LEVEL it hangs behind the hips and the player walks freely; from LIFT_LEVEL on
- * it rests on the ground and the player sits on top of it, lifted off the floor.
+ * Pure size and position maths for the hyper mess bulge (no Bukkit types, unit tested).
+ * The bulge is one resource-pack model (storynook:bulge, see tools/bulge_model.py): at scale 1 it is
+ * 1 block wide, 0.75 high and 1 deep, centred on its entity, front towards +Z.
+ * Levels 0..6: it hangs from the waist, behind and under the hips, and the player walks freely with
+ * the legs showing below it. Levels 7..10: it rests on the ground and the player sits on top.
  */
 public final class BulgeMath {
     private BulgeMath() {}
@@ -12,71 +13,64 @@ public final class BulgeMath {
     public static final int MAX_LEVEL = 10;
     /** From this level the bulge is so big that it lifts the player off the ground. */
     public static final int LIFT_LEVEL = 7;
-    /** Slices from bottom to top. Each slice is two boxes (one turned 45 degrees), so it looks round from above. */
-    public static final int SLICES = 6;
-    /** Hip height above the feet of a standing player. */
-    public static final double HIP_Y = 0.70;
-    /** How far the seated player sinks into the top of the bulge. */
-    public static final double SEAT_SINK = 0.30;
-    /** Box side as a share of the slice diameter (two crossed boxes of this size make an octagon). */
-    public static final double BOX_SHARE = 0.92;
+    /** Model size in blocks at scale 1. */
+    public static final double MODEL_W = 1.0, MODEL_H = 0.75, MODEL_D = 1.0;
+    /** Height of the waistband above the feet while walking. */
+    public static final double WAIST_Y = 0.82;
+    /** How far in front of the body centre the front of the diaper sits while walking. */
+    public static final double FRONT = 0.17;
+    /** How far the seated player sinks into the top once lifted. */
+    public static final double SEAT_SINK = 0.22;
 
     public static int clamp(int level) {
         return Math.max(0, Math.min(MAX_LEVEL, level));
-    }
-
-    private static double f(int level) {
-        return clamp(level) / (double) MAX_LEVEL;
-    }
-
-    /** Horizontal radius of the bulge. */
-    public static double radius(int level) {
-        return 0.30 + 0.80 * f(level);
-    }
-
-    /** Half of the bulge's height. */
-    public static double halfHeight(int level) {
-        return 0.22 + 0.48 * f(level);
     }
 
     public static boolean lifted(int level) {
         return clamp(level) >= LIFT_LEVEL;
     }
 
-    /** Height of the bulge's centre above the ground (lifted) or above the player's feet (walking). */
-    public static double centreY(int level) {
-        double h = halfHeight(level);
-        if (lifted(level)) return h;
-        return Math.max(h + 0.02, HIP_Y - 0.35 * h);
+    private static double lerp(double a, double b, double t) {
+        return a + (b - a) * t;
     }
 
-    /** How far behind the body centre the bulge's centre sits. */
+    /** 0..1 within the walking levels, or within the lifted levels. */
+    private static double t(int level) {
+        int l = clamp(level);
+        return lifted(l) ? (l - LIFT_LEVEL) / (double) (MAX_LEVEL - LIFT_LEVEL) : l / (double) (LIFT_LEVEL - 1);
+    }
+
+    /** Width in blocks (left to right). */
+    public static double width(int level) {
+        return lifted(level) ? lerp(1.35, 2.0, t(level)) : lerp(0.62, 1.10, t(level));
+    }
+
+    /** Height in blocks. */
+    public static double height(int level) {
+        return lifted(level) ? lerp(0.85, 1.25, t(level)) : lerp(0.36, 0.64, t(level));
+    }
+
+    /** Depth in blocks (front to back): it grows backwards most of all. */
+    public static double depth(int level) {
+        return lifted(level) ? lerp(1.45, 2.1, t(level)) : lerp(0.50, 1.15, t(level));
+    }
+
+    public static double scaleX(int level) { return width(level) / MODEL_W; }
+    public static double scaleY(int level) { return height(level) / MODEL_H; }
+    public static double scaleZ(int level) { return depth(level) / MODEL_D; }
+
+    /** Height of the model's centre above the feet (walking) or the ground (lifted). */
+    public static double centreY(int level) {
+        return lifted(level) ? height(level) / 2 : WAIST_Y - height(level) / 2;
+    }
+
+    /** How far behind the body centre the model's centre sits. */
     public static double back(int level) {
-        return lifted(level) ? 0.10 : 0.12 + 0.20 * f(level);
+        return lifted(level) ? depth(level) * 0.12 : depth(level) / 2 - FRONT;
     }
 
     /** Height of the seat above the ground once lifted. */
     public static double seatY(int level) {
-        return 2 * halfHeight(level) - SEAT_SINK;
-    }
-
-    /** Vertical position of slice i within the ball, from -1 (bottom) to 1 (top). */
-    public static double sliceT(int i) {
-        return -1.0 + (2 * i + 1) / (double) SLICES;
-    }
-
-    /** Side length of the boxes of slice i. */
-    public static double sliceWidth(int level, int i) {
-        double t = sliceT(i);
-        return 2 * radius(level) * Math.sqrt(1 - t * t) * BOX_SHARE;
-    }
-
-    public static double sliceThickness(int level) {
-        return 2 * halfHeight(level) / SLICES;
-    }
-
-    /** Height of the centre of slice i above the ground or feet (see centreY). */
-    public static double sliceCentreY(int level, int i) {
-        return centreY(level) + sliceT(i) * halfHeight(level);
+        return height(level) - SEAT_SINK;
     }
 }

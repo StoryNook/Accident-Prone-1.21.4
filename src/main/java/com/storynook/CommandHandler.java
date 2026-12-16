@@ -688,7 +688,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             }
 
             if (args.length >= 1 && args[0].equalsIgnoreCase("bulge")) {
-                String bulgeUsage = "Usage: /debug bulge <0-10|grow|off|glue|ride|follow|tp> [player]";
+                String bulgeUsage = "Usage: /debug bulge <0-10|grow|off|glue|follow|turn|tp> [player]";
                 if (args.length < 2) {
                     sender.sendMessage(bulgeUsage);
                     return true;
@@ -1329,7 +1329,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 // completions.add("showfill");
             }
             else if (args.length == 2 && args[0].equalsIgnoreCase("bulge")) {
-                completions.addAll(java.util.List.of("0", "3", "6", "7", "10", "grow", "off", "glue", "ride", "follow", "tp"));
+                completions.addAll(java.util.List.of("0", "3", "6", "7", "10", "grow", "off", "glue", "follow", "turn", "tp"));
             }
             else if (args.length == 2 && args[0].equalsIgnoreCase("fx")) {
                 completions.addAll(java.util.List.of("drops", "stink", "puddle", "off"));

@@ -10,41 +10,41 @@ class BulgeMathTest {
     @Test
     void growsWithEveryLevel() {
         for (int l = 1; l <= BulgeMath.MAX_LEVEL; l++) {
-            assertTrue(BulgeMath.radius(l) > BulgeMath.radius(l - 1));
-            assertTrue(BulgeMath.halfHeight(l) > BulgeMath.halfHeight(l - 1));
+            assertTrue(BulgeMath.width(l) > BulgeMath.width(l - 1), "width " + l);
+            assertTrue(BulgeMath.height(l) > BulgeMath.height(l - 1), "height " + l);
+            assertTrue(BulgeMath.depth(l) > BulgeMath.depth(l - 1), "depth " + l);
         }
-        assertEquals(BulgeMath.radius(10), BulgeMath.radius(99), 1e-9);
-        assertEquals(BulgeMath.radius(0), BulgeMath.radius(-3), 1e-9);
+        assertEquals(BulgeMath.width(10), BulgeMath.width(99), 1e-9);
+        assertEquals(BulgeMath.width(0), BulgeMath.width(-3), 1e-9);
     }
 
     @Test
-    void neverSinksIntoTheGround() {
-        for (int l = 0; l <= BulgeMath.MAX_LEVEL; l++) {
-            assertTrue(BulgeMath.centreY(l) - BulgeMath.halfHeight(l) >= 0, "level " + l);
+    void whileWalkingItHangsFromTheWaistAndTheLegsShow() {
+        for (int l = 0; l < BulgeMath.LIFT_LEVEL; l++) {
+            double top = BulgeMath.centreY(l) + BulgeMath.height(l) / 2;
+            double bottom = BulgeMath.centreY(l) - BulgeMath.height(l) / 2;
+            assertEquals(BulgeMath.WAIST_Y, top, 1e-9);
+            assertTrue(bottom > 0.15, "legs show below at level " + l);
+            // the front stays just in front of the legs, everything else goes backwards
+            assertEquals(BulgeMath.FRONT, BulgeMath.depth(l) / 2 - BulgeMath.back(l), 1e-9);
         }
     }
 
     @Test
-    void liftsOnlyFromTheLiftLevel() {
+    void liftedItRestsOnTheGroundAndRaisesThePlayer() {
         assertFalse(BulgeMath.lifted(BulgeMath.LIFT_LEVEL - 1));
-        assertTrue(BulgeMath.lifted(BulgeMath.LIFT_LEVEL));
-        // Once lifted the player is clearly off the ground, and higher with every level.
-        assertTrue(BulgeMath.seatY(BulgeMath.LIFT_LEVEL) > 0.5);
-        for (int l = BulgeMath.LIFT_LEVEL + 1; l <= BulgeMath.MAX_LEVEL; l++) {
-            assertTrue(BulgeMath.seatY(l) > BulgeMath.seatY(l - 1));
+        for (int l = BulgeMath.LIFT_LEVEL; l <= BulgeMath.MAX_LEVEL; l++) {
+            assertTrue(BulgeMath.lifted(l));
+            assertEquals(0.0, BulgeMath.centreY(l) - BulgeMath.height(l) / 2, 1e-9);
+            assertTrue(BulgeMath.seatY(l) > 0.5);
         }
+        assertTrue(BulgeMath.seatY(10) > BulgeMath.seatY(7));
     }
 
     @Test
-    void slicesMakeARoundShape() {
-        int n = BulgeMath.SLICES;
-        for (int i = 0; i < n; i++) {
-            // symmetrical top to bottom, widest in the middle
-            assertEquals(BulgeMath.sliceWidth(5, i), BulgeMath.sliceWidth(5, n - 1 - i), 1e-9);
-            if (i < n / 2 - 1) assertTrue(BulgeMath.sliceWidth(5, i) < BulgeMath.sliceWidth(5, i + 1));
-        }
-        assertEquals(2 * BulgeMath.halfHeight(5), BulgeMath.sliceThickness(5) * n, 1e-9);
-        assertEquals(BulgeMath.centreY(5) - BulgeMath.halfHeight(5) + BulgeMath.sliceThickness(5) / 2,
-                BulgeMath.sliceCentreY(5, 0), 1e-9);
+    void scalesFollowTheModelSize() {
+        assertEquals(BulgeMath.width(4), BulgeMath.scaleX(4) * BulgeMath.MODEL_W, 1e-9);
+        assertEquals(BulgeMath.height(4), BulgeMath.scaleY(4) * BulgeMath.MODEL_H, 1e-9);
+        assertEquals(BulgeMath.depth(4), BulgeMath.scaleZ(4) * BulgeMath.MODEL_D, 1e-9);
     }
 }
