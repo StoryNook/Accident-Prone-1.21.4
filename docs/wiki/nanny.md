@@ -464,9 +464,20 @@ A Nanny with a home and chest access (chest mode All or Selected) does furnace w
 - **Fuel.** Charcoal, coal, dried kelp blocks, blaze rods, planks, bamboo blocks, then logs; a coal block only for 40 or more items. She takes only as much as the load needs. She never burns lava buckets, tools, sticks or saplings.
 - **When she is stuck** she says so once: out of the raw material, out of fuel, no furnace she can use, or nowhere to put the result. Restocking a chest is enough to get her going again.
 - **Cooking for herself.** With fewer than 2 food items of her own and raw meat, fish or potatoes she knows of, she cooks up to 8 and keeps them.
-- **Limits.** Up to 3 open orders, 10,000 items per order. Work items travel in a separate 9-slot work bag, never in her 18 care slots. Orders and the bag are saved with her and survive a restart. Furnace work has the lowest priority (30): any care for a little comes first, and it pauses while she follows someone away from home.
+- **Limits.** Up to 3 open orders, 10,000 items per order. Work items travel in a separate 9-slot work bag, never in her 18 care slots. The bag is shown on the Supplies tab of her menu, where the owner can click an item to take it out, or click with an item on the cursor to hand it to her; furnace requests still come by chat. Orders and the bag are saved with her and survive a restart. Furnace work has the lowest priority (30): any care for a little comes first, and it pauses while she follows someone away from home.
 
 Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `HousePlanner` (all pure, tested), `HouseWork` (jobs, bag, replies), `tasks/HouseWorkTask`, furnace memory in `HomeMap.FurnaceState`. Test events: `nanny_house_request`, `nanny_house_step`, `nanny_house_blocked`.
+
+## Diapers to order
+
+- **Asking.** "Nana, make 10 diapers" (also "a few", "a dozen", "some more"), "stop making diapers", "how many diapers are left to make?". Only her owner or one of her littles; up to 64 at a time.
+- **What she does.** She goes to the crafting table in her home and makes them one at a time, from 3 stuffers, 2 tape and 2 paper, the same recipe as a player.
+- **Parts.** She makes the parts herself when they are missing: a stuffer from 1 white wool, a tape from 2 slime balls (or honey bottles, the empty bottles come back to her) and 2 paper, paper from sugar cane.
+- **Where the materials come from.** Her own supplies and the chests she may use, the same as when she crafts for herself. Her crafting setting must allow it (All or Evil) and she needs a crafting table in her home.
+- **When she is short** she says once exactly what is missing ("I need 2 more white wool and 4 more slime balls to make a diaper.") and tries again every minute.
+- **Where they go.** Into her own supplies while there is room, otherwise into her work bag, which she puts away in a chest.
+
+Code: `DiaperOrderParser` (pure, tested), `NannyInventoryManager.tryCraftPart` / `diaperShortage`, `tasks/MakeDiapersTask`. Test events: `nanny_diaper_request`, `nanny_diaper_made`, `nanny_diaper_part`, `nanny_diaper_blocked`.
 
 ## Building farms (not in this release)
 
@@ -495,6 +506,8 @@ Code: `nanny/build/Blueprint`, `BlueprintLibrary`, `BuildPlan`, `BuildPolicy`, `
 Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `FarmService` (watching, readiness, jobs, chat replies), `tasks/FarmTask`; saved as `farms` and `farmJobs` in the Nanny's data. Test events: `nanny_farm_learned`, `nanny_farm_request`, `nanny_farm`.
 
 ## Helping while mining
+
+**Vein digging is held back for a later release** (switched off in code, `MineHelp.VEIN_DIGGING`): in this release she does not break any block. Carrying, torches and danger call-outs are on. The vein and pickaxe notes below describe the held-back part.
 
 - **Switch.** The "Helps While Mining" toggle on the Behavior page (on by default). It needs a pickaxe, and torches if you want light, in her supplies.
 - **Veins.** When her owner or one of her littles breaks an ore block near her, she digs out the rest of that vein (up to 12 blocks, never more than 6 blocks from the first). The ore goes into her work bag; what does not fit drops at her feet.

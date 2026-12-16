@@ -63,6 +63,7 @@ public final class MineHelpTask implements NannyTask {
 
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
+        if (!com.storynook.nanny.mining.MineHelp.VEIN_DIGGING) return null; // held back for a later release
         if (nanny == null || data == null || little == null || !data.isMiningHelp()) return null;
         MineHelp mh = mineHelp();
         if (mh == null) return null;

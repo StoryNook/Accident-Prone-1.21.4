@@ -52,6 +52,11 @@ public class NannyInventoryManager {
     static final int DIAPER_TAPE = 2;
     static final int DIAPER_PAPER = 2;
 
+    /** Ingredients of the parts a diaper is made of (items/underwear recipes). */
+    static final int TAPE_SLIME = 2;
+    static final int TAPE_PAPER = 2;
+    static final int PAPER_CANE = 3;
+
     /** Vanilla materials the Nanny will use to feed littles. */
     private static final Set<Material> FOOD_WHITELIST = new HashSet<>(Arrays.asList(
         Material.BREAD, Material.COOKIE, Material.MELON_SLICE,
@@ -350,6 +355,39 @@ public class NannyInventoryManager {
         }
     }
 
+    /** Like {@link #consumeFromAnywhere} but for items picked by a test, not just by material. */
+    private void consumeMatching(NannyData data, Predicate<ItemStack> match, int amount) {
+        int remaining = amount;
+        ItemStack[] inv = data.getPersonalInventory();
+        for (int i = 0; i < inv.length && remaining > 0; i++) {
+            if (inv[i] != null && match.test(inv[i])) {
+                int take = Math.min(remaining, inv[i].getAmount());
+                inv[i].setAmount(inv[i].getAmount() - take);
+                if (inv[i].getAmount() <= 0) inv[i] = null;
+                remaining -= take;
+            }
+        }
+        if (remaining <= 0) return;
+        if (data.getChestMode() == NannyData.ChestMode.INVENTORY_ONLY) return;
+        World world = Bukkit.getWorld(data.getHomeWorld());
+        if (world == null) return;
+        for (Block block : chestCandidates(data, world)) {
+            if (remaining <= 0) break;
+            if (block == null || block.getType() != Material.CHEST) continue;
+            BlockState state = block.getState();
+            if (!(state instanceof Chest)) continue;
+            Inventory chest = ((Chest) state).getInventory();
+            for (int i = 0; i < chest.getSize() && remaining > 0; i++) {
+                ItemStack s = chest.getItem(i);
+                if (s == null || !match.test(s)) continue;
+                int take = Math.min(remaining, s.getAmount());
+                s.setAmount(s.getAmount() - take);
+                if (s.getAmount() <= 0) chest.setItem(i, null);
+                remaining -= take;
+            }
+        }
+    }
+
     /**
      * The Nanny's home map, but only once a full scan has finished — until then
      * the callers fall back to their own brute-force search. Null when the
@@ -466,6 +504,134 @@ public class NannyInventoryManager {
             }
         }
         return diaper;
+    }
+
+    /**
+     * Crafts ONE part of a diaper she is shortest of, from raw materials, and
+     * puts it into her personal inventory: a stuffer from 1 white wool, tape
+     * from 2 slime balls (or honey bottles) and 2 paper, paper from 3 sugar
+     * cane. Same gates as {@link #tryCraftDiaper}: crafting mode ALL or EVIL
+     * and a crafting table in her home. Returns true when something was made.
+     */
+    public boolean tryCraftPart(NannyData data) {
+        if (data.getCraftingMode() != NannyData.CraftingMode.ALL
+                && data.getCraftingMode() != NannyData.CraftingMode.EVIL) return false;
+        if (!craftingTableInRange(data)) return false;
+
+        int stuffers = countAvailable(data, isDiaperStuffer());
+        int tape = countAvailable(data, isDiaperTape());
+        int wool = countAvailable(data, s -> s.getType() == Material.WHITE_WOOL);
+        int slime = countAvailable(data, isPlainSlimeBall());
+        int honey = countAvailable(data, s -> s.getType() == Material.HONEY_BOTTLE);
+        int paper = countAvailable(data, s -> s.getType() == Material.PAPER);
+        int cane = countAvailable(data, s -> s.getType() == Material.SUGAR_CANE);
+
+        // a. A stuffer: 1 white wool (items/underwear.createDiaperStufferRecipe).
+        if (stuffers < DIAPER_STUFFERS && wool >= 1
+                && com.storynook.items.underwear.DiaperStuffer != null) {
+            consumeFromAnywhere(data, Material.WHITE_WOOL, 1);
+            addToPersonalInventory(data,
+                    com.storynook.items.underwear.DiaperStuffer.clone());
+            return true;
+        }
+        // b. Tape: 2 slime balls (or honey bottles) + 2 paper
+        // (items/underwear.createTapeRecipe).
+        if (tape < DIAPER_TAPE && paper >= TAPE_PAPER
+                && com.storynook.items.underwear.Tape != null
+                && (slime >= TAPE_SLIME || honey >= TAPE_SLIME)) {
+            if (slime >= TAPE_SLIME) {
+                // Only PLAIN slime balls: tape and diapers are slime-ball items too and must
+                // never be used up as raw slime.
+                consumeMatching(data, isPlainSlimeBall(), TAPE_SLIME);
+            } else if (honey >= TAPE_SLIME) {
+                consumeFromAnywhere(data, Material.HONEY_BOTTLE, TAPE_SLIME);
+                // The empty bottles come back to her.
+                addToPersonalInventory(data, new ItemStack(Material.GLASS_BOTTLE, TAPE_SLIME));
+            }
+            consumeFromAnywhere(data, Material.PAPER, TAPE_PAPER);
+            addToPersonalInventory(data, com.storynook.items.underwear.Tape.clone());
+            return true;
+        }
+        // c. Paper: 3 sugar cane give 3 paper.
+        int tapesShort = Math.max(0, DIAPER_TAPE - tape);
+        int paperNeeded = DIAPER_PAPER + TAPE_PAPER * tapesShort;
+        if (paper < paperNeeded && cane >= PAPER_CANE) {
+            consumeFromAnywhere(data, Material.SUGAR_CANE, PAPER_CANE);
+            addToPersonalInventory(data, new ItemStack(Material.PAPER, PAPER_CANE));
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * What she still lacks for the next diaper, in raw materials, as one
+     * sentence she can say.
+     */
+    public String diaperShortage(NannyData data) {
+        if (data.getCraftingMode() != NannyData.CraftingMode.ALL
+                && data.getCraftingMode() != NannyData.CraftingMode.EVIL) {
+            return "I'm not set to craft those. You can change my crafting setting in my menu.";
+        }
+        if (!craftingTableInRange(data)) {
+            return "I need a crafting table in my home to make diapers.";
+        }
+        int stuffers = countAvailable(data, isDiaperStuffer());
+        int tape = countAvailable(data, isDiaperTape());
+        int wool = countAvailable(data, s -> s.getType() == Material.WHITE_WOOL);
+        int slime = countAvailable(data, isPlainSlimeBall());
+        int honey = countAvailable(data, s -> s.getType() == Material.HONEY_BOTTLE);
+        int paper = countAvailable(data, s -> s.getType() == Material.PAPER);
+        int cane = countAvailable(data, s -> s.getType() == Material.SUGAR_CANE);
+
+        int stuffersShort = Math.max(0, DIAPER_STUFFERS - stuffers);
+        int tapesShort = Math.max(0, DIAPER_TAPE - tape);
+        int paperNeeded = DIAPER_PAPER + TAPE_PAPER * tapesShort;
+
+        List<String> parts = new ArrayList<>();
+        int woolNeeded = Math.max(0, stuffersShort - wool);
+        if (woolNeeded > 0) parts.add(woolNeeded + " more white wool");
+        int slimeNeeded = Math.max(0, TAPE_SLIME * tapesShort - slime - honey);
+        if (slimeNeeded > 0) parts.add(slimeNeeded + " more slime balls");
+        int caneNeeded = Math.max(0, paperNeeded - paper);
+        if (caneNeeded > 0) parts.add(caneNeeded + " more sugar cane");
+        if (parts.isEmpty()) return "I have what I need.";
+        return "I need " + joinWithAnd(parts) + " to make a diaper.";
+    }
+
+    /** "a, b and c". */
+    private static String joinWithAnd(List<String> parts) {
+        if (parts.size() == 1) return parts.get(0);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.size() - 1; i++) {
+            sb.append(parts.get(i)).append(", ");
+        }
+        sb.append(" and ").append(parts.get(parts.size() - 1));
+        return sb.toString();
+    }
+
+    /** A diaper stuffer: the BARRIER with CustomModelData 626007. */
+    private static Predicate<ItemStack> isDiaperStuffer() {
+        return stack -> {
+            ItemMeta m = stack.getItemMeta();
+            return m != null && m.hasCustomModelData() && m.getCustomModelData() == 626007;
+        };
+    }
+
+    /** Tape: the SLIME_BALL with CustomModelData 626008. */
+    private static Predicate<ItemStack> isDiaperTape() {
+        return stack -> {
+            ItemMeta m = stack.getItemMeta();
+            return m != null && m.hasCustomModelData() && m.getCustomModelData() == 626008;
+        };
+    }
+
+    /** A plain slime ball: no CustomModelData at all (tape is a slime ball with one). */
+    private static Predicate<ItemStack> isPlainSlimeBall() {
+        return stack -> {
+            if (stack.getType() != Material.SLIME_BALL) return false;
+            ItemMeta m = stack.getItemMeta();
+            return m == null || !m.hasCustomModelData();
+        };
     }
 
     /**

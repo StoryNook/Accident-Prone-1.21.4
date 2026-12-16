@@ -49,6 +49,8 @@ public class NannyCareEngine {
     private final NannyInventoryManager inventoryManager;
     private final NannyTaskArbiter arbiter = new NannyTaskArbiter();
     private com.storynook.nanny.tasks.FarmTask farmTask;
+    /** Making the diapers a player asked for, one at a time. */
+    private com.storynook.nanny.tasks.MakeDiapersTask makeDiapersTask;
     /**
      * HydrateTask instance held for direct invocation by
      * {@link #triggerPunishmentOverdose(NannyData, Player)} — the punishment
@@ -117,6 +119,9 @@ public class NannyCareEngine {
         // Run a farm she knows when asked, or when a kept farm is ripe.
         this.farmTask = new com.storynook.nanny.tasks.FarmTask(plugin, this);
         arbiter.register(this.farmTask);
+        // Make the diapers a player asked for, one at a time, at her crafting table.
+        this.makeDiapersTask = new com.storynook.nanny.tasks.MakeDiapersTask(plugin, this);
+        arbiter.register(this.makeDiapersTask);
         // Build a small farm from a plan, one block at a time.
         arbiter.register(new com.storynook.nanny.tasks.BuildTask(plugin, this));
         // Nothing else to do at home: potter about, check chests, keep company, sleep at night.
@@ -164,7 +169,10 @@ public class NannyCareEngine {
     public NannyTaskArbiter getArbiter() { return arbiter; }
 
     /** Drops the arbiter state (active task, injected tasks, cooldowns) of a despawned Nanny. */
-    public void forgetNanny(UUID nannyUUID) { arbiter.removeNanny(nannyUUID); }
+    public void forgetNanny(UUID nannyUUID) {
+        arbiter.removeNanny(nannyUUID);
+        if (makeDiapersTask != null) makeDiapersTask.forget(nannyUUID);
+    }
 
     /** The floating "out of ..." icon helper (see {@link NannyNeedIcon}). */
     public NannyNeedIcon getNeedIcon() { return needIcon; }

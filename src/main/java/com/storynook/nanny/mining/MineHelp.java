@@ -49,6 +49,12 @@ public final class MineHelp implements Listener {
     private static final int MAX_QUEUE = 12;
     /** How far from the broken block she must be to take the job. */
     private static final double JOIN_RADIUS = 24.0;
+
+    /**
+     * Digging out the rest of a vein is finished and tested but held back for a later
+     * release (with the farm building). While this is false she never breaks a block.
+     */
+    public static final boolean VEIN_DIGGING = false;
     private static final long TORCH_GAP_MS = 6_000L;
     private static final long DANGER_GAP_MS = 4_000L;
     private static final long REMARK_GAP_MS = 5L * 60_000L;
@@ -176,6 +182,7 @@ public final class MineHelp implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (!VEIN_DIGGING) return;
         if (firing) return;
         Player breaker = event.getPlayer();
         if (breaker == null) return;

@@ -7,9 +7,11 @@ import org.bukkit.inventory.ItemStack;
 /**
  * Slot layout helpers for the "Nanny Supplies" menu.
  *
- * <p>The menu is a 36 slot inventory: slots 0-4 are the tab header, slots 9, 11, 13, 15 and 17
- * are the mode/threshold buttons, slots 5-8, 10, 12, 14 and 16 are empty decoration slots and
- * slots 18-35 mirror the Nanny's 18 personal supply slots.</p>
+ * <p>The menu is a 54 slot inventory: slots 0-4 are the tab header, slots 9, 11, 13, 15 and 17
+ * are the mode/threshold buttons, slots 5-8, 10, 12, 14 and 16 are empty decoration slots,
+ * slots 18-35 mirror the Nanny's 18 personal supply slots, slots 36-44 are a divider and
+ * slots 45-53 show her work bag (every click there acts on her real bag at once).
+ * The player's own inventory starts at raw slot 54.</p>
  *
  * <p>Anything that ends up in the decoration slots is silently thrown away when the menu closes,
  * so vanilla item movement (shift-click, drag, double-click collect) has to be redirected into
@@ -21,6 +23,14 @@ public final class SupplySlots {
     public static final int FIRST = 18;
     /** Last raw slot that belongs to the Nanny's personal supplies. */
     public static final int LAST = 35;
+    /** First raw slot of the divider row above the work bag. */
+    public static final int DIVIDER_FIRST = 36;
+    /** First raw slot of the work bag row. */
+    public static final int BAG_FIRST = 45;
+    /** Last raw slot of the work bag row. */
+    public static final int BAG_LAST = 53;
+    /** Number of slots in the whole menu (the player's inventory starts at this raw slot). */
+    public static final int SIZE = 54;
 
     private SupplySlots() {
     }
@@ -30,9 +40,27 @@ public final class SupplySlots {
         return rawSlot >= FIRST && rawSlot <= LAST;
     }
 
-    /** True when the raw slot is part of the menu chrome (tabs, buttons, decoration) — 0-17. */
+    /**
+     * True when the raw slot is menu chrome that no item may be placed in: tabs, buttons,
+     * decoration (0-17), the divider and the work bag row (36-53).
+     */
     public static boolean isMenuSlot(int rawSlot) {
-        return rawSlot >= 0 && rawSlot < FIRST;
+        return (rawSlot >= 0 && rawSlot < FIRST) || (rawSlot >= DIVIDER_FIRST && rawSlot <= BAG_LAST);
+    }
+
+    /** True when the raw slot is one of the nine work bag slots (45-53). */
+    public static boolean isBagSlot(int rawSlot) {
+        return rawSlot >= BAG_FIRST && rawSlot <= BAG_LAST;
+    }
+
+    /** True when the raw slot is in the divider row (36-44). */
+    public static boolean isDividerSlot(int rawSlot) {
+        return rawSlot >= DIVIDER_FIRST && rawSlot < BAG_FIRST;
+    }
+
+    /** True when the raw slot belongs to the player's own inventory (54 and up). */
+    public static boolean isPlayerSlot(int rawSlot) {
+        return rawSlot >= SIZE;
     }
 
     private static boolean isEmpty(ItemStack item) {

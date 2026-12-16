@@ -504,9 +504,9 @@ public class NannyMenu implements Listener {
             mineMeta.setDisplayName((mineOn ? ChatColor.GREEN : ChatColor.GRAY) + "Helps While Mining");
             mineMeta.setLore(Arrays.asList(
                 mineOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
-                ChatColor.GRAY + "Digs out the rest of an ore vein you start,",
-                ChatColor.GRAY + "places torches in the dark and warns of danger.",
-                ChatColor.GRAY + "She needs a pickaxe and torches in her supplies.",
+                ChatColor.GRAY + "Carries things for you, places torches in",
+                ChatColor.GRAY + "the dark and warns of danger nearby.",
+                ChatColor.GRAY + "She needs torches in her supplies.",
                 ChatColor.YELLOW + "Click to toggle"
             ));
             mineMeta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES);
@@ -738,7 +738,7 @@ public class NannyMenu implements Listener {
     // ---------- Supplies tab ----------
 
     public static void openSupplies(Player player, Plugin plugin) {
-        Inventory menu = Bukkit.createInventory(player, 9 * 4, TITLE_SUPPLIES);
+        Inventory menu = Bukkit.createInventory(player, 9 * 6, TITLE_SUPPLIES);
         NannyData data = getOwnedNanny(player, plugin);
         placeTabs(menu, "supplies");
 
@@ -769,7 +769,86 @@ public class NannyMenu implements Listener {
                 menu.setItem(18 + i, inv[i]);
             }
         }
+
+        // Divider row (36-44) above the work bag row (45-53).
+        ItemStack divider = new ItemStack(Material.LIGHT_GRAY_STAINED_GLASS_PANE);
+        ItemMeta dm = divider.getItemMeta();
+        if (dm != null) {
+            dm.setDisplayName(ChatColor.GRAY + "Work bag");
+            dm.setLore(Arrays.asList(
+                ChatColor.GRAY + "What she carries for jobs:",
+                ChatColor.GRAY + "furnace orders, harvests, things you hand her.",
+                ChatColor.GRAY + "Click an item below to take it.",
+                ChatColor.GRAY + "Click with an item on your cursor to give it to her."));
+            divider.setItemMeta(dm);
+        }
+        for (int slot = SupplySlots.DIVIDER_FIRST; slot < SupplySlots.BAG_FIRST; slot++) {
+            menu.setItem(slot, divider.clone());
+        }
+        refreshBagRow(menu, data);
         player.openInventory(menu);
+    }
+
+    /** Sets slots 45-53 of the open menu from a copy of her real work bag. */
+    private static void refreshBagRow(Inventory top, NannyData data) {
+        ItemStack[] bag = data.getWorkBag();
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = (bag != null && i < bag.length) ? bag[i] : null;
+            top.setItem(SupplySlots.BAG_FIRST + i,
+                    (s == null || s.getType() == Material.AIR) ? null : s.clone());
+        }
+    }
+
+    /**
+     * A click on the divider or bag row of the Supplies tab. The click is always cancelled; the
+     * bag is never copied and saved later: every action reads and changes her real bag right now.
+     */
+    private void handleBagRowClick(InventoryClickEvent event, Player player) {
+        event.setCancelled(true);
+        int raw = event.getRawSlot();
+        if (!SupplySlots.isBagSlot(raw)) return; // divider: nothing happens
+
+        ClickType click = event.getClick();
+        if (click != ClickType.LEFT && click != ClickType.RIGHT
+                && click != ClickType.SHIFT_LEFT && click != ClickType.SHIFT_RIGHT) {
+            return; // number keys, drops, middle click, off-hand swap: ignored
+        }
+
+        NannyManager mgr = plugin.getNannyManager();
+        if (mgr == null) return;
+        NannyData data = mgr.getNannyForOwner(player.getUniqueId());
+        if (data == null) return;
+        Inventory top = event.getView().getTopInventory();
+
+        ItemStack cursor = event.getCursor();
+        boolean cursorEmpty = cursor == null || cursor.getType() == Material.AIR;
+
+        if (cursorEmpty) {
+            int idx = raw - SupplySlots.BAG_FIRST;
+            ItemStack[] bag = data.getWorkBag();
+            ItemStack real = bag[idx];
+            if (real != null && real.getType() != Material.AIR) {
+                bag[idx] = null;
+                data.markDirty();
+                Map<Integer, ItemStack> rest = player.getInventory().addItem(real);
+                for (ItemStack r : rest.values()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), r);
+                }
+            }
+        } else {
+            com.storynook.nanny.house.HouseWork hw = mgr.getHouseWork();
+            int put = hw == null ? 0 : hw.addToBag(data, cursor);
+            if (put <= 0) {
+                player.sendMessage(ChatColor.RED + "Her bag is full.");
+            } else if (put >= cursor.getAmount()) {
+                player.setItemOnCursor(null);
+            } else {
+                ItemStack remainder = cursor.clone();
+                remainder.setAmount(cursor.getAmount() - put);
+                player.setItemOnCursor(remainder);
+            }
+        }
+        refreshBagRow(top, data);
     }
 
     public static void openAdvanced(Player player, Plugin plugin) {
@@ -943,9 +1022,16 @@ public class NannyMenu implements Listener {
             return;
         }
 
-        // Personal-inventory editor slots (18-35) and player's own inventory (36+) on the Supplies tab —
+        // Personal-inventory editor slots (18-35) and player's own inventory (54+) on the Supplies tab —
         // allow item movement. Slots 0-17 (tabs, mode buttons, threshold papers) stay click-locked.
         if (title.equals(TITLE_SUPPLIES)) {
+            // Divider and work bag rows (36-53): never let the game place anything there.
+            int rawClicked = event.getRawSlot();
+            if (rawClicked >= SupplySlots.DIVIDER_FIRST && rawClicked <= SupplySlots.BAG_LAST) {
+                handleBagRowClick(event, (Player) event.getWhoClicked());
+                return;
+            }
+
             // Double-click collect would sweep the tab/button items onto the cursor.
             if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
                 event.setCancelled(true);
@@ -961,7 +1047,7 @@ public class NannyMenu implements Listener {
                 ItemStack current = event.getCurrentItem();
                 if (current == null || current.getType() == Material.AIR) return;
 
-                if (event.getRawSlot() >= 36) {
+                if (SupplySlots.isPlayerSlot(event.getRawSlot())) {
                     // from the player's own inventory into the Nanny's supplies
                     int left = SupplySlots.moveInto(event.getView().getTopInventory(), current);
                     if (left <= 0) {
@@ -1115,12 +1201,27 @@ public class NannyMenu implements Listener {
         Player player = (Player) event.getPlayer();
         NannyManager mgr = plugin.getNannyManager();
 
-        // Anything that snuck into a decoration slot (5, 6, 7, 8, 10, 12, 14, 16) is about to be
-        // thrown away — hand it back to the player instead of destroying it.
+        // Anything that snuck into a decoration slot (5, 6, 7, 8, 10, 12, 14, 16) or the divider /
+        // work bag rows (36-53) is about to be thrown away — hand it back instead of destroying it.
+        // The bag row is only a picture of her bag: her real bag is never written from here.
         Inventory top = event.getInventory();
-        for (int deco : new int[] {5, 6, 7, 8, 10, 12, 14, 16}) {
+        int[] handBack = new int[8 + 18];
+        int[] decoSlots = {5, 6, 7, 8, 10, 12, 14, 16};
+        System.arraycopy(decoSlots, 0, handBack, 0, 8);
+        for (int i = 0; i < 18; i++) handBack[8 + i] = SupplySlots.DIVIDER_FIRST + i;
+        for (int deco : handBack) {
             ItemStack item = top.getItem(deco);
             if (item == null || item.getType() == Material.AIR) continue;
+            if (SupplySlots.isDividerSlot(deco) && item.getType() == Material.LIGHT_GRAY_STAINED_GLASS_PANE) {
+                continue; // the divider decoration itself
+            }
+            if (SupplySlots.isBagSlot(deco)) {
+                // A bag-row stack is only a picture of her real bag (possibly out of date), so it
+                // is never handed back: that could duplicate something she has already used.
+                // Nothing can be placed here by a click or drag, so nothing real can be lost.
+                top.setItem(deco, null);
+                continue;
+            }
             top.setItem(deco, null);
             java.util.Map<Integer, ItemStack> leftover = player.getInventory().addItem(item);
             for (ItemStack rest : leftover.values()) {

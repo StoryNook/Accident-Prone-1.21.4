@@ -92,6 +92,8 @@ public class NannyData {
     private ChatTier chatTier;
     private boolean followMode;
     private boolean seekEnabled;
+    /** How many diapers she still owes the last person who asked her to make some. */
+    private int diaperOrder;
     private boolean miningHelp;
     private int changeThreshold;
     private int feedThreshold;
@@ -403,6 +405,7 @@ public class NannyData {
         config.set("chatTier", chatTier != null ? chatTier.name() : ChatTier.BASIC.name());
         config.set("followMode", followMode);
         config.set("seekEnabled", seekEnabled);
+        config.set("diaperOrder", diaperOrder);
         config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
         config.set("changeThreshold", changeThreshold);
@@ -626,6 +629,7 @@ public class NannyData {
 
         data.followMode = config.getBoolean("followMode", false);
         data.seekEnabled = config.getBoolean("seekEnabled", true);
+        data.diaperOrder = config.getInt("diaperOrder", 0);
         data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
 
@@ -1026,6 +1030,9 @@ public class NannyData {
 
     public boolean isSeekEnabled() { return seekEnabled; }
     public void setSeekEnabled(boolean v) { this.seekEnabled = v; }
+    /** Diapers still to make for the current order; never below 0. */
+    public int getDiaperOrder() { return Math.max(0, diaperOrder); }
+    public void setDiaperOrder(int v) { this.diaperOrder = Math.max(0, v); }
     /** The build in progress, encoded (see BuildPlan); never null. */
     public String getBuildPlan() {
         if (buildPlan == null) buildPlan = "";

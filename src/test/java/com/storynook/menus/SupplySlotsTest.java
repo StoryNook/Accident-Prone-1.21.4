@@ -20,13 +20,18 @@ public class SupplySlotsTest {
     @AfterEach public void tearDown() { MockBukkit.unmock(); }
 
     private Inventory supplies() {
-        return Bukkit.createInventory(null, 36, "t");
+        return Bukkit.createInventory(null, 54, "t");
     }
 
     @Test public void boundaries() {
         assertFalse(SupplySlots.isMenuSlot(18));
         assertFalse(SupplySlots.isMenuSlot(35));
-        assertFalse(SupplySlots.isMenuSlot(36));
+        assertTrue(SupplySlots.isMenuSlot(36));
+        assertTrue(SupplySlots.isMenuSlot(44));
+        assertTrue(SupplySlots.isMenuSlot(45));
+        assertTrue(SupplySlots.isMenuSlot(53));
+        assertFalse(SupplySlots.isMenuSlot(54));
+        assertFalse(SupplySlots.isMenuSlot(80));
         assertTrue(SupplySlots.isMenuSlot(0));
         assertTrue(SupplySlots.isMenuSlot(17));
 
@@ -34,6 +39,33 @@ public class SupplySlotsTest {
         assertTrue(SupplySlots.isSupplySlot(18));
         assertTrue(SupplySlots.isSupplySlot(35));
         assertFalse(SupplySlots.isSupplySlot(36));
+        assertFalse(SupplySlots.isSupplySlot(53));
+
+        assertTrue(SupplySlots.isDividerSlot(36));
+        assertTrue(SupplySlots.isDividerSlot(44));
+        assertFalse(SupplySlots.isDividerSlot(45));
+        assertFalse(SupplySlots.isDividerSlot(35));
+        assertFalse(SupplySlots.isBagSlot(44));
+        assertTrue(SupplySlots.isBagSlot(45));
+        assertTrue(SupplySlots.isBagSlot(53));
+        assertFalse(SupplySlots.isBagSlot(54));
+
+        assertFalse(SupplySlots.isPlayerSlot(53));
+        assertTrue(SupplySlots.isPlayerSlot(54));
+        assertTrue(SupplySlots.isPlayerSlot(89));
+    }
+
+    @Test public void shiftMoveNeverTouchesDividerOrBagRows() {
+        Inventory inv = supplies();
+        for (int slot = SupplySlots.FIRST; slot <= SupplySlots.LAST; slot++) {
+            inv.setItem(slot, new ItemStack(Material.DIRT, 64));
+        }
+        int left = SupplySlots.moveInto(inv, new ItemStack(Material.BREAD, 5));
+
+        assertEquals(5, left);
+        for (int slot = 36; slot < 54; slot++) {
+            assertNull(inv.getItem(slot));
+        }
     }
 
     @Test public void firstStackLandsInFirstSupplySlot() {

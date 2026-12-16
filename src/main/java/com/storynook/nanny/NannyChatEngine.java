@@ -401,6 +401,7 @@ public class NannyChatEngine implements Listener {
         boolean bagHandled = false;
         boolean farmHandled = false;
         boolean buildHandled = false;
+        boolean diaperOrderHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -545,6 +546,55 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] bag request failed: " + e);
+            }
+            // Diapers to order: "make 10 diapers", "stop making diapers", "how many diapers are
+            // left to make". Plain code, no AI. Only the owner or one of her littles.
+            try {
+                if (data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    DiaperOrderParser.Request diaperReq = DiaperOrderParser.parse(message);
+                    if (diaperReq != null) {
+                        if (!diaperOrderHandled) {
+                            diaperOrderHandled = true;
+                            String diaperReply;
+                            NannyCareEngine diaperEngine = manager.getCareEngine();
+                            NannyInventoryManager diaperInv =
+                                    diaperEngine == null ? null : diaperEngine.getInventoryManager();
+                            switch (diaperReq.kind()) {
+                                case STOP -> {
+                                    int left = data.getDiaperOrder();
+                                    data.setDiaperOrder(0);
+                                    data.markDirty();
+                                    diaperReply = left > 0 ? "All right, no more diapers for now."
+                                            : "I'm not making any diapers.";
+                                }
+                                case STATUS -> diaperReply = data.getDiaperOrder() > 0
+                                        ? data.getDiaperOrder() + " still to make."
+                                        : "I'm not making any diapers.";
+                                default -> {
+                                    data.setDiaperOrder(Math.min(64, data.getDiaperOrder() + diaperReq.count()));
+                                    data.markDirty();
+                                    String shortage = diaperInv == null ? null : diaperInv.diaperShortage(data);
+                                    diaperReply = "All right, " + diaperReq.count()
+                                            + (diaperReq.count() == 1 ? " diaper." : " diapers.")
+                                            + (shortage == null || shortage.startsWith("I have") ? "" : " " + shortage);
+                                }
+                            }
+                            long diaperNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, diaperNow);
+                            lastResponse.put(nannyUUID, diaperNow);
+                            broadcast(nanny, data, diaperReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_diaper_request", speaker.getName(),
+                                        "kind", diaperReq.kind().name(),
+                                        "count", String.valueOf(diaperReq.count()));
+                            }
+                        }
+                        continue;
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] diaper order failed: " + e);
             }
             // Building: "build a sugar cane farm here", "what farms can you build", "what do
             // you still need for the farm", "stop building". Checked before the farm hook
