@@ -84,8 +84,65 @@ public final class PetNames {
             if (i > 0) quoted.append(", ");
             quoted.append('"').append(names.get(i)).append('"');
         }
+        String first = root(names.get(0));
         return "They have chosen what they like to be called: " + quoted
-                + ". Use these as your pet names for them and in praise (for example \"good "
-                + names.get(0) + "\"). Do not use \"boy\" or \"girl\" unless it is one of these words.";
+                + ". Treat these as a guide, not fixed wording: use them freely and vary them the "
+                + "way a fond carer would, with natural forms and closely related words (for "
+                + "example \"hun\" can be \"hunny\" or \"honey\", \"fox\" can be \"foxy\" or "
+                + "\"little kit\"), on their own or in praise (for example \"good " + first
+                + "\"). Do not put one in every message, and do not repeat the same form each "
+                + "time. Do not use \"boy\" or \"girl\" unless it is one of these words.";
+    }
+
+    /** A stored name without a leading "good ", so "good boy" and "boy" mean the same word. */
+    public static String root(String name) {
+        if (name == null) return "";
+        String n = name.trim();
+        if (n.length() > 5 && n.regionMatches(true, 0, "good ", 0, 5)) n = n.substring(5).trim();
+        return n;
+    }
+
+    /** Fond forms of common pet names. Never adds "boy" or "girl" to a name that lacks it. */
+    private static final java.util.Map<String, List<String>> FORMS = java.util.Map.ofEntries(
+            java.util.Map.entry("hun", List.of("hun", "hunny", "honey")),
+            java.util.Map.entry("hunny", List.of("hunny", "hun", "honey")),
+            java.util.Map.entry("honey", List.of("honey", "hun", "hunny")),
+            java.util.Map.entry("baby", List.of("baby", "babe", "sweet baby")),
+            java.util.Map.entry("boy", List.of("boy", "sweet boy", "my boy")),
+            java.util.Map.entry("girl", List.of("girl", "sweet girl", "my girl")),
+            java.util.Map.entry("fox", List.of("fox", "foxy", "little kit", "little fox")),
+            java.util.Map.entry("pup", List.of("pup", "puppy", "pupper")),
+            java.util.Map.entry("puppy", List.of("puppy", "pup", "pupper")),
+            java.util.Map.entry("kitten", List.of("kitten", "kitty", "little kitten")),
+            java.util.Map.entry("kitty", List.of("kitty", "kitten")),
+            java.util.Map.entry("cat", List.of("kitty", "kitten")),
+            java.util.Map.entry("bun", List.of("bun", "bunny", "little bun")),
+            java.util.Map.entry("bunny", List.of("bunny", "bun")),
+            java.util.Map.entry("bear", List.of("bear", "little bear", "cub")),
+            java.util.Map.entry("cub", List.of("cub", "little cub")),
+            java.util.Map.entry("wolf", List.of("wolf", "little wolf", "pup")),
+            java.util.Map.entry("dragon", List.of("dragon", "little dragon", "hatchling")),
+            java.util.Map.entry("deer", List.of("deer", "little fawn", "fawn")),
+            java.util.Map.entry("sweetie", List.of("sweetie", "sweetheart", "sweet pea")),
+            java.util.Map.entry("princess", List.of("princess", "little princess")),
+            java.util.Map.entry("prince", List.of("prince", "little prince")));
+
+    /** Every form she may use for these names: each name's root plus its fond forms. */
+    public static List<String> forms(List<String> names) {
+        List<String> out = new ArrayList<>();
+        if (names == null) return out;
+        for (String name : names) {
+            String r = root(name);
+            if (r.isEmpty()) continue;
+            List<String> known = FORMS.get(r.toLowerCase(java.util.Locale.ROOT));
+            if (known == null) known = List.of(r);
+            for (String f : known) if (!out.contains(f)) out.add(f);
+        }
+        return out;
+    }
+
+    /** Like {@link #pick}, but from all the fond forms of the names, so her lines vary. */
+    public static String pickVaried(List<String> names, Random random, String fallback) {
+        return pick(forms(names), random, fallback);
     }
 }

@@ -550,8 +550,9 @@ Each Nanny also keeps her own task state (current job, injected requests, give-u
 
 What a Nanny calls each little is set per Nanny and per little. Her owner opens her menu, goes to the **Littles** tab and right-clicks a little's head, then types up to five names in chat separated by commas (`pup, good girl, fox`), or `clear`. Left-click still adds or removes the little.
 
-- **AI chat tier:** the names go into her system prompt and she uses them in address and praise ("good pup"). With no names chosen she is told never to say "boy" or "girl" and to use the player's name or neutral words.
-- **Written lines:** the placeholder `{pet}` in `nanny_messages.yml` becomes one of the chosen names at random, or "little one" when none are set. The shipped lines do not use it yet.
+- **The names are a guide, not fixed wording.** She varies them the way a fond carer would: `hun` can come out as "hunny" or "honey", `fox` as "foxy" or "little kit". Typing `good boy` means the same as `boy`. She never turns a name into "boy" or "girl" unless you listed that word.
+- **AI chat tier:** the names go into her system prompt with that instruction, and she is told not to use one in every message. With no names chosen she is told never to say "boy" or "girl" and to use the player's name or neutral words.
+- **Written lines:** the placeholder `{pet}` in `nanny_messages.yml` becomes one of the chosen names or one of its fond forms at random (a short built-in list in `PetNames.forms`), or "little one" when none are set. The shipped lines do not use it yet.
 - Names are cleaned by `PetNames.parse` before they are stored: only letters, digits, spaces, apostrophes and hyphens survive, 20 characters each, because the text is sent to the AI model.
 - Stored in the Nanny's file under `petNames` (little UUID -> names).
 

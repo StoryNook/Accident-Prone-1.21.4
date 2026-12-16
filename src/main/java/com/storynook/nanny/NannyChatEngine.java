@@ -1171,7 +1171,7 @@ public class NannyChatEngine implements Listener {
         line = line.replace("{little}", littleName);
         line = line.replace("{you}", "you");
         if (line.contains("{pet}")) {
-            line = line.replace("{pet}", PetNames.pick(PetNames.parse(petNamesOf(data, little)),
+            line = line.replace("{pet}", PetNames.pickVaried(PetNames.parse(petNamesOf(data, little)),
                     java.util.concurrent.ThreadLocalRandom.current(), "little one"));
         }
         line = line.replace("{nanny}", nannyName);

@@ -130,4 +130,37 @@ public class PetNamesTest {
         assertTrue(line.contains("\"pup\", \"fox\""), line);
         assertTrue(line.contains("good pup"), line);
     }
+
+    // --- fond forms ---
+
+    @org.junit.jupiter.api.Test
+    public void goodBoyIsStoredWordBoy() {
+        assertEquals("boy", PetNames.root("good boy"));
+        assertEquals("good", PetNames.root("good"));
+        assertTrue(PetNames.promptLine(List.of("good boy")).contains("\"good boy\")"));
+        assertFalse(PetNames.promptLine(List.of("good boy")).contains("good good"));
+    }
+
+    @org.junit.jupiter.api.Test
+    public void formsVaryKnownNamesAndKeepUnknownOnes() {
+        assertEquals(List.of("fox", "foxy", "little kit", "little fox", "Zed"),
+                PetNames.forms(List.of("Fox", "Zed")));
+        assertEquals(List.of("hun", "hunny", "honey"), PetNames.forms(List.of("hun", "honey")));
+        assertTrue(PetNames.forms(null).isEmpty());
+    }
+
+    @org.junit.jupiter.api.Test
+    public void formsNeverAddBoyOrGirlToOtherNames() {
+        for (String f : PetNames.forms(List.of("fox", "pup", "baby", "hun", "bear", "kitten"))) {
+            assertFalse(f.contains("boy") || f.contains("girl"), f);
+        }
+    }
+
+    @org.junit.jupiter.api.Test
+    public void pickVariedFallsBackAndStaysInsideForms() {
+        assertEquals("little one", PetNames.pickVaried(List.of(), new Random(0), "little one"));
+        List<String> forms = PetNames.forms(List.of("fox"));
+        Random r = new Random(3);
+        for (int i = 0; i < 20; i++) assertTrue(forms.contains(PetNames.pickVaried(List.of("fox"), r, "x")));
+    }
 }
