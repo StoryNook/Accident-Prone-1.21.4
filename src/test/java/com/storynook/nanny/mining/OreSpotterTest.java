@@ -77,7 +77,7 @@ class OreSpotterTest {
             assertFalse(text.startsWith("{where}"), text);
             assertFalse(text.matches(".*[.!?] \\{(ore|where)\\}.*"), "small letter after a full stop: " + text);
         }
-        assertEquals(72, count);
+        assertTrue(count >= 72, "ore lines: " + count);
     }
 
     @Test

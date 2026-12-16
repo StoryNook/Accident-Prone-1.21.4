@@ -863,6 +863,13 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
                     }
                 }
 
+                // New lines of an update for situations the server already has (each offered once).
+                if (fileName.equals("nanny_messages.yml")) {
+                    int addedLines = ConfigListMerge.apply(existingConfig, newConfig,
+                            new File(getDataFolder(), "nanny_messages.offered.txt"));
+                    if (addedLines > 0) getLogger().info("Added " + addedLines + " new lines to " + fileName);
+                }
+
                 // Save merged configuration back to file
                 existingConfig.save(dataFile);
                 getLogger().info("Updated " + fileName);

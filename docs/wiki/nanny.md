@@ -717,3 +717,11 @@ Code: `nanny/NannyNeedIcon.java`.
 - Safety net in code: if a player asks for a concrete task and the AI's reply still promises to do it ("I'll get started", "coming right up", "let me see what I can do"), the reply is replaced by an honest line such as "That isn't something I know how to do, so I won't promise it." A reply with a CARE tag is left alone, because then the thing really happens.
 - Requests about feelings or behaviour ("always love me", "be nicer") are not tasks and are never replaced; she answers them in character.
 - Code: `nanny/TaskPromiseGuard` (pure, tested); test event `nanny_promise_blocked`.
+
+## Her written lines
+
+- `nanny_messages.yml` holds every line she can say without AI: about 2,200 lines for 98 situations, each in four moods (Sweet, Caring, Strict, Warden; a Custom mood uses the Caring lines). The most-heard situations (idle remarks, care she has just done, accident reactions, ore call-outs) have about 15 lines per mood; rare ones have 1 to 5.
+- She does not reuse any of the last four lines she said for a situation (`nanny/LinePicker`).
+- Tone: Sweet and Caring are gentle. Strict and Warden are meant for adults and can be sharp and humiliating. No mood curses.
+- Updates: an update adds its new lines to the file a server already has, each line once. The plugin keeps `nanny_messages.offered.txt` next to it to remember what has been offered, so a line you delete does not come back. Lines you add yourself are kept. On the very first start with this version, bundled lines that were deleted earlier come back once.
+- New lines are drafted with a local model (`tools/lines/gen_lines.py`), checked by rules and read by a person before they go in (`tools/lines/merge_lines.py`).
