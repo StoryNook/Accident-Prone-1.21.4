@@ -687,6 +687,24 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 return true;
             }
 
+            if (args.length >= 1 && args[0].equalsIgnoreCase("bulge")) {
+                String bulgeUsage = "Usage: /debug bulge <0-10|grow|off|ride|follow|tp> [player]";
+                if (args.length < 2) {
+                    sender.sendMessage(bulgeUsage);
+                    return true;
+                }
+                Player bulgeTarget = args.length > 2 ? plugin.getServer().getPlayer(args[2])
+                        : (sender instanceof Player ? (Player) sender : null);
+                if (bulgeTarget == null) {
+                    sender.sendMessage("Player not found (give a player name).");
+                    return true;
+                }
+                String bulgeReply = plugin.getBulgePreview() == null ? "The bulge prototype is not running."
+                        : plugin.getBulgePreview().debug(bulgeTarget, args[1].toLowerCase());
+                sender.sendMessage(bulgeReply == null ? bulgeUsage : bulgeReply);
+                return true;
+            }
+
             if (args.length >= 1 && args[0].equalsIgnoreCase("fx")) {
                 if (args.length < 2) {
                     sender.sendMessage("Usage: /debug fx <drops|stink [dust|lines]|puddle|off> [player]");
@@ -1303,11 +1321,15 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 completions.add("nuke_new_cribs");
                 completions.add("release_highchair");
                 completions.add("fx");
+                completions.add("bulge");
                 completions.add("score");
                 completions.add("nannygive");
                 completions.add("punish");
                 completions.add("unpunish");
                 // completions.add("showfill");
+            }
+            else if (args.length == 2 && args[0].equalsIgnoreCase("bulge")) {
+                completions.addAll(java.util.List.of("0", "3", "6", "7", "10", "grow", "off", "ride", "follow", "tp"));
             }
             else if (args.length == 2 && args[0].equalsIgnoreCase("fx")) {
                 completions.addAll(java.util.List.of("drops", "stink", "puddle", "off"));

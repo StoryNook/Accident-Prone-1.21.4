@@ -81,6 +81,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
   private com.storynook.hypermess.HypermessManager hypermessManager;
 
+  private com.storynook.hypermess.BulgePreview bulgePreview;
+  public com.storynook.hypermess.BulgePreview getBulgePreview() {
+    return bulgePreview;
+  }
   public com.storynook.hypermess.HypermessManager getHypermessManager() {
     return hypermessManager;
   }
@@ -475,6 +479,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     this.hypermessManager = new com.storynook.hypermess.HypermessManager(this, hypermessPdc);
     com.storynook.hypermess.HypermessListener hypermessListener =
         new com.storynook.hypermess.HypermessListener(this, hypermessManager);
+    // Prototype of the rounded bulge; only "/debug bulge" drives it.
+    this.bulgePreview = new com.storynook.hypermess.BulgePreview(this);
+    this.bulgePreview.start();
 
     // Create an array of all your listener objects
     Object[] listeners = new Object[]{ playerEventListener,
@@ -503,7 +510,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
       hypno,
       playerInteract,
       playerInteractWithEntity,
-      hypermessListener
+      hypermessListener,
+      bulgePreview
     };
 
     // Loop through and register each listener
@@ -885,6 +893,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (hypermessManager != null) {
         hypermessManager.shutdown();
     }
+    if (bulgePreview != null) bulgePreview.shutdown();
     if (nannyManager != null && nannyManager.getCareEngine() != null) {
         nannyManager.getCareEngine().shutdownIcons();
     }

@@ -65,11 +65,11 @@ public final class PlayerEffects implements Listener {
     private static final float DROP_SIZE = 0.07f;
     private static final float[] DROP_SIZE_LONG = {0.06f, 0.10f, 0.06f};
     /** Blocks below the top of the player's head where the drop hangs. */
-    private static final double DROP_DOWN = 1.15;
-    /** Blocks behind the body centre where the drop hangs: just at the back of the legs, so it can be seen. */
-    private static final double DROP_BACK = 0.12;
-    /** Blocks behind the body centre where drips start while moving: the centre, between the legs. */
-    private static final double DRIP_BACK = 0.0;
+    private static final double DROP_DOWN = 1.10;
+    /** Blocks behind the body centre where the drops hang. Negative = in front: on the front of the thighs, at the leg holes. */
+    private static final double DROP_BACK = -0.14;
+    /** Blocks behind the body centre where drips start while moving: between the legs, a little to the front. */
+    private static final double DRIP_BACK = -0.05;
     /** While moving, one falling-honey drip every DRIP_MOVING_MIN + random(DRIP_MOVING_RANDOM) ticks (1.2 to 2.2 s). */
     private static final int DRIP_MOVING_MIN = 24;
     private static final int DRIP_MOVING_RANDOM = 21;
@@ -81,7 +81,7 @@ public final class PlayerEffects implements Listener {
     private static final int NEXT_DROP_MIN = 10;
     private static final int NEXT_DROP_RANDOM = 40;
     /** Each drop hangs up to this far left or right of the middle, so several can be told apart. */
-    private static final double DROP_SIDE_SPREAD = 0.11;
+    private static final double DROP_SIDE_SPREAD = 0.21;
     /** Stink particle colour and size. */
     private static final Color STINK_COLOR = Color.fromRGB(107, 112, 45);
     private static final float STINK_SIZE = 0.6f;
@@ -336,7 +336,7 @@ public final class PlayerEffects implements Listener {
     }
 
     /** Direction the body faces (not the head); falls back to the location yaw when Paper's method is absent. */
-    private static double bodyYaw(Player p) {
+    public static double bodyYaw(Player p) {
         if (BODY_YAW != null) {
             try {
                 return ((Number) BODY_YAW.invoke(p)).doubleValue();
