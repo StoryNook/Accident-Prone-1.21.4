@@ -16,9 +16,21 @@ final class PlayerFx {
     long forcedUntilMs;
 
     // Leak drop
-    BlockDisplay drop;
-    long nextFallTick;
-    long hiddenUntilTick;
+    /** One hanging drop: where it hangs and the tick it lets go. */
+    static final class Drop {
+        final BlockDisplay display;
+        final org.bukkit.Location at;
+        final long fallTick;
+
+        Drop(BlockDisplay display, org.bukkit.Location at, long fallTick) {
+            this.display = display;
+            this.at = at;
+            this.fallTick = fallTick;
+        }
+    }
+    final List<Drop> drops = new ArrayList<>();
+    /** Tick the next hanging drop may appear (0 = not planned yet). */
+    long nextDropTick;
     long nextDripTick;
     /** Last 4 positions (one per task run, 2 ticks apart), oldest first: movement over the last 6 ticks. */
     private final double[] histX = new double[4];

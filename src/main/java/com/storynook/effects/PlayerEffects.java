@@ -73,10 +73,15 @@ public final class PlayerEffects implements Listener {
     /** While moving, one falling-honey drip every DRIP_MOVING_MIN + random(DRIP_MOVING_RANDOM) ticks (1.2 to 2.2 s). */
     private static final int DRIP_MOVING_MIN = 24;
     private static final int DRIP_MOVING_RANDOM = 21;
-    /** While standing still, the drop falls every FALL_MIN + random(FALL_RANDOM) ticks, and stays hidden for FALL_HIDE ticks. */
-    private static final int FALL_MIN = 60;
-    private static final int FALL_RANDOM = 40;
-    private static final int FALL_HIDE = 12;
+    /** While standing still, each drop hangs FALL_MIN + random(FALL_RANDOM) ticks before it lets go (2 to 5 s). */
+    private static final int FALL_MIN = 40;
+    private static final int FALL_RANDOM = 60;
+    /** Up to this many drops hang at once; a new one appears NEXT_DROP_MIN + random(NEXT_DROP_RANDOM) ticks after the last (0.5 to 2.5 s). */
+    private static final int DROPS_MAX = 3;
+    private static final int NEXT_DROP_MIN = 10;
+    private static final int NEXT_DROP_RANDOM = 40;
+    /** Each drop hangs up to this far left or right of the middle, so several can be told apart. */
+    private static final double DROP_SIDE_SPREAD = 0.11;
     /** Stink particle colour and size. */
     private static final Color STINK_COLOR = Color.fromRGB(107, 112, 45);
     private static final float STINK_SIZE = 0.6f;
@@ -360,7 +365,7 @@ public final class PlayerEffects implements Listener {
         if (!EffectMath.isStill(moved, p.isOnGround())) {
             // Moving: take the drop away at once (no particle) and drip directly.
             removeDrop(fx);
-            fx.nextFallTick = 0;
+            fx.nextDropTick = 0;
             if (fx.nextDripTick == 0) {
                 fx.nextDripTick = tick + DRIP_MOVING_MIN + random.nextInt(DRIP_MOVING_RANDOM);
             } else if (tick >= fx.nextDripTick) {
@@ -370,19 +375,28 @@ public final class PlayerEffects implements Listener {
             return;
         }
         fx.nextDripTick = 0;
-        if (fx.nextFallTick == 0) fx.nextFallTick = tick + FALL_MIN + random.nextInt(FALL_RANDOM);
-        if (tick < fx.hiddenUntilTick) return;
-
-        if (fx.drop != null && tick >= fx.nextFallTick) {
-            // The drop lets go: vanilla falling honey takes over from where it hung.
-            p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p), DROP_BACK), 1, 0, 0, 0, 0);
-            removeDrop(fx);
-            fx.hiddenUntilTick = tick + FALL_HIDE;
-            fx.nextFallTick = tick + FALL_HIDE + FALL_MIN + random.nextInt(FALL_RANDOM);
-            return;
+        // Each hanging drop lets go on its own timer: vanilla falling honey takes over from where it hung.
+        Iterator<PlayerFx.Drop> it = fx.drops.iterator();
+        while (it.hasNext()) {
+            PlayerFx.Drop d = it.next();
+            if (!d.display.isValid()) {
+                it.remove();
+            } else if (tick >= d.fallTick) {
+                p.getWorld().spawnParticle(Particle.FALLING_HONEY, d.at, 1, 0, 0, 0, 0);
+                d.display.remove();
+                it.remove();
+            }
         }
-        if (fx.drop == null || !fx.drop.isValid()) {
-            fx.drop = spawnDrop(p, dropWorldPos(p, bodyYaw(p), DROP_BACK));
+        // A new one appears on a random timer, so one, two or three hang at once.
+        if (fx.nextDropTick == 0) fx.nextDropTick = tick; // the first one at once
+        if (fx.drops.size() < DROPS_MAX && tick >= fx.nextDropTick) {
+            double yaw = bodyYaw(p);
+            Location at = dropWorldPos(p, yaw, DROP_BACK);
+            double[] side = EffectMath.right(yaw, (random.nextDouble() * 2 - 1) * DROP_SIDE_SPREAD);
+            at.add(side[0], (random.nextDouble() - 0.5) * 0.08, side[1]);
+            fx.drops.add(new PlayerFx.Drop(spawnDrop(p, at.clone()), at,
+                    tick + FALL_MIN + random.nextInt(FALL_RANDOM)));
+            fx.nextDropTick = tick + NEXT_DROP_MIN + random.nextInt(NEXT_DROP_RANDOM);
         }
     }
 
@@ -418,10 +432,8 @@ public final class PlayerEffects implements Listener {
     }
 
     private void removeDrop(PlayerFx fx) {
-        if (fx.drop != null) {
-            fx.drop.remove();
-            fx.drop = null;
-        }
+        for (PlayerFx.Drop d : fx.drops) d.display.remove();
+        fx.drops.clear();
     }
 
     private void removeLines(PlayerFx fx) {
