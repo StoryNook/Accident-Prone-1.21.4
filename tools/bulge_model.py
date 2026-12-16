@@ -45,8 +45,8 @@ def colour(i, j, k, solid, rnd):
     def empty(a, b, c): return not (0 <= a < W and 0 <= b < H and 0 <= c < D and solid[a][b][c])
     surface = any(empty(*p) for p in ((i+1,j,k),(i-1,j,k),(i,j+1,k),(i,j-1,k),(i,j,k+1),(i,j,k-1)))
     if not surface: return "white"
-    if j >= H - 2:                                                              # waistband: plain, darker on the rim
-        return "band2" if j == H - 1 else "band"
+    if j >= H - 2:                                                              # top: white like the rest, so no ring shows
+        return "white2" if j == H - 1 else "white"                              # round the body once the model has grown
     if z > 0.55 and H - 5 <= j < H - 2:                                         # upper front
         return "tape" if 0.45 < abs(x) < 0.80 else "panel"
     nb = ((i+1,j,k),(i-1,j,k),(i,j+1,k),(i,j-1,k),(i,j,k+1),(i,j,k-1))
