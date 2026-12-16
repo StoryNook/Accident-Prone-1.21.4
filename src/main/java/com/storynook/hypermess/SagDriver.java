@@ -88,6 +88,12 @@ public final class SagDriver {
                 }
             }
         }
+        // Never lift someone off a changing table, out of a crib or out of a carry: until they are
+        // set down it stays at the biggest size that can still walk.
+        if (model != null && BulgeMath.lifted(level) && !preview.isLifted(p) && p.getVehicle() != null) {
+            level = BulgeMath.LIFT_LEVEL - 1;
+            model = BulgeMath.modelName(level);
+        }
         if (model != null && !BulgeMath.lifted(level) && bodyHidden(p)) model = null;
         if (model == null) preview.hide(p); else preview.show(p, level, model);
 
