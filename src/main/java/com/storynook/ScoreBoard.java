@@ -145,10 +145,50 @@ public class ScoreBoard {
         
         return String.valueOf(stages[stageIndex]);
     }
+    /**
+     * Scoreboard.Style in config.yml: "clean" (default) hides the numbers at the side of
+     * each line; "classic" is the board exactly as it was before.
+     */
+    static boolean cleanStyle() {
+        try {
+            String style = org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(ScoreBoard.class)
+                    .getConfig().getString("Scoreboard.Style", "clean");
+            return !"classic".equalsIgnoreCase(style);
+        } catch (RuntimeException e) {
+            return true;
+        }
+    }
+
+    private static boolean numbersLogged = false;
+
+    /**
+     * Hides the score numbers of a sidebar. The server offers this from Minecraft 1.20.3 on
+     * Paper; it is reached by name so the plugin still loads on a server without it, where
+     * the numbers simply stay.
+     */
+    static void hideNumbers(Objective objective) {
+        try {
+            Class<?> format = Class.forName("io.papermc.paper.scoreboard.numbers.NumberFormat");
+            Object blank = format.getMethod("blank").invoke(null);
+            Objective.class.getMethod("numberFormat", format).invoke(objective, blank);
+            if (!numbersLogged) {
+                numbersLogged = true;
+                Bukkit.getLogger().info("[Accident-Prone] Scoreboard: side numbers hidden (Scoreboard.Style: clean).");
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            if (!numbersLogged) {
+                numbersLogged = true;
+                Bukkit.getLogger().info("[Accident-Prone] Scoreboard: this server cannot hide the side numbers ("
+                        + e.getClass().getSimpleName() + "); showing the classic board.");
+            }
+        }
+    }
+
     public static void createSidebar(Player player) {
         Scoreboard board = manager.getNewScoreboard();
         Objective objective = board.registerNewObjective("stats", "dummy", " ");
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);  // Show on the right side of the screen
+        if (cleanStyle()) hideNumbers(objective);
 
         player.setScoreboard(board);
     }
