@@ -153,6 +153,7 @@ public class NannyChatEngine implements Listener {
     private final Map<String, Deque<String[]>> aiHistory = new HashMap<>();
 
     private final Random random = new Random();
+    private final LinePicker linePicker = new LinePicker();
     /** "nannyUUID:speakerUUID" -> when she last recited her rules to that speaker. Main thread only. */
     private final Map<String, Long> lastRulesRecital = new HashMap<>();
     /** "nannyUUID:speakerUUID" -> follow-up replies given in a row. Main thread only. */
@@ -1182,7 +1183,8 @@ public class NannyChatEngine implements Listener {
         List<String> lines = byTier.get(tierKey);
         if (lines == null || lines.isEmpty()) lines = byTier.get("CARING");
         if (lines == null || lines.isEmpty()) return null;
-        return lines.get(random.nextInt(lines.size()));
+        // Not one of the last few lines she used for this situation (see LinePicker).
+        return linePicker.pick(data.getNannyUUID() + ":" + category + ":" + tierKey, lines, random);
     }
 
     /**
