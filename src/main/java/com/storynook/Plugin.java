@@ -13,9 +13,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.bukkit.Bukkit;
@@ -1642,8 +1639,7 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
             if (player != target) {
               target.sendTitle(ChatColor.GOLD + player.getName(), ChatColor.AQUA +" Just checked you.", 10, 20, 10);
             }
-            ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
-            scheduler.schedule(() -> rightclickCount.put(player.getUniqueId(), 0), 4, TimeUnit.SECONDS);
+            Bukkit.getScheduler().runTaskLater(this, () -> rightclickCount.put(player.getUniqueId(), 0), 80L);
             // rightclickCount.put(player.getUniqueId(), 0);
         } 
     }

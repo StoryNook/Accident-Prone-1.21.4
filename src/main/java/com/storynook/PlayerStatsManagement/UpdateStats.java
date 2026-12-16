@@ -112,7 +112,7 @@ public class UpdateStats {
 
             if (stats != null && stats.getOptin() 
             && !(player.getVehicle() instanceof ArmorStand 
-                && ((ArmorStand) player.getVehicle()).getCustomName().equals("ToiletArmor"))) { 
+                && "ToiletArmor".equals(((ArmorStand) player.getVehicle()).getCustomName()))) { 
               
               //Set the bladder and bowel rate to the config file
               double configBladderRate = plugin.getConfig().getDouble("Bladder_Fill_Rate", 0.2);
@@ -358,9 +358,9 @@ public class UpdateStats {
                 if (warning) {
                   secondsLeft++;
                   // boolean isBladder = (stats.getBladder() * stats.getBladderIncontinence()) > (stats.getBowels() * stats.getBowelIncontinence()) ? true : false;
-                  double fullness = playerWarningsType.getOrDefault(player.getUniqueId(), null) ? stats.getBladder() : stats.getBowels();
-                  double incontinenceLevel = playerWarningsType.getOrDefault(player.getUniqueId(), null) ? stats.getBladderIncontinence() : stats.getBowelIncontinence();
-                  Warnings.sneakCheck(player, stats, fullness, incontinenceLevel, playerWarningsType.getOrDefault(player.getUniqueId(), null));
+                  double fullness = Boolean.TRUE.equals(playerWarningsType.getOrDefault(player.getUniqueId(), null)) ? stats.getBladder() : stats.getBowels();
+                  double incontinenceLevel = Boolean.TRUE.equals(playerWarningsType.getOrDefault(player.getUniqueId(), null)) ? stats.getBladderIncontinence() : stats.getBowelIncontinence();
+                  Warnings.sneakCheck(player, stats, fullness, incontinenceLevel, Boolean.TRUE.equals(playerWarningsType.getOrDefault(player.getUniqueId(), null)));
                 }
               }
               cycles++;

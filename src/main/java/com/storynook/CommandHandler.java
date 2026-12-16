@@ -554,7 +554,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             return true;
         }
         //Nighjt Vision Toggle Command
-        if (command.getName().equalsIgnoreCase("nightvision") || command.getName().equalsIgnoreCase("nv")  && sender instanceof Player) {
+        if ((command.getName().equalsIgnoreCase("nightvision") || command.getName().equalsIgnoreCase("nv")) && sender instanceof Player) {
             Player player = (Player) sender;
             if (!player.hasPermission("accidentprone.nightvision") && !player.isOp()) {
                 player.sendMessage("You do not have permission to use this command.");

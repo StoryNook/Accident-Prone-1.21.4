@@ -337,7 +337,9 @@ public class Changing implements Listener{
                         Location targetLocation = target.getLocation();
                 
                         // Check the distance between the sender and the target player
-                        double distance = senderLocation.distance(targetLocation);
+                        double distance = (!caregiver.isOnline() || !target.isOnline()
+                                || senderLocation.getWorld() != targetLocation.getWorld())
+                                ? Double.MAX_VALUE : senderLocation.distance(targetLocation);
                         distanceinBlocks.put(actor.getUniqueId(), distance);
                     }
                     if (ticksLeft <= 0) {

@@ -103,8 +103,8 @@ public class PlayerEventListener implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         Player player = event.getPlayer();
         if (player.getVehicle() instanceof ArmorStand) {
-            player.leaveVehicle();
             ArmorStand armorStand = (ArmorStand) player.getVehicle();
+            player.leaveVehicle();
             armorStand.remove();
         }
         SavePlayerStats.savePlayerStats(event.getPlayer()); // Uses the plugin instance to save player stats
