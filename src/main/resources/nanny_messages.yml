@@ -1022,6 +1022,8 @@ accident_reaction_encouraging:
     - "My good little baby knows how to use their padding."
     - "Such a heavy diaper. I am very satisfied."
     - "Did {you} think I would be angry? I am pleased."
+    - "Keep going, {little}. Don't stop now."
+    - "Fill up that diaper so I can change it."
   WARDEN:
     - "Yes. Soaked. Nanny is genuinely pleased with {you}."
     - "Perfect, {little}. That is exactly what I wanted to see."
@@ -1085,6 +1087,7 @@ bedwetting_reaction_encouraging:
     - "My goodness, {little}. You didn't leave a single dry spot."
     - "Stay right there. Nanny loves seeing {you} this helpless."
     - "What a wonderful disaster. Nanny is so proud of {you}."
+    - "Such a warm, wet surprise for me, {little}."
   WARDEN:
     - "Beautiful, {little}. Nanny adores waking {you} like this."
     - "Yes. Drenched. Exactly what Nanny wanted from {you}."
@@ -1096,7 +1099,6 @@ bedwetting_reaction_encouraging:
     - "Perfect. This is why {you} belong in diapers, {little}."
     - "I love how helpless {you} look right now."
     - "Don't move. Nanny wants to savor your failure for a moment."
-    - "How pathetic. Nanny will make sure this happens every night."
     - "The bed is ruined, but Nanny is very pleased with {you}."
     - "I think {you} need a thicker diaper after this, {little}."
 
@@ -1356,7 +1358,6 @@ idle_at_home:
     - "I decide when {you} get to see the sun."
     - "Stay put. Nanny is in control here."
     - "Everything {you} need is provided by me."
-    - "Quiet now. Nanny doesn't recall giving {you} permission to speak."
     - "Look at {you}, so helpless in my house."
     - "I own every inch of this space."
     - "Stop fidgeting. You belong exactly where I put {you}."
@@ -1413,7 +1414,6 @@ idle_raining:
     - "Dry yourself on the floor once I let {you} in."
     - "Poor {little}. Rain makes {you} look even smaller."
     - "Do not dare drip on Nanny's floors."
-    - "Keep trembling. It suits {you} perfectly."
     - "I think {you} deserve to be a bit chilled."
     - "Wait there. Nanny will decide when {you} may enter."
 
@@ -1478,7 +1478,6 @@ idle_night:
     - "Look at {you}, clinging to Nanny like a frightened pup."
     - "The moon sees exactly how small {you} are."
     - "Stop fidgeting. I enjoy {you} perfectly still."
-    - "I own every breath {you} take tonight."
     - "Poor {little}. So vulnerable in the dark."
     - "My patience for {you} ends at midnight."
 
