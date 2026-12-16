@@ -36,9 +36,14 @@ public class DesignRegistry {
         public final int wetDirtyCmd;
         public final String giveKey;       // variation key for /debug give
         public final String displayName;   // shown on the item
+        /** Worn (equippable) model ids: clean, wet, dirty, wet+dirty. Entries may be null = no own art. */
+        private final String[] equipmentIds = new String[4];
         DesignDef(int category, int designId,
                   int cleanCmd, int wetCmd, int dirtyCmd, int wetDirtyCmd,
-                  String giveKey, String displayName) {
+                  String giveKey, String displayName, String... equipIds) {
+            if (equipIds != null) {
+                for (int i = 0; i < 4 && i < equipIds.length; i++) this.equipmentIds[i] = equipIds[i];
+            }
             this.category = category;
             this.designId = designId;
             this.cleanCmd = cleanCmd;
@@ -66,7 +71,7 @@ public class DesignRegistry {
      */
     public static void register(int category, int designId,
                                 int cleanCmd, int wetCmd, int dirtyCmd, int wetDirtyCmd,
-                                String giveKey, String displayName) {
+                                String giveKey, String displayName, String... equipmentIds) {
         char[][] sized = new char[3][];
         for (int size = 0; size < 3; size++) {
             int n = STAGE_COUNT[category];
@@ -77,7 +82,7 @@ public class DesignRegistry {
             }
             sized[size] = stages;
         }
-        DesignDef def = new DesignDef(category, designId, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, giveKey, displayName);
+        DesignDef def = new DesignDef(category, designId, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, giveKey, displayName, equipmentIds);
         int key = key(category, designId);
         stageMap.put(key, sized);
         defMap.put(key, def);
@@ -92,8 +97,8 @@ public class DesignRegistry {
     public static void registerLegacy(int category,
                                       char[] small, char[] normal, char[] big,
                                       int cleanCmd, int wetCmd, int dirtyCmd, int wetDirtyCmd,
-                                      String giveKey, String displayName) {
-        DesignDef def = new DesignDef(category, 0, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, giveKey, displayName);
+                                      String giveKey, String displayName, String... equipmentIds) {
+        DesignDef def = new DesignDef(category, 0, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, giveKey, displayName, equipmentIds);
         int key = key(category, 0);
         stageMap.put(key, new char[][]{ small, normal, big });
         defMap.put(key, def);
@@ -126,6 +131,32 @@ public class DesignRegistry {
         if (wet)         return def.wetCmd;
         if (mess)        return def.dirtyCmd;
         return def.cleanCmd;
+    }
+
+    /**
+     * Worn (equippable) model id for any state CMD of a registered design, or
+     * null if the CMD belongs to no registered design. A design without its own
+     * worn model for that state falls back to the default design (designId 0)
+     * of the same category in the same state, so it still looks like the right
+     * kind of underwear on the body.
+     */
+    public static String equipmentIdForCmd(int cmd) {
+        for (DesignDef def : all) {
+            int state;
+            if (cmd == def.cleanCmd) state = 0;
+            else if (cmd == def.wetCmd) state = 1;
+            else if (cmd == def.dirtyCmd) state = 2;
+            else if (cmd == def.wetDirtyCmd) state = 3;
+            else continue;
+            String own = def.equipmentIds[state];
+            if (own != null) return own;
+            if (def.designId != 0) {
+                DesignDef base = defMap.get(key(def.category, 0));
+                if (base != null) return base.equipmentIds[state];
+            }
+            return null;
+        }
+        return null;
     }
 
     /** Lookup a design by its clean-state CustomModelData (used on equip). */
@@ -217,32 +248,38 @@ public class DesignRegistry {
             new char[]{'\uE018', '\uE01A', '\uE019', '\uE01B'},
             new char[]{'\uE034', '\uE036', '\uE035', '\uE037'},
             626002, 626031, 626032, 626033,
-            "default", "Underwear"
+            "default", "Underwear",
+            "undies", "undies_wet", "undies_mess", "undies_wetmess"
         );
         registerLegacy(1, // Pull-up
             new char[]{'\uE11C', '\uE124', '\uE12C', '\uE130', '\uE11F', '\uE127', '\uE12F', '\uE133'},
             new char[]{'\uE000', '\uE008', '\uE010', '\uE014', '\uE003', '\uE00B', '\uE013', '\uE017'},
             new char[]{'\uE01C', '\uE024', '\uE02C', '\uE030', '\uE01F', '\uE027', '\uE02F', '\uE033'},
             626003, 626028, 626029, 626030,
-            "default", "Pullup"
+            "default", "Pullup",
+            "pull-up", "pull-up_wet", "pull-up_mess", "pull-up_wetmess"
         );
         registerLegacy(2, // Diaper
             new char[]{'\uE11C', '\uE120', '\uE124', '\uE12C', '\uE130', '\uE11D', '\uE11F', '\uE121', '\uE125', '\uE12D', '\uE131', '\uE123', '\uE127', '\uE12F', '\uE133'},
             new char[]{'\uE000', '\uE004', '\uE008', '\uE010', '\uE014', '\uE001', '\uE003', '\uE005', '\uE009', '\uE011', '\uE015', '\uE007', '\uE00B', '\uE013', '\uE017'},
             new char[]{'\uE01C', '\uE020', '\uE024', '\uE02C', '\uE030', '\uE01D', '\uE01F', '\uE021', '\uE025', '\uE02D', '\uE031', '\uE023', '\uE027', '\uE02F', '\uE033'},
             626009, 626022, 626023, 626024,
-            "default", "Diaper"
+            "default", "Diaper",
+            "diaper", "diaper_wet", "diaper_mess", "diaper_wetmess"
         );
         registerLegacy(3, // Thick Diaper
             new char[]{'\uE11C', '\uE120', '\uE124', '\uE128', '\uE12C', '\uE130', '\uE11D', '\uE11E', '\uE11F', '\uE121', '\uE125', '\uE129', '\uE12D', '\uE131', '\uE122', '\uE126', '\uE12A', '\uE12E', '\uE132', '\uE123', '\uE127', '\uE12B', '\uE12F', '\uE133'},
             new char[]{'\uE000', '\uE004', '\uE008', '\uE00C', '\uE010', '\uE014', '\uE001', '\uE002', '\uE003', '\uE005', '\uE009', '\uE00D', '\uE011', '\uE015', '\uE006', '\uE00A', '\uE00E', '\uE012', '\uE016', '\uE007', '\uE00B', '\uE00F', '\uE013', '\uE017'},
             new char[]{'\uE01C', '\uE020', '\uE024', '\uE028', '\uE02C', '\uE030', '\uE01D', '\uE01E', '\uE01F', '\uE021', '\uE025', '\uE029', '\uE02D', '\uE031', '\uE022', '\uE026', '\uE02A', '\uE02E', '\uE032', '\uE023', '\uE027', '\uE02B', '\uE02F', '\uE033'},
             626001, 626025, 626026, 626027,
-            "default", "Thick Diaper"
+            "default", "Thick Diaper",
+            "diapers_thick", "diapers_thick_wet", "diapers_thick_mess", "diapers_thick_wetmess"
         );
 
         // --- Custom designs (added by /add-design) ---
-        // Format: register(category, designId, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, giveKey, displayName);
+        // Format: register(category, designId, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, giveKey, displayName[, wornClean, wornWet, wornDirty, wornWetDirty]);
+        // The optional worn ids are equipment model ids (assets/minecraft/equipment/<id>.json); omit or
+        // pass null for a state and it falls back to the default design's worn model for that state.
         register(1, 1, 626060, 626061, 626062, 626063, "goodnite_stars", "Girls Goodnite Pull-Up (Stars)");
     }
 }

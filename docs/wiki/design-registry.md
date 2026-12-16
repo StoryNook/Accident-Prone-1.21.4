@@ -79,6 +79,28 @@ If you don't use a prefix, the script falls back to PNG count and tells you
 to rename the folder. If neither prefix nor PNG count gives a valid answer,
 the script errors out and asks you to pass `--category` or rename.
 
+## Adding a new design - checklist
+
+1. Make the stage PNGs and icons (see the folder layout below) in a
+   prefix-named folder under `textures/custom/special/`, e.g. `pullup-<name>/`.
+2. Optional but needed for a look on the body: put worn-layer art in
+   `<folder>/armor/clean.png` (64x32 PNG, same layout as
+   `textures/entity/equipment/humanoid_leggings/pull-up.png`).
+3. Run `python3 tools/generate_design_json.py <folder>`. It writes the font
+   entries, inventory models, and (if `armor/clean.png` exists)
+   `equipment/<key>.json` plus the worn texture. It only wires the clean state.
+4. Add ONE line to `DesignRegistry.init()`:
+   `register(cat, id, cleanCmd, wetCmd, dirtyCmd, wetDirtyCmd, "key", "Name", "key");`
+   The trailing worn model ids (clean, wet, dirty, wet+dirty) are optional;
+   any state left out shows the default design's worn model for that type
+   and state (a design pull-up still looks like a pull-up). Add
+   `"key_wet"` etc. once those equipment files exist.
+5. The worn model only shows for players with "Underwear Visible on Player"
+   turned on in their settings; accident counts and capacity follow the
+   underwear type, not the design. A change uses whichever diaper is used.
+6. Players cannot get designs yet: there is no recipe or shop. Only the debug
+   command works: `/debug give 1 <player> Pullup <giveKey>`.
+
 ## Adding a design (the easy path)
 
 1. **Drop your stage PNGs** in
@@ -158,7 +180,7 @@ optional except the first.
   (one entry per state CMD; entries are kept sorted ascending by threshold).
   Only `clean.png` is required; missing states fall back through the chain
   (wetmessy → messy → wet → clean).
-- **Worn-armor texture** (`armor/clean.png`): the body texture rendered on
+- **Worn-armor texture** (`armor/clean.png`, clean state only for now; other states fall back to the default design): the body texture rendered on
   the player's legs while the design is equipped. The script writes a
   vanilla equipment definition at
   `assets/minecraft/equipment/<equippableKey>.json` (humanoid_leggings layer)
@@ -249,6 +271,9 @@ hardcoded seven-CMD set from the pre-registry `underwear.java` factories.
 | `DesignRegistry.init()`                                                    | +1 `register(...)` line (`/add-design`)             |
 | `tools/cmd_registry.json`                                                  | reserve CMD block (script)                          |
 | `tools/applied/<name>.json`                                                | archived manifest with `equippableKey` (`/add-design`) |
+
+The worn model ids are optional extra arguments of `register(...)`;
+without them the default design's worn model is used.
 
 That's it. No edits to `Give.java`, `Changing.java`, `underwear.java`,
 `PantsCrafting.java`, `ScoreBoard.java`, `Plugin.java`, `plugin.yml`, or

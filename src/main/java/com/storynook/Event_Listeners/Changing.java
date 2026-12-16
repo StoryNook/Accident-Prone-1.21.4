@@ -58,7 +58,7 @@ public class Changing implements Listener{
      * Wave 3 of the migration so they render correctly when worn.
      *
      * Source: tools/migration/equipment-definitions.json (kept in sync by hand —
-     * if you add a new armor CMD, add it here too).
+     * only for non-design armour; design CMDs come from DesignRegistry).
      */
     private static final java.util.Map<Integer, String> ARMOR_CMD_TO_EQUIPMENT_ID = java.util.Map.ofEntries(
         java.util.Map.entry(626001, "diapers_thick"),
@@ -85,11 +85,14 @@ public class Changing implements Listener{
 
     /**
      * Lookup the equippable model id for a known armor CMD, or null if the
-     * CMD is not a known armor item (e.g. inventory icon, custom design CMD,
-     * non-armor custom item).
+     * CMD is not a known armor item (e.g. inventory icon, non-armor custom
+     * item). Design CMDs are answered by DesignRegistry.
      */
     public static String equipmentIdForCmd(int cmd) {
-        return ARMOR_CMD_TO_EQUIPMENT_ID.get(cmd);
+        String id = ARMOR_CMD_TO_EQUIPMENT_ID.get(cmd);
+        if (id != null) return id;
+        // Registered designs (data-driven, with fallback to the default design's model).
+        return com.storynook.DesignRegistry.equipmentIdForCmd(cmd);
     }
 
     /**
