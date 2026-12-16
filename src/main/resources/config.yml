@@ -564,3 +564,17 @@ Autosave_Minutes: 5
 #   classic = the board exactly as it was before
 Scoreboard:
   Style: clean
+
+# Visual effects for accidents. All off by default; players also need the "Particle Effects" setting
+# in their settings menu (1 = leaking, 2 = stink lines, 3 = both) and to have opted in.
+Effects:
+  # A small honey drop hangs on a player whose diaper is leaking (wetness 100+), and falls now and then.
+  Leak_Drops: false
+  # Three wavy stink lines behind a player whose diaper is messy (fullness 100+).
+  Stink_Lines: false
+  # A flat puddle on the floor when a wetting happens while the diaper is already full.
+  Puddles: false
+  # How long a puddle stays, in seconds.
+  Puddle_Seconds: 90
+  # Block material used for the puddle.
+  Puddle_Material: YELLOW_STAINED_GLASS

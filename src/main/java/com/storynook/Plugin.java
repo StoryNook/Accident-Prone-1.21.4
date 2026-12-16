@@ -54,7 +54,11 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   HashMap<UUID, Boolean> wasJumping = new HashMap<>();
   HashMap<UUID, Boolean> wasSprinting = new HashMap<>();
   public HashMap<UUID, Boolean> firstimeran = new HashMap<>();
-  private Map<UUID, BukkitTask> ParticleEffects = new HashMap<>();
+  private com.storynook.effects.PlayerEffects effects;
+
+  public com.storynook.effects.PlayerEffects getPlayerEffects() {
+    return effects;
+  }
   public static Map<String, Map<String, Boolean>> soundConfig = new HashMap<>();
   private Map<String, Object> globalConfig;
   private Map<String, Object> integrationsConfig;
@@ -347,6 +351,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         return;
     }
     loadGlobalConfig();
+    effects = new com.storynook.effects.PlayerEffects(this);
+    effects.start();
     loadIntegrationsConfig();
     integrationsBus = new com.storynook.Integrations.IntegrationsBus(this);
 
@@ -868,10 +874,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   @Override
   public void onDisable()
   {
-    for (BukkitTask task : ParticleEffects.values()) {
-        if (task != null) {
-            task.cancel();
-        }
+    if (effects != null) {
+        effects.shutdown();
     }
     if (this.changingTableListener != null) {
         this.changingTableListener.stopViewerTask();
@@ -1676,34 +1680,11 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
     }
   }
 
+  /** Tells the effects service to re-check one player (setting or diaper changed). */
   public void manageParticleEffects(Player player) {
-    // UUID playerUUID = player.getUniqueId();
-    // PlayerStats stats = getPlayerStats(playerUUID);
-    
-    // if (stats.getParticleEffects() == 2 && stats.getDiaperFullness() >= 100) {
-    //   if (!ParticleEffects.containsKey(playerUUID)) {
-    //     ParticleEffect effect = new ParticleEffect(player, this);
-    //     ParticleEffects.put(playerUUID, effect.runTaskTimer(this, 0L, 5L)); // Run every second
-    //   }
-    // }
-    // else if (stats.getParticleEffects() == 3 && stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100){
-    //   if (!ParticleEffects.containsKey(playerUUID)) {
-    //     ParticleEffect effect = new ParticleEffect(player, this);
-    //     ParticleEffects.put(playerUUID, effect.runTaskTimer(this, 0L, 5L)); // Run every second
-    //   }
-    // }
-    // else if (stats.getParticleEffects() == 1 && stats.getDiaperWetness() >= 100) {
-    //   if (!ParticleEffects.containsKey(playerUUID)) {
-    //     ParticleEffect effect = new ParticleEffect(player, this);
-    //     ParticleEffects.put(playerUUID, effect.runTaskTimer(this, 0L, 5L)); // Run every second
-    //   }
-    // }
-    // else if (stats.getParticleEffects() == 0) {
-    //     if (ParticleEffects.containsKey(playerUUID)) {
-    //       ParticleEffects.get(playerUUID).cancel();
-    //       ParticleEffects.remove(playerUUID);
-    //     }
-    // }
+    if (effects != null && player != null) {
+      effects.recheck(player);
+    }
   }
   private ConcurrentHashMap<UUID, String> playerInputAwaiting = new ConcurrentHashMap<>();
 

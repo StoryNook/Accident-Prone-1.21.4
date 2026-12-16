@@ -18,6 +18,7 @@ Detailed reference docs that don't need to live in `CLAUDE.md`. Open the relevan
 - [Rash system](rash.md) — the staged rash meter (irritated → rash → bad rash), how fast it builds, health effects (none/poison/damage/health_reduction), and config keys.
 - [Design Registry](design-registry.md) — adding new visual design variants (e.g. Goodnite Pull-Up Stars). Auto-detect script + `/add-design` skill — drop PNGs in a folder, run two commands, done.
 - [Resource pack — 1.21.4 format](resource-pack-1-21-4.md) — technical reference for the post-migration pack layout: `range_dispatch` items, equipment definitions, and the nested-`select`-on-trim leather_leggings shape.
+- [Accident visual effects](particle-effects.md) — leak drops, stink lines and puddles: rules, `Effects:` config keys (off by default), `/debug fx`.
 - [Plugin dependencies](dependencies.md) — Maven dependencies, `plugin.yml` softdepends, and runtime detection logic (VentureChat / Citizens / PlaceholderAPI).
 - [Integrations](integrations.md) — Jobs Reborn / AdvancedJobs / BeautyQuests bridge: `AccidentProneActionEvent`, the 14-action catalog, and how to wire jobs/quests on top.
 - [Changing Table](changing-table.md) — placeable 2-block furniture: lie-down (packet NPC clone in `Pose.SLEEPING`), 9-slot clean-only storage, recolor, dual-interaction hitbox, placement-transform tuning.

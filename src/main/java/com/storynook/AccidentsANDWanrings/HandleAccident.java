@@ -104,6 +104,10 @@ public class HandleAccident {
         }
         else{stats = triggerStats; targetPlayer = player;}
         
+        // Puddle rule: a wetting that happens while the diaper is already full, that pushes it past
+        // 100, or that happens with no protection at all (plain underwear, no layers).
+        double wetnessBefore = stats.getDiaperWetness();
+        boolean unprotected = stats.getUnderwearType() == 0 && stats.getLayers() == 0;
         if (isBladder) {
             double wetbyamount;
             switch (stats.getLayers()) {
@@ -216,7 +220,10 @@ public class HandleAccident {
         if (stats.getvisableUnderwear()) {
             PantsCrafting.equipDiaperArmor(targetPlayer, false, true);
         }
-        // plugin.manageParticleEffects(player);
+        if (isBladder && plugin.getPlayerEffects() != null
+                && (wetnessBefore >= 100 || stats.getDiaperWetness() > 100 || unprotected)) {
+            plugin.getPlayerEffects().onLeak(targetPlayer);
+        }
         // Phase 4: log WARD_HAD_ACCIDENT for any active Nanny watching this player
         try {
             NannyManager mgr = plugin.getNannyManager();

@@ -60,6 +60,9 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     plugin.mergeConfigFiles("sounds.yml");
                     plugin.mergeConfigFiles("messages.yml");
                     plugin.mergeConfigFiles("HyponosisWords.yml");
+                    if (plugin.getPlayerEffects() != null) {
+                        plugin.getPlayerEffects().reloadSettings();
+                    }
                     plugin.mergeConfigFiles("nanny_messages.yml");
                     plugin.mergeConfigFiles("nanny_personalities.yml");
 
@@ -684,6 +687,32 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 return true;
             }
 
+            if (args.length >= 1 && args[0].equalsIgnoreCase("fx")) {
+                if (args.length < 2) {
+                    sender.sendMessage("Usage: /debug fx <drops|stink|puddle|off> [player]");
+                    return true;
+                }
+                Player fxTarget = args.length >= 3 ? plugin.getServer().getPlayer(args[2])
+                        : (sender instanceof Player ? (Player) sender : null);
+                if (fxTarget == null) {
+                    sender.sendMessage("Player not found (give a player name).");
+                    return true;
+                }
+                String fxKind = args[1].toLowerCase();
+                if (!java.util.List.of("drops", "stink", "puddle", "off").contains(fxKind)) {
+                    sender.sendMessage("Usage: /debug fx <drops|stink|puddle|off> [player]");
+                    return true;
+                }
+                if (plugin.getPlayerEffects() == null) {
+                    sender.sendMessage("Effects are not running.");
+                    return true;
+                }
+                plugin.getPlayerEffects().debugForce(fxTarget, fxKind);
+                sender.sendMessage("Effect " + fxKind + " for " + fxTarget.getName()
+                        + (fxKind.equals("off") ? " cleared." : (fxKind.equals("puddle") ? " placed." : " forced on for 60 seconds.")));
+                return true;
+            }
+
             if (args.length >= 1 && args[0].equalsIgnoreCase("release_highchair")) {
                 if (!sender.isOp()) {
                     sender.sendMessage("§cOp-only.");
@@ -1265,11 +1294,20 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 completions.add("give");
                 completions.add("nuke_new_cribs");
                 completions.add("release_highchair");
+                completions.add("fx");
                 completions.add("score");
                 completions.add("nannygive");
                 completions.add("punish");
                 completions.add("unpunish");
                 // completions.add("showfill");
+            }
+            else if (args.length == 2 && args[0].equalsIgnoreCase("fx")) {
+                completions.addAll(java.util.List.of("drops", "stink", "puddle", "off"));
+            }
+            else if (args.length == 3 && args[0].equalsIgnoreCase("fx")) {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    completions.add(player.getName());
+                }
             }
             else if (args.length == 2) {
                 if (args[0].equalsIgnoreCase("release_highchair")) {
