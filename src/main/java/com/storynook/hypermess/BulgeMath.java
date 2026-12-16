@@ -77,6 +77,44 @@ public final class BulgeMath {
         return height(level) - SEAT_SINK;
     }
 
+    /** Mess below this never shows: the diaper is simply not full yet. */
+    public static final double MESS_START = 100.0;
+    /** Past the threshold the lifted levels come at these multiples of it. */
+    static final double[] LIFTED_AT = {1.0, 1.25, 1.5, 2.0};
+
+    /**
+     * The mess level for a diaper: -1 below {@link #MESS_START} (nothing to show), 0 at 100, rising
+     * evenly to 6 just under {@code threshold}, 7 (lifted) at the threshold, then 8, 9 and 10 at
+     * 1.25, 1.5 and 2 times the threshold.
+     */
+    public static int messLevel(double fullness, int threshold) {
+        if (threshold <= 0 || fullness < MESS_START) return -1;
+        if (fullness >= threshold) {
+            int level = LIFT_LEVEL;
+            for (int i = 1; i < LIFTED_AT.length; i++) if (fullness >= threshold * LIFTED_AT[i]) level = LIFT_LEVEL + i;
+            return Math.min(MAX_LEVEL, level);
+        }
+        double span = threshold - MESS_START;
+        return Math.max(0, Math.min(LIFT_LEVEL - 1, (int) ((fullness - MESS_START) / span * LIFT_LEVEL)));
+    }
+
+    /** The diaper's wet state, as the HUD shows it: 0 dry, 1 damp, 2 wet, 3 soaked and leaking. */
+    public static int wetStage(double wetness) {
+        if (wetness >= 100) return 3;
+        if (wetness > 50) return 2;
+        return wetness > 1 ? 1 : 0;
+    }
+
+    /** Resource-pack model for a wet stage 1-3 ("bulge_wet_1" to "bulge_wet_3"). */
+    public static String wetModelName(int stage) {
+        return "bulge_wet_" + Math.max(1, Math.min(3, stage));
+    }
+
+    /** The size a wet sag is drawn at: the same as mess levels 0, 1 and 2. Wetness never lifts. */
+    public static int wetGeometry(int stage) {
+        return Math.max(1, Math.min(3, stage)) - 1;
+    }
+
     /** How far the hips drop, and move back, while the player sneaks (blocks). */
     public static final double SNEAK_DOWN = 0.15;
     public static final double SNEAK_BACK = 0.22;

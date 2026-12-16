@@ -494,13 +494,15 @@ Secret_Menu:
   # Cute spellings: a trigger also fires on stretched, stuttered and r/l -> w spellings,
   # so "please" also matches "pleeease", "p-please" and "pwease".
   Hypno_Cute_Spelling_Matching: true
-  # Catastrophic-fullness lockdown. When a player wearing a real diaper
-  # (underwear type 2 or 3) accumulates this much DiaperFullness without
-  # changing, they get stuck on a giant soiled-diaper "block" of vanilla
-  # bone + brown wool, mounted on an invisible seat, and can't move until
-  # they (or a caregiver) change them. 0 disables the feature entirely.
-  # Default 1000 ~= roughly 10 unchanged messes in a basic diaper.
-  Hypermess_Threshold: 1000
+  # Sagging diaper. For players who switch "Sagging Diaper" on in their settings and wear a
+  # diaper or thick diaper (underwear type 2 or 3):
+  #   - wet: a small sag that follows the diaper's wet states, biggest when it leaks;
+  #   - messy: a sag that shows from DiaperFullness 100 and grows in seven steps up to this
+  #     number, where the diaper lifts the player off the ground and they cannot move until
+  #     they are changed. It keeps growing at 1.25, 1.5 and 2 times this number.
+  # A full mess adds about 50 in a diaper and 25 in a thick diaper, so 400 is about
+  # 8 unchanged messes (16 in a thick diaper). 0 switches the whole feature off.
+  Hypermess_Threshold: 400
   # Multiplier applied to the change cast time while a player is stuck in
   # hypermess. Default 3.0 -> a normal 5s caregiver change becomes 15s.
   Hypermess_Change_Multiplier: 3.0

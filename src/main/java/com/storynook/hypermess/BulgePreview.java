@@ -46,8 +46,8 @@ public final class BulgePreview implements Listener {
     public static final String TAG = "ap_bulge";
     public static final String SEAT_TAG = "ap_bulge_seat";
     /** The item models in the resource pack: assets/storynook/items/bulge_0.json to bulge_10.json. */
-    public static NamespacedKey model(int level) {
-        return new NamespacedKey("storynook", BulgeMath.modelName(level));
+    public static NamespacedKey model(String name) {
+        return new NamespacedKey("storynook", name);
     }
 
     /** Ticks a size change takes to animate. */
@@ -71,7 +71,14 @@ public final class BulgePreview implements Listener {
         float lastYaw = Float.NaN;
         float body = Float.NaN;
         boolean sneak;
-        int shown = -1;
+        /** Model now on the display. */
+        String shown;
+        /** Model wanted (a name in the resource pack). */
+        String model;
+        /** Made by "/debug bulge": the model follows the level and the driver leaves it alone. */
+        boolean manual;
+        /** Players it is hidden from at the moment. */
+        final java.util.Set<UUID> hiddenFrom = new java.util.HashSet<>();
         double lastX, lastZ;
         double rideHeight = Double.NaN;
         long growNextTick;
@@ -94,6 +101,69 @@ public final class BulgePreview implements Listener {
     public void shutdown() {
         if (task != null) task.cancel();
         for (UUID id : new ArrayList<>(states.keySet())) remove(id);
+    }
+
+    // ------------------------------------------------------------ for the game itself (SagDriver)
+
+    private java.util.function.BiPredicate<Player, Player> viewerRule;
+
+    /** (viewer, owner) -> may this viewer see the owner's sag while the owner can still walk? */
+    public void setViewerRule(java.util.function.BiPredicate<Player, Player> rule) {
+        this.viewerRule = rule;
+    }
+
+    /** Shows this size and model on the player; does nothing to a bulge made by "/debug bulge". */
+    public void show(Player p, int level, String model) {
+        UUID id = p.getUniqueId();
+        State s = states.get(id);
+        if (s != null && s.manual) return;
+        int l = BulgeMath.clamp(level);
+        if (s == null) {
+            s = new State();
+            states.put(id, s);
+        } else if (s.level == l && model.equals(s.model) && s.part != null && s.part.isValid()) {
+            return;
+        }
+        s.level = l;
+        s.model = model;
+        s.growNextTick = 0;
+        apply(p, s, false);
+    }
+
+    /** Takes the player's sag away (and sets them down); leaves a "/debug bulge" one alone. */
+    public void hide(Player p) {
+        State s = states.get(p.getUniqueId());
+        if (s != null && !s.manual) remove(p.getUniqueId());
+    }
+
+    public boolean isLifted(Player p) {
+        State s = states.get(p.getUniqueId());
+        return s != null && s.lifted;
+    }
+
+    public boolean isManual(Player p) {
+        State s = states.get(p.getUniqueId());
+        return s != null && s.manual;
+    }
+
+    /**
+     * Hides a walking sag from viewers who asked not to see them. Once lifted it is shown to
+     * everyone, or its owner would seem to float on nothing.
+     */
+    private void visibility(Player p, State s) {
+        for (Player viewer : p.getWorld().getPlayers()) {
+            if (viewer == p) continue;
+            boolean see = s.lifted || s.manual || viewerRule == null || viewerRule.test(viewer, p);
+            boolean hidden = s.hiddenFrom.contains(viewer.getUniqueId());
+            if (!see && !hidden) {
+                viewer.hideEntity(plugin, s.part);
+                s.hiddenFrom.add(viewer.getUniqueId());
+            } else if (see && hidden) {
+                viewer.showEntity(plugin, s.part);
+                s.hiddenFrom.remove(viewer.getUniqueId());
+                s.glueNew = true;
+            }
+        }
     }
 
     // ------------------------------------------------------------ debug command
@@ -135,6 +205,7 @@ public final class BulgePreview implements Listener {
             }
             case "grow": {
                 State s = states.computeIfAbsent(id, k -> new State());
+                s.manual = true;
                 s.level = 0;
                 s.growNextTick = tick + GROW_STEP_TICKS;
                 apply(p, s, false);
@@ -148,6 +219,7 @@ public final class BulgePreview implements Listener {
                     return null;
                 }
                 State s = states.computeIfAbsent(id, k -> new State());
+                s.manual = true;
                 s.level = level;
                 s.growNextTick = 0;
                 apply(p, s, true);
@@ -159,24 +231,25 @@ public final class BulgePreview implements Listener {
 
     // ------------------------------------------------------------ building and resizing
 
-    private static ItemStack modelItem(int level) {
+    private static ItemStack modelItem(String model) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setItemModel(model(level));
+            meta.setItemModel(model(model));
             item.setItemMeta(meta);
         }
         return item;
     }
 
     private void apply(Player p, State s, boolean animate) {
+        if (s.manual || s.model == null) s.model = BulgeMath.modelName(s.level);
         Location feet = p.getLocation();
         if (s.part == null || !s.part.isValid()) {
             Location at = feet.clone();
             at.setYaw((float) PlayerEffects.bodyYaw(p));
             at.setPitch(0);
             s.part = p.getWorld().spawn(at, ItemDisplay.class, d -> {
-                d.setItemStack(modelItem(s.level));
+                d.setItemStack(modelItem(s.model));
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 d.setPersistent(false);
                 d.addScoreboardTag(TAG);
@@ -185,12 +258,13 @@ public final class BulgePreview implements Listener {
             });
             s.glueNew = true;
             animate = true;
-            s.shown = s.level;
+            s.shown = s.model;
+            s.hiddenFrom.clear();
         }
-        if (s.shown != s.level) {
+        if (!s.model.equals(s.shown)) {
             // A different size is a different model; the swap is instant, so nothing is animated.
-            s.part.setItemStack(modelItem(s.level));
-            s.shown = s.level;
+            s.part.setItemStack(modelItem(s.model));
+            s.shown = s.model;
             animate = false;
         }
         boolean lift = BulgeMath.lifted(s.level);
@@ -338,6 +412,7 @@ public final class BulgePreview implements Listener {
                 }
             }
             if (s.part == null || !s.part.isValid()) continue;
+            if (tick % GLUE_RESEND_TICKS == 0) visibility(p, s);
             if (s.lifted) {
                 // Held on the seat: put the player back if something took them off.
                 if (s.seat != null && s.seat.isValid() && p.getVehicle() == null) {

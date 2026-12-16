@@ -99,6 +99,8 @@ public class LoadStats {
 
         // Perk toggles -- always persisted (cheap, orthogonal to feature flags).
         stats.setHyperMessEnabled(config.getBoolean("Perks.HyperMessEnabled", false));
+        stats.setSaggingDiaper(config.getBoolean("Sagging.Mine", false));
+        stats.setSeeSagging(config.getBoolean("Sagging.SeeOthers", true));
         stats.setHyperWetEnabled(config.getBoolean("Perks.HyperWetEnabled", false));
         stats.setLaxativeIntenseEnabled(config.getBoolean("Perks.LaxativeIntenseEnabled", false));
         if (Globalconfig.get("Hypno") != null && (Boolean) Globalconfig.get("Hypno")) {

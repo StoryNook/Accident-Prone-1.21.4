@@ -30,6 +30,10 @@ public class PlayerStats {
     private int minFill = 30;
     private boolean optin, messing, hardcore, BladderLockIncon, BowelLockIncon, AllCaregiver, specialCG, visableUnderwear, fillbar, showfill, showunderwear;
     private boolean hyperMessEnabled = false;
+    /** Settings menu: my diaper visibly sags as it fills (and lifts me once it is far too full). */
+    private boolean saggingDiaper = false;
+    /** Settings menu: I see other players' sagging diapers while they can still walk. */
+    private boolean seeSagging = true;
     private boolean hyperWetEnabled = false;
     private boolean laxativeIntenseEnabled = false;
     private boolean pottyHelp = false;
@@ -196,6 +200,10 @@ public class PlayerStats {
     public boolean getHardcore() {return hardcore;}
     public void setHardcore(boolean bool) {hardcore = bool;}
 
+    public boolean getSaggingDiaper() { return saggingDiaper; }
+    public void setSaggingDiaper(boolean on) { saggingDiaper = on; }
+    public boolean getSeeSagging() { return seeSagging; }
+    public void setSeeSagging(boolean on) { seeSagging = on; }
     public boolean getHyperMessEnabled() {return hyperMessEnabled;}
     public void setHyperMessEnabled(boolean bool) {hyperMessEnabled = bool;}
 

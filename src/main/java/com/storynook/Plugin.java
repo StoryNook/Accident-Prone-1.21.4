@@ -82,6 +82,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private com.storynook.hypermess.HypermessManager hypermessManager;
 
   private com.storynook.hypermess.BulgePreview bulgePreview;
+  private com.storynook.hypermess.SagDriver sagDriver;
   public com.storynook.hypermess.BulgePreview getBulgePreview() {
     return bulgePreview;
   }
@@ -482,6 +483,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     // Prototype of the rounded bulge; only "/debug bulge" drives it.
     this.bulgePreview = new com.storynook.hypermess.BulgePreview(this);
     this.bulgePreview.start();
+    // The real feature: sags from each player's own numbers, for players who switched it on.
+    this.sagDriver = new com.storynook.hypermess.SagDriver(this, bulgePreview);
+    this.hypermessManager.setSagDriver(sagDriver);
+    this.sagDriver.start();
 
     // Create an array of all your listener objects
     Object[] listeners = new Object[]{ playerEventListener,
@@ -900,6 +905,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     if (hypermessManager != null) {
         hypermessManager.shutdown();
     }
+    if (sagDriver != null) sagDriver.shutdown();
     if (bulgePreview != null) bulgePreview.shutdown();
     if (nannyManager != null && nannyManager.getCareEngine() != null) {
         nannyManager.getCareEngine().shutdownIcons();

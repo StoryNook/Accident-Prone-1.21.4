@@ -42,6 +42,43 @@ class BulgeMathTest {
     }
 
     @Test
+    void messLevelsFollowTheThreshold() {
+        assertEquals(-1, BulgeMath.messLevel(99.9, 400));
+        assertEquals(0, BulgeMath.messLevel(100, 400));
+        assertEquals(6, BulgeMath.messLevel(399, 400));
+        assertEquals(7, BulgeMath.messLevel(400, 400));
+        assertEquals(8, BulgeMath.messLevel(500, 400));
+        assertEquals(9, BulgeMath.messLevel(600, 400));
+        assertEquals(10, BulgeMath.messLevel(800, 400));
+        assertEquals(10, BulgeMath.messLevel(99999, 400));
+        assertEquals(-1, BulgeMath.messLevel(5000, 0));
+        int last = -1;
+        for (int f = 100; f < 1000; f += 10) {
+            int l = BulgeMath.messLevel(f, 1000);
+            assertTrue(l >= last && l < BulgeMath.LIFT_LEVEL, "never lifted under the threshold: " + f);
+            last = l;
+        }
+        assertEquals(6, last);
+        assertEquals(7, BulgeMath.messLevel(100, 100));
+    }
+
+    @Test
+    void wetSagsFollowTheDiaperStatesAndNeverLift() {
+        assertEquals(0, BulgeMath.wetStage(0));
+        assertEquals(1, BulgeMath.wetStage(20));
+        assertEquals(2, BulgeMath.wetStage(51));
+        assertEquals(3, BulgeMath.wetStage(100));
+        assertEquals(3, BulgeMath.wetStage(900));
+        for (int s = 1; s <= 3; s++) {
+            assertFalse(BulgeMath.lifted(BulgeMath.wetGeometry(s)));
+            String name = BulgeMath.wetModelName(s);
+            for (String file : new String[] {"items/" + name + ".json", "models/item/" + name + ".json"}) {
+                assertTrue(new java.io.File("src/main/resources/StoryNook1.2.4/assets/storynook/" + file).isFile(), file);
+            }
+        }
+    }
+
+    @Test
     void everyLevelHasItsOwnModelInThePack() {
         assertEquals("bulge_0", BulgeMath.modelName(-2));
         assertEquals("bulge_10", BulgeMath.modelName(40));

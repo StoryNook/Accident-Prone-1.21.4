@@ -59,6 +59,8 @@ public final class StateDump {
         lines.add("hyperMessEnabled=" + stats.getHyperMessEnabled());
         lines.add("hyperWetEnabled=" + stats.getHyperWetEnabled());
         lines.add("hypermessStuck=" + stats.getHypermessStuck());
+        lines.add("saggingDiaper=" + stats.getSaggingDiaper());
+        lines.add("seeSagging=" + stats.getSeeSagging());
         lines.add("hypnoPermission=" + stats.getHypnoPermission());
         lines.add("hypnoTriggers=" + stats.getHypnoTriggers());
         lines.add("laxEffectDelay=" + stats.getLaxEffectDelay());

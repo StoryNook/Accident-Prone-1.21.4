@@ -52,7 +52,7 @@ The 16 firing points, their preconditions, and the `ctx` keys each event carries
 | `accidentprone:diaper_punishment_expired` | Diaper-punishment timer ran out naturally | — | none | — |
 | `accidentprone:cursed_pants_equipped` | Cursed indestructible pants force-equipped on little | — | none | `reason` |
 | `accidentprone:behavior_score_changed` | (reserved) Behavior score changed for a little — not yet wired | — | none | — |
-| `accidentprone:hypermess_triggered` | Player wearing a diaper (type 2 or 3) crosses `Secret_Menu.Hypermess_Threshold` (HypermessManager.tick) | — (gating happens in `shouldTrigger` before firing) | per-worker, configurable via `Cooldown_Hypermess_Triggered_Seconds` | `fullness`, `threshold`, `underwearType` |
+| `accidentprone:hypermess_triggered` | Player with Sagging Diaper on, wearing a diaper (type 2 or 3), reaches `Secret_Menu.Hypermess_Threshold` and is lifted (SagDriver.tick) | — (gating happens in `shouldTrigger` before firing) | per-worker, configurable via `Cooldown_Hypermess_Triggered_Seconds` | `fullness`, `threshold`, `underwearType` |
 | `accidentprone:hypermess_resolved` | Stuck player gets a successful change (Changing.applyChange → HypermessManager.unstick) | — | per-pair, configurable via `Cooldown_Hypermess_Resolved_Seconds` | `self` |
 | `accidentprone:toilet_false_alarm` | Little sat on toilet but neither stat needed relief (NannyAwarenessHelper → toilet_false_alarm signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, per-worker, 120s | — |
 | `accidentprone:toilet_blocked` | Little attempted toilet use while serving an active diaper-punishment (NannyAwarenessHelper → toilet_blocked signal) | Accidents; `Nanny_Toilet_Awareness_enabled` | scope=worker, none | `remaining` |

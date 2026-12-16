@@ -53,7 +53,8 @@ NAMES = list(PALETTE)
 def sup(*terms): return sum(abs(t) ** POWER for t in terms) <= 1.0
 
 class Shape:
-    def __init__(self, level):
+    def __init__(self, level, wet=0):
+        self.wet = wet                     # 0 = a mess model; 1-3 = a wet-only sag at this level's size
         self.l = level; self.w, self.h, self.d = width(level), height(level), depth(level)
         self.v = voxel(level)
         self.nx = 2 * math.ceil(self.w / self.v / 2); self.ny = math.ceil(self.h / self.v); self.nz = math.ceil(self.d / self.v)
@@ -125,7 +126,14 @@ class Shape:
                         p = self.pos(a, b, c)
                         if self.body(*p) and self.hole(*p): return "band"          # leg cuffs
         # A used look that grows with the level: blotchy (2-pixel patches plus speckle), never a clean edge.
-        f = l / MAX_LEVEL
+        if self.wet:
+            patch = random.Random((i // 2) * 7349 + (j // 2) * 911 + (k // 2) * 31337 + self.wet * 17).random()
+            wet = -yn + 0.22 * patch + 0.10 * rnd.random() - lerp(0.75, -0.55, self.wet / 3)
+            if wet > 0.55: return "stain2"
+            if wet > 0.0: return "stain"
+            if yn < -0.55: return "shade"
+            return "white2" if rnd.random() < 0.14 else "white"
+        f = (l + 2) / (MAX_LEVEL + 2)          # level 0 already holds a full mess, so it is never spotless
         patch = random.Random((i // 2) * 7349 + (j // 2) * 911 + (k // 2) * 31337 + l * 13).random()
         noise = 0.22 * patch + 0.10 * rnd.random()
         mess = -zn * 0.65 - yn * 0.75 + noise - lerp(MESS_START, MESS_END, f)
@@ -158,8 +166,9 @@ def main():
     png(os.path.join(base, "textures/item/bulge.png"), px, 16)
     for old in ("items/bulge.json", "models/item/bulge.json"):                     # the single stretched model
         if os.path.exists(os.path.join(base, old)): os.remove(os.path.join(base, old))
-    for level in range(MAX_LEVEL + 1):
-        sh = Shape(level); rnd = random.Random(626 + level)
+    jobs = [("bulge_%d" % l, l, 0) for l in range(MAX_LEVEL + 1)] + [("bulge_wet_%d" % w, w - 1, w) for w in (1, 2, 3)]
+    for name, level, wetness in jobs:
+        sh = Shape(level, wetness); rnd = random.Random(626 + level + 100 * wetness)
         X, Y, Z = range(sh.nx), range(sh.ny), range(sh.nz)
         solid = [[[sh.inside(i, j, k) for k in Z] for j in Y] for i in X]
         col = [[[sh.colour(i, j, k, solid, rnd) if solid[i][j][k] else None for k in Z] for j in Y] for i in X]
@@ -178,13 +187,12 @@ def main():
                     assert min(lo) >= -16 and max(hi) <= 32, "model too big for the game"
                     elements.append({"from": lo, "to": hi, "faces": {d: face for d in ("north", "south", "east", "west", "up", "down")}})
                     i = e + 1
-        name = "bulge_%d" % level
         json.dump({"model": {"type": "minecraft:model", "model": "storynook:item/" + name}},
                   open(os.path.join(base, "items", name + ".json"), "w"), indent=2)
         json.dump({"textures": {"0": "storynook:item/bulge", "particle": "storynook:item/bulge"}, "elements": elements},
                   open(os.path.join(base, "models/item", name + ".json"), "w"), separators=(",", ":"))
-        print("level %2d: %2dx%2dx%2d voxels, %4d elements" % (level, sh.nx, sh.ny, sh.nz, len(elements)))
-        if level in show:
+        print("%-12s %2dx%2dx%2d voxels, %4d elements" % (name, sh.nx, sh.ny, sh.nz, len(elements)))
+        if level in show and not wetness:
             sym = {None: " ", "white": "#", "white2": "#", "shade": "=", "band": "~", "band2": "~", "panel": "+", "tape": "T", "stain": ":", "stain2": "%", "mess": "m", "mess2": "M", "grey": "#"}
             print(" side (front is right)")
             for j in reversed(Y): print("   " + "".join(sym[next((col[i][j][k] for i in reversed(X) if col[i][j][k]), None)] * 2 for k in Z))

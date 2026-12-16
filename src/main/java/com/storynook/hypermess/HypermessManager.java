@@ -50,6 +50,9 @@ public final class HypermessManager {
     }
 
     public HypermessPdcKeys getPdcKeys() { return pdc; }
+    /** The sagging-diaper driver, which now does the lifting (the old block seat stays switched off). */
+    private SagDriver sag;
+    public void setSagDriver(SagDriver sag) { this.sag = sag; }
 
     /** Whether the feature is currently enabled (see {@link #FEATURE_ENABLED}). */
     public boolean isEnabled() { return FEATURE_ENABLED; }
@@ -144,6 +147,7 @@ public final class HypermessManager {
      */
     public void unstick(Player player) {
         if (player == null) return;
+        if (sag != null) sag.release(player);
         UUID id = player.getUniqueId();
         HypermessSeat seat = seats.remove(id);
         PlayerStats stats = plugin.getPlayerStats(id);
@@ -171,7 +175,7 @@ public final class HypermessManager {
 
     /** In-memory check — safe to call any time. */
     public boolean isStuck(Player player) {
-        return player != null && seats.containsKey(player.getUniqueId());
+        return player != null && (seats.containsKey(player.getUniqueId()) || (sag != null && sag.isStuck(player)));
     }
 
     /** Eject every passenger and remove every seat entity. Idempotent. */

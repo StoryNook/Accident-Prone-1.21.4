@@ -64,6 +64,9 @@ public class SettingsMenu implements Listener {
             if (config.get("Hypno") != null && (Boolean) config.get("Hypno")) totalItems++;
 
 
+            boolean sagAllowed = config.get("Accidents") != null && (Boolean) config.get("Accidents")
+                && config.get("Hypermess_Threshold") instanceof Number && ((Number) config.get("Hypermess_Threshold")).intValue() > 0;
+            if (sagAllowed) totalItems += 2;
             totalItems += urlCount;
 
             // Calculate inventory rows needed (9 items per row)
@@ -351,6 +354,33 @@ public class SettingsMenu implements Listener {
             if (config.get("Incontinence") != null && (Boolean) config.get("Incontinence")) menu.setItem(slot++, Incon);
             if (config.get("Show_Undies") != null && (Boolean) config.get("Show_Undies")) menu.setItem(slot++, showundies);
             if (HypnoToggle != null) menu.setItem(slot++, HypnoToggle);
+            if (sagAllowed) {
+                ItemStack sagging = new ItemStack(Material.WHITE_WOOL);
+                ItemMeta saggingMeta = sagging.getItemMeta();
+                if (saggingMeta != null) {
+                    saggingMeta.setDisplayName("Sagging Diaper");
+                    saggingMeta.setLore(Arrays.asList(
+                        "Your diaper visibly sags as it fills: " + (stats.getSaggingDiaper() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"),
+                        "Wet: a small sag, biggest when it leaks.",
+                        "Messy: it keeps growing past full.",
+                        ChatColor.RED + "After a certain point you will no longer",
+                        ChatColor.RED + "be able to move until you are changed.",
+                        "Diapers and thick diapers only."));
+                    sagging.setItemMeta(saggingMeta);
+                }
+                menu.setItem(slot++, sagging);
+                ItemStack seeSagging = new ItemStack(Material.SPYGLASS);
+                ItemMeta seeSaggingMeta = seeSagging.getItemMeta();
+                if (seeSaggingMeta != null) {
+                    seeSaggingMeta.setDisplayName("See Sagging Diapers");
+                    seeSaggingMeta.setLore(Arrays.asList(
+                        "Show other players' sagging diapers: " + (stats.getSeeSagging() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"),
+                        "One so full that its wearer cannot move",
+                        "is always shown."));
+                    seeSagging.setItemMeta(seeSaggingMeta);
+                }
+                menu.setItem(slot++, seeSagging);
+            }
             menu.setItem(slot++, AudioSettings);
             menu.setItem(slot++, PottyHelp);
 
@@ -447,6 +477,25 @@ public class SettingsMenu implements Listener {
                 if(stats.getOptin()){
                     IncontinenceMenu.IncontinenceSettings(player, plugin);
                 }else {player.sendMessage("You must be opted in to change this setting");}
+            }
+            else if (event.getCurrentItem().getType() == Material.WHITE_WOOL && "Sagging Diaper".equals(meta.getDisplayName())) {
+                if (stats.getOptin()) {
+                    stats.setSaggingDiaper(!stats.getSaggingDiaper());
+                    if (stats.getSaggingDiaper()) {
+                        player.sendMessage("Sagging Diaper: " + ChatColor.GREEN + "On");
+                        player.sendMessage(ChatColor.RED + "Warning: if your diaper gets far too full, you will no longer be able to move until you are changed.");
+                    } else {
+                        player.sendMessage("Sagging Diaper: " + ChatColor.RED + "Off");
+                    }
+                    SavePlayerStats.savePlayerStats(player);
+                } else {player.sendMessage("You must be opted in to change this setting");}
+                OpenSettings(player, plugin);
+            }
+            else if (event.getCurrentItem().getType() == Material.SPYGLASS && "See Sagging Diapers".equals(meta.getDisplayName())) {
+                stats.setSeeSagging(!stats.getSeeSagging());
+                player.sendMessage("See Sagging Diapers: " + (stats.getSeeSagging() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+                SavePlayerStats.savePlayerStats(player);
+                OpenSettings(player, plugin);
             }
             else if (meta.hasCustomModelData() && meta.getCustomModelData() == 627000 && event.getCurrentItem().getType() == Material.SLIME_BALL) {
                 if(stats.getOptin()){

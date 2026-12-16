@@ -53,6 +53,8 @@ public class CreateDefaultStats {
 
         // Perk toggles -- default off; supporters opt in via /hypermess /hyperwet /intenselax.
         stats.setHyperMessEnabled(false);
+        stats.setSaggingDiaper(false);
+        stats.setSeeSagging(true);
         stats.setHyperWetEnabled(false);
         stats.setLaxativeIntenseEnabled(false);
 
