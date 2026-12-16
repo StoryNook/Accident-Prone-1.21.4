@@ -30,6 +30,7 @@ public class RoomLockListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (event.getClickedBlock() == null) return;
         if (isLockedForPlayer(event.getPlayer().getUniqueId(), event.getClickedBlock())) {
             event.setCancelled(true);
@@ -39,6 +40,7 @@ public class RoomLockListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (isLockedForPlayer(event.getPlayer().getUniqueId(), event.getBlock())) {
             event.setCancelled(true);
             event.getPlayer().sendMessage(org.bukkit.ChatColor.RED + "Nanny says no.");

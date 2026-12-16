@@ -37,6 +37,7 @@ public class Toilet implements Listener{
     //trapdoor when another plugin (e.g. WorldGuard) rolled back the cauldron.
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlaceToilet(BlockPlaceEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         ItemStack item = event.getItemInHand();
         if (item.hasItemMeta() && item.getItemMeta().hasCustomModelData() && item.getItemMeta().getCustomModelData() == 626006) {
 
@@ -78,6 +79,7 @@ public class Toilet implements Listener{
     //Toilet interaction
     @EventHandler
     public void onToiletInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         // PlayerInteractEvent fires for main hand and off-hand both. Without
         // this filter, our trapdoor toggle would flip twice and net to nothing.
         if (event.getHand() != EquipmentSlot.HAND) return;
@@ -497,6 +499,7 @@ public class Toilet implements Listener{
     //Returns toilet on break
     @EventHandler
     public void onToiletBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Block block = event.getBlock();
         if (block != null && block.getType() == Material.CAULDRON) {
             Block trapdoorBlock = block.getLocation().add(0, 1, 0).getBlock();

@@ -78,6 +78,18 @@ public final class TrapDestination implements CarryDestination {
             return false;
         }
         NannyData data = nanny.getData();
+        // Ask before the little is moved in: if she may not use the switch, nobody is shut in.
+        org.bukkit.World switchWorld = data.getHomeWorld() == null ? null
+                : org.bukkit.Bukkit.getWorld(data.getHomeWorld());
+        if (switchWorld != null && !com.storynook.nanny.Protection.mayUse(data, little,
+                switchWorld.getBlockAt(trap.at.x, trap.at.y, trap.at.z))) {
+            s.clearOrder(little.getUniqueId());
+            NannyChatEngine refusedChat = m.getChatEngine();
+            if (refusedChat != null && com.storynook.nanny.Protection.sayRefusedOnce(data.getNannyUUID())) {
+                refusedChat.sayPlain(data, little, com.storynook.nanny.Protection.SENTENCE);
+            }
+            return false;
+        }
         Location dest = target.location().clone();
         dest.setYaw(little.getLocation().getYaw());
         dest.setPitch(little.getLocation().getPitch());

@@ -28,6 +28,7 @@ public final class HomeBlockListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         // The block overload lets the scanner run its washer/toilet/water
         // checks on the placed block itself.
         scanner.onBlockChanged(nannies.get(), event.getBlockPlaced());
@@ -35,6 +36,7 @@ public final class HomeBlockListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         scanner.onBlockChanged(nannies.get(), event.getBlock().getWorld().getName(),
                 event.getBlock().getX(), event.getBlock().getY(), event.getBlock().getZ(),
                 Material.AIR);

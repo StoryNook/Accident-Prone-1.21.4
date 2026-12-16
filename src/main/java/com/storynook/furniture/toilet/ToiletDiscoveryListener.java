@@ -29,6 +29,7 @@ public final class ToiletDiscoveryListener implements Listener {
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Block b = event.getClickedBlock();
         if (b == null) return;
         if (!isToilet(b)) return;
@@ -38,6 +39,7 @@ public final class ToiletDiscoveryListener implements Listener {
 
     @EventHandler
     public void onBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Block b = event.getBlock();
         if (b == null) return;
         if (b.getType() == Material.CAULDRON) {

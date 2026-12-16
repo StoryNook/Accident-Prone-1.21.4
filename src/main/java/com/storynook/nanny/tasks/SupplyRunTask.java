@@ -135,6 +135,7 @@ public final class SupplyRunTask implements NannyTask {
 
     /** In SELECTED chest mode only the listed positions may be used. */
     private boolean isAllowed(NannyData data, HomeMap.Pos pos) {
+        if (!protectionAllows(data, pos)) return false;
         if (data.getChestMode() != NannyData.ChestMode.SELECTED) return true;
         for (String locStr : data.getSelectedChests()) {
             if (locStr == null) continue;
@@ -150,6 +151,14 @@ public final class SupplyRunTask implements NannyTask {
             }
         }
         return false;
+    }
+
+    /** False when the claim plugins refuse her owner this container (asked once per five minutes). */
+    private static boolean protectionAllows(NannyData data, HomeMap.Pos pos) {
+        if (!com.storynook.nanny.Protection.enabled()) return true;
+        World w = data.getHomeWorld() == null ? null : org.bukkit.Bukkit.getWorld(data.getHomeWorld());
+        if (w == null) return true;
+        return com.storynook.nanny.Protection.mayUse(data, null, w.getBlockAt(pos.x, pos.y, pos.z));
     }
 
     @Override
@@ -169,6 +178,11 @@ public final class SupplyRunTask implements NannyTask {
         Block block = world.getBlockAt(target.x(), target.y(), target.z());
         HomeMap map = scanner.mapFor(data.getNannyUUID());
 
+        if (!com.storynook.nanny.Protection.mayUse(data, little, block)) {
+            // Treated like a container that is gone, so she does not come back for a while.
+            if (map != null) map.remove(target.x(), target.y(), target.z());
+            return Result.FAIL_GIVEUP;
+        }
         if (!(block.getState() instanceof InventoryHolder holder)) {
             // Broken or replaced while she was walking here: forget it.
             if (map != null) map.remove(target.x(), target.y(), target.z());

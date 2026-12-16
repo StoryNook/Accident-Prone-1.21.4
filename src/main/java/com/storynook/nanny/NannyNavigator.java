@@ -286,6 +286,8 @@ public class NannyNavigator {
         BlockData bd = block.getBlockData();
         if (!(bd instanceof Openable)) return;
         if (((Openable) bd).isOpen()) return;
+        // Ask the claim plugins as her owner; a door she may not use stays shut.
+        if (!com.storynook.nanny.Protection.mayUse(data, null, block)) return;
 
         String key = blockKey(block);
         if (pendingRestore.contains(key)) return;

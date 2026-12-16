@@ -75,6 +75,7 @@ public class DiaperPail implements Listener {
     //Opening of the Diaper Pail, creates inventory file on open if it doesn't exist yet
     @EventHandler
     public void OpenDiaperPail(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock().getType() == Material.BARRIER) {
             CustomItemCoolDown cooldown = new CustomItemCoolDown();
             if(cooldown.cooldown.contains(event.getPlayer().getUniqueId())){
@@ -339,6 +340,7 @@ public class DiaperPail implements Listener {
     @SuppressWarnings("deprecation")
     @EventHandler
     public void PlaceDiaperPail(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (event.getAction() == Action.RIGHT_CLICK_BLOCK) {
             Block clickedBlock = event.getClickedBlock();
             ItemStack itemInHand = event.getItem();

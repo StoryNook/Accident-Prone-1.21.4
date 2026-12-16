@@ -324,6 +324,15 @@ public final class FarmTask implements NannyTask {
             svc.forgetFarm(data, f);
             return Result.FAIL_GIVEUP;
         }
+        if (!com.storynook.nanny.Protection.mayUse(data, little, block)) {
+            // Not hers to touch: give this farm up for a while and say so once.
+            drop(data.getNannyUUID(), data, true);
+            NannyChatEngine refusedChat = engine.getManager().getChatEngine();
+            if (refusedChat != null && little != null && com.storynook.nanny.Protection.sayRefusedOnce(data.getNannyUUID())) {
+                refusedChat.sayPlain(data, little, com.storynook.nanny.Protection.SENTENCE);
+            }
+            return Result.DONE;
+        }
         nanny.faceLocation(block.getLocation().add(0.5, 0.5, 0.5));
         svc.beginRun(data, f);
         if (f.lever) {
@@ -386,6 +395,7 @@ public final class FarmTask implements NannyTask {
         if (hw == null || r.spots == null) return Result.DONE;
         World world = here.getWorld();
         int done = 0;
+        List<int[]> refused = new ArrayList<>();
         for (int[] s : r.spots) {
             if (done >= MAX_PLANT_PER_ACT) break;
             Location c = new Location(world, s[0] + 0.5, s[1] + 0.5, s[2] + 0.5);
@@ -395,11 +405,24 @@ public final class FarmTask implements NannyTask {
             Material crop = Material.matchMaterial(FarmPolicy.cropFor(seed));
             Material seedMat = Material.matchMaterial(seed);
             if (crop == null || seedMat == null) continue;
+            if (!com.storynook.nanny.Protection.mayPlace(data, null, world.getBlockAt(s[0], s[1], s[2]), crop)) {
+                refused.add(s); // never planted here again this run
+                continue;
+            }
             ItemStack taken = hw.takeFromBag(data, seedMat, 1);
             if (taken == null) continue;
             world.getBlockAt(s[0], s[1], s[2]).setType(crop);
             r.planted++;
             done++;
+        }
+        if (!refused.isEmpty()) {
+            r.spots.removeAll(refused);
+            NannyChatEngine refusedChat = engine.getManager().getChatEngine();
+            Player refusedTo = data.getOwnerUUID() == null ? null : Bukkit.getPlayer(data.getOwnerUUID());
+            if (refusedChat != null && refusedTo != null
+                    && com.storynook.nanny.Protection.sayRefusedOnce(data.getNannyUUID())) {
+                refusedChat.sayPlain(data, refusedTo, com.storynook.nanny.Protection.SENTENCE);
+            }
         }
         return Result.DONE;
     }

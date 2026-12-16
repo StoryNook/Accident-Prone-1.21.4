@@ -22,6 +22,7 @@ public class PlayerInteract implements Listener {
 
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Player actor = event.getPlayer();
         PlayerStats Stats = plugin.getPlayerStats(actor.getUniqueId());
         ItemStack itemInHand = actor.getInventory().getItemInMainHand();

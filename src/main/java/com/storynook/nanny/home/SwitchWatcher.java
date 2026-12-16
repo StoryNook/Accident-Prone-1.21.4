@@ -121,6 +121,7 @@ public final class SwitchWatcher implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         try {
             if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
             if (event.getHand() != EquipmentSlot.HAND) return;
@@ -251,6 +252,7 @@ public final class SwitchWatcher implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         try {
             Block block = event.getBlock();
             if (block == null) return;

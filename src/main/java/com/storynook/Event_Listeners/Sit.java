@@ -47,6 +47,7 @@ public class Sit implements Listener{
     public static Map<UUID, ArmorStand> seatedPlayers = new HashMap<>();
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if(event.getAction() == Action.RIGHT_CLICK_BLOCK){
             Player player = event.getPlayer();
             ItemStack itemInHand = player.getInventory().getItemInMainHand();

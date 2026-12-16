@@ -39,6 +39,7 @@ public class CribListener implements Listener {
 
     @EventHandler
     public void onPlace(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         // Kill-switch
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
@@ -182,6 +183,7 @@ public class CribListener implements Listener {
 
     @EventHandler
     public void onLeftClickBlock(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
         if (event.getAction() != Action.LEFT_CLICK_BLOCK) return;
@@ -267,6 +269,7 @@ public class CribListener implements Listener {
 
     @EventHandler(priority = org.bukkit.event.EventPriority.NORMAL, ignoreCancelled = true)
     public void onBlockBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
 

@@ -40,6 +40,7 @@ public class CribPlacement implements Listener{
     @SuppressWarnings("deprecation")
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         // New display-entity crib system handles placement; skip the legacy
         // armor-stand path when Crib_New_System is enabled. The new system
         // fires at the same priority and cancels the event, but cancellation

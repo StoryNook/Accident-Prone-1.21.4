@@ -208,6 +208,14 @@ public final class HouseWorkTask implements NannyTask {
             if (p.hasPos()) {
                 if (world == null) return Result.FAIL_RETRY;
                 block = world.getBlockAt(p.x(), p.y(), p.z());
+                if (!com.storynook.nanny.Protection.mayUse(data, little, block)) {
+                    // Treated like a chest that is gone: forget it so she does not walk back.
+                    HomeMap refusedMap = scanner.mapFor(id);
+                    if (refusedMap != null) refusedMap.remove(p.x(), p.y(), p.z());
+                    pending.remove(id);
+                    if (com.storynook.nanny.Protection.sayRefusedOnce(id)) say(data, null, little, com.storynook.nanny.Protection.SENTENCE);
+                    return Result.FAIL_GIVEUP;
+                }
             }
             HomeMap map = scanner.mapFor(id);
             int moved = 0;

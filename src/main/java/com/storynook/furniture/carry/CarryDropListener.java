@@ -41,6 +41,7 @@ public class CarryDropListener implements Listener {
 
     @EventHandler
     public void onRightClickBlock(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Object killSwitch = plugin.getGlobalConfig().get("Crib_New_System");
         if (killSwitch instanceof Boolean && !((Boolean) killSwitch)) return;
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.RIGHT_CLICK_AIR) return;

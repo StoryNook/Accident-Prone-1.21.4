@@ -100,6 +100,8 @@ Warnings:
 # Nanny NPC System
 Nanny:
   enabled: true
+  # She asks claim/protection plugins first, as her owner (or the little if the owner is offline). false = never ask.
+  Respect_Protection: true
   Owner_Timeout_Days: 14
   Max_Server_Nannies: 50
   Default_Home_Radius: 50

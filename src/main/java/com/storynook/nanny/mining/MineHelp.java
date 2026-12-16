@@ -182,6 +182,7 @@ public final class MineHelp implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!VEIN_DIGGING) return;
         if (firing) return;
         Player breaker = event.getPlayer();
@@ -297,6 +298,7 @@ public final class MineHelp implements Listener {
         Block spot = here.getBlock();
         if (!spot.getType().isAir()) return;
         if (!spot.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) return;
+        if (!com.storynook.nanny.Protection.mayPlace(data, owner, spot, Material.TORCH)) return;
         if (!takeTorch(data)) return;
         spot.setType(Material.TORCH);
         UUID id = data.getNannyUUID();

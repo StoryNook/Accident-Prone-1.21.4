@@ -142,14 +142,14 @@ public final class MineHelpTask implements NannyTask {
         }
 
         // Ask other plugins (claims, protection) first, in the name of the player she helps.
-        BlockBreakEvent breakEvent = new BlockBreakEvent(block, helped);
         mh.setFiring(true);
+        boolean mayBreak;
         try {
-            Bukkit.getPluginManager().callEvent(breakEvent);
+            mayBreak = com.storynook.nanny.Protection.mayBreak(data, helped, block);
         } finally {
             mh.setFiring(false);
         }
-        if (breakEvent.isCancelled()) {
+        if (!mayBreak) {
             mh.done(id, q);
             return Result.DONE;
         }

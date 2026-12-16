@@ -252,6 +252,21 @@ public final class HouseWork {
 
     /** Which chests she may use: null = all, otherwise a test per position. */
     public Predicate<HomeMap.Pos> allowedChests(NannyData data) {
+        Predicate<HomeMap.Pos> base = allowedByMode(data);
+        if (data == null || !com.storynook.nanny.Protection.enabled()) return base;
+        final org.bukkit.World world;
+        try {
+            world = data.getHomeWorld() == null ? null : org.bukkit.Bukkit.getWorld(data.getHomeWorld());
+        } catch (RuntimeException e) {
+            return base;
+        }
+        if (world == null) return base;
+        // Also drop chests the claim plugins refuse her owner (cached, so cheap).
+        return pos -> (base == null || base.test(pos))
+                && com.storynook.nanny.Protection.mayUse(data, null, world.getBlockAt(pos.x, pos.y, pos.z));
+    }
+
+    private Predicate<HomeMap.Pos> allowedByMode(NannyData data) {
         if (data == null) return p -> false;
         NannyData.ChestMode mode = data.getChestMode();
         if (mode == NannyData.ChestMode.ALL) return null;

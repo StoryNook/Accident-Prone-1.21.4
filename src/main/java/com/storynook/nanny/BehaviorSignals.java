@@ -159,6 +159,7 @@ public class BehaviorSignals implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onInteractSwingMarker(org.bukkit.event.player.PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         org.bukkit.event.block.Action action = event.getAction();
         if (action != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
                 && action != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
@@ -177,6 +178,7 @@ public class BehaviorSignals implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onBlockPlaceSwingMarker(org.bukkit.event.block.BlockPlaceEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         punchGate.markNonAttack(event.getPlayer().getUniqueId(), System.currentTimeMillis());
     }
 

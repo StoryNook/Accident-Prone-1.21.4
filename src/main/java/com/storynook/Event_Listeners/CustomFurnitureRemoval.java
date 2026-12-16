@@ -34,6 +34,7 @@ import com.storynook.Event_Listeners.DiaperPail;
 public class CustomFurnitureRemoval implements Listener{
     @EventHandler
     public void PunchFurniture(PlayerInteractEvent event){
+        if (com.storynook.nanny.Protection.asking()) return;
         if (event.getAction() == Action.LEFT_CLICK_BLOCK ) {
             CustomItemCoolDown cooldown = new CustomItemCoolDown();
             if(cooldown.cooldown.contains(event.getPlayer().getUniqueId())){

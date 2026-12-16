@@ -373,6 +373,9 @@ public final class TrapService {
         World world = data.getHomeWorld() == null ? null : Bukkit.getWorld(data.getHomeWorld());
         if (world == null) return false;
         Block block = world.getBlockAt(trap.at.x, trap.at.y, trap.at.z);
+        // She asks the claim plugins first. Closing is the only trap step that asks:
+        // letting a player OUT (open, below) never does.
+        if (!com.storynook.nanny.Protection.mayUse(data, little, block)) return false;
         boolean operated;
         if (trap.lever) {
             // Already in the closed position counts: she still opens it later.
@@ -428,6 +431,8 @@ public final class TrapService {
                     System.currentTimeMillis()));
         }
         boolean flipped = false;
+        // Releasing a held player always wins over protection plugins: this deliberately
+        // does NOT call Protection.mayUse, so nobody can be left locked in by a claim.
         try {
             World world = Bukkit.getWorld(hold.world);
             if (world != null) {

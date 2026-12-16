@@ -200,6 +200,7 @@ public class PantsCrafting implements Listener{
                 
     @EventHandler
     public void EquipLeggings(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Player player = event.getPlayer();
         PlayerInventory inventory = player.getInventory();
         ItemStack itemInHand = player.getInventory().getItemInMainHand();

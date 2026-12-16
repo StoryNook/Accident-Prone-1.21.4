@@ -58,6 +58,7 @@ public final class DepositSoiledTask implements NannyTask {
 
         Location pail = engine.findNearestPail(nannyLoc, homeR);
         if (pail == null) return null;
+        if (!com.storynook.nanny.Protection.mayUse(data, little, pail.getBlock())) return null;
 
         return new Candidate(45, little, pail, "deposit");
     }
@@ -74,6 +75,7 @@ public final class DepositSoiledTask implements NannyTask {
         double homeR = data.getHomeRadius();
         Location pail = engine.findNearestPail(nannyLoc, homeR);
         if (pail == null) return Result.FAIL_RETRY;
+        if (!com.storynook.nanny.Protection.mayUse(data, little, pail.getBlock())) return Result.FAIL_GIVEUP;
 
         double pailDistSq = pail.distanceSquared(nannyLoc);
         if (pailDistSq > 4.0) {

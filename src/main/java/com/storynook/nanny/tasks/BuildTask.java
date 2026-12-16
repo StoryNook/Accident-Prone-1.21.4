@@ -247,6 +247,14 @@ public final class BuildTask implements NannyTask {
             if (world == null) return Result.FAIL_RETRY;
             Block block = world.getBlockAt(p.x(), p.y(), p.z());
             HomeMap map = scanner.mapFor(id);
+            if (("LOOK".equals(p.action()) || "FETCH".equals(p.action()))
+                    && !com.storynook.nanny.Protection.mayUse(data, little, block)) {
+                // Treated like a chest that is gone: forget it so she does not walk back.
+                if (map != null) map.remove(p.x(), p.y(), p.z());
+                pending.remove(id);
+                if (com.storynook.nanny.Protection.sayRefusedOnce(id)) say(data, null, little, com.storynook.nanny.Protection.SENTENCE);
+                return Result.FAIL_GIVEUP;
+            }
             switch (p.action()) {
                 case "LOOK" -> scanner.remember(data, block, now);
                 case "FETCH" -> {
@@ -296,11 +304,8 @@ public final class BuildTask implements NannyTask {
                     // not always the same thing as the block that ends up in the world.
                     Material itemMat = p.item() == null ? null : Material.matchMaterial(p.item());
                     if (itemMat == null) break;
-                    BlockPlaceEvent ev = new BlockPlaceEvent(block, block.getState(),
-                            block.getRelative(org.bukkit.block.BlockFace.DOWN),
-                            new ItemStack(itemMat), builder, true, EquipmentSlot.HAND);
-                    Bukkit.getPluginManager().callEvent(ev);
-                    if (ev.isCancelled() || !ev.canBuild()) {
+                    // Asked in the owner's name (the builder if the owner is offline).
+                    if (!com.storynook.nanny.Protection.mayPlace(data, builder, block, itemMat)) {
                         say(data, plan, little, "I'm not allowed to build there, so I've stopped.");
                         build.save(data, null);
                         if (TestEvents.isEnabled()) {

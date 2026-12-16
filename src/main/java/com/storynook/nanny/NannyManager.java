@@ -714,6 +714,7 @@ public class NannyManager implements Listener {
      */
     @EventHandler
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Action action = event.getAction();
         if (action != Action.RIGHT_CLICK_BLOCK && action != Action.RIGHT_CLICK_AIR) {
             return;
@@ -906,6 +907,7 @@ public class NannyManager implements Listener {
         mineHelp.forget(nannyUUID);
         farmService.forget(nannyUUID);
         buildService.forget(nannyUUID);
+        com.storynook.nanny.Protection.forget(nannyUUID);
         if (careEngine != null) careEngine.forgetFarmRun(nannyUUID);
         if (navigator != null) {
             navigator.stop();

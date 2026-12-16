@@ -126,6 +126,7 @@ public class HighchairListener implements Listener {
 
     @EventHandler
     public void onPlace(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!nurseryEnabled()) return;
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         if (event.getHand() != EquipmentSlot.HAND) return;
@@ -225,6 +226,7 @@ public class HighchairListener implements Listener {
 
     @EventHandler
     public void onLeftClickBarrier(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!nurseryEnabled()) return;
         if (event.getAction() != Action.LEFT_CLICK_BLOCK) return;
         if (event.getHand() != EquipmentSlot.HAND) return;
@@ -277,6 +279,7 @@ public class HighchairListener implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!nurseryEnabled()) return;
         Block b = event.getBlock();
         if (b.getType() != Material.BARRIER) return;

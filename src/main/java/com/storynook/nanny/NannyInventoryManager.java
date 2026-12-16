@@ -196,8 +196,19 @@ public class NannyInventoryManager {
         return -1;
     }
 
-    /** Lists the chest blocks the Nanny is allowed to scan for the given mode. */
+    /**
+     * The chest blocks she may scan: the ones the chest mode allows, minus any chest the
+     * claim plugins refuse her owner (asked once per chest per five minutes).
+     */
     private List<Block> chestCandidates(NannyData data, World world) {
+        List<Block> out = chestCandidatesByMode(data, world);
+        out.removeIf(b -> b != null && b.getType() == Material.CHEST
+                && !com.storynook.nanny.Protection.mayUse(data, null, b));
+        return out;
+    }
+
+    /** Lists the chest blocks the Nanny is allowed to scan for the given mode. */
+    private List<Block> chestCandidatesByMode(NannyData data, World world) {
         List<Block> out = new ArrayList<>();
         if (data.getChestMode() == NannyData.ChestMode.SELECTED) {
             for (String locStr : data.getSelectedChests()) {

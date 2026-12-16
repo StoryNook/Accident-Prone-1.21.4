@@ -74,7 +74,8 @@ public final class LaundryLoadTask implements NannyTask {
         double homeR = data.getHomeRadius();
         if (nannyLoc.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
-        Location washer = engine.findNearestWasher(nannyLoc, homeR, LaundryLoadTask::isLoadable);
+        Location washer = engine.findNearestWasher(nannyLoc, homeR,
+                f -> isLoadable(f) && com.storynook.nanny.Protection.mayUse(data, little, f.getBlock()));
         if (washer == null) return null;
         if (washer.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
@@ -91,7 +92,8 @@ public final class LaundryLoadTask implements NannyTask {
         if (nannyLoc == null || !nannyLoc.getWorld().equals(little.getWorld())) return Result.FAIL_RETRY;
         double homeR = data.getHomeRadius();
 
-        Location washer = engine.findNearestWasher(nannyLoc, homeR, LaundryLoadTask::isLoadable);
+        Location washer = engine.findNearestWasher(nannyLoc, homeR,
+                f -> isLoadable(f) && com.storynook.nanny.Protection.mayUse(data, little, f.getBlock()));
         if (washer == null) return Result.FAIL_RETRY;
 
         if (washer.distanceSquared(nannyLoc) > 4.0) {

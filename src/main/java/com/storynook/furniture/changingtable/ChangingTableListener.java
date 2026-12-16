@@ -66,6 +66,7 @@ public final class ChangingTableListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onRightClickPlace(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!isOn()) return;
         if (event.getHand() != EquipmentSlot.HAND) return;
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
@@ -756,6 +757,7 @@ public final class ChangingTableListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onLeftClickBarrier(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!isOn()) return;
         if (event.getAction() != Action.LEFT_CLICK_BLOCK) return;
         if (event.getHand() != EquipmentSlot.HAND) return;
@@ -820,6 +822,7 @@ public final class ChangingTableListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onBarrierBreak(org.bukkit.event.block.BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         if (!isOn()) return;
         Block b = event.getBlock();
         if (b.getType() != Material.BARRIER) return;

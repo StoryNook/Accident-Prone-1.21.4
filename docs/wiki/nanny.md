@@ -455,6 +455,16 @@ A Nanny with a home learns it the way someone living there would.
 
 Code: `nanny/home/HomeMap` and `HomeScanCursor` (pure, tested), `HomeScanner`, `HomeBlockListener`, `SupplyRunPolicy` (pure, tested), `tasks/SupplyRunTask`, `NannyCareEngine.tickHomeKnowledge`. Test events: `nanny_home_scan`, `nanny_supply_run`.
 
+## Claims and protection plugins
+- She asks the claim and protection plugins before she touches the world, as if her owner were doing it. Wherever the owner is trusted on a claim, she may act.
+- If the owner is offline she asks as the little she is serving. If neither is online she leaves things alone.
+- Covered: levers, buttons and doors, chests and furnaces (including the washer and the diaper pail), replanting a farm, placing torches, mining help, and building.
+- When a refusal stops something a player asked for she says "I'm not allowed to use that here." (at most once every ten minutes); a refused chest is forgotten for a while, like a chest that is gone.
+- Letting a trapped player out always works, whatever the claim says. Shutting someone in is asked about first.
+- Answers are remembered for five minutes, so a protection plugin is asked once per block, not every two seconds. A protection plugin that errors is logged and treated as "allowed".
+- Switch it off with `Nanny.Respect_Protection: false` in config.yml (default true).
+- Code: `nanny/Protection` (the asking) and `nanny/ProtectionCache` (the remembering).
+
 ## Furnace work
 
 A Nanny with a home and chest access (chest mode All or Selected) does furnace work on request, the way a housemate would.

@@ -183,6 +183,7 @@ public final class FarmService implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         try {
             if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
             if (event.getHand() != EquipmentSlot.HAND) return;

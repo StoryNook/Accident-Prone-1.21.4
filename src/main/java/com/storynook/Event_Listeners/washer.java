@@ -39,6 +39,7 @@ public class washer implements Listener{
     
     @EventHandler
     public void onWasherPlace(BlockPlaceEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         ItemStack item = event.getItemInHand();
 
         if (item.hasItemMeta() && item.getItemMeta().hasCustomModelData() && item.getItemMeta().getCustomModelData() == 626014) {
@@ -81,6 +82,7 @@ public class washer implements Listener{
     }  
     @EventHandler
     public void onBlockBreak(BlockBreakEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
         Block block = event.getBlock();
         
         if (block.getState() instanceof Furnace) {
