@@ -13,8 +13,6 @@ public final class BulgeMath {
     public static final int MAX_LEVEL = 10;
     /** From this level the bulge is so big that it lifts the player off the ground. */
     public static final int LIFT_LEVEL = 7;
-    /** Model size in blocks at scale 1. */
-    public static final double MODEL_W = 1.0, MODEL_H = 0.75, MODEL_D = 1.0;
     /** Height of the waistband above the feet while walking. */
     public static final double WAIST_Y = 0.82;
     /** How far in front of the body centre the front of the diaper sits while walking. */
@@ -55,9 +53,14 @@ public final class BulgeMath {
         return lifted(level) ? lerp(1.45, 2.1, t(level)) : lerp(0.50, 1.15, t(level));
     }
 
-    public static double scaleX(int level) { return width(level) / MODEL_W; }
-    public static double scaleY(int level) { return height(level) / MODEL_H; }
-    public static double scaleZ(int level) { return depth(level) / MODEL_D; }
+    /**
+     * Name of the resource-pack model for a level ("bulge_0" to "bulge_10"). Every level has its own
+     * model, drawn at its real size by tools/bulge_model.py (which repeats the sizes above), so the
+     * diaper itself stays the size of the player and only the sag grows. Shown at scale 1.
+     */
+    public static String modelName(int level) {
+        return "bulge_" + clamp(level);
+    }
 
     /** Height of the model's centre above the feet (walking) or the ground (lifted). */
     public static double centreY(int level) {

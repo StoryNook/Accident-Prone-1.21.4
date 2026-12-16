@@ -1,61 +1,116 @@
 #!/usr/bin/env python3
-"""Generates the hyper mess bulge model for the resource pack (stdlib only).
-usage: bulge_model.py <pack_root>      e.g. src/main/resources/StoryNook1.2.4
-Writes assets/storynook/items/bulge.json, models/item/bulge.json and textures/item/bulge.png.
+"""Generates the hyper mess bulge models for the resource pack (stdlib only).
+usage: bulge_model.py <pack_root> [levels to draw in the terminal, e.g. 0 3 6 9]
+Writes, for each fullness level 0-10, assets/storynook/items/bulge_<n>.json and
+models/item/bulge_<n>.json, plus the shared textures/item/bulge.png.
 
-The shape is voxel art at normal Minecraft pixel size: a pillowy rounded diaper seat, 16 wide,
-12 high and 16 deep, with a waist opening on top, two leg notches at the front and tapes.
-The model's FRONT is +Z (south). The plugin scales it per fullness level.
-Tune the constants below and run again; nothing here is hand-edited afterwards."""
-import json, os, random, struct, sys, zlib
+Each level is its own model, so the diaper itself (waistband, tapes, leg holes) stays the size of
+the player while the sag below and behind it grows. Levels 0-6 hang from the waist; levels 7-10
+rest on the ground with the player sitting in the top.
+The model's FRONT is +Z (south). The sizes below MUST match BulgeMath.java.
+Tune the constants and run again; nothing here is hand-edited afterwards."""
+import json, math, os, random, struct, sys, zlib
 
-W, H, D = 16, 12, 16
-POWER = 2.6            # 2 = ball, higher = boxier pillow
-PALETTE = {            # name: (r, g, b)
-    "white":  (244, 244, 247),
-    "white2": (232, 233, 240),
-    "shade":  (214, 216, 226),
-    "band":   (203, 221, 246),   # waistband and leg cuffs
-    "band2":  (181, 204, 240),
-    "panel":  (190, 214, 245),   # front panel the tapes stick to
-    "tape":   (86, 140, 214),
-    "stain":  (226, 212, 170),   # lower back, light
-    "stain2": (201, 178, 124),   # lower back, deeper
+# ---- the same numbers as BulgeMath.java
+MAX_LEVEL, LIFT_LEVEL = 10, 7
+WAIST_Y, FRONT = 0.82, 0.17
+def lifted(l): return l >= LIFT_LEVEL
+def lerp(a, b, t): return a + (b - a) * t
+def tt(l): return (l - LIFT_LEVEL) / (MAX_LEVEL - LIFT_LEVEL) if lifted(l) else l / (LIFT_LEVEL - 1)
+def width(l):  return lerp(1.35, 2.0, tt(l)) if lifted(l) else lerp(0.62, 1.10, tt(l))
+def height(l): return lerp(0.85, 1.25, tt(l)) if lifted(l) else lerp(0.36, 0.64, tt(l))
+def depth(l):  return lerp(1.45, 2.1, tt(l)) if lifted(l) else lerp(0.50, 1.15, tt(l))
+def centre_y(l): return height(l) / 2 if lifted(l) else WAIST_Y - height(l) / 2
+def back(l): return depth(l) * 0.12 if lifted(l) else depth(l) / 2 - FRONT
+def voxel(l): return 1 / 16                                 # one game pixel at every level (display scale 1)
+
+# ---- the diaper itself, in blocks, the same at every level
+POWER = 2.6                 # 2 = ball, higher = boxier pillow
+BRIEF_X, BRIEF_Y, BRIEF_Z = 0.31, 0.18, 0.25     # half sizes of the level 0 diaper
+BRIEF_ZC = -0.08            # its centre sits a little behind the body
+BAND_H = 0.125              # waistband height
+BAND_X, BAND_Z, BAND_ZC = 0.31, 0.19, -0.02
+SACK_TOP = 0.06             # the sag starts this far under the top of the waistband
+DISH_X, DISH_Z, DISH_ZC, DISH_DEPTH = 0.36, 0.34, 0.05, 0.25   # where the player sits once lifted
+
+PALETTE = {
+    "white":  (244, 244, 247), "white2": (232, 233, 240), "shade": (214, 216, 226),
+    "band":   (203, 221, 246), "band2": (181, 204, 240),      # waistband and leg cuffs
+    "panel":  (190, 214, 245), "tape":  (86, 140, 214),       # front panel and the tapes on it
+    "stain":  (226, 212, 170), "stain2": (201, 178, 124),     # lower back
 }
 NAMES = list(PALETTE)
 
-def body(i, j, k):
-    x = (i + 0.5 - W / 2) / (W / 2); y = (j + 0.5 - H / 2) / (H / 2); z = (k + 0.5 - D / 2) / (D / 2)
-    return abs(x) ** POWER + abs(y) ** POWER + abs(z) ** POWER <= 1.0
+def sup(*terms): return sum(abs(t) ** POWER for t in terms) <= 1.0
 
-def notch(i, j, k):
-    """Leg notches: front, lower half, either side of the middle strip."""
-    x = (i + 0.5 - W / 2) / (W / 2); y = (j + 0.5 - H / 2) / (H / 2); z = (k + 0.5 - D / 2) / (D / 2)
-    return z > 0.30 and y < -0.05 and 0.22 < abs(x) < 0.80
+class Shape:
+    def __init__(self, level):
+        self.l = level; self.w, self.h, self.d = width(level), height(level), depth(level)
+        self.v = voxel(level)
+        self.nx = 2 * math.ceil(self.w / self.v / 2); self.ny = math.ceil(self.h / self.v); self.nz = math.ceil(self.d / self.v)
 
-def inside(i, j, k):
-    if not (0 <= i < W and 0 <= j < H and 0 <= k < D) or not body(i, j, k): return False
-    x = (i + 0.5 - W / 2) / (W / 2); z = (k + 0.5 - D / 2) / (D / 2)
-    # waist opening: a shallow dish in the top where the body goes in
-    if j >= H - 2 and (x / 0.50) ** 2 + ((z - 0.10) / 0.42) ** 2 < 1.0: return False
-    return not notch(i, j, k)
+    def pos(self, i, j, k):
+        """Voxel centre: x, height above the feet/ground, and z from the body's middle (front is +)."""
+        x = (i + 0.5 - self.nx / 2) * self.v
+        y = (j + 0.5 - self.ny / 2) * self.v + centre_y(self.l)
+        z = (k + 0.5 - self.nz / 2) * self.v - back(self.l)
+        return x, y, z
 
-def colour(i, j, k, solid, rnd):
-    x = (i + 0.5 - W / 2) / (W / 2); y = (j + 0.5 - H / 2) / (H / 2); z = (k + 0.5 - D / 2) / (D / 2)
-    def empty(a, b, c): return not (0 <= a < W and 0 <= b < H and 0 <= c < D and solid[a][b][c])
-    surface = any(empty(*p) for p in ((i+1,j,k),(i-1,j,k),(i,j+1,k),(i,j-1,k),(i,j,k+1),(i,j,k-1)))
-    if not surface: return "white"
-    if j >= H - 2:                                                              # top: white like the rest, so no ring shows
-        return "white2" if j == H - 1 else "white"                              # round the body once the model has grown
-    if z > 0.55 and H - 5 <= j < H - 2:                                         # upper front
-        return "tape" if 0.45 < abs(x) < 0.80 else "panel"
-    nb = ((i+1,j,k),(i-1,j,k),(i,j+1,k),(i,j-1,k),(i,j,k+1),(i,j,k-1))
-    if any(0 <= a < W and 0 <= b < H and 0 <= c < D and body(a, b, c) and notch(a, b, c) for a, b, c in nb):
-        return "band"                                                           # leg cuffs: the rim of each notch
-    if z < -0.10 and y < -0.15:                                                 # lower back
-        return "stain2" if (y < -0.45 and z < -0.35 and rnd.random() < 0.75) else "stain"
-    if y < -0.55: return "shade"
-    return "white2" if rnd.random() < 0.14 else "white"
+    def notch(self, x, y, z):
+        """Leg holes: channels at the front for the legs, from the hips down."""
+        return not lifted(self.l) and z > -0.02 and y < WAIST_Y - 0.19 and 0.07 < abs(x) < 0.25
+
+    def body(self, x, y, z):
+        l = self.l
+        if lifted(l):
+            return sup(x / (self.w / 2), (y - self.h / 2) / (self.h / 2), (z + back(l)) / (self.d / 2))
+        if y > WAIST_Y - BAND_H and y < WAIST_Y:                                    # waistband slab
+            if abs(x / BAND_X) ** 4 + abs((z - BAND_ZC) / BAND_Z) ** 4 <= 1.0: return True
+        if sup(x / BRIEF_X, (y - (WAIST_Y - BRIEF_Y)) / BRIEF_Y, (z - BRIEF_ZC) / BRIEF_Z): return True
+        if l == 0: return False
+        # the sag: a pear hanging from the diaper, widest low down and reaching backwards
+        top, bottom = WAIST_Y - SACK_TOP, WAIST_Y - self.h
+        s = (y - (top + bottom) / 2) / ((top - bottom) / 2)
+        if abs(s) > 1: return False
+        u = max(0.0, s); e = u * u * (3 - 2 * u)
+        a, c = self.w / 2, self.d / 2
+        rx, rz = lerp(1.0, BRIEF_X / a, e), lerp(1.0, BRIEF_Z / c, e)
+        zc = lerp(-back(l), BRIEF_ZC, e)
+        return sup(x / (a * rx), s, (z - zc) / (c * rz))
+
+    def inside(self, i, j, k):
+        if not (0 <= i < self.nx and 0 <= j < self.ny and 0 <= k < self.nz): return False
+        x, y, z = self.pos(i, j, k)
+        if not self.body(x, y, z): return False
+        if lifted(self.l):
+            return not (y > self.h - DISH_DEPTH and (x / DISH_X) ** 2 + ((z - DISH_ZC) / DISH_Z) ** 2 < 1.0)
+        return not self.notch(x, y, z)
+
+    def colour(self, i, j, k, solid, rnd):
+        x, y, z = self.pos(i, j, k); l = self.l
+        nb = ((i+1,j,k),(i-1,j,k),(i,j+1,k),(i,j-1,k),(i,j,k+1),(i,j,k-1))
+        def empty(a, b, c): return not (0 <= a < self.nx and 0 <= b < self.ny and 0 <= c < self.nz and solid[a][b][c])
+        if not any(empty(*p) for p in nb): return "white"
+        yn = (y - centre_y(l)) / (self.h / 2); zn = (z + back(l)) / (self.d / 2)
+        if lifted(l):
+            ring = (x / (DISH_X + 0.16)) ** 2 + ((z - DISH_ZC) / (DISH_Z + 0.16)) ** 2 < 1.0
+            if ring and y > self.h - DISH_DEPTH:                                    # waistband: the rim of the seat
+                return "band2" if j == self.ny - 1 else "band"
+            if z > DISH_ZC + DISH_Z and self.h - 0.50 < y <= self.h - DISH_DEPTH + 0.13 and abs(x) < 0.50:
+                return "tape" if abs(x) > 0.26 else "panel"
+        else:
+            if y > WAIST_Y - BAND_H: return "band2" if y > WAIST_Y - self.v else "band"
+            if z > 0.09 and y > WAIST_Y - 0.32 and abs(x) <= BRIEF_X:               # upper front
+                return "tape" if 0.13 < abs(x) < 0.26 else "panel"
+            if y > WAIST_Y - 0.40:
+                for a, b, c in nb:
+                    if 0 <= a < self.nx and 0 <= b < self.ny and 0 <= c < self.nz:
+                        p = self.pos(a, b, c)
+                        if self.body(*p) and self.notch(*p): return "band"          # leg cuffs
+        if zn < -0.10 and yn < -0.15:                                               # lower back
+            return "stain2" if (yn < -0.45 and zn < -0.35 and rnd.random() < 0.75) else "stain"
+        if yn < -0.55: return "shade"
+        return "white2" if rnd.random() < 0.14 else "white"
 
 def png(path, pixels, size):
     raw = b"".join(b"\x00" + b"".join(bytes(p) + b"\xff" for p in row) for row in pixels)
@@ -65,44 +120,48 @@ def png(path, pixels, size):
     open(path, "wb").write(data)
 
 def main():
-    root = sys.argv[1]; rnd = random.Random(626)
-    solid = [[[inside(i, j, k) for k in range(D)] for j in range(H)] for i in range(W)]
-    col = [[[colour(i, j, k, solid, rnd) if solid[i][j][k] else None for k in range(D)] for j in range(H)] for i in range(W)]
-    # palette texture: 16x16, each colour a 4x4 block
-    px = [[(255, 255, 255)] * 16 for _ in range(16)]
-    cell = {}
+    root = sys.argv[1]; show = {int(a) for a in sys.argv[2:]}
+    base = os.path.join(root, "assets/storynook")
+    for sub in ("items", "models/item", "textures/item"): os.makedirs(os.path.join(base, sub), exist_ok=True)
+    px = [[(255, 255, 255)] * 16 for _ in range(16)]; cell = {}
     for n, name in enumerate(NAMES):
         cx, cy = n % 4, n // 4; cell[name] = (cx, cy)
         for yy in range(4):
             for xx in range(4): px[cy * 4 + yy][cx * 4 + xx] = PALETTE[name]
-    y0 = (16 - H) / 2
-    elements = []
-    for j in range(H):
-        for k in range(D):
-            i = 0
-            while i < W:
-                c = col[i][j][k]
-                if c is None: i += 1; continue
-                e = i
-                while e + 1 < W and col[e + 1][j][k] == c: e += 1
-                cx, cy = cell[c]; uv = [cx * 4 + 1, cy * 4 + 1, cx * 4 + 3, cy * 4 + 3]
-                face = {"uv": uv, "texture": "#0"}
-                elements.append({"from": [i, y0 + j, k], "to": [e + 1, y0 + j + 1, k + 1],
-                                 "faces": {d: face for d in ("north", "south", "east", "west", "up", "down")}})
-                i = e + 1
-    for sub in ("items", "models/item", "textures/item"):
-        os.makedirs(os.path.join(root, "assets/storynook", sub), exist_ok=True)
-    json.dump({"model": {"type": "minecraft:model", "model": "storynook:item/bulge"}},
-              open(os.path.join(root, "assets/storynook/items/bulge.json"), "w"), indent=2)
-    json.dump({"textures": {"0": "storynook:item/bulge", "particle": "storynook:item/bulge"}, "elements": elements},
-              open(os.path.join(root, "assets/storynook/models/item/bulge.json"), "w"), separators=(",", ":"))
-    png(os.path.join(root, "assets/storynook/textures/item/bulge.png"), px, 16)
-    print("elements:", len(elements), "voxels:", sum(1 for i in range(W) for j in range(H) for k in range(D) if solid[i][j][k]))
-    # a rough picture for the terminal: front view (looking at +Z face) and side view
-    for title, view in (("front", lambda a, j: next((col[a][j][k] for k in range(D - 1, -1, -1) if col[a][j][k]), None)),
-                        ("side (front is right)", lambda a, j: next((col[i][j][a] for i in range(W - 1, -1, -1) if col[i][j][a]), None))):
-        print(title)
-        sym = {None: " ", "white": "#", "white2": "#", "shade": "=", "band": "~", "band2": "~", "panel": "+", "tape": "T", "stain": ":", "stain2": "%"}
-        for j in range(H - 1, -1, -1): print("  " + "".join(sym[view(a, j)] * 2 for a in range(16)))
+    png(os.path.join(base, "textures/item/bulge.png"), px, 16)
+    for old in ("items/bulge.json", "models/item/bulge.json"):                     # the single stretched model
+        if os.path.exists(os.path.join(base, old)): os.remove(os.path.join(base, old))
+    for level in range(MAX_LEVEL + 1):
+        sh = Shape(level); rnd = random.Random(626 + level)
+        X, Y, Z = range(sh.nx), range(sh.ny), range(sh.nz)
+        solid = [[[sh.inside(i, j, k) for k in Z] for j in Y] for i in X]
+        col = [[[sh.colour(i, j, k, solid, rnd) if solid[i][j][k] else None for k in Z] for j in Y] for i in X]
+        elements = []
+        for j in Y:
+            for k in Z:
+                i = 0
+                while i < sh.nx:
+                    c = col[i][j][k]
+                    if c is None: i += 1; continue
+                    e = i
+                    while e + 1 < sh.nx and col[e + 1][j][k] == c: e += 1
+                    cx, cy = cell[c]; face = {"uv": [cx * 4 + 1, cy * 4 + 1, cx * 4 + 3, cy * 4 + 3], "texture": "#0"}
+                    lo = [8 + i - sh.nx / 2, 8 + j - sh.ny / 2, 8 + k - sh.nz / 2]
+                    hi = [8 + e + 1 - sh.nx / 2, lo[1] + 1, lo[2] + 1]
+                    assert min(lo) >= -16 and max(hi) <= 32, "model too big for the game"
+                    elements.append({"from": lo, "to": hi, "faces": {d: face for d in ("north", "south", "east", "west", "up", "down")}})
+                    i = e + 1
+        name = "bulge_%d" % level
+        json.dump({"model": {"type": "minecraft:model", "model": "storynook:item/" + name}},
+                  open(os.path.join(base, "items", name + ".json"), "w"), indent=2)
+        json.dump({"textures": {"0": "storynook:item/bulge", "particle": "storynook:item/bulge"}, "elements": elements},
+                  open(os.path.join(base, "models/item", name + ".json"), "w"), separators=(",", ":"))
+        print("level %2d: %2dx%2dx%2d voxels, %4d elements" % (level, sh.nx, sh.ny, sh.nz, len(elements)))
+        if level in show:
+            sym = {None: " ", "white": "#", "white2": "#", "shade": "=", "band": "~", "band2": "~", "panel": "+", "tape": "T", "stain": ":", "stain2": "%"}
+            print(" side (front is right)")
+            for j in reversed(Y): print("   " + "".join(sym[next((col[i][j][k] for i in reversed(X) if col[i][j][k]), None)] * 2 for k in Z))
+            print(" front")
+            for j in reversed(Y): print("   " + "".join(sym[next((col[i][j][k] for k in reversed(Z) if col[i][j][k]), None)] * 2 for i in X))
 
 main()

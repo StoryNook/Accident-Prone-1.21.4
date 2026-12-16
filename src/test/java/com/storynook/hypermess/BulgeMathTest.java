@@ -42,10 +42,15 @@ class BulgeMathTest {
     }
 
     @Test
-    void scalesFollowTheModelSize() {
-        assertEquals(BulgeMath.width(4), BulgeMath.scaleX(4) * BulgeMath.MODEL_W, 1e-9);
-        assertEquals(BulgeMath.height(4), BulgeMath.scaleY(4) * BulgeMath.MODEL_H, 1e-9);
-        assertEquals(BulgeMath.depth(4), BulgeMath.scaleZ(4) * BulgeMath.MODEL_D, 1e-9);
+    void everyLevelHasItsOwnModelInThePack() {
+        assertEquals("bulge_0", BulgeMath.modelName(-2));
+        assertEquals("bulge_10", BulgeMath.modelName(40));
+        for (int l = 0; l <= BulgeMath.MAX_LEVEL; l++) {
+            String name = BulgeMath.modelName(l);
+            for (String file : new String[] {"items/" + name + ".json", "models/item/" + name + ".json"}) {
+                assertTrue(new java.io.File("src/main/resources/StoryNook1.2.4/assets/storynook/" + file).isFile(), file);
+            }
+        }
     }
 
     @org.junit.jupiter.api.Test

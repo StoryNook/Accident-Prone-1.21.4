@@ -45,8 +45,10 @@ import com.storynook.effects.PlayerEffects;
 public final class BulgePreview implements Listener {
     public static final String TAG = "ap_bulge";
     public static final String SEAT_TAG = "ap_bulge_seat";
-    /** The item model in the resource pack: assets/storynook/items/bulge.json. */
-    public static final NamespacedKey MODEL = new NamespacedKey("storynook", "bulge");
+    /** The item models in the resource pack: assets/storynook/items/bulge_0.json to bulge_10.json. */
+    public static NamespacedKey model(int level) {
+        return new NamespacedKey("storynook", BulgeMath.modelName(level));
+    }
 
     /** Ticks a size change takes to animate. */
     private static final int GROW_TICKS = 15;
@@ -69,6 +71,7 @@ public final class BulgePreview implements Listener {
         float lastYaw = Float.NaN;
         float body = Float.NaN;
         boolean sneak;
+        int shown = -1;
         double lastX, lastZ;
         double rideHeight = Double.NaN;
         long growNextTick;
@@ -156,11 +159,11 @@ public final class BulgePreview implements Listener {
 
     // ------------------------------------------------------------ building and resizing
 
-    private static ItemStack modelItem() {
+    private static ItemStack modelItem(int level) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
-            meta.setItemModel(MODEL);
+            meta.setItemModel(model(level));
             item.setItemMeta(meta);
         }
         return item;
@@ -173,17 +176,22 @@ public final class BulgePreview implements Listener {
             at.setYaw((float) PlayerEffects.bodyYaw(p));
             at.setPitch(0);
             s.part = p.getWorld().spawn(at, ItemDisplay.class, d -> {
-                d.setItemStack(modelItem());
+                d.setItemStack(modelItem(s.level));
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 d.setPersistent(false);
                 d.addScoreboardTag(TAG);
                 d.setShadowRadius(0f);
                 d.setTeleportDuration(2);
-                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
-                        new Vector3f(0.01f, 0.01f, 0.01f), new Quaternionf()));
             });
             s.glueNew = true;
             animate = true;
+            s.shown = s.level;
+        }
+        if (s.shown != s.level) {
+            // A different size is a different model; the swap is instant, so nothing is animated.
+            s.part.setItemStack(modelItem(s.level));
+            s.shown = s.level;
+            animate = false;
         }
         boolean lift = BulgeMath.lifted(s.level);
         if (lift) {
@@ -224,8 +232,7 @@ public final class BulgePreview implements Listener {
         double further = low ? BulgeMath.SNEAK_BACK : 0.0;
         Vector3f move = new Vector3f(0f, (float) (BulgeMath.centreY(s.level) + yOffset - down),
                 (float) -(BulgeMath.back(s.level) + further));
-        Vector3f scale = new Vector3f((float) BulgeMath.scaleX(s.level), (float) BulgeMath.scaleY(s.level),
-                (float) BulgeMath.scaleZ(s.level));
+        Vector3f scale = new Vector3f(1f, 1f, 1f);
         s.part.setInterpolationDelay(0);
         s.part.setInterpolationDuration(ticks);
         s.part.setTransformation(new Transformation(move, rot, scale, new Quaternionf()));
