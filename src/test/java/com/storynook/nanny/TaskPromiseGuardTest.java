@@ -55,7 +55,10 @@ class TaskPromiseGuardTest {
     @Test
     void honestLineAndPromptAreUsable() {
         assertTrue(TaskPromiseGuard.honestLine(new Random(1)).contains("{pet}"));
-        String p = TaskPromiseGuard.promptSection();
+        String p = TaskPromiseGuard.promptSection(false);
+        assertFalse(p.contains("bamboo farm"));
+        assertTrue(TaskPromiseGuard.promptSection(true).contains("bamboo farm"));
+        assertTrue(p.contains("point out ore"));
         assertTrue(p.contains("do NOT know how"));
         assertTrue(p.contains("always love me"));
     }

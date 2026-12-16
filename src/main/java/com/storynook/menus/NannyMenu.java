@@ -508,7 +508,8 @@ public class NannyMenu implements Listener {
             mineMeta.setLore(Arrays.asList(
                 mineOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
                 ChatColor.GRAY + "Carries things for you, places torches in",
-                ChatColor.GRAY + "the dark and warns of danger nearby.",
+                ChatColor.GRAY + "the dark, warns of danger nearby and",
+                ChatColor.GRAY + "points out ore she can see.",
                 ChatColor.GRAY + "She needs torches in her supplies.",
                 ChatColor.YELLOW + "Click to toggle"
             ));

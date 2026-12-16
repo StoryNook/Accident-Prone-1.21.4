@@ -519,6 +519,7 @@ Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `
 
 **Vein digging is held back for a later release** (switched off in code, `MineHelp.VEIN_DIGGING`): in this release she does not break any block. Carrying, torches and danger call-outs are on. The vein and pickaxe notes below describe the held-back part.
 
+- **Spotting ore.** While she follows you with this on, she looks around you every few seconds (7 blocks sideways, 4 up and down) and tells you about ore that is in plain view: "I can see some iron ore, ahead on your left, about 6 blocks away." She turns to face it. Only exposed ore with a clear line of sight from her or from you counts; she never sees through stone. Rare ore is mentioned first (ancient debris, diamond, emerald, then gold, lapis, redstone, iron, and last copper, coal, nether gold and quartz). Each vein is mentioned once; common ore at most every 2 minutes, iron and the like every 45 seconds, rare ore every 12 seconds. It works in the Nether too: ancient debris is rarely exposed by itself, so she mostly spots it in tunnels you have already opened. Code: `mining/OreSpotter` (pure, tested), `MineHelp.spotOre`; test event `nanny_ore_spotted`.
 - **Switch.** The "Helps While Mining" toggle on the Behavior page (on by default). It needs a pickaxe, and torches if you want light, in her supplies.
 - **Veins.** When her owner or one of her littles breaks an ore block near her, she digs out the rest of that vein (up to 12 blocks, never more than 6 blocks from the first). The ore goes into her work bag; what does not fit drops at her feet.
 - **Pickaxe.** She uses the cheapest pickaxe she carries that can mine that ore, so a diamond pickaxe is not worn out on coal. It loses one point of durability per block and she says so when it breaks. With no pickaxe good enough she says so once every 5 minutes and does not dig.
@@ -710,7 +711,7 @@ Code: `nanny/NannyNeedIcon.java`.
 
 ## Honest about what she can do
 
-- Everything she can really do in the world is done by code, not by the AI: care, restocking, house work, laundry, furnace work, making diapers, the two farm plans, the mining bag, following, potty permission and discipline.
+- Everything she can really do in the world is done by code, not by the AI: care, restocking, house work, laundry, furnace work, making diapers, the mining bag, torches and ore spotting, (the two farm plans, when that feature is switched on,) following, potty permission and discipline.
 - The AI is given that list and told that any other task (brewing, enchanting, crafting other items, other buildings, fighting, trading, fetching other things) is something she does not know how to do, and that she must say so instead of promising to try.
 - Safety net in code: if a player asks for a concrete task and the AI's reply still promises to do it ("I'll get started", "coming right up", "let me see what I can do"), the reply is replaced by an honest line such as "That isn't something I know how to do, so I won't promise it." A reply with a CARE tag is left alone, because then the thing really happens.
 - Requests about feelings or behaviour ("always love me", "be nicer") are not tasks and are never replaced; she answers them in character.

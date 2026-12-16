@@ -72,6 +72,14 @@ public final class MineHelp implements Listener {
     private final Map<UUID, Long> lastDangerMs = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastNoPickMs = new ConcurrentHashMap<>();
     private final Map<UUID, Long> lastBagFullMs = new ConcurrentHashMap<>();
+    // Ore spotting
+    private final Map<UUID, Long> lastSpotScanMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastSpotSaidMs = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Long>> lastSpotKindMs = new ConcurrentHashMap<>();
+    private final Map<UUID, java.util.ArrayDeque<OreSpotter.Told>> spotTold = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> spotCount = new ConcurrentHashMap<>();
+    /** Ticks between looks around for ore, per Nanny. */
+    private static final long SPOT_SCAN_GAP_MS = 4_000L;
 
     /** True while the mining task fires its own break event, so this class ignores it. */
     private boolean firing = false;
@@ -90,6 +98,11 @@ public final class MineHelp implements Listener {
         lastDangerMs.remove(nannyId);
         lastNoPickMs.remove(nannyId);
         lastBagFullMs.remove(nannyId);
+        lastSpotScanMs.remove(nannyId);
+        lastSpotSaidMs.remove(nannyId);
+        lastSpotKindMs.remove(nannyId);
+        spotTold.remove(nannyId);
+        spotCount.remove(nannyId);
     }
 
     /** Set by the mining task around the break event it fires for protection plugins. */
@@ -292,6 +305,96 @@ public final class MineHelp implements Listener {
                 }
             }
         }
+
+        spotOre(entity, data, owner, here, ownerLoc, now);
+    }
+
+    /**
+     * Ore spotting: she points out ore that is in view near the player. Only exposed ore with a clear
+     * line of sight from her or from the player counts; she never sees through stone.
+     */
+    private void spotOre(NannyEntity entity, NannyData data, Player owner, Location here, Location ownerLoc, long now) {
+        UUID id = data.getNannyUUID();
+        Long scanned = lastSpotScanMs.get(id);
+        if (scanned != null && now - scanned < SPOT_SCAN_GAP_MS) return;
+        lastSpotScanMs.put(id, now);
+        Long said = lastSpotSaidMs.get(id);
+        if (said != null && now - said < OreSpotter.GAP_ANY_MS) return;
+
+        World world = ownerLoc.getWorld();
+        int ox = ownerLoc.getBlockX(), oy = ownerLoc.getBlockY(), oz = ownerLoc.getBlockZ();
+        java.util.ArrayDeque<OreSpotter.Told> told = spotTold.computeIfAbsent(id, k -> new java.util.ArrayDeque<>());
+        Map<String, Long> kindAt = lastSpotKindMs.computeIfAbsent(id, k -> new ConcurrentHashMap<>());
+        java.util.List<OreSpotter.Told> toldList = new java.util.ArrayList<>(told);
+        java.util.List<Block> found = new java.util.ArrayList<>();
+        int minY = world.getMinHeight(), maxY = world.getMaxHeight() - 1;
+        for (int x = ox - OreSpotter.RADIUS; x <= ox + OreSpotter.RADIUS; x++) {
+            for (int z = oz - OreSpotter.RADIUS; z <= oz + OreSpotter.RADIUS; z++) {
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+                for (int y = Math.max(minY, oy - OreSpotter.RADIUS_Y); y <= Math.min(maxY, oy + OreSpotter.RADIUS_Y); y++) {
+                    Block b = world.getBlockAt(x, y, z);
+                    String type = b.getType().name();
+                    if (OreSpotter.value(type) <= 0) continue;
+                    if (b.getLocation().add(0.5, 0.5, 0.5).distance(ownerLoc) < OreSpotter.TOO_CLOSE) continue;
+                    if (OreSpotter.alreadyTold(toldList, type, x, y, z)) continue;
+                    Long kindSaid = kindAt.get(OreSpotter.kind(type));
+                    if (kindSaid != null && now - kindSaid < OreSpotter.gapMs(type)) continue;
+                    if (!exposed(b)) continue;
+                    found.add(b);
+                }
+            }
+        }
+        if (found.isEmpty()) return;
+        found.sort((a, b) -> {
+            int v = Integer.compare(OreSpotter.value(b.getType().name()), OreSpotter.value(a.getType().name()));
+            if (v != 0) return v;
+            return Double.compare(a.getLocation().distanceSquared(ownerLoc), b.getLocation().distanceSquared(ownerLoc));
+        });
+        Location herEye = here.clone().add(0, 1.6, 0);
+        Location ownerEye = owner.getEyeLocation();
+        int checked = 0;
+        for (Block b : found) {
+            if (checked++ >= 6) break; // sight checks are the costly part
+            if (!inSight(herEye, b) && !inSight(ownerEye, b)) continue;
+            String type = b.getType().name();
+            Location centre = b.getLocation().add(0.5, 0.5, 0.5);
+            String where = OreSpotter.direction(ownerLoc.getYaw(), centre.getX() - ownerLoc.getX(),
+                    centre.getY() - ownerEye.getY(), centre.getZ() - ownerLoc.getZ());
+            int n = spotCount.merge(id, 1, Integer::sum);
+            NannyChatEngine chat = manager.getChatEngine();
+            if (chat != null) chat.sayPlain(data, owner, OreSpotter.sentence(type, where, n));
+            entity.faceLocation(centre);
+            told.addLast(new OreSpotter.Told(OreSpotter.kind(type), b.getX(), b.getY(), b.getZ()));
+            while (told.size() > OreSpotter.REMEMBERED) told.removeFirst();
+            kindAt.put(OreSpotter.kind(type), now);
+            lastSpotSaidMs.put(id, now);
+            if (TestEvents.isEnabled()) {
+                TestEvents.event("nanny_ore_spotted", owner.getName(), "ore", type,
+                        "at", b.getX() + "," + b.getY() + "," + b.getZ());
+            }
+            return;
+        }
+    }
+
+    /** True when at least one side of the block is open to view. */
+    private static boolean exposed(Block b) {
+        for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[] {
+                org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.DOWN, org.bukkit.block.BlockFace.NORTH,
+                org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST}) {
+            if (!b.getRelative(f).getType().isOccluding()) return true;
+        }
+        return false;
+    }
+
+    /** True when nothing solid lies between the eye and the block. */
+    private static boolean inSight(Location eye, Block target) {
+        Location centre = target.getLocation().add(0.5, 0.5, 0.5);
+        org.bukkit.util.Vector dir = centre.toVector().subtract(eye.toVector());
+        double dist = dir.length();
+        if (dist < 0.1) return true;
+        org.bukkit.util.RayTraceResult hit = eye.getWorld().rayTraceBlocks(eye, dir.normalize(), dist + 0.5,
+                org.bukkit.FluidCollisionMode.NEVER, true);
+        return hit != null && hit.getHitBlock() != null && hit.getHitBlock().equals(target);
     }
 
     private void placeTorch(NannyEntity entity, NannyData data, Player owner, Location here, long now) {

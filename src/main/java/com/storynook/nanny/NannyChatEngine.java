@@ -1904,7 +1904,7 @@ public class NannyChatEngine implements Listener {
         }
 
         // --- What she can and cannot do in the world (keeps her from promising work she has no code for) ---
-        sb.append(TaskPromiseGuard.promptSection());
+        sb.append(TaskPromiseGuard.promptSection(com.storynook.nanny.build.BuildService.ENABLED));
 
         // --- Inventory snapshot ---
         String inv = summarizeInventory(data);
