@@ -35,15 +35,23 @@ import com.storynook.debug.TestEvents;
  * (HypermessManager, still switched off) is rebuilt on it.
  *
  * Levels 0..6: the bulge hangs behind the hips and follows the walking player. Two ways to follow,
- * switchable for comparison: "ride" (the pieces ride the player, perfectly smooth) and "follow"
- * (the pieces are moved to the player every tick). Levels 7..10: the bulge rests on the ground and
+ * switchable for comparison: "glue" (default: game clients are told the pieces ride the player, so
+ * they move perfectly smoothly, while the server keeps them separate and teleports still work),
+ * "ride" (the pieces really ride the player; plugins can then no longer teleport the player) and
+ * "follow" (the pieces are moved to the player every tick; trails behind). Levels 7..10: the bulge rests on the ground and
  * the player sits on top of it, lifted off the floor and unable to walk.
  */
 public final class BulgePreview implements Listener {
     public static final String TAG = "ap_bulge";
     public static final String SEAT_TAG = "ap_bulge_seat";
 
-    private static final Material MATERIAL = Material.WHITE_WOOL;
+    /** A plain, even texture: stretched wool showed every seam between the pieces. */
+    private static final Material MATERIAL = Material.WHITE_CONCRETE;
+    /** The turned box of each slice is this much lower at top and bottom, so the two never flicker. */
+    private static final float TURNED_INSET = 0.006f;
+    /** In "glue" mode the viewers are reminded this often (ticks), which also covers players who just came near. */
+    private static final int GLUE_RESEND_TICKS = 20;
+    private static final double GLUE_VIEW_DISTANCE = 64.0;
     /** Ticks a size change takes to animate. */
     private static final int GROW_TICKS = 15;
     /** Ticks between levels of "/debug bulge grow". */
@@ -51,7 +59,8 @@ public final class BulgePreview implements Listener {
 
     private static final class State {
         int level;
-        boolean ride = false; // riding pieces make Bukkit refuse to teleport the player (tested), so following is the default
+        /** "glue", "ride" or "follow". Really riding pieces make Bukkit refuse to teleport the player (tested). */
+        String mode = FakeMount.available() ? "glue" : "follow";
         boolean lifted;
         boolean busy; // true while we move the player on or off the seat ourselves
         final List<BlockDisplay> parts = new ArrayList<>();
@@ -60,6 +69,7 @@ public final class BulgePreview implements Listener {
         float lastYaw = Float.NaN;
         double rideHeight = Double.NaN;
         long growNextTick;
+        boolean glueNew = true;
     }
 
     private final Plugin plugin;
@@ -89,23 +99,27 @@ public final class BulgePreview implements Listener {
             case "off":
                 remove(id);
                 return "Bulge removed for " + p.getName() + ".";
+            case "glue":
             case "ride":
             case "follow": {
                 State s = states.get(id);
                 if (s == null) return "No bulge yet. Use /debug bulge <0-10> first.";
-                s.ride = what.equals("ride");
-                if (!s.ride) for (BlockDisplay d : s.parts) p.removePassenger(d);
+                if (what.equals("glue") && !FakeMount.available()) return "'glue' is not available on this server.";
+                if (s.mode.equals("glue")) glue(p, s, false);
+                s.mode = what;
+                if (!what.equals("ride")) for (BlockDisplay d : s.parts) p.removePassenger(d);
                 s.rideHeight = Double.NaN;
                 s.lastYaw = Float.NaN;
+                s.glueNew = true;
                 apply(p, s, false);
-                return "Bulge of " + p.getName() + " now uses '" + what + "'.";
+                return "Bulge of " + p.getName() + " now uses '" + s.mode + "'.";
             }
             case "tp": {
                 State s = states.get(id);
                 Location to = p.getLocation().add(3, 0, 0);
                 int passengers = p.getPassengers().size();
                 boolean ok = p.teleport(to);
-                String mode = s == null ? "none" : (s.lifted ? "lifted" : (s.ride ? "ride" : "follow"));
+                String mode = s == null ? "none" : (s.lifted ? "lifted" : s.mode);
                 TestEvents.event("bulge_tp", p.getName(), "ok", String.valueOf(ok), "mode", mode,
                         "passengers", String.valueOf(passengers),
                         "passengersAfter", String.valueOf(p.getPassengers().size()));
@@ -131,7 +145,7 @@ public final class BulgePreview implements Listener {
                 s.growNextTick = 0;
                 apply(p, s, true);
                 return "Bulge of " + p.getName() + " set to " + level
-                        + (BulgeMath.lifted(level) ? " (lifted, cannot walk)." : " (walking).");
+                        + (BulgeMath.lifted(level) ? " (lifted, cannot walk)." : " (walking, '" + s.mode + "').");
             }
         }
     }
@@ -162,6 +176,7 @@ public final class BulgePreview implements Listener {
             if (!s.lifted) {
                 // Coming to rest: the pieces stop following and stay where the player stood.
                 for (BlockDisplay d : s.parts) p.removePassenger(d);
+                if (s.mode.equals("glue")) glue(p, s, false);
                 s.ground = feet.clone();
                 s.ground.setPitch(0);
                 s.ground.setYaw((float) PlayerEffects.bodyYaw(p));
@@ -172,6 +187,7 @@ public final class BulgePreview implements Listener {
         } else if (s.lifted) {
             unseat(p, s);
             s.lifted = false;
+            s.glueNew = true;
             s.rideHeight = Double.NaN;
             s.lastYaw = Float.NaN;
         }
@@ -180,7 +196,20 @@ public final class BulgePreview implements Listener {
 
     /** Vertical correction while the pieces ride the player (they sit at the top of the head). */
     private static double rideOffset(State s) {
-        return s.ride && !Double.isNaN(s.rideHeight) ? -s.rideHeight : 0.0;
+        return !s.mode.equals("follow") && !Double.isNaN(s.rideHeight) ? -s.rideHeight : 0.0;
+    }
+
+    /** Tells everyone near that the pieces ride the player (on), or that nothing does (off). */
+    private void glue(Player p, State s, boolean on) {
+        int[] ids = new int[on ? s.parts.size() : 0];
+        for (int i = 0; i < ids.length; i++) ids[i] = s.parts.get(i).getEntityId();
+        for (Player viewer : p.getWorld().getPlayers()) {
+            if (viewer.getLocation().distanceSquared(p.getLocation()) > GLUE_VIEW_DISTANCE * GLUE_VIEW_DISTANCE) continue;
+            if (!FakeMount.send(viewer, p.getEntityId(), ids) && on) {
+                s.mode = "follow";
+                return;
+            }
+        }
     }
 
     private void shape(State s, double yOffset, int ticks) {
@@ -193,13 +222,17 @@ public final class BulgePreview implements Listener {
                 BlockDisplay d = s.parts.get(i * 2 + turned);
                 if (!d.isValid()) continue;
                 Quaternionf rot = new Quaternionf();
-                if (turned == 1) rot.rotateY((float) Math.toRadians(45));
+                float h = th;
+                if (turned == 1) {
+                    rot.rotateY((float) Math.toRadians(45));
+                    h = Math.max(0.01f, th - 2 * TURNED_INSET);
+                }
                 // Turn and scale the block about its own centre, then put that centre behind the hips.
-                Vector3f half = rot.transform(new Vector3f(w / 2f, th / 2f, w / 2f));
+                Vector3f half = rot.transform(new Vector3f(w / 2f, h / 2f, w / 2f));
                 Vector3f move = new Vector3f(0f, cy, -back).sub(half);
                 d.setInterpolationDelay(0);
                 d.setInterpolationDuration(ticks);
-                d.setTransformation(new Transformation(move, rot, new Vector3f(w, th, w), new Quaternionf()));
+                d.setTransformation(new Transformation(move, rot, new Vector3f(w, h, w), new Quaternionf()));
             }
         }
     }
@@ -291,7 +324,28 @@ public final class BulgePreview implements Listener {
                 continue;
             }
             float yaw = (float) PlayerEffects.bodyYaw(p);
-            if (s.ride) {
+            if (s.mode.equals("glue")) {
+                boolean turned = Float.isNaN(s.lastYaw) || Math.abs(yaw - s.lastYaw) > 1.5f;
+                // The server still has to keep the pieces near the player, or clients would lose sight of them.
+                boolean sync = tick % 10 == 0;
+                Location at = p.getLocation();
+                at.setYaw(yaw);
+                at.setPitch(0);
+                for (BlockDisplay d : s.parts) {
+                    if (!d.isValid()) continue;
+                    if (sync) d.teleport(at); else if (turned) d.setRotation(yaw, 0f);
+                }
+                if (turned || sync) s.lastYaw = yaw;
+                double h = p.getHeight();
+                if (Double.isNaN(s.rideHeight) || Math.abs(h - s.rideHeight) > 0.01) {
+                    s.rideHeight = h;
+                    shape(s, rideOffset(s), 2);
+                }
+                if (tick % GLUE_RESEND_TICKS == 0 || s.glueNew) {
+                    s.glueNew = false;
+                    glue(p, s, true);
+                }
+            } else if (s.mode.equals("ride")) {
                 boolean turned = Float.isNaN(s.lastYaw) || Math.abs(yaw - s.lastYaw) > 1.5f;
                 double h = Double.NaN;
                 for (BlockDisplay d : s.parts) {

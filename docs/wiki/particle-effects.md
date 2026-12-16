@@ -40,9 +40,9 @@ Every display is non-persistent and tagged `ap_fx`. They are removed on plugin d
 
 ## Hyper mess bulge (prototype)
 
-A rounded bulge that grows with a level from 0 to 10. Nothing in the game turns it on yet; it exists so the look can be judged. `/debug bulge <0-10|grow|off|ride|follow|tp> [player]`:
+A rounded bulge that grows with a level from 0 to 10. Nothing in the game turns it on yet; it exists so the look can be judged. `/debug bulge <0-10|grow|off|glue|ride|follow|tp> [player]`:
 
 - `0` to `6`: the bulge hangs behind the hips and the player walks freely. `7` to `10`: it rests on the ground and the player sits on top of it, lifted off the floor and unable to walk. `grow` steps from 0 to 10, one level every 2 seconds.
-- `follow` (default) moves the pieces to the player every tick. `ride` makes them ride the player, which is smoother, but a player with riding pieces cannot be teleported by plugins (`Player.teleport` returns false; tested on Paper 1.21.4), so it is for comparison only.
+- `glue` (default) tells game clients that the pieces ride the player while the server keeps them separate: smooth, and teleports keep working. There is no Bukkit API for it, so `hypermess/FakeMount` builds the set-passengers packet by reflection on the server's own classes; where that fails the mode falls back to `follow`. `follow` moves the pieces to the player every tick and trails behind. `ride` makes them really ride the player, but a player with riding pieces cannot be teleported by plugins (`Player.teleport` returns false; tested on Paper 1.21.4), so it is for comparison only.
 - `tp` tries a 3-block plugin teleport and reports whether it worked (test event `bulge_tp`).
-- Shape: 6 slices, each two white wool block displays (one turned 45 degrees), 12 displays per player. Code: `hypermess/BulgeMath` (pure, tested), `hypermess/BulgePreview`.
+- Shape: 6 slices, each two white concrete block displays (one turned 45 degrees and a hair lower, so the pair does not flicker), 12 displays per player. Code: `hypermess/BulgeMath` (pure, tested), `hypermess/BulgePreview`.
