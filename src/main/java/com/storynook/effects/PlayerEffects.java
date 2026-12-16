@@ -1,6 +1,7 @@
 package com.storynook.effects;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -20,27 +21,30 @@ import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
+import net.md_5.bungee.api.ChatColor;
+
 import com.storynook.Plugin;
 import com.storynook.PlayerStatsManagement.PlayerStats;
 
 /**
- * Visual accident effects: a leak drop that hangs on the player, stink lines behind the player and
- * puddles on the floor. One shared task drives everything. All effects are off by default
+ * Visual accident effects: a leak drop that hangs behind a player who stands still (and drips straight
+ * down while the player moves), stink lines behind the player and puddles on the floor. One shared task drives everything. All effects are off by default
  * (config.yml, section Effects).
  *
  * Player setting (stats.getParticleEffects()): 0 none, 1 leaking, 2 stink lines, 3 both.
@@ -56,15 +60,14 @@ public final class PlayerEffects implements Listener {
     private static final boolean DROP_ELONGATED = false;
     private static final float DROP_SIZE = 0.07f;
     private static final float[] DROP_SIZE_LONG = {0.06f, 0.10f, 0.06f};
-    /** Blocks below the passenger attachment point (top of the player's head) where the drop hangs. */
+    /** Blocks below the top of the player's head where the drop hangs. */
     private static final double DROP_DOWN = 1.15;
-    /** Blocks behind the body where the drop hangs. */
+    /** Blocks behind the body where the drop hangs (and where drips start while moving). */
     private static final double DROP_BACK = 0.25;
-    /** Interpolation ticks used while following the body yaw. */
-    private static final int DROP_GLIDE_TICKS = 3;
-    /** Yaw change (degrees) before the drop offset is recomputed. */
-    private static final double DROP_YAW_STEP = 3.0;
-    /** The drop falls every FALL_MIN + random(FALL_RANDOM) ticks, and stays hidden for FALL_HIDE ticks. */
+    /** While moving, one falling-honey drip every DRIP_MOVING_MIN + random(DRIP_MOVING_RANDOM) ticks (1.2 to 2.2 s). */
+    private static final int DRIP_MOVING_MIN = 24;
+    private static final int DRIP_MOVING_RANDOM = 21;
+    /** While standing still, the drop falls every FALL_MIN + random(FALL_RANDOM) ticks, and stays hidden for FALL_HIDE ticks. */
     private static final int FALL_MIN = 60;
     private static final int FALL_RANDOM = 40;
     private static final int FALL_HIDE = 12;
@@ -73,6 +76,21 @@ public final class PlayerEffects implements Listener {
     private static final float STINK_SIZE = 0.6f;
     private static final double STINK_BASE_HEIGHT = 0.75;
     private static final double STINK_BASE_HEIGHT_SNEAK = 0.55;
+    /**
+     * The one character each "lines" stink line shows (Minecraft's built-in font, no resource pack).
+     * Alternatives to try in game: "\u2E3E" (wiggly vertical line, default), "\u2307" (wavy line),
+     * "\u2240" (wreath product). Never use the section sign: it is a formatting code.
+     */
+    private static final String STINK_GLYPH = "\u2E3E";
+    /** Olive text colour of the lines (same colour as the dust). */
+    private static final String STINK_LINE_COLOR = "#6B702D";
+    /** Text display scale at spawn and after the rise. */
+    private static final float LINE_SCALE_START = 0.9f;
+    private static final float LINE_SCALE_END = 1.5f;
+    /** Blocks a line climbs while it lives. */
+    private static final float LINE_RISE = 0.9f;
+    /** Interpolation ticks of the rise. */
+    private static final int LINE_RISE_TICKS = 30;
     /** Puddle thickness and grow/shrink time in ticks. */
     private static final float PUDDLE_THICKNESS = 0.02f;
     private static final int PUDDLE_ANIM_TICKS = 20;
@@ -88,6 +106,9 @@ public final class PlayerEffects implements Listener {
     private boolean cfgDrops;
     private boolean cfgStink;
     private boolean cfgPuddles;
+    /** true: "lines" style (default); false: "dust" particles. */
+    private boolean cfgStinkLines = true;
+    private long puddleSerial;
     private int cfgPuddleSeconds = 90;
     private Material cfgPuddleMaterial = Material.YELLOW_STAINED_GLASS;
 
@@ -111,7 +132,7 @@ public final class PlayerEffects implements Listener {
             task = null;
         }
         for (PlayerFx fx : states.values()) {
-            removeDrop(fx);
+            removeAll(fx);
         }
         states.clear();
         for (PuddleInstance p : puddles) {
@@ -128,6 +149,7 @@ public final class PlayerEffects implements Listener {
         cfgDrops = c.getBoolean("Effects.Leak_Drops", false);
         cfgStink = c.getBoolean("Effects.Stink_Lines", false);
         cfgPuddles = c.getBoolean("Effects.Puddles", false);
+        cfgStinkLines = !"dust".equalsIgnoreCase(c.getString("Effects.Stink_Style", "lines"));
         cfgPuddleSeconds = Math.max(1, c.getInt("Effects.Puddle_Seconds", 90));
         Material m = Material.matchMaterial(c.getString("Effects.Puddle_Material", "YELLOW_STAINED_GLASS"));
         cfgPuddleMaterial = (m != null && m.isBlock()) ? m : Material.YELLOW_STAINED_GLASS;
@@ -138,6 +160,9 @@ public final class PlayerEffects implements Listener {
         try {
             for (World w : Bukkit.getWorlds()) {
                 for (Entity e : w.getEntitiesByClass(BlockDisplay.class)) {
+                    if (e.getScoreboardTags().contains(TAG)) e.remove();
+                }
+                for (Entity e : w.getEntitiesByClass(TextDisplay.class)) {
                     if (e.getScoreboardTags().contains(TAG)) e.remove();
                 }
             }
@@ -152,7 +177,9 @@ public final class PlayerEffects implements Listener {
     public void recheck(Player player) {
         PlayerFx fx = states.get(player.getUniqueId());
         if (fx == null) return;
-        if (!wantsDrops(player, fx, System.currentTimeMillis())) removeDrop(fx);
+        long now = System.currentTimeMillis();
+        if (!wantsDrops(player, fx, now)) removeDrop(fx);
+        if (!wantsStink(player, fx, now)) removeLines(fx);
     }
 
     /** A wetting accident happened at/over capacity: place or grow a puddle. */
@@ -165,8 +192,8 @@ public final class PlayerEffects implements Listener {
         placePuddle(player);
     }
 
-    /** /debug fx: kind is drops, stink, puddle or off. */
-    public void debugForce(Player player, String kind) {
+    /** /debug fx: kind is drops, stink, puddle or off. style ("dust" or "lines", may be null) applies to stink only. */
+    public void debugForce(Player player, String kind, String style) {
         UUID id = player.getUniqueId();
         long now = System.currentTimeMillis();
         switch (kind.toLowerCase()) {
@@ -175,15 +202,20 @@ public final class PlayerEffects implements Listener {
                 if (!fx.forcedActive(now)) {
                     fx.forcedDrops = false;
                     fx.forcedStink = false;
+                    fx.forcedStyle = null;
                 }
-                if (kind.equalsIgnoreCase("drops")) fx.forcedDrops = true;
-                else fx.forcedStink = true;
+                if (kind.equalsIgnoreCase("drops")) {
+                    fx.forcedDrops = true;
+                } else {
+                    fx.forcedStink = true;
+                    fx.forcedStyle = style == null ? null : style.toLowerCase();
+                }
                 fx.forcedUntilMs = now + FORCED_MS;
             }
             case "puddle" -> placePuddle(player);
             default -> {
                 PlayerFx fx = states.remove(id);
-                if (fx != null) removeDrop(fx);
+                if (fx != null) removeAll(fx);
                 for (PuddleInstance p : new ArrayList<>(puddles)) {
                     if (p.owner.equals(id)) {
                         p.display.remove();
@@ -211,23 +243,16 @@ public final class PlayerEffects implements Listener {
         dropState(e.getPlayer().getUniqueId());
     }
 
-    /** A rider on the player could block or cancel a teleport; take the drop off first (the task re-adds it). */
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onTeleport(PlayerTeleportEvent e) {
-        PlayerFx fx = states.get(e.getPlayer().getUniqueId());
-        if (fx != null) removeDrop(fx);
-    }
-
     @EventHandler
     public void onEntitiesLoad(EntitiesLoadEvent e) {
         for (Entity en : e.getEntities()) {
-            if (en instanceof BlockDisplay && en.getScoreboardTags().contains(TAG)) en.remove();
+            if ((en instanceof BlockDisplay || en instanceof TextDisplay) && en.getScoreboardTags().contains(TAG)) en.remove();
         }
     }
 
     private void dropState(UUID id) {
         PlayerFx fx = states.remove(id);
-        if (fx != null) removeDrop(fx);
+        if (fx != null) removeAll(fx);
     }
 
     // ------------------------------------------------------------ the shared task
@@ -244,7 +269,7 @@ public final class PlayerEffects implements Listener {
             boolean stink = wantsStink(p, fx, now);
             if (!drops && !stink) {
                 if (fx != null) {
-                    removeDrop(fx);
+                    removeAll(fx);
                     if (!fx.forcedActive(now)) states.remove(id);
                 }
                 continue;
@@ -253,8 +278,13 @@ public final class PlayerEffects implements Listener {
                 fx = new PlayerFx();
                 states.put(id, fx);
             }
-            if (drops) runDrop(p, fx); else removeDrop(fx);
-            if (stink) runStink(p, fx, now);
+            if (drops) {
+                runDrop(p, fx);
+            } else {
+                removeDrop(fx);
+                fx.resetTrack();
+            }
+            if (stink) runStink(p, fx, now); else removeLines(fx);
         }
     }
 
@@ -281,59 +311,74 @@ public final class PlayerEffects implements Listener {
                 || p.isSwimming() || p.isGliding() || p.isSleeping();
     }
 
+    /** Paper's LivingEntity#getBodyYaw(), looked up once by reflection (the compile API is spigot-api). */
+    private static final Method BODY_YAW = findBodyYaw();
+
+    private static Method findBodyYaw() {
+        try {
+            return LivingEntity.class.getMethod("getBodyYaw");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Direction the body faces (not the head); falls back to the location yaw when Paper's method is absent. */
+    private static double bodyYaw(Player p) {
+        if (BODY_YAW != null) {
+            try {
+                return ((Number) BODY_YAW.invoke(p)).doubleValue();
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // fall through
+            }
+        }
+        return p.getLocation().getYaw();
+    }
+
     // ------------------------------------------------------------ leak drop
 
+    /**
+     * The hanging drop is shown only while the player stands still. While moving, a falling-honey
+     * particle drips from the hip spot every second or two instead (it falls and stays where it landed).
+     */
     private void runDrop(Player p, PlayerFx fx) {
+        Location loc = p.getLocation();
+        double moved = fx.track(loc.getX(), loc.getZ());
         Entity vehicle = p.getVehicle();
         boolean hide = bodyHidden(p) || p.isSneaking() || (vehicle != null && !(vehicle instanceof ArmorStand));
         if (hide) {
             removeDrop(fx);
             return;
         }
+        if (!EffectMath.isStill(moved, p.isOnGround())) {
+            // Moving: take the drop away at once (no particle) and drip directly.
+            removeDrop(fx);
+            fx.nextFallTick = 0;
+            if (fx.nextDripTick == 0) {
+                fx.nextDripTick = tick + DRIP_MOVING_MIN + random.nextInt(DRIP_MOVING_RANDOM);
+            } else if (tick >= fx.nextDripTick) {
+                p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p)), 1, 0, 0, 0, 0);
+                fx.nextDripTick = tick + DRIP_MOVING_MIN + random.nextInt(DRIP_MOVING_RANDOM);
+            }
+            return;
+        }
+        fx.nextDripTick = 0;
         if (fx.nextFallTick == 0) fx.nextFallTick = tick + FALL_MIN + random.nextInt(FALL_RANDOM);
         if (tick < fx.hiddenUntilTick) return;
 
-        double yaw = p.getLocation().getYaw();
         if (fx.drop != null && tick >= fx.nextFallTick) {
             // The drop lets go: vanilla falling honey takes over from where it hung.
-            Location at = dropWorldPos(p, yaw);
-            p.getWorld().spawnParticle(Particle.FALLING_HONEY, at, 1, 0, 0, 0, 0);
+            p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p)), 1, 0, 0, 0, 0);
             removeDrop(fx);
             fx.hiddenUntilTick = tick + FALL_HIDE;
             fx.nextFallTick = tick + FALL_HIDE + FALL_MIN + random.nextInt(FALL_RANDOM);
             return;
         }
         if (fx.drop == null || !fx.drop.isValid()) {
-            fx.drop = spawnDrop(p);
-            fx.dropYaw = Double.NaN;
-            fx.dropIsPassenger = DROP_RIDES_PLAYER && p.addPassenger(fx.drop);
-            if (!fx.dropIsPassenger) fx.drop.setTeleportDuration(DROP_GLIDE_TICKS);
-        } else if (fx.dropIsPassenger && fx.drop.getVehicle() != p) {
-            fx.dropIsPassenger = DROP_RIDES_PLAYER && p.addPassenger(fx.drop);
-            if (!fx.dropIsPassenger) fx.drop.setTeleportDuration(DROP_GLIDE_TICKS);
-        }
-        if (fx.dropIsPassenger) {
-            if (Double.isNaN(fx.dropYaw) || Math.abs(angleDiff(yaw, fx.dropYaw)) >= DROP_YAW_STEP) {
-                fx.dropYaw = yaw;
-                double[] b = EffectMath.behind(yaw, DROP_BACK);
-                glide(fx.drop, dropTransform((float) b[0], (float) -DROP_DOWN, (float) b[1]), DROP_GLIDE_TICKS);
-            }
-        } else {
-            Location at = dropWorldPos(p, yaw);
-            float[] size = dropSize();
-            at.add(-size[0] / 2.0, 0, -size[2] / 2.0);
-            fx.drop.teleport(at);
+            fx.drop = spawnDrop(p, dropWorldPos(p, bodyYaw(p)));
         }
     }
 
-    /** World position of the hanging drop's centre (also used as the point where it lets go). */
-    /**
-     * Off: the drop is moved to the player every run and glides between positions. Riding the
-     * player as a passenger follows more tightly, but a player who carries a passenger cannot be
-     * teleported by commands or other plugins, so it is not used.
-     */
-    private static final boolean DROP_RIDES_PLAYER = false;
-
+    /** World position of the hanging drop's centre (also where it lets go and where drips start). */
     private static Location dropWorldPos(Player p, double yaw) {
         double[] b = EffectMath.behind(yaw, DROP_BACK);
         Location l = p.getLocation();
@@ -344,31 +389,24 @@ public final class PlayerEffects implements Listener {
         return DROP_ELONGATED ? DROP_SIZE_LONG : new float[] {DROP_SIZE, DROP_SIZE, DROP_SIZE};
     }
 
-    private static Transformation dropTransform(float tx, float ty, float tz) {
+    /** Centres the block on the entity position horizontally. */
+    private static Transformation dropTransform() {
         float[] s = dropSize();
-        return new Transformation(new Vector3f(tx - s[0] / 2f, ty, tz - s[2] / 2f),
+        return new Transformation(new Vector3f(-s[0] / 2f, -s[1] / 2f, -s[2] / 2f),
                 new AxisAngle4f(), new Vector3f(s[0], s[1], s[2]), new AxisAngle4f());
     }
 
-    private BlockDisplay spawnDrop(Player p) {
-        Location l = p.getLocation();
-        l.setYaw(0);
-        l.setPitch(0);
-        return p.getWorld().spawn(l, BlockDisplay.class, d -> {
+    private BlockDisplay spawnDrop(Player p, Location at) {
+        at.setYaw(0);
+        at.setPitch(0);
+        return p.getWorld().spawn(at, BlockDisplay.class, d -> {
             d.setBlock(Material.HONEY_BLOCK.createBlockData());
             d.setPersistent(false);
             d.addScoreboardTag(TAG);
             d.setShadowRadius(0f);
             d.setViewRange(0.5f);
-            d.setTransformation(dropTransform(0f, 0f, 0f));
+            d.setTransformation(dropTransform());
         });
-    }
-
-    private static double angleDiff(double a, double b) {
-        double d = (a - b) % 360.0;
-        if (d > 180) d -= 360;
-        if (d < -180) d += 360;
-        return d;
     }
 
     private void removeDrop(PlayerFx fx) {
@@ -376,7 +414,17 @@ public final class PlayerEffects implements Listener {
             fx.drop.remove();
             fx.drop = null;
         }
-        fx.dropIsPassenger = false;
+    }
+
+    private void removeLines(PlayerFx fx) {
+        for (PlayerFx.Line l : fx.lines) l.display.remove();
+        fx.lines.clear();
+    }
+
+    /** Every display of one player (quit, death, world change, shutdown, /debug fx off). */
+    private void removeAll(PlayerFx fx) {
+        removeDrop(fx);
+        removeLines(fx);
     }
 
     private static void glide(BlockDisplay d, Transformation t, int ticks) {
@@ -388,9 +436,16 @@ public final class PlayerEffects implements Listener {
     // ------------------------------------------------------------ stink lines
 
     private void runStink(Player p, PlayerFx fx, long now) {
+        boolean lines = fx.forcedActive(now) && fx.forcedStyle != null
+                ? fx.forcedStyle.equals("lines") : cfgStinkLines;
+        if (lines) {
+            runStinkLines(p, fx);
+            return;
+        }
+        removeLines(fx);
         if (bodyHidden(p)) return;
         double t = (now - fx.startMs) / 1000.0;
-        double yaw = p.getLocation().getYaw();
+        double yaw = bodyYaw(p);
         double base = p.isSneaking() ? STINK_BASE_HEIGHT_SNEAK : STINK_BASE_HEIGHT;
         Location feet = p.getLocation();
         World w = p.getWorld();
@@ -400,6 +455,63 @@ public final class PlayerEffects implements Listener {
             w.spawnParticle(Particle.DUST, feet.getX() + o[0], feet.getY() + o[1], feet.getZ() + o[2],
                     1, 0, 0, 0, 0, dust);
         }
+    }
+
+    /** "lines" style: advance the live lines (rise, fade, remove), then maybe start a new one. */
+    private void runStinkLines(Player p, PlayerFx fx) {
+        Iterator<PlayerFx.Line> it = fx.lines.iterator();
+        while (it.hasNext()) {
+            PlayerFx.Line l = it.next();
+            int opacity = EffectMath.lineOpacity(tick - l.bornTick);
+            if (!l.display.isValid() || opacity < 0) {
+                l.display.remove();
+                it.remove();
+                continue;
+            }
+            if (!l.risen && tick > l.bornTick) {
+                // Interpolation only runs when the transformation is set after the spawn tick.
+                l.risen = true;
+                l.display.setInterpolationDuration(LINE_RISE_TICKS);
+                l.display.setInterpolationDelay(0);
+                l.display.setTransformation(lineTransform((float) l.sway, LINE_RISE, LINE_SCALE_END));
+            }
+            if (opacity != l.opacity) {
+                l.opacity = opacity;
+                l.display.setTextOpacity((byte) opacity);
+            }
+        }
+        if (bodyHidden(p) || fx.lines.size() >= EffectMath.LINE_MAX_PER_PLAYER || tick < fx.nextLineTick) return;
+
+        long n = fx.lineCount++;
+        fx.nextLineTick = EffectMath.nextLineDue(tick);
+        double base = p.isSneaking() ? STINK_BASE_HEIGHT_SNEAK : STINK_BASE_HEIGHT;
+        double yaw = bodyYaw(p);
+        double[] b = EffectMath.behind(yaw, EffectMath.STINK_BEHIND);
+        double[] r = EffectMath.right(yaw, EffectMath.lineSide(n));
+        Location feet = p.getLocation();
+        Location at = new Location(feet.getWorld(), feet.getX() + b[0] + r[0], feet.getY() + base,
+                feet.getZ() + b[1] + r[1], 0f, 0f);
+        String text = ChatColor.of(STINK_LINE_COLOR) + STINK_GLYPH;
+        TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, e -> {
+            e.setText(text);
+            e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            e.setDefaultBackground(false);
+            e.setShadowed(false);
+            e.setSeeThrough(false);
+            e.setBillboard(Display.Billboard.VERTICAL);
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setPersistent(false);
+            e.addScoreboardTag(TAG);
+            e.setShadowRadius(0f);
+            e.setViewRange(0.6f);
+            e.setTransformation(lineTransform(0f, 0f, LINE_SCALE_START));
+        });
+        fx.lines.add(new PlayerFx.Line(d, tick, EffectMath.lineSway(n)));
+    }
+
+    private static Transformation lineTransform(float sway, float rise, float scale) {
+        return new Transformation(new Vector3f(sway, rise, 0f), new AxisAngle4f(),
+                new Vector3f(scale, scale, scale), new AxisAngle4f());
     }
 
     // ------------------------------------------------------------ puddles
@@ -434,7 +546,9 @@ public final class PlayerEffects implements Listener {
             puddles.remove(0).display.remove();
         }
         double w = EffectMath.PUDDLE_BASE_WIDTH;
-        Location at = new Location(l.getWorld(), l.getX(), floorY, l.getZ(), 0f, 0f);
+        // Each puddle sits a hair higher than the one before it, so overlapping ones do not flicker.
+        double shown = floorY + EffectMath.puddleHeightOffset(puddleSerial++);
+        Location at = new Location(l.getWorld(), l.getX(), shown, l.getZ(), 0f, 0f);
         BlockDisplay d = l.getWorld().spawn(at, BlockDisplay.class, e -> {
             e.setBlock(cfgPuddleMaterial.createBlockData());
             e.setPersistent(false);

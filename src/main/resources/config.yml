@@ -572,6 +572,8 @@ Effects:
   Leak_Drops: false
   # Three wavy stink lines behind a player whose diaper is messy (fullness 100+).
   Stink_Lines: false
+  # Look of the stink lines: "lines" = drawn wavy olive lines that rise and fade, "dust" = olive dust particles.
+  Stink_Style: lines
   # A flat puddle on the floor when a wetting happens while the diaper is already full.
   Puddles: false
   # How long a puddle stays, in seconds.

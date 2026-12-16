@@ -52,12 +52,14 @@ class EffectMathTest {
     private record P(double x, double y, double z) implements EffectMath.Spot {}
 
     @Test
-    void puddleMergesWithinRadius() {
+    void puddleGrowsOnlyWithinGrowRadius() {
+        // Grow radius is now 0.45 (was 1.2): further away makes a new, overlapping puddle.
         List<P> list = List.of(new P(0, 64, 0), new P(5, 64, 5));
-        assertEquals(0, EffectMath.findMerge(list, 1.1, 64, 0));
-        assertEquals(-1, EffectMath.findMerge(list, 1.3, 64, 0));
+        assertEquals(0, EffectMath.findMerge(list, 0.4, 64, 0));
+        assertEquals(-1, EffectMath.findMerge(list, 0.5, 64, 0));
+        assertEquals(-1, EffectMath.findMerge(list, 1.1, 64, 0));
         assertEquals(-1, EffectMath.findMerge(list, 0, 70, 0));
-        assertEquals(1, EffectMath.findMerge(list, 4.5, 64, 5));
+        assertEquals(1, EffectMath.findMerge(list, 4.8, 64, 5));
     }
 
     @Test
@@ -65,6 +67,55 @@ class EffectMathTest {
         double w = EffectMath.PUDDLE_BASE_WIDTH;
         for (int i = 0; i < 10; i++) w = EffectMath.mergedWidth(w);
         assertEquals(EffectMath.PUDDLE_MAX_WIDTH, w, EPS);
+    }
+
+    @Test
+    void puddleHeightStepsCycleThroughEight() {
+        assertEquals(0.002, EffectMath.puddleHeightOffset(0), EPS);
+        assertEquals(0.016, EffectMath.puddleHeightOffset(7), EPS);
+        assertEquals(0.002, EffectMath.puddleHeightOffset(8), EPS);
+        for (int i = 0; i < 40; i++) {
+            assertNotEquals(EffectMath.puddleHeightOffset(i), EffectMath.puddleHeightOffset(i + 1), EPS);
+        }
+        assertEquals(5, EffectMath.PUDDLES_PER_PLAYER);
+    }
+
+    @Test
+    void lineOffsetsCycleAndSwayAlternates() {
+        assertEquals(-0.18, EffectMath.lineSide(0), EPS);
+        assertEquals(0.0, EffectMath.lineSide(1), EPS);
+        assertEquals(0.18, EffectMath.lineSide(2), EPS);
+        assertEquals(-0.18, EffectMath.lineSide(3), EPS);
+        assertEquals(0.08, EffectMath.lineSway(0), EPS);
+        assertEquals(-0.08, EffectMath.lineSway(1), EPS);
+        assertEquals(0.08, EffectMath.lineSway(2), EPS);
+    }
+
+    @Test
+    void nextLineIsDueEightTicksLater() {
+        assertEquals(108, EffectMath.nextLineDue(100));
+    }
+
+    @Test
+    void lineOpacityFadesInThreeStepsThenExpires() {
+        assertEquals(255, EffectMath.lineOpacity(0));
+        assertEquals(255, EffectMath.lineOpacity(19));
+        assertEquals(170, EffectMath.lineOpacity(20));
+        assertEquals(170, EffectMath.lineOpacity(23));
+        assertEquals(90, EffectMath.lineOpacity(24));
+        assertEquals(30, EffectMath.lineOpacity(28));
+        assertEquals(30, EffectMath.lineOpacity(31));
+        assertEquals(-1, EffectMath.lineOpacity(32));
+        for (int a = 0; a < 32; a++) assertTrue(EffectMath.lineOpacity(a) >= 26);
+    }
+
+    @Test
+    void stillnessNeedsGroundAndLittleMovement() {
+        assertTrue(EffectMath.isStill(0.0, true));
+        assertTrue(EffectMath.isStill(0.029, true));
+        assertFalse(EffectMath.isStill(0.03, true));
+        assertFalse(EffectMath.isStill(0.0, false));
+        assertFalse(EffectMath.isStill(Double.MAX_VALUE, true));
     }
 
     @Test

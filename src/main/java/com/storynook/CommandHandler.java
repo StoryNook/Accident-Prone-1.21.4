@@ -689,10 +689,18 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
 
             if (args.length >= 1 && args[0].equalsIgnoreCase("fx")) {
                 if (args.length < 2) {
-                    sender.sendMessage("Usage: /debug fx <drops|stink|puddle|off> [player]");
+                    sender.sendMessage("Usage: /debug fx <drops|stink [dust|lines]|puddle|off> [player]");
                     return true;
                 }
-                Player fxTarget = args.length >= 3 ? plugin.getServer().getPlayer(args[2])
+                // "/debug fx stink dust|lines [player]": the optional style shifts the player argument.
+                String fxStyle = null;
+                int fxPlayerIdx = 2;
+                if (args[1].equalsIgnoreCase("stink") && args.length >= 3
+                        && (args[2].equalsIgnoreCase("dust") || args[2].equalsIgnoreCase("lines"))) {
+                    fxStyle = args[2].toLowerCase();
+                    fxPlayerIdx = 3;
+                }
+                Player fxTarget = args.length > fxPlayerIdx ? plugin.getServer().getPlayer(args[fxPlayerIdx])
                         : (sender instanceof Player ? (Player) sender : null);
                 if (fxTarget == null) {
                     sender.sendMessage("Player not found (give a player name).");
@@ -700,14 +708,14 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 }
                 String fxKind = args[1].toLowerCase();
                 if (!java.util.List.of("drops", "stink", "puddle", "off").contains(fxKind)) {
-                    sender.sendMessage("Usage: /debug fx <drops|stink|puddle|off> [player]");
+                    sender.sendMessage("Usage: /debug fx <drops|stink [dust|lines]|puddle|off> [player]");
                     return true;
                 }
                 if (plugin.getPlayerEffects() == null) {
                     sender.sendMessage("Effects are not running.");
                     return true;
                 }
-                plugin.getPlayerEffects().debugForce(fxTarget, fxKind);
+                plugin.getPlayerEffects().debugForce(fxTarget, fxKind, fxStyle);
                 sender.sendMessage("Effect " + fxKind + " for " + fxTarget.getName()
                         + (fxKind.equals("off") ? " cleared." : (fxKind.equals("puddle") ? " placed." : " forced on for 60 seconds.")));
                 return true;
@@ -1303,6 +1311,13 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
             }
             else if (args.length == 2 && args[0].equalsIgnoreCase("fx")) {
                 completions.addAll(java.util.List.of("drops", "stink", "puddle", "off"));
+            }
+            else if (args.length == 3 && args[0].equalsIgnoreCase("fx") && args[1].equalsIgnoreCase("stink")) {
+                completions.add("dust");
+                completions.add("lines");
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    completions.add(player.getName());
+                }
             }
             else if (args.length == 3 && args[0].equalsIgnoreCase("fx")) {
                 for (Player player : Bukkit.getOnlinePlayers()) {

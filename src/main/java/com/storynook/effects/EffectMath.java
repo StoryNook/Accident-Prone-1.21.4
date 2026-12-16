@@ -26,9 +26,72 @@ public final class EffectMath {
     public static final double PUDDLE_BASE_WIDTH = 0.9;
     public static final double PUDDLE_MAX_WIDTH = 1.8;
     public static final double PUDDLE_GROW_STEP = 0.3;
-    public static final double PUDDLE_MERGE_RADIUS = 1.2;
-    public static final int PUDDLES_PER_PLAYER = 3;
+    /** A new leak this close (horizontally) to the player's own puddle grows it; further away makes a new one. */
+    public static final double PUDDLE_GROW_RADIUS = 0.45;
+    /** Puddles count as being on the same floor level when their heights differ by no more than this. */
+    public static final double PUDDLE_SAME_LEVEL = 0.5;
+    /** Overlapping flat displays flicker, so each puddle gets its own tiny height step above the floor. */
+    public static final int PUDDLE_HEIGHT_STEPS = 8;
+    public static final double PUDDLE_HEIGHT_STEP = 0.002;
+    public static final int PUDDLES_PER_PLAYER = 5;
     public static final int PUDDLES_PER_SERVER = 150;
+
+    // ---- stink lines, "lines" style (one wavy character per line, see PlayerEffects.STINK_GLYPH) ----
+    /** Life of one line in ticks (about 1.6 s). */
+    public static final int LINE_LIFE_TICKS = 32;
+    /** A new line is due this many ticks after the previous one. */
+    public static final int LINE_SPAWN_INTERVAL = 8;
+    /** Age (ticks) at which the fade starts, about 60% of the life. */
+    public static final int LINE_FADE_START = 20;
+    /** Ticks each fade step lasts. */
+    public static final int LINE_FADE_STEP_TICKS = 4;
+    /** Text opacity per stage. Never goes to 0: values below 26 can read as fully opaque. */
+    public static final int[] LINE_OPACITY = {255, 170, 90, 30};
+    public static final int LINE_MAX_PER_PLAYER = 6;
+    /** Sideways drift of the end position (alternates left/right per line). */
+    public static final double LINE_SWAY = 0.08;
+
+    /** Which of the three sideways offsets the n-th line uses (cycles 0, 1, 2). */
+    public static int lineSideIndex(long n) {
+        return (int) Math.floorMod(n, (long) STINK_LINES);
+    }
+
+    /** Sideways offset (positive = player's right) of the n-th line. */
+    public static double lineSide(long n) {
+        return STINK_SIDE[lineSideIndex(n)];
+    }
+
+    /** Sideways drift of the n-th line's end position: +/-LINE_SWAY alternating. */
+    public static double lineSway(long n) {
+        return Math.floorMod(n, 2L) == 0 ? LINE_SWAY : -LINE_SWAY;
+    }
+
+    /** Tick at which the line after one spawned at {@code lastSpawnTick} is due. */
+    public static long nextLineDue(long lastSpawnTick) {
+        return lastSpawnTick + LINE_SPAWN_INTERVAL;
+    }
+
+    /** Text opacity (0-255) of a line of the given age in ticks, or -1 when it should be removed. */
+    public static int lineOpacity(long ageTicks) {
+        if (ageTicks >= LINE_LIFE_TICKS) return -1;
+        if (ageTicks < LINE_FADE_START) return LINE_OPACITY[0];
+        int step = (int) ((ageTicks - LINE_FADE_START) / LINE_FADE_STEP_TICKS) + 1;
+        return LINE_OPACITY[Math.min(step, LINE_OPACITY.length - 1)];
+    }
+
+    // ---- leak drop ----
+    /** Horizontal movement (blocks) over the last 6 ticks below which a player counts as standing still. */
+    public static final double STILL_DISTANCE = 0.03;
+
+    /** True when the player moved less than STILL_DISTANCE and is on the ground. */
+    public static boolean isStill(double movedBlocks, boolean onGround) {
+        return onGround && movedBlocks < STILL_DISTANCE;
+    }
+
+    /** Height above the floor for the n-th puddle created: cycles 0.002 .. 0.016. */
+    public static double puddleHeightOffset(long n) {
+        return (Math.floorMod(n, (long) PUDDLE_HEIGHT_STEPS) + 1) * PUDDLE_HEIGHT_STEP;
+    }
 
     /** Horizontal offset {dx, dz} that lies {@code dist} blocks behind a body facing {@code yawDeg}. */
     public static double[] behind(double yawDeg, double dist) {
@@ -74,13 +137,13 @@ public final class EffectMath {
         double z();
     }
 
-    /** Index of the nearest spot within the merge radius (and about the same height), or -1. */
+    /** Index of the nearest spot within the grow radius (and on the same floor level), or -1. */
     public static int findMerge(List<? extends Spot> spots, double x, double y, double z) {
         int best = -1;
-        double bestD = PUDDLE_MERGE_RADIUS * PUDDLE_MERGE_RADIUS;
+        double bestD = PUDDLE_GROW_RADIUS * PUDDLE_GROW_RADIUS;
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
-            if (Math.abs(s.y() - y) > 1.0) continue;
+            if (Math.abs(s.y() - y) > PUDDLE_SAME_LEVEL) continue;
             double dx = s.x() - x;
             double dz = s.z() - z;
             double d = dx * dx + dz * dz;
