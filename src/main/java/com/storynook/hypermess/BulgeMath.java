@@ -74,6 +74,10 @@ public final class BulgeMath {
         return height(level) - SEAT_SINK;
     }
 
+    /** How far the hips drop, and move back, while the player sneaks (blocks). */
+    public static final double SNEAK_DOWN = 0.15;
+    public static final double SNEAK_BACK = 0.22;
+
     /** Furthest the head may turn away from the body, in degrees (the game's own limit). */
     static final float HEAD_TURN_MAX = 50f;
 

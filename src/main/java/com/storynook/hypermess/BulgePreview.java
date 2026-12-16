@@ -68,6 +68,7 @@ public final class BulgePreview implements Listener {
         Location ground;
         float lastYaw = Float.NaN;
         float body = Float.NaN;
+        boolean sneak;
         double lastX, lastZ;
         double rideHeight = Double.NaN;
         long growNextTick;
@@ -217,7 +218,12 @@ public final class BulgePreview implements Listener {
         // The offset is in the display's own space, where behind the player is -Z.
         Quaternionf rot = new Quaternionf();
         if (!s.turned) rot.rotateY((float) Math.PI);
-        Vector3f move = new Vector3f(0f, (float) (BulgeMath.centreY(s.level) + yOffset), (float) -BulgeMath.back(s.level));
+        // Sneaking drops the hips and pushes them back, so the model goes with them.
+        boolean low = s.sneak && !s.lifted;
+        double down = low ? BulgeMath.SNEAK_DOWN : 0.0;
+        double further = low ? BulgeMath.SNEAK_BACK : 0.0;
+        Vector3f move = new Vector3f(0f, (float) (BulgeMath.centreY(s.level) + yOffset - down),
+                (float) -(BulgeMath.back(s.level) + further));
         Vector3f scale = new Vector3f((float) BulgeMath.scaleX(s.level), (float) BulgeMath.scaleY(s.level),
                 (float) BulgeMath.scaleZ(s.level));
         s.part.setInterpolationDelay(0);
@@ -343,8 +349,10 @@ public final class BulgePreview implements Listener {
                 if (sync) s.part.teleport(at); else if (turned) s.part.setRotation(yaw, 0f);
                 if (turned || sync) s.lastYaw = yaw;
                 double h = p.getHeight();
-                if (Double.isNaN(s.rideHeight) || Math.abs(h - s.rideHeight) > 0.01) {
+                boolean sneak = p.isSneaking();
+                if (Double.isNaN(s.rideHeight) || Math.abs(h - s.rideHeight) > 0.01 || sneak != s.sneak) {
                     s.rideHeight = h;
+                    s.sneak = sneak;
                     shape(s, rideOffset(s), 2);
                 }
                 if (tick % GLUE_RESEND_TICKS == 0 || s.glueNew) {
@@ -352,6 +360,10 @@ public final class BulgePreview implements Listener {
                     glue(p, s, true);
                 }
             } else {
+                if (p.isSneaking() != s.sneak) {
+                    s.sneak = p.isSneaking();
+                    shape(s, rideOffset(s), 2);
+                }
                 s.part.teleport(at);
             }
         }
