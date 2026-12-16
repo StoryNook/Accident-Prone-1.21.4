@@ -161,6 +161,9 @@ public class ScoreBoard {
 
     private static boolean numbersLogged = false;
 
+    /** Empty lines above the underwear picture in the clean style (see updateSidebar). */
+    private static final int PICTURE_PAD_LINES = 6;
+
     /**
      * Hides the score numbers of a sidebar. The server offers this from Minecraft 1.20.3 on
      * Paper; it is reached by name so the plugin still loads on a server without it, where
@@ -207,6 +210,16 @@ public class ScoreBoard {
             if (stats.getshowunderwear()) {
                 Score UnderwearStatus = objective.getScore(underwearImgage);
                 UnderwearStatus.setScore(4);
+                // The picture is drawn far above its own line (it spans roughly the six lines
+                // above it), and the board only darkens whole lines. Empty lines above it put
+                // the dark backdrop behind all of the picture.
+                if (cleanStyle()) {
+                    StringBuilder pad = new StringBuilder();
+                    for (int i = 0; i < PICTURE_PAD_LINES; i++) {
+                        pad.append("\u00A7r");
+                        objective.getScore(pad.toString()).setScore(5 + i);
+                    }
+                }
             }
             if (stats.getfillbar()) {
                 Score UnderwearStatusBar = objective.getScore(underwearstate);
