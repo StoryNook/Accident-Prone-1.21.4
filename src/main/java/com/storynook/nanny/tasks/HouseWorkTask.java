@@ -376,8 +376,13 @@ public final class HouseWorkTask implements NannyTask {
             ItemStack s = hw.takeFromBag(data, type, 8);
             if (s != null) {
                 int amount = s.getAmount(); // read before the call: it may change the stack
-                engine.getInventoryManager().addToPersonalInventory(data, s);
-                moved = amount;
+                ItemStack notFitted = engine.getInventoryManager().addToPersonalInventory(data, s);
+                int back = 0;
+                if (notFitted != null) {
+                    back = notFitted.getAmount();
+                    hw.addToBag(data, notFitted); // did not fit: back into her bag
+                }
+                moved = amount - back;
             }
             return moved;
         }

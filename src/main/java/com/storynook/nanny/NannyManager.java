@@ -1044,6 +1044,7 @@ public class NannyManager implements Listener {
         despawnNanny(nannyUUID);
         NannyData data = allNannies.remove(nannyUUID);
         if (data != null) {
+            new NannyEntity(data, plugin).destroyNpc(); // the Citizens NPC would otherwise stay registered for ever
             data.markDeleted(); // pending async writes must not recreate the file
             File nannyFile = new File(plugin.getDataFolder(),
                     "nannies/" + nannyUUID.toString() + ".yml");

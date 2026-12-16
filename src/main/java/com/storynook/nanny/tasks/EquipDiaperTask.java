@@ -73,7 +73,7 @@ public final class EquipDiaperTask implements NannyTask {
         ItemStack diaper;
         String harshKind = "";
         if (provided) {
-            if (craftedOwn != null) inv.addToPersonalInventory(data, craftedOwn);
+            if (craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
             diaper = engine.conjureDiaper(harsh, little, data);
             if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(diaper));
         } else {

@@ -218,7 +218,7 @@ public final class RefillBottleTask implements NannyTask {
             pm.setBasePotionType(org.bukkit.potion.PotionType.WATER);
             waterBottle.setItemMeta(pm);
         }
-        inv.addToPersonalInventory(data, waterBottle);
+        inv.storeOrDrop(data, waterBottle, nanny.getLocation());
         nanny.faceLocation(water.getLocation().add(0.5, 0, 0.5));
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("nanny_refill", little.getName(), "at",

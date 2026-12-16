@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -258,6 +259,7 @@ public class NannyInventoryManager {
             one.setAmount(1);
             if (inSlot.getAmount() > 1) inSlot.setAmount(inSlot.getAmount() - 1);
             else data.getPersonalInventory()[slot] = null;
+            data.markDirty();
             return one;
         }
         if (data.getChestMode() == NannyData.ChestMode.INVENTORY_ONLY) return null;
@@ -282,20 +284,86 @@ public class NannyInventoryManager {
         return null;
     }
 
-    public void addToPersonalInventory(NannyData data, ItemStack item) {
-        if (item == null) return;
+    /**
+     * Puts the item into her personal inventory. Returns null when everything
+     * fitted, otherwise the stack that is left over (the same object, its
+     * amount already reduced by what was merged); the caller must not lose it.
+     */
+    public ItemStack addToPersonalInventory(NannyData data, ItemStack item) {
+        if (item == null) return null;
         data.clearOutOf(); // restocked: let the waiting tasks try again
         ItemStack[] inv = data.getPersonalInventory();
         for (int i = 0; i < inv.length; i++) {
-            if (inv[i] == null) { inv[i] = item; return; }
+            if (inv[i] == null) { inv[i] = item; data.markDirty(); return null; }
             if (inv[i].isSimilar(item) && inv[i].getAmount() < inv[i].getMaxStackSize()) {
                 int room = inv[i].getMaxStackSize() - inv[i].getAmount();
                 int add = Math.min(room, item.getAmount());
                 inv[i].setAmount(inv[i].getAmount() + add);
                 item.setAmount(item.getAmount() - add);
-                if (item.getAmount() <= 0) return;
+                data.markDirty();
+                if (item.getAmount() <= 0) return null;
             }
         }
+        return item;
+    }
+
+    /**
+     * Keeps the item no matter what: personal inventory first, then her work
+     * bag, and what still does not fit is dropped at {@code where} (or, when
+     * that is null, at her own spot). Returns true when it was kept in her
+     * inventory or bag, false when it was dropped on the ground (or, only if
+     * no place at all is known, could not be placed).
+     */
+    public boolean storeOrDrop(NannyData data, ItemStack item, Location where) {
+        if (item == null || item.getAmount() <= 0) return true;
+        ItemStack left = addToPersonalInventory(data, item);
+        if (left == null) return true;
+        int amount = left.getAmount();
+        NannyManager mgr = plugin == null ? null : plugin.getNannyManager();
+        com.storynook.nanny.house.HouseWork hw = mgr == null ? null : mgr.getHouseWork();
+        if (hw != null) {
+            int put = hw.addToBag(data, left); // copies the stack, leaves ours alone
+            if (put >= amount) return true;
+            left.setAmount(amount - put);
+        }
+        Location at = where != null ? where : dropLocation(data);
+        if (at == null || at.getWorld() == null) return false;
+        at.getWorld().dropItemNaturally(at, left);
+        return false;
+    }
+
+    /** Where she is now, else her last known spot, else her home world's spawn; null if none. */
+    private Location dropLocation(NannyData data) {
+        try {
+            NannyManager mgr = plugin == null ? null : plugin.getNannyManager();
+            if (mgr != null) {
+                NannyEntity e = mgr.getActiveNannies().get(data.getNannyUUID());
+                Location here = e == null ? null : e.getLocation();
+                if (here != null && here.getWorld() != null) return here;
+            }
+            String last = data.getLastWorld();
+            World lw = last == null || last.isEmpty() ? null : Bukkit.getWorld(last);
+            if (lw != null) return new Location(lw, data.getLastX(), data.getLastY(), data.getLastZ());
+            String home = data.getHomeWorld();
+            World hw = home == null ? null : Bukkit.getWorld(home);
+            return hw == null ? null : hw.getSpawnLocation();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** True when something she makes can be kept: a free slot, a free bag slot or a drop spot. */
+    private boolean canKeepNewItem(NannyData data) {
+        for (ItemStack s : data.getPersonalInventory()) {
+            if (s == null) return true;
+        }
+        ItemStack[] bag = data.getWorkBag();
+        if (bag != null) {
+            for (ItemStack s : bag) {
+                if (s == null || s.getType() == Material.AIR) return true;
+            }
+        }
+        return dropLocation(data) != null;
     }
 
     // ---------------------------------------------------------------
@@ -332,6 +400,7 @@ public class NannyInventoryManager {
                 inv[i].setAmount(inv[i].getAmount() - take);
                 if (inv[i].getAmount() <= 0) inv[i] = null;
                 remaining -= take;
+                if (take > 0) data.markDirty();
             }
         }
         if (remaining <= 0) return;
@@ -365,6 +434,7 @@ public class NannyInventoryManager {
                 inv[i].setAmount(inv[i].getAmount() - take);
                 if (inv[i].getAmount() <= 0) inv[i] = null;
                 remaining -= take;
+                if (take > 0) data.markDirty();
             }
         }
         if (remaining <= 0) return;
@@ -517,6 +587,8 @@ public class NannyInventoryManager {
         if (data.getCraftingMode() != NannyData.CraftingMode.ALL
                 && data.getCraftingMode() != NannyData.CraftingMode.EVIL) return false;
         if (!craftingTableInRange(data)) return false;
+        // Check there is somewhere to put the part BEFORE the ingredients are used up.
+        if (!canKeepNewItem(data)) return false;
 
         int stuffers = countAvailable(data, isDiaperStuffer());
         int tape = countAvailable(data, isDiaperTape());
@@ -530,8 +602,7 @@ public class NannyInventoryManager {
         if (stuffers < DIAPER_STUFFERS && wool >= 1
                 && com.storynook.items.underwear.DiaperStuffer != null) {
             consumeFromAnywhere(data, Material.WHITE_WOOL, 1);
-            addToPersonalInventory(data,
-                    com.storynook.items.underwear.DiaperStuffer.clone());
+            storeOrDrop(data, com.storynook.items.underwear.DiaperStuffer.clone(), null);
             return true;
         }
         // b. Tape: 2 slime balls (or honey bottles) + 2 paper
@@ -546,10 +617,10 @@ public class NannyInventoryManager {
             } else if (honey >= TAPE_SLIME) {
                 consumeFromAnywhere(data, Material.HONEY_BOTTLE, TAPE_SLIME);
                 // The empty bottles come back to her.
-                addToPersonalInventory(data, new ItemStack(Material.GLASS_BOTTLE, TAPE_SLIME));
+                storeOrDrop(data, new ItemStack(Material.GLASS_BOTTLE, TAPE_SLIME), null);
             }
             consumeFromAnywhere(data, Material.PAPER, TAPE_PAPER);
-            addToPersonalInventory(data, com.storynook.items.underwear.Tape.clone());
+            storeOrDrop(data, com.storynook.items.underwear.Tape.clone(), null);
             return true;
         }
         // c. Paper: 3 sugar cane give 3 paper.
@@ -557,7 +628,7 @@ public class NannyInventoryManager {
         int paperNeeded = DIAPER_PAPER + TAPE_PAPER * tapesShort;
         if (paper < paperNeeded && cane >= PAPER_CANE) {
             consumeFromAnywhere(data, Material.SUGAR_CANE, PAPER_CANE);
-            addToPersonalInventory(data, new ItemStack(Material.PAPER, PAPER_CANE));
+            storeOrDrop(data, new ItemStack(Material.PAPER, PAPER_CANE), null);
             return true;
         }
         return false;
@@ -686,7 +757,8 @@ public class NannyInventoryManager {
                 if (crafted == null) break;
                 got = crafted;
             }
-            addToPersonalInventory(data, got);
+            // Chest item or crafted: if she cannot carry it, it goes to her bag or the floor; stop then.
+            if (!storeOrDrop(data, got, null)) break;
             diaperShortfall--;
         }
         int foodShortfall = 3 - countAvailable(data, NannyInventoryManager::isAnyFood);
@@ -697,7 +769,7 @@ public class NannyInventoryManager {
                 if (crafted == null) break;
                 got = crafted;
             }
-            addToPersonalInventory(data, got);
+            if (!storeOrDrop(data, got, null)) break;
             foodShortfall--;
         }
         return countAvailable(data, NannyInventoryManager::isCleanDiaper) >= 3

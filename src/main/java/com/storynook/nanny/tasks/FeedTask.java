@@ -72,7 +72,7 @@ public final class FeedTask implements NannyTask {
         if (source == SupplyPolicy.Source.PROVIDED || source == SupplyPolicy.Source.PROVIDED_HARSH) {
             if (craftedOwn != null) {
                 // She decided to punish after crafting; keep the crafted food for later.
-                inv.addToPersonalInventory(data, craftedOwn);
+                inv.storeOrDrop(data, craftedOwn, null);
             }
             boolean harsh = source == SupplyPolicy.Source.PROVIDED_HARSH;
             ItemStack conjured = engine.conjureFood();

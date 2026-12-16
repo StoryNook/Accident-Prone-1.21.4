@@ -94,7 +94,7 @@ public final class DepositSoiledTask implements NannyTask {
             if (plugin != null) plugin.getLogger().fine(
                 "[carry] no diaper pail in range for nanny " + data.getNannyUUID());
             // Pail full or vanished — put the item back and bail.
-            inv.addToPersonalInventory(data, soiled);
+            inv.storeOrDrop(data, soiled, null);
             return Result.FAIL_RETRY;
         }
 

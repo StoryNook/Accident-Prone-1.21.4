@@ -89,7 +89,7 @@ public final class LaundryRetrieveTask implements NannyTask {
         fi.setResult(new ItemStack(Material.AIR));
         furnace.update();
         NannyInventoryManager inv = engine.getInventoryManager();
-        if (inv != null) inv.addToPersonalInventory(data, out);
+        if (inv != null) inv.storeOrDrop(data, out, nanny.getLocation());
 
         // Log the retrieval via the verified accessor path used by ChangeTask and the engine.
         NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());

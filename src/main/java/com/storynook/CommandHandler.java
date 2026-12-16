@@ -813,10 +813,10 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                 int requested = stack.getAmount();
                 com.storynook.nanny.NannyInventoryManager invMgr = mgr.getInventoryManager();
                 if (invMgr == null) { sender.sendMessage("Nanny inventory system not available."); return true; }
-                invMgr.addToPersonalInventory(nd, stack);
+                ItemStack notFitted = invMgr.addToPersonalInventory(nd, stack);
                 nd.save(plugin.getDataFolder());
-                // addToPersonalInventory returns nothing and zeroes what it took.
-                int added = requested - stack.getAmount();
+                // addToPersonalInventory returns what did not fit (null when all fitted).
+                int added = notFitted == null ? requested : requested - notFitted.getAmount();
                 if (added < requested) {
                     sender.sendMessage("Supplies full: added " + added + " of " + count + ".");
                 } else {

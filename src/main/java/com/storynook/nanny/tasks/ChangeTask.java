@@ -111,7 +111,7 @@ public final class ChangeTask implements NannyTask {
         ItemStack cleanDiaper;
         String harshKind = "";
         if (provided) {
-            if (craftedOwn != null) inv.addToPersonalInventory(data, craftedOwn);
+            if (craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
             cleanDiaper = engine.conjureDiaper(harsh, little, data);
             if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(cleanDiaper));
         } else {
@@ -158,11 +158,11 @@ public final class ChangeTask implements NannyTask {
         Runnable onSuccess = () -> {
             ItemStack soiled = Changing.createDirtyDiaperItem(little, preType, preWet, preMess, preRash);
             if (soiled != null) {
-                invFinal.addToPersonalInventory(data, soiled);
-                if (soiled.getAmount() > 0) {
-                    boolean pailed = DiaperPail.deposit(little.getLocation(), 30.0, soiled);
+                ItemStack soiledLeft = invFinal.addToPersonalInventory(data, soiled);
+                if (soiledLeft != null) {
+                    boolean pailed = DiaperPail.deposit(little.getLocation(), 30.0, soiledLeft);
                     if (!pailed) {
-                        java.util.Map<Integer, ItemStack> leftover = little.getInventory().addItem(soiled);
+                        java.util.Map<Integer, ItemStack> leftover = little.getInventory().addItem(soiledLeft);
                         for (ItemStack drop : leftover.values()) {
                             little.getWorld().dropItemNaturally(little.getLocation(), drop);
                         }
@@ -191,7 +191,7 @@ public final class ChangeTask implements NannyTask {
         Runnable onCancel = () -> {
             // Return the unused clean diaper so it isn't lost (never a provided one:
             // generated items must not enter her inventory).
-            if (!provided) invFinal.addToPersonalInventory(data, cleanDiaperFinal);
+            if (!provided) invFinal.storeOrDrop(data, cleanDiaperFinal, null);
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
             }
@@ -203,7 +203,7 @@ public final class ChangeTask implements NannyTask {
         if (!started) {
             // Race with another tick / another Nanny. Hand the diaper back
             // and let the in-flight timer run.
-            if (!provided) invFinal.addToPersonalInventory(data, cleanDiaperFinal);
+            if (!provided) invFinal.storeOrDrop(data, cleanDiaperFinal, null);
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
             }

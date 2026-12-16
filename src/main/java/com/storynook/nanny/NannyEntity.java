@@ -88,7 +88,10 @@ public class NannyEntity {
 
             enableLookClose(npc);
             npc.spawn(location);
-            data.setCitizensNpcId(npc.getId());
+            if (data.getCitizensNpcId() != npc.getId()) {
+                data.setCitizensNpcId(npc.getId());
+                data.markDirty();
+            }
             return true;
         } catch (Exception e) {
             plugin.getLogger().warning(
@@ -106,6 +109,27 @@ public class NannyEntity {
         if (npc != null && npc.isSpawned()) {
             npc.despawn(DespawnReason.PLUGIN);
             npc = null;
+        }
+    }
+
+    /**
+     * Removes the Citizens NPC for good (only used when the Nanny is deleted):
+     * despawns it, looks it up by the saved id and destroys it. Never throws.
+     */
+    public void destroyNpc() {
+        despawn();
+        if (!plugin.citizensEnabled) return;
+        try {
+            int id = data.getCitizensNpcId();
+            NPC target = npc;
+            if (target == null && id != -1) {
+                target = CitizensAPI.getNPCRegistry().getById(id);
+            }
+            if (target != null) target.destroy();
+            npc = null;
+        } catch (RuntimeException | LinkageError e) {
+            plugin.getLogger().warning("[NannyEntity] Failed to destroy NPC for nanny '"
+                    + data.getName() + "': " + e);
         }
     }
 

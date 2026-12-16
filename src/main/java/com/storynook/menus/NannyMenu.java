@@ -49,6 +49,9 @@ public class NannyMenu implements Listener {
     private static final Map<UUID, Integer> littlesPage = new HashMap<>();
     // Maps player-head display name -> target UUID for littles tab clicks
     private static final Map<String, UUID> littleHeadMap = new HashMap<>();
+    // What the Supplies view showed in slots 18-35 when it was filled, per viewing player. On close only the
+    // slots the player changed are written back, so what she ate/restocked/crafted meanwhile is kept.
+    private static final Map<UUID, ItemStack[]> suppliesSnapshots = new HashMap<>();
 
     public NannyMenu(Plugin plugin) {
         this.plugin = plugin;
@@ -787,6 +790,15 @@ public class NannyMenu implements Listener {
         }
         refreshBagRow(menu, data);
         player.openInventory(menu);
+        // After openInventory: opening closes a previous Supplies view first, which uses (and removes)
+        // the old snapshot. Slots 18-35 are only ever filled here.
+        ItemStack[] shown = new ItemStack[18];
+        if (inv != null) {
+            for (int i = 0; i < 18 && i < inv.length; i++) {
+                shown[i] = inv[i] == null ? null : inv[i].clone();
+            }
+        }
+        suppliesSnapshots.put(player.getUniqueId(), shown);
     }
 
     /** Sets slots 45-53 of the open menu from a copy of her real work bag. */
@@ -1200,6 +1212,7 @@ public class NannyMenu implements Listener {
         if (!event.getView().getTitle().equals(TITLE_SUPPLIES)) return;
         Player player = (Player) event.getPlayer();
         NannyManager mgr = plugin.getNannyManager();
+        ItemStack[] shownBefore = suppliesSnapshots.remove(player.getUniqueId());
 
         // Anything that snuck into a decoration slot (5, 6, 7, 8, 10, 12, 14, 16) or the divider /
         // work bag rows (36-53) is about to be thrown away — hand it back instead of destroying it.
@@ -1233,10 +1246,23 @@ public class NannyMenu implements Listener {
         NannyData data = mgr.getNannyForOwner(player.getUniqueId());
         if (data == null) return;
 
+        if (shownBefore == null) return; // no snapshot (e.g. the "No Nanny" view): nothing to write back
         Inventory inv = event.getInventory();
-        ItemStack[] saved = new ItemStack[18];
-        for (int i = 0; i < 18; i++) saved[i] = inv.getItem(18 + i);
-        data.setPersonalInventory(saved);
+        ItemStack[] live = data.getPersonalInventory();
+        if (live == null) {
+            live = new ItemStack[18];
+            data.setPersonalInventory(live);
+        }
+        // Only slots the player changed in the GUI are written; the rest stay as she has them now.
+        boolean changed = false;
+        for (int i = 0; i < 18 && i < live.length; i++) {
+            ItemStack now = inv.getItem(18 + i);
+            if (!java.util.Objects.equals(now, shownBefore[i])) {
+                live[i] = now;
+                changed = true;
+            }
+        }
+        if (changed) data.markDirty();
         data.save(plugin.getDataFolder());
     }
 

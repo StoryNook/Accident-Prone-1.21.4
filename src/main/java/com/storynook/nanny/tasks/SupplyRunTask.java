@@ -229,11 +229,11 @@ public final class SupplyRunTask implements NannyTask {
                 container.setItem(slot, null);
             }
             int before = countMatching(personal, need);
-            inv.addToPersonalInventory(data, one);
+            ItemStack notFitted = inv.addToPersonalInventory(data, one);
             int after = countMatching(personal, need);
-            if (after <= before) {
+            if (notFitted != null || after <= before) {
                 // No room at all: put it back and stop.
-                container.addItem(one);
+                container.addItem(notFitted != null ? notFitted : one);
                 break;
             }
             moved += after - before;

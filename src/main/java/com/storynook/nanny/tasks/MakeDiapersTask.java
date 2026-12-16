@@ -126,7 +126,7 @@ public final class MakeDiapersTask implements NannyTask {
             Location table = tableCentre(nanny);
             ItemStack diaper = inv.tryCraftDiaper(data);
             if (diaper != null) {
-                keep(data, inv, diaper);
+                keep(data, inv, diaper, nanny.getLocation());
                 int left = Math.max(0, data.getDiaperOrder() - 1);
                 data.setDiaperOrder(left);
                 data.markDirty();
@@ -167,16 +167,9 @@ public final class MakeDiapersTask implements NannyTask {
         }
     }
 
-    /** The diaper goes into her personal inventory, else into her work bag. */
-    private void keep(NannyData data, NannyInventoryManager inv, ItemStack diaper) {
-        for (ItemStack stack : data.getPersonalInventory()) {
-            if (stack == null) {
-                inv.addToPersonalInventory(data, diaper);
-                return;
-            }
-        }
-        com.storynook.nanny.house.HouseWork hw = engine.getManager().getHouseWork();
-        if (hw != null) hw.addToBag(data, diaper);
+    /** The diaper goes into her personal inventory, else her work bag, else onto the floor at her feet. */
+    private void keep(NannyData data, NannyInventoryManager inv, ItemStack diaper, Location where) {
+        inv.storeOrDrop(data, diaper, where);
     }
 
     /** The centre of the crafting table she is standing at, or null. */

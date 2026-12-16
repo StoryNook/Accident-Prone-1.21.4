@@ -100,7 +100,7 @@ public final class HydrateTask implements NannyTask {
                 littleStats.increaseHydration(30);
                 UpdateStats.HydrationSpike.put(little.getUniqueId(), 10);
             }
-            inv.addToPersonalInventory(data, new ItemStack(Material.GLASS_BOTTLE, 1));
+            inv.storeOrDrop(data, new ItemStack(Material.GLASS_BOTTLE, 1), nanny.getLocation());
             nanny.faceLocation(little.getEyeLocation());
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
             if (log != null) {

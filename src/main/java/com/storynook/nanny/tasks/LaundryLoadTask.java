@@ -116,7 +116,7 @@ public final class LaundryLoadTask implements NannyTask {
         if (needsCoal) {
             ItemStack coal = inv.takeOne(data, LaundryLoadTask::isCoal);
             if (coal == null) { // lost the race for coal — put the soiled item back
-                inv.addToPersonalInventory(data, soiled);
+                inv.storeOrDrop(data, soiled, null);
                 return Result.FAIL_GIVEUP;
             }
             fi.setFuel(coal);
