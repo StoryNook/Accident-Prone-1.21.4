@@ -211,9 +211,11 @@ public final class BulgePreview implements Listener {
 
     private void shape(State s, double yOffset, int ticks) {
         if (s.part == null || !s.part.isValid()) return;
+        // An item display shows its model facing backwards: seen in game, the display's own +Z is the
+        // player's back. So the model is turned half round, and "behind the player" is +Z.
         Quaternionf rot = new Quaternionf();
-        if (s.turned) rot.rotateY((float) Math.PI);
-        Vector3f move = new Vector3f(0f, (float) (BulgeMath.centreY(s.level) + yOffset), (float) -BulgeMath.back(s.level));
+        if (!s.turned) rot.rotateY((float) Math.PI);
+        Vector3f move = new Vector3f(0f, (float) (BulgeMath.centreY(s.level) + yOffset), (float) BulgeMath.back(s.level));
         Vector3f scale = new Vector3f((float) BulgeMath.scaleX(s.level), (float) BulgeMath.scaleY(s.level),
                 (float) BulgeMath.scaleZ(s.level));
         s.part.setInterpolationDelay(0);
