@@ -402,7 +402,8 @@ public class NannyCareEngine {
         // Side-effects (not arbitrated): seek-arrival check + chat-tag scans.
         checkSeekArrival(entity, data, little);
         tryReactiveScans(entity, data, little);
-        tryOreSpotting(entity, data, little);
+        // Ore call-outs moved to mining/MineHelp.spotOre (only ore in plain view, with a direction,
+        // and the player chooses which kinds). The older tryOreSpotting below saw through stone.
     }
 
     // ---------------------------------------------------------------
@@ -962,6 +963,8 @@ public class NannyCareEngine {
 
     private static final long ORE_VEIN_TTL_MS = 30L * 60L * 1000L;
 
+    /** No longer called: replaced by mining/MineHelp.spotOre. Kept until the next clean-up. */
+    @SuppressWarnings("unused")
     private void tryOreSpotting(NannyEntity entity, NannyData data, Player little) {
         if (!data.isFollowMode()) return;
         // Spec: only narrate when Nanny is following THE spotter (the owner in practice)

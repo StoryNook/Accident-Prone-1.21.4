@@ -2163,3 +2163,92 @@ binding_removed:
   WARDEN:
     - "Earned, not given. Don't squander it, {little}."
     - "Out. For now. Nanny is watching."
+
+# Ore she spots while following a mining player (code, no AI). {ore} is the ore's name
+# ("diamond ore", "ancient debris"), {where} is where it is from the player's point of view
+# ("ahead on your left, about 6 blocks away", "right above you"). Keep {where} out of the
+# start of a sentence: it begins with a small letter.
+ore_spot:
+  SWEET:
+    - "Ooh, I can see some {ore}, {where}!"
+    - "Look, {little}! There's some {ore} {where}."
+    - "Nanny spies some {ore}, sweetie. It's {where}."
+    - "There's a bit of {ore} {where}, lovebug."
+    - "I think that's {ore}, {where}. Want it?"
+    - "Nanny found some {ore} for you! It's {where}."
+    - "See that? Some {ore}, {where}."
+    - "Little eyes might miss it: {ore}, {where}."
+    - "Oh! There's {ore} {where}, sweet thing."
+    - "Don't walk past it, {pet}. There's {ore} {where}."
+  CARING:
+    - "I can see some {ore}, {where}."
+    - "There's some {ore} {where}, little one."
+    - "Look, {ore}: {where}."
+    - "{little}, there's {ore} {where}."
+    - "Some {ore} over there. It's {where}."
+    - "Don't miss the {ore}, {where}."
+    - "I spotted some {ore} for you, {where}."
+    - "That's {ore}, {where}, if you want it."
+    - "Keep an eye out: {ore}, {where}."
+    - "There's {ore} showing, {where}, {pet}."
+  STRICT:
+    - "{ore}, {where}."
+    - "There is {ore} {where}. Don't walk past it."
+    - "Eyes open, {little}: {ore}, {where}."
+    - "You missed some {ore}. It's {where}."
+    - "Pay attention. There's {ore} {where}."
+    - "Some {ore}, {where}. Go and get it."
+    - "Nanny sees {ore} {where}. Do you?"
+    - "Look properly, {little}. There's {ore} {where}."
+    - "That is {ore}, {where}. Mine it."
+    - "I've found {ore} for you, {where}. Say thank you."
+  WARDEN:
+    - "{ore}, {where}. Get it."
+    - "There's {ore} {where}. Fetch."
+    - "You walked right past {ore}. It's {where}."
+    - "Nanny found {ore}, {where}. Dig."
+    - "Open your eyes, {little}. There's {ore} {where}."
+    - "Some {ore}, {where}. Don't make me point twice."
+    - "That's {ore}, {where}. Off you go."
+    - "I see {ore} {where}. You'll mine it now."
+    - "More {ore}, {where}. Hop to it."
+    - "Over there, {where}: {ore}. Move."
+
+# The rare ones: ancient debris, diamond, emerald.
+ore_spot_rare:
+  SWEET:
+    - "Oh my goodness, {ore}! It's {where}!"
+    - "Sweetie, look! That's {ore}, {where}!"
+    - "Ooh, that's {ore}! It's {where}."
+    - "{little}, {little}! There's {ore} {where}!"
+    - "Nanny found something special: {ore}, {where}!"
+    - "Oh, lucky little one! There's {ore} {where}."
+    - "Quick, lovebug, {ore}! It's {where}."
+    - "I can hardly believe it, {ore}, {where}!"
+  CARING:
+    - "Oh, look, {ore}! It's {where}."
+    - "That's {ore}, little one! It's {where}."
+    - "Now that's a find: {ore}, {where}."
+    - "{little}, there's {ore} {where}!"
+    - "Well done us. There's {ore} {where}."
+    - "Don't miss this one: {ore}, {where}."
+    - "I think that's {ore}! It's {where}."
+    - "Good news, {pet}: {ore}, {where}."
+  STRICT:
+    - "{ore}. It's {where}. Don't waste it."
+    - "Stop. There's {ore} {where}."
+    - "That is {ore}, {where}. Mine it carefully."
+    - "Now that's worth the trip: {ore}, {where}."
+    - "{little}, there's {ore} {where}. Use the right pickaxe."
+    - "Look, {where}. That's {ore}."
+    - "Finally something useful: {ore}, {where}."
+    - "There's {ore} {where}. Careful how you dig it."
+  WARDEN:
+    - "{ore}, {where}. Mine it. Now."
+    - "Stop. There's {ore} {where}. That's coming home with us."
+    - "There's {ore} {where}. Don't you dare lose it."
+    - "That's {ore}, {where}. Dig it out and hand it over."
+    - "Nanny found {ore}, {where}. You're welcome."
+    - "Eyes open, {little}: {ore}, {where}."
+    - "At last, {ore}. It's {where}. Move."
+    - "There's {ore} {where}. Careful, or you'll answer to me."

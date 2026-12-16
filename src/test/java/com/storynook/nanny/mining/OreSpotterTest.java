@@ -52,6 +52,46 @@ class OreSpotterTest {
     }
 
     @Test
+    void writtenLinesAreFilledAndCapitalised() {
+        assertEquals("Diamond ore, right above you.", OreSpotter.fill("{ore}, {where}.", "DEEPSLATE_DIAMOND_ORE", "right above you"));
+        assertEquals("There's some coal ore to your left.", OreSpotter.fill("There's some {ore} {where}.", "COAL_ORE", "to your left"));
+        assertEquals(null, OreSpotter.fill("No placeholder here.", "COAL_ORE", "to your left"));
+        assertEquals(null, OreSpotter.fill(null, "COAL_ORE", "to your left"));
+        assertTrue(OreSpotter.rare("ANCIENT_DEBRIS"));
+        assertFalse(OreSpotter.rare("IRON_ORE"));
+    }
+
+    @Test
+    void everyWrittenOreLineIsUsable() throws Exception {
+        java.util.List<String> lines = java.nio.file.Files.readAllLines(
+                java.nio.file.Path.of("src/main/resources/nanny_messages.yml"));
+        int count = 0;
+        boolean in = false;
+        for (String l : lines) {
+            if (l.startsWith("ore_spot:") || l.startsWith("ore_spot_rare:")) { in = true; continue; }
+            if (in && !l.isEmpty() && !l.startsWith(" ") && !l.startsWith("#")) in = false;
+            if (!in || !l.trim().startsWith("- \"")) continue;
+            String text = l.trim().substring(3, l.trim().length() - 1);
+            count++;
+            assertTrue(text.contains("{ore}") && text.contains("{where}"), text);
+            assertFalse(text.startsWith("{where}"), text);
+            assertFalse(text.matches(".*[.!?] \\{(ore|where)\\}.*"), "small letter after a full stop: " + text);
+        }
+        assertEquals(72, count);
+    }
+
+    @Test
+    void olderExcitedLinesGetTheDirectionAdded() {
+        assertEquals("ore_spotted_diamond", OreSpotter.legacyCategory("DEEPSLATE_DIAMOND_ORE"));
+        assertEquals("ore_spotted_gold", OreSpotter.legacyCategory("NETHER_GOLD_ORE"));
+        assertEquals("ore_spotted_ancient_debris", OreSpotter.legacyCategory("ANCIENT_DEBRIS"));
+        assertEquals(null, OreSpotter.legacyCategory("COAL_ORE"));
+        assertEquals("Diamonds, Sam. Right there. It's to your left, about 4 blocks away.",
+                OreSpotter.withDirection("Diamonds, Sam. Right there.", "to your left, about 4 blocks away"));
+        assertEquals("Sparkly! It's right above you.", OreSpotter.withDirection("Sparkly!", "right above you"));
+    }
+
+    @Test
     void sentences() {
         assertEquals("I can see some iron ore, to your left, about 5 blocks away.",
                 OreSpotter.sentence("IRON_ORE", "to your left, about 5 blocks away", 0));

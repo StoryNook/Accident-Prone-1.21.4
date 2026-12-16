@@ -78,6 +78,7 @@ public final class MineHelp implements Listener {
     private final Map<UUID, Map<String, Long>> lastSpotKindMs = new ConcurrentHashMap<>();
     private final Map<UUID, java.util.ArrayDeque<OreSpotter.Told>> spotTold = new ConcurrentHashMap<>();
     private final Map<UUID, Integer> spotCount = new ConcurrentHashMap<>();
+    private final Map<UUID, String> lastSpotLine = new ConcurrentHashMap<>();
     /** Ticks between looks around for ore, per Nanny. */
     private static final long SPOT_SCAN_GAP_MS = 4_000L;
 
@@ -103,6 +104,7 @@ public final class MineHelp implements Listener {
         lastSpotKindMs.remove(nannyId);
         spotTold.remove(nannyId);
         spotCount.remove(nannyId);
+        lastSpotLine.remove(nannyId);
     }
 
     /** Set by the mining task around the break event it fires for protection plugins. */
@@ -364,7 +366,25 @@ public final class MineHelp implements Listener {
                     centre.getY() - ownerEye.getY(), centre.getZ() - ownerLoc.getZ());
             int n = spotCount.merge(id, 1, Integer::sum);
             NannyChatEngine chat = manager.getChatEngine();
-            if (chat != null) chat.sayPlain(data, owner, OreSpotter.sentence(type, where, n));
+            if (chat != null) {
+                // Written lines in her mood's voice; never the same one twice in a row.
+                String category = OreSpotter.rare(type) ? "ore_spot_rare" : "ore_spot";
+                String template = chat.writtenLine(category, owner, data);
+                String last = lastSpotLine.get(id);
+                for (int tries = 0; tries < 3 && template != null && template.equals(last); tries++) {
+                    template = chat.writtenLine(category, owner, data);
+                }
+                String line = OreSpotter.fill(template, type, where);
+                if (line == null) line = OreSpotter.sentence(type, where, n);
+                else lastSpotLine.put(id, template);
+                // Half the time, for the four ores that have them, one of the older excited lines instead.
+                String legacy = OreSpotter.legacyCategory(type);
+                if (legacy != null && n % 2 == 0) {
+                    String old = chat.writtenLine(legacy, owner, data);
+                    if (old != null) line = OreSpotter.withDirection(old, where);
+                }
+                chat.sayPlain(data, owner, line);
+            }
             entity.faceLocation(centre);
             told.addLast(new OreSpotter.Told(OreSpotter.kind(type), b.getX(), b.getY(), b.getZ()));
             while (told.size() > OreSpotter.REMEMBERED) told.removeFirst();

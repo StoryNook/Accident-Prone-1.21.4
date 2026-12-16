@@ -99,7 +99,42 @@ public final class OreSpotter {
         return side + (height.isEmpty() ? "" : ", " + height) + ", about " + blocks + " blocks away";
     }
 
-    /** What she says. {@code n} picks the wording so she does not repeat herself. */
+    /**
+     * The older written lines for the four ores she always got excited about ("Ooooh! Diamonds, lovebug!").
+     * They do not say where the ore is, so {@link #withDirection} adds that. Null for other ores.
+     */
+    public static String legacyCategory(String material) {
+        switch (kind(material)) {
+            case "DIAMOND_ORE": return "ore_spotted_diamond";
+            case "EMERALD_ORE": return "ore_spotted_emerald";
+            case "ANCIENT_DEBRIS": return "ore_spotted_ancient_debris";
+            case "GOLD_ORE":
+            case "NETHER_GOLD_ORE": return "ore_spotted_gold";
+            default: return null;
+        }
+    }
+
+    public static String withDirection(String line, String direction) {
+        return line.trim() + " It's " + direction + ".";
+    }
+
+    /** True for the ores that get the excited lines (category ore_spot_rare). */
+    public static boolean rare(String material) {
+        return value(material) >= 8;
+    }
+
+    /**
+     * Fills a written line from nanny_messages.yml ("There's some {ore} {where}.") and gives it a
+     * capital first letter. Null when the line is unusable (no {ore} in it).
+     */
+    public static String fill(String template, String material, String direction) {
+        if (template == null || !template.contains("{ore}")) return null;
+        String s = template.replace("{ore}", name(material)).replace("{where}", direction).trim();
+        if (s.isEmpty()) return null;
+        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    /** What she says when no written line is available. {@code n} picks the wording so she does not repeat herself. */
     public static String sentence(String material, String direction, int n) {
         String name = name(material);
         if (value(material) >= 8) {

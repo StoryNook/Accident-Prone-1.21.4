@@ -1372,6 +1372,12 @@ public class NannyChatEngine implements Listener {
         }
     }
 
+    /** One written line of a category in her mood's voice, placeholders filled in; null when there is none. */
+    public String writtenLine(String category, Player little, NannyData data) {
+        String line = pickBasicLine(category, data);
+        return line == null ? null : applyPlaceholders(line, little, data);
+    }
+
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */
     public void speak(NannyEntity nanny, NannyData data, String line) {
         broadcast(nanny, data, line);
