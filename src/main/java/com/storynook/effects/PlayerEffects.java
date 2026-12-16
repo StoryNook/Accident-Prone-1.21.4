@@ -26,7 +26,10 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.block.data.Waterlogged;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -41,6 +44,7 @@ import net.md_5.bungee.api.ChatColor;
 
 import com.storynook.Plugin;
 import com.storynook.PlayerStatsManagement.PlayerStats;
+import com.storynook.nanny.Protection;
 
 /**
  * Visual accident effects: a leak drop that hangs behind a player who stands still (and drips straight
@@ -62,8 +66,10 @@ public final class PlayerEffects implements Listener {
     private static final float[] DROP_SIZE_LONG = {0.06f, 0.10f, 0.06f};
     /** Blocks below the top of the player's head where the drop hangs. */
     private static final double DROP_DOWN = 1.15;
-    /** Blocks behind the body where the drop hangs (and where drips start while moving). */
-    private static final double DROP_BACK = 0.25;
+    /** Blocks behind the body centre where the drop hangs: just at the back of the legs, so it can be seen. */
+    private static final double DROP_BACK = 0.12;
+    /** Blocks behind the body centre where drips start while moving: the centre, between the legs. */
+    private static final double DRIP_BACK = 0.0;
     /** While moving, one falling-honey drip every DRIP_MOVING_MIN + random(DRIP_MOVING_RANDOM) ticks (1.2 to 2.2 s). */
     private static final int DRIP_MOVING_MIN = 24;
     private static final int DRIP_MOVING_RANDOM = 21;
@@ -85,8 +91,8 @@ public final class PlayerEffects implements Listener {
     /** Olive text colour of the lines (same colour as the dust). */
     private static final String STINK_LINE_COLOR = "#6B702D";
     /** Text display scale at spawn and after the rise. */
-    private static final float LINE_SCALE_START = 0.9f;
-    private static final float LINE_SCALE_END = 1.5f;
+    private static final float LINE_SCALE_START = 1.4f;
+    private static final float LINE_SCALE_END = 2.3f;
     /** Blocks a line climbs while it lives. */
     private static final float LINE_RISE = 0.9f;
     /** Interpolation ticks of the rise. */
@@ -94,6 +100,8 @@ public final class PlayerEffects implements Listener {
     /** Puddle thickness and grow/shrink time in ticks. */
     private static final float PUDDLE_THICKNESS = 0.02f;
     private static final int PUDDLE_ANIM_TICKS = 20;
+    /** Ticks between checks for rain and running water on each puddle. */
+    private static final int WEATHER_TICKS = 40;
     private static final long FORCED_MS = 60_000L;
 
     private final Plugin plugin;
@@ -356,7 +364,7 @@ public final class PlayerEffects implements Listener {
             if (fx.nextDripTick == 0) {
                 fx.nextDripTick = tick + DRIP_MOVING_MIN + random.nextInt(DRIP_MOVING_RANDOM);
             } else if (tick >= fx.nextDripTick) {
-                p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p)), 1, 0, 0, 0, 0);
+                p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p), DRIP_BACK), 1, 0, 0, 0, 0);
                 fx.nextDripTick = tick + DRIP_MOVING_MIN + random.nextInt(DRIP_MOVING_RANDOM);
             }
             return;
@@ -367,20 +375,20 @@ public final class PlayerEffects implements Listener {
 
         if (fx.drop != null && tick >= fx.nextFallTick) {
             // The drop lets go: vanilla falling honey takes over from where it hung.
-            p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p)), 1, 0, 0, 0, 0);
+            p.getWorld().spawnParticle(Particle.FALLING_HONEY, dropWorldPos(p, bodyYaw(p), DROP_BACK), 1, 0, 0, 0, 0);
             removeDrop(fx);
             fx.hiddenUntilTick = tick + FALL_HIDE;
             fx.nextFallTick = tick + FALL_HIDE + FALL_MIN + random.nextInt(FALL_RANDOM);
             return;
         }
         if (fx.drop == null || !fx.drop.isValid()) {
-            fx.drop = spawnDrop(p, dropWorldPos(p, bodyYaw(p)));
+            fx.drop = spawnDrop(p, dropWorldPos(p, bodyYaw(p), DROP_BACK));
         }
     }
 
     /** World position of the hanging drop's centre (also where it lets go and where drips start). */
-    private static Location dropWorldPos(Player p, double yaw) {
-        double[] b = EffectMath.behind(yaw, DROP_BACK);
+    private static Location dropWorldPos(Player p, double yaw, double back) {
+        double[] b = EffectMath.behind(yaw, back);
         Location l = p.getLocation();
         return l.add(b[0], Math.max(0.3, p.getHeight() - DROP_DOWN), b[1]);
     }
@@ -571,6 +579,7 @@ public final class PlayerEffects implements Listener {
 
     private void tickPuddles(long now) {
         if (puddles.isEmpty()) return;
+        boolean weather = tick % WEATHER_TICKS == 0;
         Iterator<PuddleInstance> it = puddles.iterator();
         while (it.hasNext()) {
             PuddleInstance q = it.next();
@@ -579,15 +588,65 @@ public final class PlayerEffects implements Listener {
                 continue;
             }
             if (!q.shrinking && now >= q.expiresAtMs) {
-                q.shrinking = true;
-                q.removeAtMs = now + PUDDLE_ANIM_TICKS * 50L + 100L;
-                glide(q.display, new Transformation(new Vector3f(), new AxisAngle4f(),
-                        new Vector3f(0.001f, PUDDLE_THICKNESS, 0.001f), new AxisAngle4f()), PUDDLE_ANIM_TICKS);
+                startShrink(q, now);
             } else if (q.shrinking && now >= q.removeAtMs) {
                 q.display.remove();
                 it.remove();
+            } else if (!q.shrinking && weather) {
+                weatherPuddle(q, now);
             }
         }
+    }
+
+    /** The puddle shrinks to nothing and is removed when the animation is over. */
+    private void startShrink(PuddleInstance q, long now) {
+        q.shrinking = true;
+        q.removeAtMs = now + PUDDLE_ANIM_TICKS * 50L + 100L;
+        glide(q.display, new Transformation(new Vector3f(), new AxisAngle4f(),
+                new Vector3f(0.001f, PUDDLE_THICKNESS, 0.001f), new AxisAngle4f()), PUDDLE_ANIM_TICKS);
+    }
+
+    /** Every two seconds: water running over a puddle takes it away at once, rain washes it away slowly. */
+    private void weatherPuddle(PuddleInstance q, long now) {
+        World w = q.display.getWorld();
+        int bx = (int) Math.floor(q.x);
+        int bz = (int) Math.floor(q.z);
+        if (!w.isChunkLoaded(bx >> 4, bz >> 4)) return;
+        Block at = w.getBlockAt(bx, (int) Math.floor(q.y + 0.05), bz);
+        boolean wet = at.isLiquid()
+                || (at.getBlockData() instanceof Waterlogged wl && wl.isWaterlogged());
+        if (wet) {
+            startShrink(q, now);
+            return;
+        }
+        if (!EffectMath.rainReaches(w.hasStorm(), w.getHighestBlockYAt(bx, bz), q.y, at.getTemperature())) return;
+        double next = EffectMath.rainedWidth(q.width);
+        if (next < 0) {
+            startShrink(q, now);
+        } else {
+            q.width = next;
+            glide(q.display, puddleTransform((float) next), WEATHER_TICKS);
+        }
+    }
+
+    /** A dry sponge placed next to puddles soaks them up and becomes a wet sponge. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSponge(BlockPlaceEvent e) {
+        if (Protection.asking() || puddles.isEmpty()) return;
+        Block b = e.getBlockPlaced();
+        if (b.getType() != Material.SPONGE) return;
+        long now = System.currentTimeMillis();
+        boolean any = false;
+        for (PuddleInstance q : puddles) {
+            if (q.shrinking || !q.display.getWorld().equals(b.getWorld())) continue;
+            if (!EffectMath.spongeReaches(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, q.x, q.y, q.z)) continue;
+            startShrink(q, now);
+            any = true;
+        }
+        if (!any) return;
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (b.getType() == Material.SPONGE) b.setType(Material.WET_SPONGE);
+        });
     }
 
     /**

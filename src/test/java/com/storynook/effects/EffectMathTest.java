@@ -119,6 +119,35 @@ class EffectMathTest {
     }
 
     @Test
+    void rainNeedsStormOpenSkyAndARainyBiome() {
+        assertTrue(EffectMath.rainReaches(true, 63, 64.01, 0.8));   // the floor block is the top block
+        assertFalse(EffectMath.rainReaches(false, 63, 64.01, 0.8)); // no storm
+        assertFalse(EffectMath.rainReaches(true, 67, 64.01, 0.8));  // a roof
+        assertFalse(EffectMath.rainReaches(true, 63, 64.01, 2.0));  // desert
+        assertFalse(EffectMath.rainReaches(true, 63, 64.01, 0.0));  // snow
+    }
+
+    @Test
+    void rainShrinksAPuddleUntilItIsGone() {
+        double w = EffectMath.PUDDLE_BASE_WIDTH;
+        int checks = 0;
+        while (w >= 0) {
+            double next = EffectMath.rainedWidth(w);
+            assertTrue(next < w);
+            w = next;
+            checks++;
+        }
+        assertTrue(checks >= 9 && checks <= 12, "about 20 seconds for a fresh puddle, was " + checks);
+    }
+
+    @Test
+    void spongeReachIsLimited() {
+        assertTrue(EffectMath.spongeReaches(0.5, 64, 0.5, 2.0, 64.01, 0.5));
+        assertFalse(EffectMath.spongeReaches(0.5, 64, 0.5, 4.0, 64.01, 0.5));
+        assertFalse(EffectMath.spongeReaches(0.5, 64, 0.5, 0.5, 68.01, 0.5));
+    }
+
+    @Test
     void capDropsOldest() {
         List<Integer> list = new ArrayList<>(List.of(1, 2, 3)); // oldest first
         for (int n = EffectMath.evictCount(list.size(), 3); n > 0; n--) list.remove(0);

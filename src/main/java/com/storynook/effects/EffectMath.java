@@ -130,6 +130,37 @@ public final class EffectMath {
         return new double[] {b[0] + r[0], baseHeight + p * STINK_RISE, b[1] + r[1]};
     }
 
+    // ---- puddles: rain and sponges ----
+    /** Width a puddle loses each weather check (every 2 s) while rain falls on it. */
+    public static final double RAIN_SHRINK_STEP = 0.06;
+    /** Below this width the rain has washed the puddle away. */
+    public static final double RAIN_MIN_WIDTH = 0.3;
+    /** A placed sponge soaks up puddles this far away horizontally and vertically. */
+    public static final double SPONGE_RADIUS = 2.5;
+    public static final double SPONGE_HEIGHT = 2.0;
+
+    /**
+     * True when rain falls on a puddle: a storm, nothing above the floor block ({@code highestBlockY} is the
+     * y of the top-most block in that column, {@code floorTopY} the top of the puddle's floor), and a
+     * biome where it rains (not snow below 0.15, not dry above 0.95).
+     */
+    public static boolean rainReaches(boolean storm, int highestBlockY, double floorTopY, double temperature) {
+        return storm && highestBlockY < floorTopY && temperature >= 0.15 && temperature <= 0.95;
+    }
+
+    /** Width after one weather check in the rain, or -1 when the puddle is gone. */
+    public static double rainedWidth(double width) {
+        double next = width - RAIN_SHRINK_STEP;
+        return next < RAIN_MIN_WIDTH ? -1 : next;
+    }
+
+    /** True when a sponge block centred at (sx, sz) with its base at sy soaks up a puddle at (px, py, pz). */
+    public static boolean spongeReaches(double sx, double sy, double sz, double px, double py, double pz) {
+        double dx = sx - px;
+        double dz = sz - pz;
+        return Math.abs(py - sy) <= SPONGE_HEIGHT && dx * dx + dz * dz <= SPONGE_RADIUS * SPONGE_RADIUS;
+    }
+
     /** Something with a position in the world (a puddle). */
     public interface Spot {
         double x();
