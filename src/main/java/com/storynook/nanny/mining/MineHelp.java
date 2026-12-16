@@ -320,6 +320,7 @@ public final class MineHelp implements Listener {
         lastSpotScanMs.put(id, now);
         Long said = lastSpotSaidMs.get(id);
         if (said != null && now - said < OreSpotter.GAP_ANY_MS) return;
+        if (data.getOreMuted().containsAll(OrePreference.KINDS)) return;
 
         World world = ownerLoc.getWorld();
         int ox = ownerLoc.getBlockX(), oy = ownerLoc.getBlockY(), oz = ownerLoc.getBlockZ();
@@ -335,6 +336,7 @@ public final class MineHelp implements Listener {
                     Block b = world.getBlockAt(x, y, z);
                     String type = b.getType().name();
                     if (OreSpotter.value(type) <= 0) continue;
+                    if (data.getOreMuted().contains(OreSpotter.kind(type))) continue;
                     if (b.getLocation().add(0.5, 0.5, 0.5).distance(ownerLoc) < OreSpotter.TOO_CLOSE) continue;
                     if (OreSpotter.alreadyTold(toldList, type, x, y, z)) continue;
                     Long kindSaid = kindAt.get(OreSpotter.kind(type));

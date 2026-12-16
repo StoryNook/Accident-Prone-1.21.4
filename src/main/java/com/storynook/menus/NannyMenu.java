@@ -42,6 +42,7 @@ public class NannyMenu implements Listener {
     private static final String TITLE_BEHAVIOR = "Nanny Behavior";
     private static final String TITLE_SUPPLIES = "Nanny Supplies";
     private static final String TITLE_ADVANCED = "Nanny Advanced";
+    private static final String TITLE_ORES = "Nanny Ore Call-outs";
 
     private final Plugin plugin;
 
@@ -511,7 +512,8 @@ public class NannyMenu implements Listener {
                 ChatColor.GRAY + "the dark, warns of danger nearby and",
                 ChatColor.GRAY + "points out ore she can see.",
                 ChatColor.GRAY + "She needs torches in her supplies.",
-                ChatColor.YELLOW + "Click to toggle"
+                ChatColor.YELLOW + "Click to toggle",
+                ChatColor.YELLOW + "Right-click to choose which ores"
             ));
             mineMeta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES);
             mine.setItemMeta(mineMeta);
@@ -1031,7 +1033,7 @@ public class NannyMenu implements Listener {
         String title = event.getView().getTitle();
         if (!title.equals(TITLE_GENERAL) && !title.equals(TITLE_LITTLES)
                 && !title.equals(TITLE_BEHAVIOR) && !title.equals(TITLE_SUPPLIES)
-                && !title.equals(TITLE_ADVANCED)) {
+                && !title.equals(TITLE_ADVANCED) && !title.equals(TITLE_ORES)) {
             return;
         }
 
@@ -1126,7 +1128,73 @@ public class NannyMenu implements Listener {
             handleSuppliesClick(event, player, data, nannyUUID, mgr);
         } else if (title.equals(TITLE_ADVANCED)) {
             handleAdvancedClick(event, player, data, nannyUUID, mgr);
+        } else if (title.equals(TITLE_ORES)) {
+            handleOresClick(event, player, data, displayName);
         }
+    }
+
+    /** The ores she points out while mining: one item per kind, click to switch it on or off. */
+    public static void openOres(Player player, Plugin plugin) {
+        NannyManager mgr = plugin.getNannyManager();
+        NannyData data = mgr == null ? null : mgr.getNannyForOwner(player.getUniqueId());
+        if (data == null) return;
+        Inventory menu = Bukkit.createInventory(player, 9 * 3, TITLE_ORES);
+        int slot = 0;
+        for (String kind : com.storynook.nanny.mining.OrePreference.KINDS) {
+            Material mat = Material.matchMaterial(kind);
+            if (mat == null) continue;
+            boolean on = !data.getOreMuted().contains(kind);
+            ItemStack item = new ItemStack(mat);
+            ItemMeta meta = item.getItemMeta();
+            if (meta != null) {
+                String name = com.storynook.nanny.mining.OrePreference.shortName(kind);
+                meta.setDisplayName((on ? ChatColor.GREEN : ChatColor.GRAY)
+                        + name.substring(0, 1).toUpperCase() + name.substring(1));
+                meta.setLore(Arrays.asList(
+                    on ? ChatColor.GREEN + "✔ She points this out" : ChatColor.GRAY + "✘ She keeps quiet about this",
+                    ChatColor.YELLOW + "Click to toggle"));
+                item.setItemMeta(meta);
+            }
+            if (on) glow(item);
+            menu.setItem(slot++, item);
+        }
+        menu.setItem(18, namedItem(Material.ARROW, ChatColor.YELLOW + "Back",
+                ChatColor.GRAY + "Back to Behavior"));
+        menu.setItem(25, namedItem(Material.LIME_DYE, ChatColor.GREEN + "Point out everything",
+                ChatColor.GRAY + "Switch every ore on"));
+        menu.setItem(26, namedItem(Material.GRAY_DYE, ChatColor.GRAY + "Point out nothing",
+                ChatColor.GRAY + "Switch every ore off"));
+        player.openInventory(menu);
+    }
+
+    private static ItemStack namedItem(Material mat, String name, String lore) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(name);
+            meta.setLore(Arrays.asList(lore));
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private void handleOresClick(InventoryClickEvent event, Player player, NannyData data, String displayName) {
+        Material type = event.getCurrentItem().getType();
+        java.util.Set<String> muted = data.getOreMuted();
+        if (type == Material.ARROW) {
+            openBehavior(player, plugin);
+            return;
+        } else if (type == Material.LIME_DYE) {
+            muted.clear();
+        } else if (type == Material.GRAY_DYE) {
+            muted.addAll(com.storynook.nanny.mining.OrePreference.KINDS);
+        } else if (com.storynook.nanny.mining.OrePreference.KINDS.contains(type.name())) {
+            if (!muted.remove(type.name())) muted.add(type.name());
+        } else {
+            return;
+        }
+        data.save(plugin.getDataFolder());
+        openOres(player, plugin);
     }
 
     private void handleAdvancedClick(InventoryClickEvent event, Player player, NannyData data,
@@ -1373,6 +1441,8 @@ public class NannyMenu implements Listener {
             player.sendMessage("Hide and seek: "
                     + (data.isSeekEnabled() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
+        } else if (type == Material.IRON_PICKAXE && event.getClick().isRightClick()) {
+            openOres(player, plugin);
         } else if (type == Material.IRON_PICKAXE) {
             data.setMiningHelp(!data.isMiningHelp());
             data.save(plugin.getDataFolder());

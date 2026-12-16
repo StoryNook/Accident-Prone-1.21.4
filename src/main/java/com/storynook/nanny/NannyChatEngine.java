@@ -399,6 +399,7 @@ public class NannyChatEngine implements Listener {
         boolean houseHandled = false;
         boolean trapHandled = false;
         boolean bagHandled = false;
+        boolean oreHandled = false;
         boolean farmHandled = false;
         boolean buildHandled = false;
         boolean diaperOrderHandled = false;
@@ -546,6 +547,34 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] bag request failed: " + e);
+            }
+            // Which ores she points out: "I'm only looking for diamonds", "I'm not after coal",
+            // "what ores are you looking for". Plain code, no AI. Only the owner or one of her littles.
+            try {
+                if (data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                        && !isSyntheticPrompt(message)) {
+                    com.storynook.nanny.mining.OrePreference.Request oreReq =
+                            com.storynook.nanny.mining.OrePreference.parse(message);
+                    if (oreReq != null && !oreHandled) {
+                        String oreReply = com.storynook.nanny.mining.OrePreference.apply(data.getOreMuted(), oreReq);
+                        if (oreReply != null) {
+                            oreHandled = true;
+                            if (oreReq.kind() != com.storynook.nanny.mining.OrePreference.Kind.LIST) data.markDirty();
+                            long oreNow = System.currentTimeMillis();
+                            lastChatReply.put(nannyUUID, oreNow);
+                            lastResponse.put(nannyUUID, oreNow);
+                            broadcast(nanny, data, oreReply, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_ore_request", speaker.getName(),
+                                        "kind", oreReq.kind().name(),
+                                        "muted", String.join("+", data.getOreMuted()));
+                            }
+                            continue;
+                        }
+                    }
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] ore request failed: " + e);
             }
             // Diapers to order: "make 10 diapers", "stop making diapers", "how many diapers are
             // left to make". Plain code, no AI. Only the owner or one of her littles.

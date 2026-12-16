@@ -103,7 +103,7 @@ public final class OreSpotter {
     public static String sentence(String material, String direction, int n) {
         String name = name(material);
         if (value(material) >= 8) {
-            return (Math.floorMod(n, 2) == 0 ? "Oh, look, " : "Careful now, that's ") + name + "! It's " + direction + ".";
+            return (Math.floorMod(n, 2) == 0 ? "Oh, look, " : "Ooh, that's ") + name + "! It's " + direction + ".";
         }
         switch (Math.floorMod(n, 3)) {
             case 0: return "I can see some " + name + ", " + direction + ".";
