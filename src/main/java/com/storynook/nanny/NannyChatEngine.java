@@ -1064,6 +1064,20 @@ public class NannyChatEngine implements Listener {
                         }
                     }
 
+                    // An empty promise ("I'll get started on those potions") to a task she has no code
+                    // for is swapped for an honest line. A CARE tag means the thing really happens.
+                    boolean careTagged = false;
+                    for (ParsedTag tag : parsed.tags) if ("CARE".equals(tag.type)) careTagged = true;
+                    if (!careTagged && !isSyntheticPrompt(userMessage)
+                            && TaskPromiseGuard.shouldReplace(userMessage, cleanedText)) {
+                        plugin.getLogger().info("[NannyChat] empty promise replaced: '" + truncate(cleanedText, 60) + "'");
+                        if (com.storynook.debug.TestEvents.isEnabled()) {
+                            com.storynook.debug.TestEvents.event("nanny_promise_blocked", speaker.getName(),
+                                    "nanny", data.getName());
+                        }
+                        cleanedText = TaskPromiseGuard.honestLine(random);
+                    }
+
                     // After applying tags, check for SKIP semantics — either explicit "<SKIP>"
                     // or an entirely tag-only reply with no visible prose left.
                     String trimmed = cleanedText == null ? "" : cleanedText.trim();
@@ -1888,6 +1902,9 @@ public class NannyChatEngine implements Listener {
                 sb.append("\n- ").append(prose);
             }
         }
+
+        // --- What she can and cannot do in the world (keeps her from promising work she has no code for) ---
+        sb.append(TaskPromiseGuard.promptSection());
 
         // --- Inventory snapshot ---
         String inv = summarizeInventory(data);

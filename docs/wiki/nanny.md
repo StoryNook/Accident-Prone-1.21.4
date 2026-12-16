@@ -707,3 +707,11 @@ Code: `nanny/NannyNeedIcon.java`.
 ## Pending work
 
 - **Naughty/nice points + AI-mediated discipline** — see "Behavior scoring & discipline" section above. Per-(Nanny, little) behavior score, BASIC threshold ladder, AI tag emission, diaper-punishment subsystem with cursed-pants escalation. 11 new `AccidentProneActionEvent` action IDs.
+
+## Honest about what she can do
+
+- Everything she can really do in the world is done by code, not by the AI: care, restocking, house work, laundry, furnace work, making diapers, the two farm plans, the mining bag, following, potty permission and discipline.
+- The AI is given that list and told that any other task (brewing, enchanting, crafting other items, other buildings, fighting, trading, fetching other things) is something she does not know how to do, and that she must say so instead of promising to try.
+- Safety net in code: if a player asks for a concrete task and the AI's reply still promises to do it ("I'll get started", "coming right up", "let me see what I can do"), the reply is replaced by an honest line such as "That isn't something I know how to do, so I won't promise it." A reply with a CARE tag is left alone, because then the thing really happens.
+- Requests about feelings or behaviour ("always love me", "be nicer") are not tasks and are never replaced; she answers them in character.
+- Code: `nanny/TaskPromiseGuard` (pure, tested); test event `nanny_promise_blocked`.
