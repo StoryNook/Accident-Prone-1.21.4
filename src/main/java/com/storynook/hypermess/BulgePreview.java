@@ -67,6 +67,8 @@ public final class BulgePreview implements Listener {
         ArmorStand seat;
         Location ground;
         float lastYaw = Float.NaN;
+        float body = Float.NaN;
+        double lastX, lastZ;
         double rideHeight = Double.NaN;
         long growNextTick;
         boolean glueNew = true;
@@ -321,8 +323,17 @@ public final class BulgePreview implements Listener {
                 }
                 continue;
             }
-            float yaw = (float) PlayerEffects.bodyYaw(p);
+            // The game client works out which way a body faces from how the player moves, and the
+            // server's own figure does not match it while walking. So the same sum is done here.
             Location at = p.getLocation();
+            if (Float.isNaN(s.body)) {
+                s.body = at.getYaw();
+            } else {
+                s.body = BulgeMath.nextBodyYaw(s.body, at.getYaw(), at.getX() - s.lastX, at.getZ() - s.lastZ);
+            }
+            s.lastX = at.getX();
+            s.lastZ = at.getZ();
+            float yaw = s.body;
             at.setYaw(yaw);
             at.setPitch(0);
             if (s.mode.equals("glue")) {

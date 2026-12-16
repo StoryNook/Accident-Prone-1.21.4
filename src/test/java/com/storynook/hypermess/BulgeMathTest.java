@@ -47,4 +47,24 @@ class BulgeMathTest {
         assertEquals(BulgeMath.height(4), BulgeMath.scaleY(4) * BulgeMath.MODEL_H, 1e-9);
         assertEquals(BulgeMath.depth(4), BulgeMath.scaleZ(4) * BulgeMath.MODEL_D, 1e-9);
     }
+
+    @org.junit.jupiter.api.Test
+    void bodyTurnsTowardsTravelAndStaysNearTheHead() {
+        // Standing still, looking the same way: nothing changes.
+        org.junit.jupiter.api.Assertions.assertEquals(0f, BulgeMath.nextBodyYaw(0f, 0f, 0, 0), 0.001f);
+        // Walking south (+Z, yaw 0) while the body was turned 40 degrees: it swings back towards 0.
+        float body = 40f;
+        for (int i = 0; i < 30; i++) body = BulgeMath.nextBodyYaw(body, 0f, 0, 0.2);
+        org.junit.jupiter.api.Assertions.assertEquals(0f, body, 0.5f);
+        // Strafing west-ish while looking south: the body follows the travel but stays within 50 of the head.
+        body = 0f;
+        for (int i = 0; i < 30; i++) body = BulgeMath.nextBodyYaw(body, 0f, -0.2, 0);
+        org.junit.jupiter.api.Assertions.assertEquals(50f, Math.abs(body), 0.5f);
+        // Walking backwards: the body keeps facing the way the head looks.
+        body = 0f;
+        for (int i = 0; i < 30; i++) body = BulgeMath.nextBodyYaw(body, 0f, 0, -0.2);
+        org.junit.jupiter.api.Assertions.assertEquals(0f, body, 0.5f);
+        // Looking round while standing still drags the body once past the limit.
+        org.junit.jupiter.api.Assertions.assertEquals(40f, BulgeMath.nextBodyYaw(0f, 90f, 0, 0), 0.001f);
+    }
 }

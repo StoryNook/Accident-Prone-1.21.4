@@ -73,4 +73,32 @@ public final class BulgeMath {
     public static double seatY(int level) {
         return height(level) - SEAT_SINK;
     }
+
+    /** Furthest the head may turn away from the body, in degrees (the game's own limit). */
+    static final float HEAD_TURN_MAX = 50f;
+
+    /**
+     * Which way the body faces one tick later, worked out the way the game client does it: while
+     * moving the body swings towards the direction of travel (or its opposite when walking
+     * backwards), and it never sits more than {@link #HEAD_TURN_MAX} degrees away from the head.
+     */
+    public static float nextBodyYaw(float body, float head, double dx, double dz) {
+        float target = body;
+        if (dx * dx + dz * dz > 0.0025) {
+            float travel = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
+            float off = Math.abs(wrap(head) - travel);
+            target = (off > 95f && off < 265f) ? travel - 180f : travel;
+        }
+        body += wrap(target - body) * 0.3f;
+        float turn = wrap(head - body);
+        if (Math.abs(turn) > HEAD_TURN_MAX) body += turn - Math.signum(turn) * HEAD_TURN_MAX;
+        return wrap(body);
+    }
+
+    static float wrap(float degrees) {
+        float d = degrees % 360f;
+        if (d >= 180f) d -= 360f;
+        if (d < -180f) d += 360f;
+        return d;
+    }
 }
