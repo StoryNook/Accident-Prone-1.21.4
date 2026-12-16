@@ -554,6 +554,9 @@ Debug:
   # When true, logs several INFO lines per Nanny for every chat message (very noisy with many Nannies).
   Nanny_Chat: false
 
+# Minutes between automatic saves of all online players' stats (0 or less turns it off).
+Autosave_Minutes: 5
+
 # The stats board at the side of the screen.
 #   clean   = the numbers at the side of each line are hidden (needs a Paper server, 1.20.3 or newer)
 #   classic = the board exactly as it was before

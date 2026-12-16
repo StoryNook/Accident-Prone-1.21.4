@@ -111,6 +111,7 @@ public class PlayerEventListener implements Listener {
         if (plugin.getIntegrationsBus() != null) {
             plugin.getIntegrationsBus().clearCooldownsForPlayer(event.getPlayer().getUniqueId());
         }
+        ScoreBoard.forget(event.getPlayer().getUniqueId());
     }
 
     @EventHandler

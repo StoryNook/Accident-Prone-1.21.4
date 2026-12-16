@@ -69,6 +69,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     plugin.loadHypnoWordsConfig();
 
                     plugin.loadGlobalConfig();
+                    plugin.startAutosave();
 
                     plugin.mergeConfigFiles("integrations.yml");
                     plugin.mergeConfigFiles("design_availability.yml");

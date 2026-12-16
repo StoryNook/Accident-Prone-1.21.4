@@ -371,6 +371,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     SavePlayerStats.setPlugin(this);
     CreateDefaultStats.setPlugin(this);
     UpdateStats();
+    startAutosave();
     playerStatsMap = new HashMap<UUID, PlayerStats>();
     
     //Menus
@@ -1513,6 +1514,35 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
         }
   }
 
+  private final com.storynook.PlayerStatsManagement.AutosaveQueue autosaveQueue = new com.storynook.PlayerStatsManagement.AutosaveQueue();
+  private BukkitTask autosaveTimer;
+
+  /** (Re)starts the periodic autosave from Autosave_Minutes; a round already running finishes. */
+  public void startAutosave() {
+    if (autosaveTimer != null) { autosaveTimer.cancel(); autosaveTimer = null; }
+    long minutes = getConfig().getLong("Autosave_Minutes", 5L);
+    if (minutes <= 0) return;
+    long period = minutes * 60L * 20L;
+    autosaveTimer = Bukkit.getScheduler().runTaskTimer(this, () -> {
+      if (autosaveQueue.isRunning()) return;
+      List<UUID> ids = new ArrayList<>();
+      for (Player p : Bukkit.getOnlinePlayers()) ids.add(p.getUniqueId());
+      if (!autosaveQueue.start(ids)) return;
+      // One player per tick so a big server does not hitch.
+      Bukkit.getScheduler().runTaskTimer(this, task -> {
+        UUID id = autosaveQueue.next();
+        if (id == null) { task.cancel(); return; }
+        Player p = Bukkit.getPlayer(id);
+        if (p == null) return; // went offline: the quit already saved them
+        try {
+          SavePlayerStats.savePlayerStats(p);
+        } catch (RuntimeException e) {
+          getLogger().warning("Autosave failed for " + p.getName() + ": " + e);
+        }
+      }, 1L, 1L);
+    }, period, period);
+  }
+
   private void UpdateStats() {
     Bukkit.getScheduler().runTaskTimer(this, () -> {
       UpdateStats updateStats = new UpdateStats(this, commandHandler);
@@ -1572,6 +1602,7 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             PlayerStats stats = getPlayerStats(player.getUniqueId());
             if (stats != null && stats.getOptin() && stats.getUI() == 1) {
+                if (player.getScoreboard().getObjective("stats") == null) ScoreBoard.createSidebar(player);
                 ScoreBoard.updateSidebar(this, player, stats, UpdateStats.bladderfill.getOrDefault(player.getUniqueId(), 0.0), UpdateStats.bowelfill.getOrDefault(player.getUniqueId(), 0.0));
                 if(player.getRemainingAir() == player.getMaximumAir()){
                   String hydrationBar = buildStatusBar((int)stats.getHydration(), hydrationFull, hydrationEmpty, true);
@@ -1594,7 +1625,7 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
                 }
               }
             }
-            else {player.setScoreboard(Bukkit.getScoreboardManager().getNewScoreboard());}
+            else if (player.getScoreboard().getObjective("stats") != null) {player.setScoreboard(Bukkit.getScoreboardManager().getNewScoreboard());}
         }
     }, 0L, 20L);  // Update every second (20 ticks)
   }
