@@ -2090,7 +2090,7 @@ public class NannyChatEngine implements Listener {
     }
 
     /**
-     * Now and then (the timing is {@link TriggerWeave}'s), the instruction to work her little's trigger
+     * Now and then (the choice is {@link TriggerWeave}'s), the instruction to work her little's trigger
      * word into this one reply as an ordinary word. Empty the rest of the time.
      */
     private String triggerWeaveBlock(NannyData data, Player little) {
@@ -2098,8 +2098,11 @@ public class NannyChatEngine implements Listener {
             if (data == null || little == null) return "";
             if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)
                     || !isFeatureGloballyEnabled(Capability.HYPNOSIS_USE)) return "";
+            PlayerStats weaveStats = plugin.getPlayerStats(little.getUniqueId());
+            boolean punished = weaveStats != null && weaveStats.isDiaperPunishment();
             String word = triggerWeave.due(data.getNannyUUID(), little.getUniqueId(),
-                    herTriggerWords(data, little), System.currentTimeMillis());
+                    herTriggerWords(data, little), System.currentTimeMillis(),
+                    punished ? TriggerWeave.CHANCE_PUNISHED : TriggerWeave.CHANCE);
             if (word == null) return "";
             if (com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("nanny_trigger_weave_asked",
