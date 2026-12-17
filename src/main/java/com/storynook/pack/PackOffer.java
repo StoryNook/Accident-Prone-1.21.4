@@ -37,6 +37,18 @@ public final class PackOffer {
         return "storynook-" + sha1.substring(0, Math.min(12, sha1.length())) + ".zip";
     }
 
+    /** Where the pack of a released plugin version is published. */
+    public static final String RELEASES = "https://github.com/StoryNook/Accident-Prone-1.21.4/releases/download/";
+    public static final String RELEASE_FILE = "StoryNook-resource-pack.zip";
+
+    /** The published pack for a plugin version ("1.2.5" gives .../v1.2.5/StoryNook-resource-pack.zip); null without a version. */
+    public static String releaseUrl(String version) {
+        if (version == null) return null;
+        String v = version.trim();
+        if (v.isEmpty() || !v.matches("[0-9A-Za-z.+_-]+")) return null;
+        return RELEASES + "v" + v + "/" + RELEASE_FILE;
+    }
+
     /**
      * A bare host name or address from what a client or an owner typed: no port, no trailing dot,
      * nothing after a NUL (mod loaders add text there). Null when nothing usable is left.

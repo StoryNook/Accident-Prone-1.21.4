@@ -616,18 +616,21 @@ Effects:
   # Block material used for the puddle.
   Puddle_Material: YELLOW_STAINED_GLASS
 
-# The resource pack that comes inside this plugin (the plugin keeps a fresh copy in its folder at every start).
+# The resource pack that comes with this plugin. Out of the box players are offered it when they join
+# and nothing needs setting up: it is downloaded from the plugin's own release page.
 Resource_Pack:
   # true = offer the pack to every player when they join, so nobody has to install it by hand.
-  Send: false
+  Send: true
   # true = a player who says no cannot stay on the server (the game itself enforces this).
   Required: false
-  # Where players download the pack from. Leave empty and the plugin hands it out itself on Port below.
-  # Fill in a web address only when you host the zip somewhere else.
+  # Leave empty for the automatic download. At start the server checks once that the published pack
+  # is the same as the one inside this jar; if it is not there (a test build, no internet) nothing is offered.
+  # Fill in a web address only when you host the zip yourself.
   Url: ""
-  # Port the plugin hands the pack out on. It must be reachable by players, like the game port.
-  Port: 8163
-  # The address players reach this server on. Leave empty to use the address each player typed to connect.
+  # Only for servers that cannot use the automatic download: a port above 0 makes the plugin hand the
+  # pack out itself on that port (it must be reachable by players, like the game port). 0 = off.
+  Port: 0
+  # With Port set: the address players reach this server on. Empty = the address each player typed to connect.
   Public_Host: ""
   # Shown on the player's screen when the pack is offered.
   Prompt: "This server uses the StoryNook resource pack for its items and clothes."

@@ -6,7 +6,12 @@ import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
+import java.time.Duration;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.bukkit.entity.Player;
@@ -16,9 +21,13 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
- * Offers the bundled resource pack to players as they join (config {@code Resource_Pack}). Unless
- * the owner names a web address, the plugin hands the zip out itself on a small web port that
- * serves that one file and nothing else.
+ * Offers the bundled resource pack to players as they join (config {@code Resource_Pack}).
+ *
+ * <p>Out of the box nothing needs setting up: the pack of a released version is published on the
+ * plugin's release page, and at start the server checks once that the published file is the very
+ * pack inside this jar. Only then is it offered, so players never get a pack that does not fit.
+ * An owner can instead name a web address, or let the plugin hand the zip out on a port of its own
+ * (that port serves the one file and nothing else).
  */
 public final class PackServer implements Listener {
     private final JavaPlugin plugin;
@@ -26,7 +35,8 @@ public final class PackServer implements Listener {
     private File zip;
     private String sha1;
     private byte[] sha1Bytes;
-    private String url;
+    /** A fixed address every player gets (the owner's, or the published pack once checked); null = none. */
+    private volatile String fixedUrl;
     private String publicHost;
     private String prompt;
     private int port;
@@ -40,14 +50,14 @@ public final class PackServer implements Listener {
         this.zipName = zipName;
     }
 
-    /** True when packs will be offered (the caller then registers this as a listener). */
+    /** True when packs may be offered (the caller then registers this as a listener). */
     public boolean start() {
-        if (!plugin.getConfig().getBoolean("Resource_Pack.Send", false)) return false;
+        if (!plugin.getConfig().getBoolean("Resource_Pack.Send", true)) return false;
         required = plugin.getConfig().getBoolean("Resource_Pack.Required", false);
-        url = plugin.getConfig().getString("Resource_Pack.Url", "");
+        String configured = plugin.getConfig().getString("Resource_Pack.Url", "");
         publicHost = plugin.getConfig().getString("Resource_Pack.Public_Host", "");
         prompt = plugin.getConfig().getString("Resource_Pack.Prompt", "");
-        port = plugin.getConfig().getInt("Resource_Pack.Port", 8163);
+        port = plugin.getConfig().getInt("Resource_Pack.Port", 0);
         zip = new File(plugin.getDataFolder(), zipName);
         if (!zip.isFile()) {
             plugin.getLogger().warning("Resource pack not offered: " + zipName + " is missing from the plugin folder.");
@@ -60,25 +70,62 @@ public final class PackServer implements Listener {
             plugin.getLogger().warning("Resource pack not offered: could not read " + zipName + " (" + e + ")");
             return false;
         }
-        if (url == null || url.trim().isEmpty()) {
-            try {
-                http = HttpServer.create(new InetSocketAddress(port), 16);
-                pool = Executors.newFixedThreadPool(2, r -> {
-                    Thread t = new Thread(r, "AccidentProne-pack");
-                    t.setDaemon(true);
-                    return t;
-                });
-                http.setExecutor(pool);
-                http.createContext("/", this::serve);
-                http.start();
-                plugin.getLogger().info("Handing out the resource pack on port " + port + " (" + PackOffer.fileName(sha1) + ").");
-            } catch (Exception e) {
-                http = null;
-                plugin.getLogger().warning("Resource pack not offered: port " + port + " could not be opened (" + e + ")");
-                return false;
-            }
+        if (configured != null && !configured.trim().isEmpty()) {
+            fixedUrl = configured.trim();
+            return true;
+        }
+        if (port > 0) startOwnPort();
+        String published = PackOffer.releaseUrl(plugin.getDescription().getVersion());
+        if (published != null) {
+            plugin.getServer().getScheduler().runTaskAsynchronously(plugin, () -> checkPublished(published));
         }
         return true;
+    }
+
+    /** Download the published pack once and use it only when it is exactly the pack in this jar. */
+    private void checkPublished(String published) {
+        String why;
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .connectTimeout(Duration.ofSeconds(10)).build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(published))
+                    .timeout(Duration.ofSeconds(60)).GET().build();
+            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            try (InputStream body = response.body()) {
+                if (response.statusCode() != 200) {
+                    why = "no pack is published for this version yet";
+                } else if (sha1.equals(PackOffer.sha1Hex(body))) {
+                    fixedUrl = published;
+                    plugin.getLogger().info("Players are offered the resource pack from " + published);
+                    return;
+                } else {
+                    why = "the published pack is not the one in this jar";
+                }
+            }
+        } catch (Exception e) {
+            why = "the release page could not be reached (" + e.getClass().getSimpleName() + ")";
+        }
+        plugin.getLogger().info("Resource pack: " + why + (http != null
+                ? "; handing it out on port " + port + " instead."
+                : "; players are not offered it. See Resource_Pack in config.yml."));
+    }
+
+    private void startOwnPort() {
+        try {
+            http = HttpServer.create(new InetSocketAddress(port), 16);
+            pool = Executors.newFixedThreadPool(2, r -> {
+                Thread t = new Thread(r, "AccidentProne-pack");
+                t.setDaemon(true);
+                return t;
+            });
+            http.setExecutor(pool);
+            http.createContext("/", this::serve);
+            http.start();
+        } catch (Exception e) {
+            http = null;
+            plugin.getLogger().warning("Resource pack: port " + port + " could not be opened (" + e + ")");
+        }
     }
 
     public void stop() {
@@ -114,14 +161,15 @@ public final class PackServer implements Listener {
         Player player = event.getPlayer();
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
-            String address = PackOffer.url(url, publicHost, connectedTo(player), port, sha1);
-            if (address == null) {
-                if (!warnedNoAddress) {
+            String address = fixedUrl;
+            if (address == null && http != null) {
+                address = PackOffer.url("", publicHost, connectedTo(player), port, sha1);
+                if (address == null && !warnedNoAddress) {
                     warnedNoAddress = true;
                     plugin.getLogger().warning("Resource pack not offered: set Resource_Pack.Public_Host in config.yml to the address players use.");
                 }
-                return;
             }
+            if (address == null) return;
             try {
                 player.setResourcePack(address, sha1Bytes, prompt == null || prompt.isEmpty() ? null : prompt, required);
             } catch (Throwable t) {

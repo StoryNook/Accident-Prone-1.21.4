@@ -41,4 +41,13 @@ public class PackOfferTest {
         assertEquals("http://[fe80::1]:9000/storynook-a9993e364706.zip", PackOffer.url("", "", "[fe80::1]:25565", 9000, SHA));
         assertNull(PackOffer.url("", "", null, 8163, SHA));
     }
+
+    @Test
+    public void publishedPackFollowsThePluginVersion() {
+        assertEquals("https://github.com/StoryNook/Accident-Prone-1.21.4/releases/download/v1.2.5/StoryNook-resource-pack.zip",
+                PackOffer.releaseUrl("1.2.5"));
+        assertNull(PackOffer.releaseUrl(null));
+        assertNull(PackOffer.releaseUrl(" "));
+        assertNull(PackOffer.releaseUrl("1.2/../x"));
+    }
 }

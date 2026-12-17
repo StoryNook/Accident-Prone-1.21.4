@@ -228,3 +228,18 @@ generator script described above.
 ## Items that need a 1.21.4 definition
 
 From 1.21.4 the game picks an item's custom look from `assets/minecraft/items/<item>.json`; the older `overrides` inside `models/item/<item>.json` are ignored. An item with custom looks but no such file shows as its plain vanilla item (the diaper stuffer showed as a barrier). `tools/pack_items.py <pack_root>` writes the file for every model that has custom looks and none yet; existing files are left alone. It added `barrier` (diaper stuffer), `cookie` (the sweets), `furnace` (washer) and `glowstone_dust` (laxative).
+
+## Offering the pack to players
+
+The jar carries one copy of the pack, `StoryNook1.2.4.zip`, rebuilt from `src/main/resources/StoryNook1.2.4/` at every build. The unpacked folder and the old pre-1.21.4 packs are no longer inside the jar.
+
+Out of the box (`Resource_Pack.Send: true`) players are offered the pack when they join, and a server owner sets nothing up:
+
+- **Automatic.** The pack of a released version is published on the release page as `StoryNook-resource-pack.zip` under the tag `v<version>`. At start the server downloads it once and compares it with the pack in the jar. Only when they are the same is it offered. A test build, or a server without internet, offers nothing and says so in the log.
+- **Your own address.** `Resource_Pack.Url` names a web address where you host the zip.
+- **The plugin's own port.** `Resource_Pack.Port` above 0 makes the plugin hand the zip out itself on that port when the automatic download is not available. The port serves that one file only. `Public_Host` is the address players use; empty means the address each player typed (Paper only).
+- `Required: true` makes the game refuse players who decline the pack.
+
+**Release step:** the file uploaded to the release must be the exact zip from the released jar (take it out of the jar; do not zip the folder again, or the fingerprints differ and the pack is not offered).
+
+Code: `pack/PackOffer` (pure, tested), `pack/PackServer`.
