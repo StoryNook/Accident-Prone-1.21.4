@@ -65,6 +65,19 @@ public final class HighchairDestination implements CarryDestination {
     private final Map<UUID, Long> nextTalk = new ConcurrentHashMap<>();
     private static final java.util.Random RANDOM = new java.util.Random();
 
+    /** A now-and-then line waits until she has said nothing at all for this long. */
+    static final long QUIET_FIRST_MILLIS = 20_000L;
+
+    private long quietForMs(NannyData data) {
+        try {
+            com.storynook.nanny.NannyChatEngine chat = plugin == null || plugin.getNannyManager() == null
+                    ? null : plugin.getNannyManager().getChatEngine();
+            return chat == null ? Long.MAX_VALUE : chat.quietForMs(data.getNannyUUID());
+        } catch (RuntimeException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
     /** The chance, at each feeding in the chair, that she adds a laxative of her own accord. */
     public static double chairDoseChance(String mood) {
         if ("WARDEN".equals(mood)) return 0.20;
@@ -118,7 +131,8 @@ public final class HighchairDestination implements CarryDestination {
                     return -1;
                 }
                 if (over && toldToStay.add(id)) {
-                    com.storynook.nanny.MealtimeLines.say(plugin, data, little, "stay", "Not yet, " + little.getName()
+                    // While she waits on a laxative she has just said so in her own words.
+                    if (!waiting) com.storynook.nanny.MealtimeLines.say(plugin, data, little, "stay", "Not yet, " + little.getName()
                             + ". You stay in that chair until your diaper has been seen to.");
                     nextTalk.put(id, now + 25_000L + RANDOM.nextInt(20_000));
                     if (com.storynook.debug.TestEvents.isEnabled()) {
@@ -131,6 +145,9 @@ public final class HighchairDestination implements CarryDestination {
                     Long next = nextTalk.get(id);
                     if (next == null) {
                         nextTalk.put(id, now + 15_000L + RANDOM.nextInt(15_000));
+                    } else if (now >= next && quietForMs(data) < QUIET_FIRST_MILLIS) {
+                        // She has only just spoken (an answer, a remark): let that stand a while.
+                        nextTalk.put(id, now + 8_000L);
                     } else if (now >= next) {
                         boolean lax = stats != null && (stats.getLaxEffectDuration() > 0 || stats.getLaxEffectDelay() > 0);
                         String moment = stuck ? "stuck" : (waiting || lax) ? "building" : over ? null : "idle";

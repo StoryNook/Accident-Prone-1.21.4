@@ -1081,6 +1081,13 @@ public class NannyChatEngine implements Listener {
                                         && spStats != null && spStats.isDiaperPunishment()) {
                                     delta = 0;
                                 }
+                                if (delta < 0 && !accidentReaction
+                                        && userMessage != null && userMessage.startsWith("*event:")) {
+                                    plugin.getLogger().info("[Discipline] AI score tag " + delta
+                                            + " ignored: a remark on her own action, not on what "
+                                            + speaker.getName() + " did.");
+                                    continue;
+                                }
                                 int before = sb.getScore(data, speaker.getUniqueId());
                                 sb.record(data, speaker.getUniqueId(), "ai_judgment", delta);
                                 int after = sb.getScore(data, speaker.getUniqueId());
@@ -1436,8 +1443,18 @@ public class NannyChatEngine implements Listener {
         }
     }
 
+    /** When each Nanny last said anything aloud. */
+    private final Map<UUID, Long> lastSpoke = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Milliseconds since this Nanny last said anything aloud (a very large number when never). */
+    public long quietForMs(UUID nannyId) {
+        Long at = nannyId == null ? null : lastSpoke.get(nannyId);
+        return at == null ? Long.MAX_VALUE : System.currentTimeMillis() - at;
+    }
+
     private void broadcast(NannyEntity nanny, NannyData data, String line, Player primary) {
         if (line == null || line.isEmpty()) return;
+        if (data != null && data.getNannyUUID() != null) lastSpoke.put(data.getNannyUUID(), System.currentTimeMillis());
         Location here = nanny.getLocation();
         if (here == null || here.getWorld() == null) return;
 

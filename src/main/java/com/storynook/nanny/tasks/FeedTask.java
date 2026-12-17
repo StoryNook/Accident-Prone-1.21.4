@@ -87,7 +87,7 @@ public final class FeedTask implements NannyTask {
                 log.log(NannyEventLog.NannyEventType.FED_WARD, little.getUniqueId(),
                         harsh ? "food=provided_harsh" : "food=provided");
             }
-            engine.speakPostAction(little, "fed_ward");
+            if (!seated(data, little)) engine.speakPostAction(little, "fed_ward");
             inTheChair(data, little, harsh);
             return Result.DONE;
         }
@@ -103,7 +103,7 @@ public final class FeedTask implements NannyTask {
             log.log(NannyEventLog.NannyEventType.FED_WARD, little.getUniqueId(),
                     "food=" + food.getType().name());
         }
-        engine.speakPostAction(little, "fed_ward");
+        if (!seated(data, little)) engine.speakPostAction(little, "fed_ward");
         inTheChair(data, little, false);
         return Result.DONE;
     }
@@ -114,6 +114,14 @@ public final class FeedTask implements NannyTask {
      * A feeding in the high chair she sat them in: a Strict or Warden Nanny who may give laxatives
      * now and then adds one of her own accord (once a sitting at most), and says so.
      */
+    private boolean seated(NannyData data, Player little) {
+        try {
+            return plugin != null && com.storynook.nanny.tasks.carry.HighchairDestination.seatedBy(plugin, data, little);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private void inTheChair(NannyData data, Player little, boolean alreadyDosed) {
         try {
             if (plugin == null) return;
@@ -123,6 +131,9 @@ public final class FeedTask implements NannyTask {
             if (!dosed) {
                 if (com.storynook.nanny.tasks.carry.HighchairDestination.wasDosed(id)) return;
                 if (!com.storynook.nanny.NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
+                // Not on top of one that is already working.
+                PlayerStats st = statsLookup.apply(id);
+                if (st != null && (st.getLaxEffectDuration() > 0 || st.getLaxEffectDelay() > 0)) return;
                 double chance = com.storynook.nanny.tasks.carry.HighchairDestination.chairDoseChance(
                         com.storynook.nanny.MealtimeLines.moodKey(data.getMoodTier()));
                 if (RANDOM.nextDouble() >= chance) return;
@@ -132,7 +143,9 @@ public final class FeedTask implements NannyTask {
                 dosed = true;
             }
             if (com.storynook.nanny.tasks.carry.HighchairDestination.markDosed(id)) {
-                com.storynook.nanny.MealtimeLines.say(plugin, data, little, "dose", null);
+                plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                    if (little.isOnline()) com.storynook.nanny.MealtimeLines.say(plugin, data, little, "dose", null);
+                }, 120L);
                 if (com.storynook.debug.TestEvents.isEnabled()) {
                     com.storynook.debug.TestEvents.event("nanny_mealtime", little.getName(), "action", "dose",
                             "own_accord", String.valueOf(!alreadyDosed));

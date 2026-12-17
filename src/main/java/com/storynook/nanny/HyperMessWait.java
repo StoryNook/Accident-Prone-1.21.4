@@ -28,6 +28,8 @@ public final class HyperMessWait {
     private static final Set<UUID> SAID_HELD = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> SAID_RELEASE = ConcurrentHashMap.newKeySet();
     private static final Random RANDOM = new Random();
+    /** The state last written to the test log, so the log holds changes and not every look. */
+    private static final Map<UUID, State> LOGGED = new ConcurrentHashMap<>();
 
     /** The rule itself, apart from the server. */
     public static State decide(boolean sternMood, boolean sagOn, boolean stuck, long stuckForMs,
@@ -64,7 +66,8 @@ public final class HyperMessWait {
                 case RELEASE -> { if (SAID_RELEASE.add(id)) say(plugin, data, little, mood, RELEASE_STRICT, RELEASE_WARDEN); }
                 default -> { SAID_BUILDING.remove(id); SAID_HELD.remove(id); SAID_RELEASE.remove(id); }
             }
-            if (state != State.NONE && com.storynook.debug.TestEvents.isEnabled()) {
+            State before = state == State.NONE ? LOGGED.remove(id) : LOGGED.put(id, state);
+            if (state != State.NONE && state != before && com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("nanny_hypermess_wait", little.getName(), "state", state.name());
             }
             return state;
@@ -102,11 +105,11 @@ public final class HyperMessWait {
         if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
         NannyCareEngine care = plugin.getNannyManager() == null ? null : plugin.getNannyManager().getCareEngine();
         if (care == null) return;
-        say(plugin, data, little, mood, DOSE_STRICT, DOSE_WARDEN);
-        care.publicForceFeedLaxative(data, little);
         SCORE_AT.put(id, score);
         DOSES.put(id, given + 1);
         LAST_DOSE_MS.put(id, now);
+        say(plugin, data, little, mood, DOSE_STRICT, DOSE_WARDEN);
+        care.publicForceFeedLaxativeQuiet(data, little);
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("nanny_hypermess_dose", little.getName(), "dose", String.valueOf(given + 1));
         }

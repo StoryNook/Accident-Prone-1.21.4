@@ -219,7 +219,13 @@ public class NannyCareEngine {
 
     public void publicForceFeedLaxative(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
-        if (e != null) doForceFeedLaxative(e, data, little);
+        if (e != null) doForceFeedLaxative(e, data, little, true);
+    }
+
+    /** The same dose without her usual remark (the caller says its own line). */
+    public void publicForceFeedLaxativeQuiet(NannyData data, org.bukkit.entity.Player little) {
+        NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
+        if (e != null) doForceFeedLaxative(e, data, little, false);
     }
 
     public void publicLeash(NannyData data, org.bukkit.entity.Player little) {
@@ -414,6 +420,10 @@ public class NannyCareEngine {
     // ---------------------------------------------------------------
 
     private void doForceFeedLaxative(NannyEntity entity, NannyData data, Player little) {
+        doForceFeedLaxative(entity, data, little, true);
+    }
+
+    private void doForceFeedLaxative(NannyEntity entity, NannyData data, Player little, boolean speak) {
         if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
         // Cascade: craft → ephemeral spawn. Punishment items are never warned
         // about ("low on laxative" would tip the player off) and the spawned
@@ -422,7 +432,7 @@ public class NannyCareEngine {
         ItemStack lax = inventoryManager.tryCraftLaxative(data);
         if (lax == null) lax = spawnLaxative();
         if (lax == null) return;
-        speakDiscipline(little, "force_fed_lax");
+        if (speak) speakDiscipline(little, "force_fed_lax");
         FeedingAction.applyFeed(little, lax);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) log.log(NannyEventLog.NannyEventType.FORCE_FED, little.getUniqueId(), "laxative");
