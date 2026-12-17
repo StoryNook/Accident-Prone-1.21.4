@@ -53,7 +53,7 @@ public final class LaundryRetrieveTask implements NannyTask {
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || nannyLoc.getWorld() == null) return null;
         if (!nannyLoc.getWorld().equals(little.getWorld())) return null;
-        double homeR = data.getHomeRadius();
+        double homeR = data.getHomeReach();
         if (nannyLoc.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
         Location washer = engine.findNearestWasher(nannyLoc, homeR,
@@ -69,7 +69,7 @@ public final class LaundryRetrieveTask implements NannyTask {
     public Result act(NannyEntity nanny, NannyData data, Player little) {
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || !nannyLoc.getWorld().equals(little.getWorld())) return Result.FAIL_RETRY;
-        double homeR = data.getHomeRadius();
+        double homeR = data.getHomeReach();
 
         Location washer = engine.findNearestWasher(nannyLoc, homeR,
                 f -> NannyInventoryManager.isWashedOutput(f.getInventory().getResult())

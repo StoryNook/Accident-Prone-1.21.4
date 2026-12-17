@@ -117,7 +117,7 @@ public final class IdleTask implements NannyTask {
         double pz = nannyLoc.getZ();
         int roll = roll(id);
         HomeMap.Pos bed = freeBed(map, world, px, py, pz);
-        HomeMap.Pos stale = map.stalestStorage(px, py, pz, data.getHomeRadius() * 2.0,
+        HomeMap.Pos stale = map.stalestStorage(px, py, pz, data.getHomeReach() * 2.0,
                 now - STALE_AFTER_MS);
         double distanceToLittle = -1.0;
         Location littleLoc = little.getLocation();
@@ -213,7 +213,7 @@ public final class IdleTask implements NannyTask {
         if (owner != null && !ids.contains(owner)) ids.add(owner);
         if (ids.isEmpty()) return true;
 
-        double radius = data.getHomeRadius();
+        double radius = data.getHomeReach();
         for (UUID uuid : ids) {
             if (uuid == null) continue;
             Player player = Bukkit.getPlayer(uuid);

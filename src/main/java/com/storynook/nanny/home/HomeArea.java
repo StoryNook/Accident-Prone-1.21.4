@@ -182,6 +182,17 @@ public final class HomeArea {
     }
 
     /**
+     * How far the area reaches from the home point: the distance in blocks to its farthest
+     * corner, rounded up. A circle of this size round the home point covers the whole area.
+     */
+    public synchronized int reach(int homeX, int homeZ) {
+        int[] b = bounds();
+        int dx = Math.max(Math.abs(homeX - b[0]), Math.abs(b[2] - homeX));
+        int dz = Math.max(Math.abs(homeZ - b[1]), Math.abs(b[3] - homeZ));
+        return (int) Math.ceil(Math.sqrt((double) dx * dx + (double) dz * dz));
+    }
+
+    /**
      * The border of the area as straight pieces along cell edges, each
      * {@code {x1, z1, x2, z2}} in block coordinates. A side of a cell is listed
      * when the neighbouring cell on that side is not in the area.

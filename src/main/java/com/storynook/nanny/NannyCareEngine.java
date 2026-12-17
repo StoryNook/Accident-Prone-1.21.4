@@ -538,7 +538,7 @@ public class NannyCareEngine {
         Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
         boolean wrongWorld = !little.getWorld().equals(homeWorld);
         boolean outOfRange = !wrongWorld &&
-                little.getLocation().distanceSquared(home) > (double) data.getHomeRadius() * data.getHomeRadius();
+                little.getLocation().distanceSquared(home) > (double) data.getHomeReach() * data.getHomeReach();
         if (wrongWorld || outOfRange) {
             little.teleport(home);
         }
@@ -1378,7 +1378,7 @@ public class NannyCareEngine {
             entity.teleportTo(home);
             return;
         }
-        double r = data.getHomeRadius();
+        double r = data.getHomeReach();
         if (here.distanceSquared(home) > r * r) {
             NannyNavigator navigator = manager.getNavigator(data.getNannyUUID());
             if (navigator != null) {
@@ -1416,7 +1416,7 @@ public class NannyCareEngine {
         boolean wasKnown = data.isTailingKnown();
         boolean was = data.isTailing();
         boolean now = FollowPolicy.shouldTail(true, hasHome, ownerInHomeWorld, dist,
-                data.getHomeRadius(), wasKnown && was);
+                data.getHomeReach(), wasKnown && was);
         if (wasKnown && was == now) return;
 
         data.setTailing(now);

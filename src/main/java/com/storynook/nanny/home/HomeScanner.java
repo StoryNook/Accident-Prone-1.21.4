@@ -185,6 +185,8 @@ public final class HomeScanner {
             areas.put(id, area);
             areaHomes.put(id, signature);
         }
+        int cells = area.size();
+        if (cells != data.getHomeReachCells()) data.setHomeReach(area.reach(hx, hz), cells);
         return area;
     }
 

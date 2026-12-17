@@ -125,7 +125,7 @@ public final class CarryTask implements NannyTask {
             if (stats == null) return Result.FAIL_RETRY;
             CarryDestination chosen = pickDestinationFor(stats, data, little);
             if (chosen == null) return Result.FAIL_GIVEUP;
-            int radius = (data.getHomeRadius() > 0) ? data.getHomeRadius() : 50;
+            int radius = (data.getHomeReach() > 0) ? data.getHomeReach() : 50;
             CarryDestination.Target target = chosen.findNearest(
                     little.getLocation(), radius, little.getUniqueId());
             if (target == null) return Result.FAIL_GIVEUP;
@@ -187,7 +187,7 @@ public final class CarryTask implements NannyTask {
                 int recheckTicks = configInt("Nanny_Carry_Recheck_target_ticks", 20);
                 long now = System.currentTimeMillis();
                 if (now - active.lastTargetRecheckMillis > recheckTicks * 50L) {
-                    int radius = (data.getHomeRadius() > 0) ? data.getHomeRadius() : 50;
+                    int radius = (data.getHomeReach() > 0) ? data.getHomeReach() : 50;
                     CarryDestination.Target fresh = active.destination.findNearest(
                             little.getLocation(), radius, little.getUniqueId());
                     if (fresh == null) {

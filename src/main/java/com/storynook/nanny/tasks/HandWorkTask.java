@@ -179,7 +179,7 @@ public final class HandWorkTask implements NannyTask {
         UUID bestSheep = null;
         if (inv != null && inv.countAvailable(data, HandWorkTask::isShears) > 0) {
             Location home = new Location(world, data.getHomeX(), data.getHomeY(), data.getHomeZ());
-            double range = Math.min(SHEEP_RANGE, data.getHomeRadius());
+            double range = Math.min(SHEEP_RANGE, data.getHomeReach());
             if (world.isChunkLoaded(home.getBlockX() >> 4, home.getBlockZ() >> 4)) {
                 for (org.bukkit.entity.Entity e : world.getNearbyEntities(home, range, 8, range)) {
                     if (!(e instanceof org.bukkit.entity.Sheep sheep)) continue;

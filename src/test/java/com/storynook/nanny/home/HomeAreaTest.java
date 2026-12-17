@@ -124,4 +124,14 @@ public class HomeAreaTest {
         a.remove(115, -50);
         assertFalse(a.near(115, -50), "taken out by hand");
     }
+
+    @Test
+    public void reachIsTheDistanceToTheFarthestCorner() {
+        HomeArea a = home();
+        // seed 88..111 by -64..-41 round (100, -50): 12 and 14 blocks to the far sides
+        assertEquals(19, a.reach(100, -50));
+        assertTrue(a.add(112, -50, 1));
+        // now out to x = 119: 19 and 14
+        assertEquals(24, a.reach(100, -50));
+    }
 }

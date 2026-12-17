@@ -25,7 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * blocks of the Nanny for WATER_CAULDRON or WATER blocks (toilet cauldrons
  * excluded); when there is none nearby she walks to a water source she
  * remembers in her home map, the way a player would. Stays within
- * {@code data.getHomeRadius()} of the little so she doesn't wander off —
+ * {@code data.getHomeReach()} of the little so she doesn't wander off —
  * refill is opportunistic, not a quest.
  *
  * <p>act() handles both the navigation issue and the fill itself: when not at
@@ -77,7 +77,7 @@ public final class RefillBottleTask implements NannyTask {
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || nannyLoc.getWorld() == null) return null;
         if (!nannyLoc.getWorld().equals(little.getWorld())) return null;
-        double homeR = data.getHomeRadius();
+        double homeR = data.getHomeReach();
         if (nannyLoc.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
         // Direct fill if she's literally standing in water (handles flowing water
@@ -193,7 +193,7 @@ public final class RefillBottleTask implements NannyTask {
             } else {
                 target = water.getLocation().add(0.5, 0, 0.5);
             }
-            double homeR = data.getHomeRadius();
+            double homeR = data.getHomeReach();
             if (target.distanceSquared(little.getLocation()) > homeR * homeR) return Result.DONE;
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav == null) return Result.FAIL_RETRY;

@@ -103,6 +103,8 @@ public class NannyData {
     private boolean tidyChests;
     /** Whether her home area grows where the household is active. */
     private boolean homeAuto = true;
+    private transient int homeReach;
+    private transient int homeReachCells = -1;
     /** False only for a Nanny saved before the growing home area: her old radius is looked over once. */
     private boolean homeAreaSeeded = true;
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
@@ -852,6 +854,15 @@ public class NannyData {
     public void setHomeZ(double homeZ) { this.homeZ = homeZ; }
 
     public int getHomeRadius() { return homeRadius; }
+    /**
+     * How far from her home point her home goes, for everything that asks "is this still home?"
+     * or "how far may I look?". With a growing home area that is the reach of the area (never
+     * less than the radius); with a fixed home it is the radius.
+     */
+    public int getHomeReach() { return homeAuto ? Math.max(homeRadius, homeReach) : homeRadius; }
+    /** Kept up to date by the home scanner; not saved (it follows from the saved area). */
+    public void setHomeReach(int reach, int cells) { this.homeReach = reach; this.homeReachCells = cells; }
+    public int getHomeReachCells() { return homeReachCells; }
     public void setHomeRadius(int homeRadius) { this.homeRadius = homeRadius; }
 
     public boolean isHomeSet() { return homeSet; }

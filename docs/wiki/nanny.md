@@ -579,6 +579,8 @@ What counts as "home" decides where she works, what she remembers and which swit
 - **Staying findable.** For work by hand she stays within 64 blocks of her little while the little is at home, otherwise of her home point.
 - Height is still limited to 6 blocks below and 10 above her home point.
 
+- **Everything else follows the area.** How far she looks for a crib, toilet, washer, pail, water or sheep, how far she lets a leashed little go and when she walks back home all use the reach of the area (the distance from her home point to its farthest corner), never less than the old radius. With the growing home switched off they use the fixed radius as before.
+
 Code: `nanny/home/HomeArea` (pure, tested), `HomeScanner` (`areaFor`, `noteUse`, `addCell`, `removeCell`, `inHome`), `HomeBlockListener`, `HomeOutline`. Saved as `homeArea` and `homeAuto` in the Nanny's data. Test event: `nanny_home_grew`.
 
 ## Working by hand
