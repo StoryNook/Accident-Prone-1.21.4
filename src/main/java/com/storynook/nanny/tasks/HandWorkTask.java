@@ -111,10 +111,17 @@ public final class HandWorkTask implements NannyTask {
         double pz = nannyLoc.getZ();
         int[] best = null;
         double bestDist = Double.MAX_VALUE;
+        // In a big home she works near her little, so she is easy to find; otherwise near her home point.
+        Location littleAt = little.getLocation();
+        double[] anchor = littleAt != null && littleAt.getWorld() == world
+                && scanner.inHome(data, world.getName(), littleAt.getBlockX(), (int) Math.floor(data.getHomeY()), littleAt.getBlockZ())
+                ? new double[] {littleAt.getX(), littleAt.getZ()}
+                : new double[] {data.getHomeX(), data.getHomeZ()};
 
         // a. Ripe crops standing on farmland.
         for (HomeMap.Pos p : map.positions(HomeMap.Kind.FARMLAND)) {
             if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+            if (tooFar(anchor, p.x, p.z)) continue;
             Block soil = world.getBlockAt(p.x, p.y, p.z);
             if (soil.getType() != Material.FARMLAND) {
                 map.remove(p.x, p.y, p.z);
@@ -134,6 +141,7 @@ public final class HandWorkTask implements NannyTask {
         if (inv != null && inv.countAvailable(data, NannyInventoryManager::isEmptyGlassBottle) > 0) {
             for (HomeMap.Pos p : map.positions(HomeMap.Kind.HIVE)) {
                 if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+            if (tooFar(anchor, p.x, p.z)) continue;
                 Block hive = world.getBlockAt(p.x, p.y, p.z);
                 Material type = hive.getType();
                 if (type != Material.BEEHIVE && type != Material.BEE_NEST) {
@@ -152,6 +160,7 @@ public final class HandWorkTask implements NannyTask {
         // d. Grown sugar cane (the map holds every piece; only the bottom one of a grown cane is a target).
         for (HomeMap.Pos p : map.positions(HomeMap.Kind.CANE)) {
             if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+            if (tooFar(anchor, p.x, p.z)) continue;
             if (world.getBlockAt(p.x, p.y, p.z).getType() != Material.SUGAR_CANE) {
                 map.remove(p.x, p.y, p.z);
                 continue;
@@ -174,6 +183,7 @@ public final class HandWorkTask implements NannyTask {
                     if (!woolly(sheep)) continue;
                     Location at = sheep.getLocation();
                     if (!scanner.inHome(data, world.getName(), at.getBlockX(), at.getBlockY(), at.getBlockZ())) continue;
+                    if (tooFar(anchor, at.getBlockX(), at.getBlockZ())) continue;
                     double d = at.distanceSquared(nannyLoc);
                     if (d < bestDist) {
                         bestDist = d;
@@ -248,6 +258,14 @@ public final class HandWorkTask implements NannyTask {
             TestEvents.event("nanny_hand_work", little.getName(), "what", "cane", "count", String.valueOf(n));
         }
         return n > 0;
+    }
+
+    /** How far from her little (or her home point) she goes for hand work. */
+    private static final double WORK_RANGE = 64.0;
+
+    private static boolean tooFar(double[] anchor, int x, int z) {
+        double dx = x + 0.5 - anchor[0], dz = z + 0.5 - anchor[1];
+        return dx * dx + dz * dz > WORK_RANGE * WORK_RANGE;
     }
 
     private static boolean isShears(ItemStack item) {

@@ -46,6 +46,31 @@ public final class HomeScanCursor {
     }
 
     /** True while there are blocks left to look at. */
+    /** A cursor over any box of ground (block coordinates, inclusive), not only a square round a centre. */
+    public static HomeScanCursor box(int minX, int maxX, int minZ, int maxZ, int centreY, int down, int up) {
+        return new HomeScanCursor(minX, maxX, minZ, maxZ, centreY, down, up, true);
+    }
+
+    private HomeScanCursor(int minX, int maxX, int minZ, int maxZ, int centreY, int down, int up, boolean box) {
+        this.cx = (minX + maxX) / 2;
+        this.cy = centreY;
+        this.cz = (minZ + maxZ) / 2;
+        this.radius = Math.max(maxX - minX, maxZ - minZ) / 2;
+        this.down = down;
+        this.up = up;
+        this.minX = minX;
+        this.maxX = maxX;
+        this.minZ = minZ;
+        this.maxZ = maxZ;
+        this.minY = centreY - down;
+        this.maxY = centreY + up;
+        this.total = (long) (maxX - minX + 1) * (maxZ - minZ + 1) * (this.maxY - this.minY + 1);
+        this.x = minX;
+        this.y = minY;
+        this.z = minZ;
+        this.finished = total <= 0;
+    }
+
     public boolean hasNext() {
         return !finished;
     }

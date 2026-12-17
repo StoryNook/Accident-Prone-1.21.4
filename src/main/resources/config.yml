@@ -106,6 +106,12 @@ Nanny:
   Owner_Timeout_Days: 14
   Max_Server_Nannies: 50
   Default_Home_Radius: 50
+  # A Nanny's home normally grows by itself (her menu, General page, "Home Area"): a square of
+  # ground next to her home joins it when her owner or littles build, break, open or farm there.
+  # A square nobody has used for this many days, and that holds nothing she remembers (chests,
+  # beds, farmland and so on), drops out again. The fixed radius above is used when the owner
+  # switches the growing area off.
+  Home_Shrink_After_Days: 7
   Default_Mood: CARING
   Default_Chest_Mode: INVENTORY_ONLY
   # Honey-block trap she has learned: how long she keeps a little in it (10-600 seconds)

@@ -79,6 +79,8 @@ public class NannyData {
     private String buildPlan = "";
     /** Traps she has closed on someone and must open again, each one an encoded TrapHold line. */
     private List<String> trapHolds = new ArrayList<>();
+    /** The cells of her home area that grew or were added by hand, one encoded HomeArea line each. */
+    private List<String> homeAreaLines = new ArrayList<>();
     /** What she carries for furnace work (9 slots), apart from her personal inventory. */
     private ItemStack[] workBag = new ItemStack[9];
     private CraftingMode craftingMode;
@@ -97,6 +99,10 @@ public class NannyData {
     /** Ore kinds she does not point out (see mining/OrePreference). Empty = all of them. */
     private final java.util.Set<String> oreMuted = new java.util.LinkedHashSet<>();
     private boolean miningHelp;
+    /** Whether her home area grows where the household is active. */
+    private boolean homeAuto = true;
+    /** False only for a Nanny saved before the growing home area: her old radius is looked over once. */
+    private boolean homeAreaSeeded = true;
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
     private boolean handWork;
     private int changeThreshold;
@@ -391,6 +397,9 @@ public class NannyData {
         config.set("selectedChests", selectedChests != null ? selectedChests : new ArrayList<String>());
         config.set("houseJobs", houseJobs != null ? houseJobs : new ArrayList<String>());
         config.set("switches", switches != null ? switches : new ArrayList<String>());
+        config.set("homeArea", homeAreaLines != null ? homeAreaLines : new ArrayList<String>());
+        config.set("homeAuto", homeAuto);
+        config.set("homeAreaSeeded", homeAreaSeeded);
         config.set("farms", farms != null ? farms : new ArrayList<String>());
         config.set("farmJobs", farmJobs != null ? farmJobs : new ArrayList<String>());
         config.set("trapHolds", trapHolds != null ? trapHolds : new ArrayList<String>());
@@ -595,6 +604,9 @@ public class NannyData {
         data.selectedChests = config.getStringList("selectedChests");
         data.houseJobs = new ArrayList<>(config.getStringList("houseJobs"));
         data.switches = new ArrayList<>(config.getStringList("switches"));
+        data.homeAreaLines = new ArrayList<>(config.getStringList("homeArea"));
+        data.homeAuto = config.getBoolean("homeAuto", true);
+        data.homeAreaSeeded = config.getBoolean("homeAreaSeeded", false);
         data.farms = new ArrayList<>(config.getStringList("farms"));
         data.farmJobs = new ArrayList<>(config.getStringList("farmJobs"));
         data.trapHolds = new ArrayList<>(config.getStringList("trapHolds"));
@@ -1051,6 +1063,17 @@ public class NannyData {
     public void setBuildPlan(String buildPlan) { this.buildPlan = buildPlan == null ? "" : buildPlan; }
     /** Whether she helps while the owner or a little is mining (vein, torches, warnings). */
     public boolean isMiningHelp() { return miningHelp; }
+    public boolean isHomeAuto() { return homeAuto; }
+    public boolean isHomeAreaSeeded() { return homeAreaSeeded; }
+    public void setHomeAreaSeeded(boolean v) { this.homeAreaSeeded = v; }
+    public void setHomeAuto(boolean v) { this.homeAuto = v; }
+    public List<String> getHomeAreaLines() {
+        if (homeAreaLines == null) homeAreaLines = new ArrayList<>();
+        return homeAreaLines;
+    }
+    public void setHomeAreaLines(List<String> lines) {
+        this.homeAreaLines = lines == null ? new ArrayList<>() : new ArrayList<>(lines);
+    }
     public void setMiningHelp(boolean v) { this.miningHelp = v; }
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
     public boolean isHandWork() { return handWork; }

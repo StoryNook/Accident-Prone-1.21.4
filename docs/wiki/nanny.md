@@ -515,6 +515,23 @@ Code: `nanny/build/Blueprint`, `BlueprintLibrary`, `BuildPlan`, `BuildPolicy`, `
 
 Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `FarmService` (watching, readiness, jobs, chat replies), `tasks/FarmTask`; saved as `farms` and `farmJobs` in the Nanny's data. Test events: `nanny_farm_learned`, `nanny_farm_request`, `nanny_farm`.
 
+## Her home area
+
+What counts as "home" decides where she works, what she remembers and which switches she learns. There are two ways, chosen with the **Home Area** button on her General page.
+
+- **Grows by itself (the default).** Home starts as the 24 x 24 blocks round her home point. The ground is divided into squares of 8 x 8 blocks, and a square joins her home when her owner or one of her littles is active in it (places or breaks a block, or uses a block there such as a chest, a door, a bed or a field) and it lies within two squares of what is already home. So building or living outwards pulls the edge along, and a place far away stays outside until something leads to it. There is no size limit; a whole village can become home.
+- **Shrinking.** Once a day, a square nobody of the household has used for `Nanny.Home_Shrink_After_Days` (default 7) and that holds nothing she remembers (chests, beds, doors, farmland, hives and so on) drops out again. The squares round her home point always stay.
+- **By hand.** "Add Where I'm Standing" makes a square part of home for good; "Remove Where I'm Standing" takes one out and stops it growing back.
+- **Seeing it.** "Show Home Outline" draws the edge at your feet in particles for 30 seconds, the part within 48 blocks of you. Only you see it.
+- **Fixed radius.** With the growing area switched off, home is the square of `homeRadius` blocks round her home point, as before.
+- **Moving her home point** starts a new area.
+- **A Nanny from an older version** has her old radius looked over once: every square in it that holds something she would remember becomes part of her home, so nothing she used before is lost. After that it grows and shrinks like any other.
+- **Claims and plots.** Growth only follows what the player was allowed to do (a refused action never counts), and she still asks other plugins before touching any block.
+- **Staying findable.** For work by hand she stays within 64 blocks of her little while the little is at home, otherwise of her home point.
+- Height is still limited to 6 blocks below and 10 above her home point.
+
+Code: `nanny/home/HomeArea` (pure, tested), `HomeScanner` (`areaFor`, `noteUse`, `addCell`, `removeCell`, `inHome`), `HomeBlockListener`, `HomeOutline`. Saved as `homeArea` and `homeAuto` in the Nanny's data. Test event: `nanny_home_grew`.
+
 ## Working by hand
 
 Besides farms with a switch, she works at home the way a player would. It is on by default; the "Work by Hand" button on her Behavior page turns it off.

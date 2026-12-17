@@ -144,6 +144,22 @@ public final class HomeMap {
         return null;
     }
 
+    /** Forget every remembered block the test matches; returns how many. */
+    public synchronized int removeIf(java.util.function.Predicate<Pos> gone) {
+        List<Pos> hit = new java.util.ArrayList<>();
+        for (Pos p : kinds.keySet()) if (gone.test(p)) hit.add(p);
+        for (Pos p : hit) remove(p.x, p.y, p.z);
+        return hit.size();
+    }
+
+    /** True when she remembers any block in this square of ground (block coordinates, inclusive). */
+    public synchronized boolean anyIn(int minX, int minZ, int maxX, int maxZ) {
+        for (Pos p : kinds.keySet()) {
+            if (p.x >= minX && p.x <= maxX && p.z >= minZ && p.z <= maxZ) return true;
+        }
+        return false;
+    }
+
     /** Record a block. A position has at most one kind; a different kind replaces it. */
     public synchronized void put(Kind kind, int x, int y, int z) {
         Pos pos = new Pos(x, y, z);

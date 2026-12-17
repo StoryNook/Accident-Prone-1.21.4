@@ -115,6 +115,8 @@ public class NannyManager implements Listener {
         this.littleToNannies = new HashMap<>();
         this.pendingNannyCreations = new HashMap<>();
         this.homeScanner = new com.storynook.nanny.home.HomeScanner(plugin.getLogger());
+        com.storynook.nanny.home.HomeScanner.shrinkAfterDays =
+                Math.max(1, plugin.getConfig().getInt("Nanny.Home_Shrink_After_Days", 7));
         // Teach the scanner what counts as a diaper, a drink or food, so her
         // memory can answer "where did I see food?" — the predicates in
         // NannyInventoryManager stay the single source of truth.
@@ -1135,6 +1137,7 @@ public class NannyManager implements Listener {
         data.setHomeY(location.getY());
         data.setHomeZ(location.getZ());
         data.setHomeSet(true);
+        if (homeScanner != null) homeScanner.resetArea(data);
         data.save(plugin.getDataFolder());
     }
 

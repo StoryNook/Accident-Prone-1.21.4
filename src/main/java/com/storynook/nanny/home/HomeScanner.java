@@ -148,8 +148,116 @@ public final class HomeScanner {
         return maps.computeIfAbsent(nannyId, id -> new HomeMap());
     }
 
+    // ---- the home area that grows with use (see HomeArea) ----
+
+    /** A square of home nobody has used for this many days, and that holds nothing she remembers, drops out. */
+    public static volatile int shrinkAfterDays = 7;
+
+    private static final long DAY_MS = 86_400_000L;
+
+    private final Map<UUID, HomeArea> areas = new ConcurrentHashMap<>();
+    private final Map<UUID, String> areaHomes = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastExpireDay = new ConcurrentHashMap<>();
+    private final java.util.Set<UUID> rescanSoon = ConcurrentHashMap.newKeySet();
+    /** Nannies whose current scan is the one-time look over their old radius. */
+    private final java.util.Set<UUID> seeding = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Her growing home area, or null when she uses the fixed radius (or has no home). A moved home
+     * point starts a new area.
+     */
+    public HomeArea areaFor(NannyData data) {
+        if (data == null || !data.isHomeAuto()) return null;
+        String world = data.getHomeWorld();
+        if (world == null || world.isEmpty()) return null;
+        int hx = (int) Math.floor(data.getHomeX());
+        int hz = (int) Math.floor(data.getHomeZ());
+        String signature = world + ":" + hx + "," + hz;
+        UUID id = data.getNannyUUID();
+        HomeArea area = areas.get(id);
+        if (area == null || !signature.equals(areaHomes.get(id))) {
+            boolean moved = area != null;
+            area = moved ? new HomeArea(hx, hz) : HomeArea.decode(hx, hz, data.getHomeAreaLines());
+            if (moved) {
+                data.setHomeAreaLines(new java.util.ArrayList<>());
+                data.markDirty();
+            }
+            areas.put(id, area);
+            areaHomes.put(id, signature);
+        }
+        return area;
+    }
+
+    /** Her owner moved or cleared her home: the grown area belongs to the old place. */
+    public void resetArea(NannyData data) {
+        if (data == null) return;
+        areas.remove(data.getNannyUUID());
+        areaHomes.remove(data.getNannyUUID());
+        data.setHomeAreaLines(new java.util.ArrayList<>());
+        data.setHomeAreaSeeded(true);
+        seeding.remove(data.getNannyUUID());
+        data.markDirty();
+    }
+
+    private void saveArea(NannyData data, HomeArea area) {
+        data.setHomeAreaLines(area.encode());
+        data.markDirty();
+    }
+
+    /**
+     * Someone of her household did something at this block (built, broke, opened, slept, farmed).
+     * A square next to her home joins it. True when her home grew.
+     */
+    public boolean noteUse(NannyData data, String worldName, int x, int z, long nowMs) {
+        HomeArea area = areaFor(data);
+        if (area == null || worldName == null || !worldName.equals(data.getHomeWorld())) return false;
+        if (!area.use(x, z, nowMs / DAY_MS)) return false;
+        rescanSoon.add(data.getNannyUUID());
+        saveArea(data, area);
+        return true;
+    }
+
+    /** The owner adds the square they stand on. True when something changed. */
+    public boolean addCell(NannyData data, String worldName, int x, int z, long nowMs) {
+        HomeArea area = areaFor(data);
+        if (area == null || worldName == null || !worldName.equals(data.getHomeWorld())) return false;
+        if (!area.add(x, z, nowMs / DAY_MS)) return false;
+        rescanSoon.add(data.getNannyUUID());
+        saveArea(data, area);
+        return true;
+    }
+
+    /** The owner takes the square they stand on out of her home. True when something changed. */
+    public boolean removeCell(NannyData data, String worldName, int x, int z) {
+        HomeArea area = areaFor(data);
+        if (area == null || worldName == null || !worldName.equals(data.getHomeWorld())) return false;
+        if (!area.remove(x, z)) return false;
+        HomeArea a = area;
+        mapFor(data.getNannyUUID()).removeIf(p -> !a.contains(p.x, p.z));
+        saveArea(data, area);
+        return true;
+    }
+
+    /** Once a day: squares nobody used for a while, and that hold nothing she remembers, drop out. */
+    private void expireArea(NannyData data, HomeArea area, HomeMap map, long nowMs) {
+        long day = nowMs / DAY_MS;
+        UUID id = data.getNannyUUID();
+        Long last = lastExpireDay.get(id);
+        if (last != null && last == day) return;
+        lastExpireDay.put(id, day);
+        int gone = area.expire(day, shrinkAfterDays,
+                (cx, cz) -> map.anyIn(cx * HomeArea.CELL, cz * HomeArea.CELL,
+                        cx * HomeArea.CELL + HomeArea.CELL - 1, cz * HomeArea.CELL + HomeArea.CELL - 1));
+        if (gone > 0) map.removeIf(p -> !area.contains(p.x, p.z));
+        saveArea(data, area);
+    }
+
     /** Drop everything known about the Nanny. */
     public void forget(UUID nannyId) {
+        areas.remove(nannyId);
+        areaHomes.remove(nannyId);
+        lastExpireDay.remove(nannyId);
+        rescanSoon.remove(nannyId);
         maps.remove(nannyId);
         cursors.remove(nannyId);
         scannedHomes.remove(nannyId);
@@ -172,7 +280,10 @@ public final class HomeScanner {
         int radius = data.getHomeRadius();
 
         // A moved home invalidates everything known about the old one.
-        String signature = worldName + ":" + homeX + "," + homeY + "," + homeZ + ":" + radius;
+        // A growing area keeps what is known while it grows; only a moved home point starts over.
+        HomeArea area = areaFor(data);
+        String signature = worldName + ":" + homeX + "," + homeY + "," + homeZ + ":"
+                + (area != null ? "auto" : String.valueOf(radius));
         String remembered = scannedHomes.get(id);
         if (!signature.equals(remembered)) {
             mapFor(id).clear();
@@ -183,10 +294,23 @@ public final class HomeScanner {
         HomeMap map = mapFor(id);
         HomeScanCursor cursor = cursors.get(id);
         if (cursor == null) {
-            if (map.isScanned() && nowMs - map.lastScanMs() < RESCAN_AFTER_MS) return 0;
+            boolean soon = rescanSoon.remove(id);
+            if (map.isScanned() && nowMs - map.lastScanMs() < RESCAN_AFTER_MS && !soon) return 0;
             // A rescan does NOT clear the map first: stale blocks are removed
             // as the scan passes over them.
-            cursor = new HomeScanCursor(homeX, homeY, homeZ, radius, DOWN, UP);
+            if (area != null && !data.isHomeAreaSeeded()) {
+                // A Nanny from before the growing area: look over her old radius once, and every
+                // square that holds something she would remember becomes part of her home.
+                seeding.add(id);
+                cursor = new HomeScanCursor(homeX, homeY, homeZ, radius, DOWN, UP);
+            } else if (area != null) {
+                seeding.remove(id);
+                expireArea(data, area, map, nowMs);
+                int[] b = area.bounds();
+                cursor = HomeScanCursor.box(b[0], b[2], b[1], b[3], homeY, DOWN, UP);
+            } else {
+                cursor = new HomeScanCursor(homeX, homeY, homeZ, radius, DOWN, UP);
+            }
             cursors.put(id, cursor);
         }
 
@@ -195,14 +319,18 @@ public final class HomeScanner {
             int x = cursor.x();
             int y = cursor.y();
             int z = cursor.z();
-            if (!world.isChunkLoaded(x >> 4, z >> 4)) {
-                // Never load a chunk just to scan it.
+            boolean seedingNow = area != null && seeding.contains(id);
+            if (!world.isChunkLoaded(x >> 4, z >> 4) || (area != null && !seedingNow && !area.contains(x, z))) {
+                // Never load a chunk just to scan it; and the box round a grown area has gaps.
                 cursor.skipColumn();
                 looked++;
                 continue;
             }
             HomeMap.Kind k = kindOfBlock(world.getBlockAt(x, y, z), map);
-            if (k != null) {
+            if (k != null && seedingNow && !area.contains(x, z)) {
+                area.include(x, z, nowMs / DAY_MS);
+            }
+            if (k != null && (area == null || area.contains(x, z))) {
                 map.put(k, x, y, z);
             } else if (map.kindAt(x, y, z) != null) {
                 map.remove(x, y, z);
@@ -212,6 +340,10 @@ public final class HomeScanner {
         }
 
         if (!cursor.hasNext()) {
+            if (area != null && seeding.remove(id)) {
+                data.setHomeAreaSeeded(true);
+                saveArea(data, area);
+            }
             map.markScanComplete(nowMs);
             cursors.remove(id);
         }
@@ -231,6 +363,8 @@ public final class HomeScanner {
         int homeX = (int) Math.floor(data.getHomeX());
         int homeY = (int) Math.floor(data.getHomeY());
         int homeZ = (int) Math.floor(data.getHomeZ());
+        HomeArea area = areaFor(data);
+        if (area != null) return area.contains(x, z) && y >= homeY - DOWN && y <= homeY + UP;
         int radius = data.getHomeRadius();
         if (Math.abs(x - homeX) > radius) return false;
         if (Math.abs(z - homeZ) > radius) return false;

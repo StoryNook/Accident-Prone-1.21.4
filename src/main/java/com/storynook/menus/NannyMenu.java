@@ -308,6 +308,65 @@ public class NannyMenu implements Listener {
         menu.setItem(12, skin);
         menu.setItem(14, follow);
         menu.setItem(16, home);
+
+        com.storynook.nanny.home.HomeScanner homeScanner =
+                plugin.getNannyManager() == null ? null : plugin.getNannyManager().getHomeScanner();
+        boolean autoHome = data.isHomeAuto();
+        com.storynook.nanny.home.HomeArea homeArea = homeScanner == null ? null : homeScanner.areaFor(data);
+        ItemStack areaItem = new ItemStack(Material.FILLED_MAP);
+        ItemMeta areaMeta = areaItem.getItemMeta();
+        if (areaMeta != null) {
+            areaMeta.setDisplayName(ChatColor.GREEN + "Home Area: " + (autoHome ? "Grows by itself" : "Fixed radius"));
+            areaMeta.setLore(Arrays.asList(
+                autoHome ? ChatColor.GRAY + "Home grows where you and her littles"
+                         : ChatColor.GRAY + "Home is " + data.getHomeRadius() + " blocks round her home point.",
+                autoHome ? ChatColor.GRAY + "build, open things and farm, and" : ChatColor.GRAY + "",
+                autoHome ? ChatColor.GRAY + "shrinks where nothing happens." : ChatColor.GRAY + "",
+                autoHome && homeArea != null
+                        ? ChatColor.GRAY + "Now: " + homeArea.size() + " squares of 8 x 8 blocks" : ChatColor.GRAY + "",
+                ChatColor.YELLOW + "Click to switch"
+            ));
+            areaItem.setItemMeta(areaMeta);
+        }
+        menu.setItem(19, areaItem);
+
+        ItemStack outlineItem = new ItemStack(Material.SPYGLASS);
+        ItemMeta outlineMeta = outlineItem.getItemMeta();
+        if (outlineMeta != null) {
+            outlineMeta.setDisplayName(ChatColor.GREEN + "Show Home Outline");
+            outlineMeta.setLore(Arrays.asList(
+                ChatColor.GRAY + "Draws the edge of her home at your",
+                ChatColor.GRAY + "feet for 30 seconds. Only you see it.",
+                ChatColor.YELLOW + "Click to show"
+            ));
+            outlineItem.setItemMeta(outlineMeta);
+        }
+        menu.setItem(20, outlineItem);
+
+        if (autoHome) {
+            ItemStack addItem = new ItemStack(Material.LIME_CONCRETE);
+            ItemMeta addMeta = addItem.getItemMeta();
+            if (addMeta != null) {
+                addMeta.setDisplayName(ChatColor.GREEN + "Add Where I'm Standing");
+                addMeta.setLore(Arrays.asList(
+                    ChatColor.GRAY + "Makes the square you stand on part",
+                    ChatColor.GRAY + "of her home, and keeps it there."
+                ));
+                addItem.setItemMeta(addMeta);
+            }
+            menu.setItem(23, addItem);
+            ItemStack removeItem = new ItemStack(Material.RED_CONCRETE);
+            ItemMeta removeMeta = removeItem.getItemMeta();
+            if (removeMeta != null) {
+                removeMeta.setDisplayName(ChatColor.RED + "Remove Where I'm Standing");
+                removeMeta.setLore(Arrays.asList(
+                    ChatColor.GRAY + "Takes the square you stand on out of",
+                    ChatColor.GRAY + "her home; it will not grow back."
+                ));
+                removeItem.setItemMeta(removeMeta);
+            }
+            menu.setItem(24, removeItem);
+        }
         menu.setItem(22, summon);
 
         // Behavior history info item (bottom-right of General tab)
@@ -1357,7 +1416,34 @@ public class NannyMenu implements Listener {
                                     UUID nannyUUID, NannyManager mgr, String displayName) {
         Material type = event.getCurrentItem().getType();
 
-        if (type == Material.NAME_TAG) {
+        com.storynook.nanny.home.HomeScanner homeScanner = mgr == null ? null : mgr.getHomeScanner();
+        org.bukkit.Location stand = player.getLocation();
+        String standWorld = stand.getWorld() == null ? null : stand.getWorld().getName();
+        if (type == Material.FILLED_MAP) {
+            data.setHomeAuto(!data.isHomeAuto());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Home area: " + ChatColor.YELLOW
+                    + (data.isHomeAuto() ? "grows by itself" : "fixed radius of " + data.getHomeRadius() + " blocks"));
+            openGeneral(player, plugin);
+        } else if (type == Material.SPYGLASS) {
+            player.closeInventory();
+            com.storynook.nanny.home.HomeOutline.show(plugin, player, data, homeScanner);
+            player.sendMessage(ChatColor.GREEN + "Showing the edge of her home for 30 seconds.");
+        } else if (type == Material.LIME_CONCRETE) {
+            boolean changed = homeScanner != null && homeScanner.addCell(data, standWorld,
+                    stand.getBlockX(), stand.getBlockZ(), System.currentTimeMillis());
+            if (changed) data.save(plugin.getDataFolder());
+            player.sendMessage(changed ? ChatColor.GREEN + "This square is now part of her home."
+                    : ChatColor.YELLOW + "This square is already part of her home (or you are in another world).");
+            openGeneral(player, plugin);
+        } else if (type == Material.RED_CONCRETE) {
+            boolean changed = homeScanner != null && homeScanner.removeCell(data, standWorld,
+                    stand.getBlockX(), stand.getBlockZ());
+            if (changed) data.save(plugin.getDataFolder());
+            player.sendMessage(changed ? ChatColor.GREEN + "This square is no longer part of her home."
+                    : ChatColor.YELLOW + "The squares right round her home point always stay.");
+            openGeneral(player, plugin);
+        } else if (type == Material.NAME_TAG) {
             plugin.setAwaitingInput(player.getUniqueId(), "nannyName");
             player.closeInventory();
             player.sendMessage(ChatColor.YELLOW + "Type the new Nanny name in chat:");
