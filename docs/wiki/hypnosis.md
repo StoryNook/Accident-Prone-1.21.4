@@ -22,8 +22,20 @@ Fully shipped. Trigger-word system that fires accidents on chat messages.
 
 ## Phase 5b — Nanny integration
 
-`Hypno.applyHypnosis(Player target, ItemStack clock)` is the static helper that lets a Nanny apply a hypnosis trigger autonomously. The 4th `HypnoTrigger` arg (`casterUUID`) is a **String**, not UUID — Nanny passes `null` since it isn't a player. See `docs/wiki/nanny.md` Phase 5b for the dispatch path.
+`Hypno.applyHypnosis(Player target, ItemStack clock)` is the static helper that lets a Nanny apply a hypnosis trigger autonomously. The 4th `HypnoTrigger` arg (`casterUUID`) is a **String**, not UUID — A Nanny passes her own UUID through the three-argument form `applyHypnosis(target, clock, caster)`; triggers saved before that have no caster. See `docs/wiki/nanny.md` Phase 5b for the dispatch path.
 
 ## Cursed items
 
 `BindingDiaper` builds a cursed binding diaper (NamespacedKey `cursed`, `PersistentDataType.BYTE`, lore "Cursed: Binding Enchantment") gated by `Secret_Menu.Binding_Diapers`. `Hypno` adds the cursed clock recipe and rejects ingredients tagged with the `cursed` key. The `TutorialBook` references "Cursed Diapers" as a hidden setting.
+
+## A Nanny using the word
+
+A Nanny who is allowed hypnosis works her little's trigger word into what she says, rarely, so the little cannot easily tell which word it is.
+
+- **Which words.** Only triggers she cast herself (or older ones with no caster recorded). A word another player set is not hers to use.
+- **When.** `TriggerWeave` keeps the time for each Nanny and little: the first use comes 8 to 20 minutes after she first has a word to use, and later uses 25 to 70 minutes apart. The times are kept in memory, so a restart starts a new first wait.
+- **How.** When a use is due and she is on the AI chat tier, her next reply to that little carries one extra instruction: say the word once as an ordinary word in a natural sentence, without stressing it or mentioning hypnosis. If the reply does not contain the word, the next reply gets the instruction again.
+- **Counting.** Any line of hers that contains the word counts as a use and starts the next wait, also when she said it by chance (easy with words such as "please").
+- A Nanny on written lines does not do this yet.
+
+Test events: `nanny_trigger_weave_asked` and `nanny_trigger_weave_said`.

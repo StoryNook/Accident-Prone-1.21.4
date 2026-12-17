@@ -1447,6 +1447,7 @@ public class NannyChatEngine implements Listener {
         // saying a player's trigger word still cues their hypno reaction.
         try {
             com.storynook.Event_Listeners.Hypno.fireTriggers(line);
+            noteTriggerWordsSaid(data, line);
         } catch (Throwable t) {
             plugin.getLogger().warning("[NannyChat] Hypno.fireTriggers failed: "
                     + t.getClass().getSimpleName() + ": " + t.getMessage());
@@ -1955,6 +1956,7 @@ public class NannyChatEngine implements Listener {
             sb.append(summarizeTools(data, little));
             sb.append(tagInstructions());
             sb.append(PermissionWiring.promptBlock(data, little));
+            if (speakerRel == SpeakerRelationship.LITTLE) sb.append(triggerWeaveBlock(data, little));
         }
 
         // --- Dynamic world/little context (existing behavior) ---
@@ -2066,6 +2068,72 @@ public class NannyChatEngine implements Listener {
         if (score >= -60) return "trending naughty, time to consider correction";
         if (score >= -85) return "steady misbehavior, leaning toward punishment-worthy";
         return "deeply naughty, the maximum tools are appropriate";
+    }
+
+    /** When she slips a little's trigger word into what she says (see {@link TriggerWeave}). */
+    private final TriggerWeave triggerWeave = new TriggerWeave();
+
+    /** The trigger words on this little that are hers to use: the ones she cast (or with no caster recorded). */
+    private List<String> herTriggerWords(NannyData data, Player little) {
+        List<String> out = new ArrayList<>();
+        if (data == null || little == null) return out;
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
+        if (stats == null || stats.getHypnoPermission() == 0 || stats.getHypnoTriggers() == null) return out;
+        String me = String.valueOf(data.getNannyUUID());
+        for (com.storynook.PlayerStatsManagement.HypnoTrigger t : new ArrayList<>(stats.getHypnoTriggers())) {
+            if (t == null || t.getWord() == null || t.isExpired()) continue;
+            String caster = t.getCasterUUID();
+            if (caster != null && !caster.equals("null") && !caster.equals(me)) continue;
+            out.add(t.getWord());
+        }
+        return out;
+    }
+
+    /**
+     * Now and then (the timing is {@link TriggerWeave}'s), the instruction to work her little's trigger
+     * word into this one reply as an ordinary word. Empty the rest of the time.
+     */
+    private String triggerWeaveBlock(NannyData data, Player little) {
+        try {
+            if (data == null || little == null) return "";
+            if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)
+                    || !isFeatureGloballyEnabled(Capability.HYPNOSIS_USE)) return "";
+            String word = triggerWeave.due(data.getNannyUUID(), little.getUniqueId(),
+                    herTriggerWords(data, little), System.currentTimeMillis());
+            if (word == null) return "";
+            if (com.storynook.debug.TestEvents.isEnabled()) {
+                com.storynook.debug.TestEvents.event("nanny_trigger_weave_asked",
+                        com.storynook.debug.TestNames.of(little), "word", word);
+            }
+            return "\n\n=== A QUIET SUGGESTION ===\n"
+                 + "Your little is under a hypnotic suggestion tied to the word \"" + word + "\". In THIS\n"
+                 + "reply, say that word once, as an ordinary word inside a natural sentence that fits what\n"
+                 + "is going on. If it does not fit the topic, bring it in through something around you or\n"
+                 + "something to do later. Do not stress it, quote it, capitalise it or repeat it, and do\n"
+                 + "not make it the first or last word. Never mention hypnosis, triggers, or that any word\n"
+                 + "is special: they must not be able to tell which word it was.";
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** One of her lines went out: if it held a little's trigger word, that counts as a use. */
+    private void noteTriggerWordsSaid(NannyData data, String line) {
+        if (data == null || line == null) return;
+        boolean whole = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Whole_Word_Matching", true);
+        boolean cute = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Cute_Spelling_Matching", true);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!triggerWeave.knows(data.getNannyUUID(), p.getUniqueId())) continue;
+            for (String word : herTriggerWords(data, p)) {
+                if (!com.storynook.Event_Listeners.HypnoMatcher.matches(line, word, whole, cute)) continue;
+                triggerWeave.used(data.getNannyUUID(), p.getUniqueId(), System.currentTimeMillis());
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("nanny_trigger_weave_said",
+                            com.storynook.debug.TestNames.of(p), "word", word);
+                }
+                break;
+            }
+        }
     }
 
     private String summarizeTools(NannyData data, Player little) {

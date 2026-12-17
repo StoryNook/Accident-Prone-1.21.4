@@ -35,6 +35,8 @@ SACK_TAPER_FROM = 0.45      # 0-1 up the top half: below this the sag keeps its 
 SACK_TOP_KEEP = 0.78        # how much of its width and depth the sag keeps at the very top
 LEG_SWING = 0.62            # room behind the legs for walking: blocks back per block below the hips
 HIP_Y = 0.75                # the legs turn about this height
+WET_GROW = (0.0, 0.0, 0.0625, 0.125)   # per wet stage: how far a wet diaper puffs out, front and back alike
+WET_TOP_KEEP = 0.92         # a wet sag stays full nearly up to the waistband (padding, not a hanging load)
 DISH_X, DISH_Z, DISH_ZC, DISH_DEPTH = 0.36, 0.34, 0.05, 0.25   # where the player sits once lifted
 
 PALETTE = {
@@ -57,7 +59,19 @@ class Shape:
         self.wet = wet                     # 0 = a mess model; 1-3 = a wet-only sag at this level's size
         self.l = level; self.w, self.h, self.d = width(level), height(level), depth(level)
         self.v = voxel(level)
-        self.nx = 2 * math.ceil(self.w / self.v / 2); self.ny = math.ceil(self.h / self.v); self.nz = math.ceil(self.d / self.v)
+        self.zc = -back(level); self.keep = SACK_TOP_KEEP; self.sag = level > 0
+        gw, gh, gd = self.w, self.h, self.d                  # the box the model is drawn in, centred where Java puts it
+        if wet:
+            # A wet diaper swells in the middle: it droops under the crotch and puffs out evenly front and back.
+            grow = WET_GROW[wet]
+            self.w, self.h, self.d = 2 * BRIEF_X + grow * 0.8, 2 * BRIEF_Y + grow * 1.1, 2 * BRIEF_Z + grow * 2
+            self.zc = BRIEF_ZC; self.keep = WET_TOP_KEEP; self.sag = wet > 1
+            cy0, cz0 = centre_y(level), -back(level)
+            gw = self.w
+            gh = 2 * max(WAIST_Y - cy0, cy0 - (WAIST_Y - self.h))
+            gd = 2 * max(abs(self.zc + self.d / 2 - cz0), abs(self.zc - self.d / 2 - cz0))
+        self.cy = self.h / 2 if lifted(level) else WAIST_Y - self.h / 2      # middle of the shape itself
+        self.nx = 2 * math.ceil(gw / self.v / 2 - 1e-9); self.ny = math.ceil(gh / self.v - 1e-9); self.nz = math.ceil(gd / self.v - 1e-9)
 
     def pos(self, i, j, k):
         """Voxel centre: x, height above the feet/ground, and z from the body's middle (front is +)."""
@@ -73,7 +87,7 @@ class Shape:
     def notch(self, x, y, z):
         """Leg holes: channels at the front for the legs, from the hips down."""
         if self.hole(x, y, z): return True
-        if lifted(self.l) or self.l < 2 or y >= WAIST_Y - 0.19 or abs(x) >= 0.25: return False
+        if lifted(self.l) or self.wet or self.l < 2 or y >= WAIST_Y - 0.19 or abs(x) >= 0.25: return False
         # and room for the legs to swing back: a wedge that widens towards the feet
         return -0.125 - (HIP_Y - y) * LEG_SWING < z <= -0.02 and y < HIP_Y - 0.12
 
@@ -84,15 +98,15 @@ class Shape:
         if y > WAIST_Y - BAND_H and y < WAIST_Y:                                    # waistband slab
             if abs(x / BAND_X) ** 4 + abs((z - BAND_ZC) / BAND_Z) ** 4 <= 1.0: return True
         if sup(x / BRIEF_X, (y - (WAIST_Y - BRIEF_Y)) / BRIEF_Y, (z - BRIEF_ZC) / BRIEF_Z): return True
-        if l == 0: return False
+        if not self.sag: return False
         # the sag: a pear hanging from the diaper, widest low down and reaching backwards
         top, bottom = WAIST_Y - SACK_TOP, WAIST_Y - self.h
         s = (y - (top + bottom) / 2) / ((top - bottom) / 2)
         if abs(s) > 1: return False
         u = max(0.0, (s - SACK_TAPER_FROM) / (1 - SACK_TAPER_FROM)); e = u * u * (3 - 2 * u)
         a, c = self.w / 2, self.d / 2
-        rx, rz = lerp(1.0, max(SACK_TOP_KEEP, BRIEF_X / a), e), lerp(1.0, max(SACK_TOP_KEEP, BRIEF_Z / c), e)
-        zc = -back(l)
+        rx, rz = lerp(1.0, max(self.keep, BRIEF_X / a), e), lerp(1.0, max(self.keep, BRIEF_Z / c), e)
+        zc = self.zc
         return sup(x / (a * rx), s, (z - zc) / (c * rz))
 
     def inside(self, i, j, k):
@@ -108,7 +122,7 @@ class Shape:
         nb = ((i+1,j,k),(i-1,j,k),(i,j+1,k),(i,j-1,k),(i,j,k+1),(i,j,k-1))
         def empty(a, b, c): return not (0 <= a < self.nx and 0 <= b < self.ny and 0 <= c < self.nz and solid[a][b][c])
         if not any(empty(*p) for p in nb): return "white"
-        yn = (y - centre_y(l)) / (self.h / 2); zn = (z + back(l)) / (self.d / 2)
+        yn = (y - self.cy) / (self.h / 2); zn = (z - self.zc) / (self.d / 2)
         if lifted(l):
             ring = (x / (DISH_X + 0.16)) ** 2 + ((z - DISH_ZC) / (DISH_Z + 0.16)) ** 2 < 1.0
             if ring and y > self.h - DISH_DEPTH:                                    # waistband: the rim of the seat
@@ -155,7 +169,7 @@ def png(path, pixels, size):
     open(path, "wb").write(data)
 
 def main():
-    root = sys.argv[1]; show = {int(a) for a in sys.argv[2:]}
+    root = sys.argv[1]; show = {int(a) for a in sys.argv[2:] if a.isdigit()}; show_wet = {a for a in sys.argv[2:] if a.startswith('w')}
     base = os.path.join(root, "assets/storynook")
     for sub in ("items", "models/item", "textures/item"): os.makedirs(os.path.join(base, sub), exist_ok=True)
     px = [[(255, 255, 255)] * 16 for _ in range(16)]; cell = {}
@@ -192,7 +206,7 @@ def main():
         json.dump({"textures": {"0": "storynook:item/bulge", "particle": "storynook:item/bulge"}, "elements": elements},
                   open(os.path.join(base, "models/item", name + ".json"), "w"), separators=(",", ":"))
         print("%-12s %2dx%2dx%2d voxels, %4d elements" % (name, sh.nx, sh.ny, sh.nz, len(elements)))
-        if level in show and not wetness:
+        if ("w%d" % wetness in show_wet) if wetness else level in show:
             sym = {None: " ", "white": "#", "white2": "#", "shade": "=", "band": "~", "band2": "~", "panel": "+", "tape": "T", "stain": ":", "stain2": "%", "mess": "m", "mess2": "M", "grey": "#"}
             print(" side (front is right)")
             for j in reversed(Y): print("   " + "".join(sym[next((col[i][j][k] for i in reversed(X) if col[i][j][k]), None)] * 2 for k in Z))

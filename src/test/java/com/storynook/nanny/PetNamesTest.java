@@ -163,4 +163,13 @@ public class PetNamesTest {
         Random r = new Random(3);
         for (int i = 0; i < 20; i++) assertTrue(forms.contains(PetNames.pickVaried(List.of("fox"), r, "x")));
     }
+
+    @Test
+    public void promptLineNeverOffersNamesTheyDidNotChoose() {
+        String line = PetNames.promptLine(List.of("Good boy", "boy", "baby", "hun"));
+        assertFalse(line.contains("kit"), line);
+        assertFalse(line.contains("fox"), line);
+        assertTrue(line.contains("\"hunny\""), line);
+        assertTrue(PetNames.promptLine(List.of("fox")).contains("\"little kit\""));
+    }
 }

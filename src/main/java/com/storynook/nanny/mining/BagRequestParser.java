@@ -44,7 +44,21 @@ public final class BagRequestParser {
 
     /** "can you hold this", "take these for me" */
     private static final Pattern TAKE = Pattern.compile(
-            "\\b(hold|take|carry|keep)\\b[^.?!]{0,15}\\b(this|these|it|them)\\b");
+            "\\b(hold|take|carry|keep)\\b[^.?!]{0,15}\\b(this|these)\\b");
+
+    /**
+     * "hold it", "take them": only a request when it is plainly put to her ("can you hold it",
+     * "take them for me"). On their own these are everyday talk: "I can't hold it", "hold it in",
+     * "I can't take it any more", "keep it up".
+     */
+    private static final Pattern TAKE_VAGUE = Pattern.compile(
+            "\\b(hold|take|carry|keep)\\b[^.?!]{0,15}\\b(it|them)\\b");
+
+    private static final Pattern ASKING_HER = Pattern.compile(
+            "\\b(can|could|will|would) (you|u)\\b|\\bfor me\\b");
+
+    /** Holding it in is never about her bag. */
+    private static final Pattern HOLD_IT_IN = Pattern.compile("\\bhold(ing)? (it|them) in\\b|\\bhold(ing)? in\\b");
 
     /**
      * Parses a chat message into a request, or null when it is not a request
@@ -66,7 +80,11 @@ public final class BagRequestParser {
             if (item != null) return new Request(Kind.GIVE, item);
             return null;
         }
+        if (HOLD_IT_IN.matcher(msg).find()) return null;
         if (TAKE.matcher(msg).find()) return new Request(Kind.TAKE, null);
+        if (TAKE_VAGUE.matcher(msg).find() && ASKING_HER.matcher(msg).find()) {
+            return new Request(Kind.TAKE, null);
+        }
         return null;
     }
 

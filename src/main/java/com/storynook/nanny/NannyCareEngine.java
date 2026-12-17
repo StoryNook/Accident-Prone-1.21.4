@@ -577,7 +577,8 @@ public class NannyCareEngine {
         if (clock == null) clock = spawnHypnoClock();
         if (clock == null) return;
         speakDiscipline(little, "hypnotized_ward");
-        boolean fired = com.storynook.Event_Listeners.Hypno.applyHypnosis(little, clock);
+        boolean fired = com.storynook.Event_Listeners.Hypno.applyHypnosis(little, clock,
+                String.valueOf(data.getNannyUUID()));
         // Return the clock to inventory only if it came from there.
         if (fromInventory) inventoryManager.storeOrDrop(data, clock, entity.getLocation());
         if (fired) {

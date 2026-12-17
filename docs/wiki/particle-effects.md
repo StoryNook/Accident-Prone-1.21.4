@@ -42,7 +42,7 @@ Every display is non-persistent and tagged `ap_fx`. They are removed on plugin d
 
 A diaper that visibly sags as it fills. It is **off for every player until they switch it on**: Settings menu > **Sagging Diaper**. It applies to diapers and thick diapers only.
 
-**Wet.** A small sag that follows the diaper's wet states: damp, wet, and soaked. The soaked one is the biggest, and it is the point where the leak drops start (if the player has those on). Wetness never stops a player from walking.
+**Wet.** A small sag that follows the diaper's wet states: damp, wet, and soaked. The soaked one is the biggest, and it is the point where the leak drops start (if the player has those on). A wet diaper swells in the middle: it droops under the crotch and puffs out by the same amount front and back, where a messy one hangs behind. Wetness never stops a player from walking.
 
 **Messy.** Nothing shows until the diaper is full (fullness 100). From there it grows through levels 0 to 6 as fullness climbs towards `Secret_Menu.Hypermess_Threshold` (default 400). At the threshold (level 7) the diaper lifts the player off the ground and they cannot move until they are changed. It keeps growing at 1.25, 1.5 and 2 times the threshold (levels 8 to 10). A full mess adds about 50 in a diaper and 25 in a thick diaper, so the default is about 8 unchanged messes. `Hypermess_Threshold: 0` switches the whole feature off. Servers that already have a config file keep their old value (1000) until it is changed by hand.
 

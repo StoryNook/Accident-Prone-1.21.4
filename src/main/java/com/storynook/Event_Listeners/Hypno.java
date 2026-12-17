@@ -261,6 +261,11 @@ public class Hypno implements Listener {
      * @return true if a trigger was added; false if gated out
      */
     public static boolean applyHypnosis(Player target, ItemStack clock) {
+        return applyHypnosis(target, clock, null);
+    }
+
+    /** As above, recording who cast it ({@code caster} may be null), so a Nanny knows her own words. */
+    public static boolean applyHypnosis(Player target, ItemStack clock, String caster) {
         if (target == null || clock == null) return false;
         if (clock.getType() != Material.CLOCK || !clock.hasItemMeta()) return false;
         ItemMeta meta = clock.getItemMeta();
@@ -292,7 +297,7 @@ public class Hypno implements Listener {
         long days = (daysObj instanceof Number) ? ((Number) daysObj).longValue() : 3L;
         LocalDateTime expiry = LocalDateTime.now().plusDays(days);
 
-        stats.addHypnoTrigger(new HypnoTrigger(word, type, expiry, null));
+        stats.addHypnoTrigger(new HypnoTrigger(word, type, expiry, caster));
         com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(target);
         return true;
     }

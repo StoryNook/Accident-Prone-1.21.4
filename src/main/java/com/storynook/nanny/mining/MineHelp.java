@@ -526,7 +526,7 @@ public final class MineHelp implements Listener {
         PlayerInventory inv = player.getInventory();
         ItemStack hand = inv.getItemInMainHand();
         if (hand == null || hand.getType() == Material.AIR || hand.getAmount() <= 0) {
-            return "Hand me what? Hold it and ask again.";
+            return "Hand me what? Put it in your hand and ask again.";
         }
         ItemMeta meta = hand.getItemMeta();
         if (meta != null && meta.hasCustomModelData()) return "I can only carry plain things.";

@@ -70,4 +70,18 @@ public class BagRequestParserTest {
         assertEquals(BagRequestParser.Kind.TAKE,
                 BagRequestParser.parse("take these for me", CARRIED).kind());
     }
+
+    @org.junit.jupiter.api.Test
+    public void holdingItInIsNotABagRequest() {
+        for (String s : new String[] {"hold it", "I'm trying to hold it", "I can't hold it much longer",
+                "do I have to hold it?", "can you help me hold it in", "I can't take it any more", "keep it up"}) {
+            org.junit.jupiter.api.Assertions.assertNull(BagRequestParser.parse(s, CARRIED), s);
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(BagRequestParser.Kind.TAKE,
+                BagRequestParser.parse("can you hold it for me", CARRIED).kind());
+        org.junit.jupiter.api.Assertions.assertEquals(BagRequestParser.Kind.TAKE,
+                BagRequestParser.parse("take them for me please", CARRIED).kind());
+        org.junit.jupiter.api.Assertions.assertEquals(BagRequestParser.Kind.TAKE,
+                BagRequestParser.parse("hold this", CARRIED).kind());
+    }
 }

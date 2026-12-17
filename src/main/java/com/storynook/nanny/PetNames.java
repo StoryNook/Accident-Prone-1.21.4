@@ -85,13 +85,23 @@ public final class PetNames {
             quoted.append('"').append(names.get(i)).append('"');
         }
         String first = root(names.get(0));
+        // Only forms of the words they chose are offered. (An example with someone else's pet name here
+        // was copied by the model: a player who never chose "fox" was called "little kit".)
+        StringBuilder close = new StringBuilder();
+        for (String form : forms(names)) {
+            boolean chosen = false;
+            for (String n : names) if (root(n).equalsIgnoreCase(form)) chosen = true;
+            if (chosen) continue;
+            if (close.length() > 0) close.append(", ");
+            close.append('"').append(form).append('"');
+        }
         return "They have chosen what they like to be called: " + quoted
-                + ". Treat these as a guide, not fixed wording: use them freely and vary them the "
-                + "way a fond carer would, with natural forms and closely related words (for "
-                + "example \"hun\" can be \"hunny\" or \"honey\", \"fox\" can be \"foxy\" or "
-                + "\"little kit\"), on their own or in praise (for example \"good " + first
-                + "\"). Do not put one in every message, and do not repeat the same form each "
-                + "time. Do not use \"boy\" or \"girl\" unless it is one of these words.";
+                + ". Use these words, varied the way a fond carer would with close forms of the same words"
+                + (close.length() > 0 ? " (such as " + close + ")" : "")
+                + ", on their own or in praise (for example \"good " + first
+                + "\"). Never call them a pet name or an animal name they did not choose. Do not put "
+                + "one in every message, and do not repeat the same form each time. Do not use "
+                + "\"boy\" or \"girl\" unless it is one of these words.";
     }
 
     /** A stored name without a leading "good ", so "good boy" and "boy" mean the same word. */
