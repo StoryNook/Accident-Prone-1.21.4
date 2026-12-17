@@ -525,7 +525,7 @@ She opens doors as she walks. A closed fence gate she does not open: when a walk
 
 ## Putting things away tidily
 
-What is in her work bag goes where it belongs, one chest at a time: first a chest that already holds the same item (the one holding most of it), otherwise a chest with room that holds the same kind of thing (food, diaper supplies, farm things, tools, building blocks), otherwise the nearest chest with room. At a chest she puts in only what belongs there and keeps the rest for the next chest. A chest that took nothing is left alone for two minutes. She goes by what she remembers is in each chest, which she refreshes every time she uses one.
+What is in her work bag goes where it belongs, one chest at a time: first a chest that already holds the same item (the one holding most of it), otherwise a chest with room that holds the same kind of thing (food, diaper supplies, farm things, tools, building blocks), otherwise the nearest chest with room. At a chest she puts in only what belongs there and keeps the rest for the next chest. A chest that took nothing is left alone for two minutes. She goes by what she remembers is in each chest, which she refreshes every time she uses one. A chest she has not looked into yet (all of them after a restart) is looked into first, before she decides where anything goes. Putting away and tidying also go on while food she would like to cook for herself cannot be cooked (no fuel, nothing ready).
 
 **Tidying what is already there.** With nothing else to do she sorts the chests, one small move at a time and at least 45 seconds apart (the "Tidy Chests" button on her Behavior page switches it off):
 

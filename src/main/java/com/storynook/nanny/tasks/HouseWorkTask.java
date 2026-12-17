@@ -117,7 +117,67 @@ public final class HouseWorkTask implements NannyTask {
             remaining = 8;
             forSelf = true;
             isJob = false;
-        } else if (hasThingsToPutAway(data) && data.getBuildPlan().isEmpty()) {
+        } else {
+            return putAwayOrTidy(data, little, hw, map, nannyLoc, world, id, mode);
+        }
+
+        HousePlanner.Step step = HousePlanner.next(hw.inputFor(data, nannyLoc, output, remaining, forSelf));
+        if (step.action == HousePlanner.Action.WAIT) {
+            hw.setLastReason(id, HousePlanner.Reason.NONE);
+            return isJob ? null : putAwayOrTidy(data, little, hw, map, nannyLoc, world, id, mode);
+        }
+        if (step.action == HousePlanner.Action.BLOCKED) {
+            if (isJob && step.reason != hw.lastReason(id)) {
+                hw.setLastReason(id, step.reason);
+                java.util.List<String> chain = hw.book().chain(output, k -> 0, 3);
+                String raw = chain.isEmpty() ? output : chain.get(chain.size() - 1);
+                hw.setLastItem(id, raw);
+                String sentence = switch (step.reason) {
+                    case NO_INPUT -> "I've run out of " + HouseWork.pretty(raw) + " for the "
+                            + HouseWork.pretty(output) + ". Put some in a chest and I'll carry on.";
+                    case NO_FUEL -> "I need fuel for the furnace. Coal, charcoal or wood in a chest will do.";
+                    case NO_FURNACE -> "There's no furnace here I can use for " + HouseWork.pretty(output) + ".";
+                    case NO_ROOM -> "I have nowhere to put the " + HouseWork.pretty(output)
+                            + ". I need a chest with some room.";
+                    default -> null;
+                };
+                if (sentence != null) say(data, job, little, sentence);
+                if (TestEvents.isEnabled()) {
+                    TestEvents.event("nanny_house_blocked", little.getName(),
+                            "reason", step.reason.name(), "output", output);
+                }
+            }
+            return isJob ? null : putAwayOrTidy(data, little, hw, map, nannyLoc, world, id, mode);
+        }
+
+        hw.setLastReason(id, HousePlanner.Reason.NONE);
+        boolean hasPos = step.pos != null;
+        pending.put(id, new Pending(step.action.name(),
+                hasPos ? step.pos.x : 0, hasPos ? step.pos.y : 0, hasPos ? step.pos.z : 0, hasPos,
+                step.item, step.count, step.fuel, step.fuelCount, forSelf, isJob));
+        Location target = hasPos ? centre(world, step.pos.x, step.pos.y, step.pos.z) : nannyLoc;
+        return new Candidate(30, little, target, this.id());
+    }
+
+    /**
+     * The housekeeping left when there is no order and nothing to cook: put her bag away, each
+     * thing where it belongs, or (bag empty) make one small tidying move. Null when there is neither.
+     */
+    private Candidate putAwayOrTidy(NannyData data, Player little, HouseWork hw, HomeMap map,
+                                    Location nannyLoc, World world, UUID id, NannyData.ChestMode mode) {
+        if (mode != NannyData.ChestMode.INVENTORY_ONLY && data.getBuildPlan().isEmpty()) {
+            // She sorts by what she remembers is in each chest, so a chest she has not looked into
+            // yet (every chest, after a restart) is looked into first.
+            HomeMap.Pos unseen = map.nearestUnseenStorage(nannyLoc.getX(), nannyLoc.getY(), nannyLoc.getZ(),
+                    hw.allowedChests(data));
+            if (unseen != null && (hasThingsToPutAway(data) || data.isTidyChests())) {
+                pending.put(id, new Pending("LOOK", unseen.x, unseen.y, unseen.z, true, null, 0, null, 0,
+                        false, false));
+                return new Candidate(hasThingsToPutAway(data) ? 30 : 8, little,
+                        centre(world, unseen.x, unseen.y, unseen.z), this.id());
+            }
+        }
+        if (hasThingsToPutAway(data) && data.getBuildPlan().isEmpty()) {
             // Left-overs after a stopped or finished order: put them away, each thing
             // where it belongs (with the same thing, else the same kind, else nearest).
             String key = tidyKey.get(id);
@@ -169,43 +229,6 @@ public final class HouseWorkTask implements NannyTask {
                     move.itemKey(), 0, null, 0, false, false));
             return new Candidate(8, little, centre(world, from.x(), from.y(), from.z()), this.id());
         }
-
-        HousePlanner.Step step = HousePlanner.next(hw.inputFor(data, nannyLoc, output, remaining, forSelf));
-        if (step.action == HousePlanner.Action.WAIT) {
-            hw.setLastReason(id, HousePlanner.Reason.NONE);
-            return null;
-        }
-        if (step.action == HousePlanner.Action.BLOCKED) {
-            if (isJob && step.reason != hw.lastReason(id)) {
-                hw.setLastReason(id, step.reason);
-                java.util.List<String> chain = hw.book().chain(output, k -> 0, 3);
-                String raw = chain.isEmpty() ? output : chain.get(chain.size() - 1);
-                hw.setLastItem(id, raw);
-                String sentence = switch (step.reason) {
-                    case NO_INPUT -> "I've run out of " + HouseWork.pretty(raw) + " for the "
-                            + HouseWork.pretty(output) + ". Put some in a chest and I'll carry on.";
-                    case NO_FUEL -> "I need fuel for the furnace. Coal, charcoal or wood in a chest will do.";
-                    case NO_FURNACE -> "There's no furnace here I can use for " + HouseWork.pretty(output) + ".";
-                    case NO_ROOM -> "I have nowhere to put the " + HouseWork.pretty(output)
-                            + ". I need a chest with some room.";
-                    default -> null;
-                };
-                if (sentence != null) say(data, job, little, sentence);
-                if (TestEvents.isEnabled()) {
-                    TestEvents.event("nanny_house_blocked", little.getName(),
-                            "reason", step.reason.name(), "output", output);
-                }
-            }
-            return null;
-        }
-
-        hw.setLastReason(id, HousePlanner.Reason.NONE);
-        boolean hasPos = step.pos != null;
-        pending.put(id, new Pending(step.action.name(),
-                hasPos ? step.pos.x : 0, hasPos ? step.pos.y : 0, hasPos ? step.pos.z : 0, hasPos,
-                step.item, step.count, step.fuel, step.fuelCount, forSelf, isJob));
-        Location target = hasPos ? centre(world, step.pos.x, step.pos.y, step.pos.z) : nannyLoc;
-        return new Candidate(30, little, target, this.id());
     }
 
     /** Her mining kit: not put away with the rest of the bag. */
