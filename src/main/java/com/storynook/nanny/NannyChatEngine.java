@@ -525,11 +525,17 @@ public class NannyChatEngine implements Listener {
                 if (mineHelp != null && bagWork != null
                         && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
                         && !isSyntheticPrompt(message)) {
+                    // What she can hand over: her work bag, and the plain things in her own inventory.
+                    java.util.Set<String> holding = new java.util.LinkedHashSet<>(bagWork.bagCounts(data).keySet());
+                    for (org.bukkit.inventory.ItemStack own : data.getPersonalInventory()) {
+                        if (com.storynook.nanny.mining.MineHelp.mayHandOver(own)) holding.add(own.getType().name());
+                    }
                     com.storynook.nanny.mining.BagRequestParser.Request bagReq =
-                            com.storynook.nanny.mining.BagRequestParser.parse(message,
-                                    bagWork.bagCounts(data).keySet());
+                            com.storynook.nanny.mining.BagRequestParser.parse(message, holding);
                     if (bagReq != null && (!bagWork.bagEmpty(data)
-                            || bagReq.kind() == com.storynook.nanny.mining.BagRequestParser.Kind.TAKE)) {
+                            || bagReq.kind() == com.storynook.nanny.mining.BagRequestParser.Kind.TAKE
+                            || (bagReq.kind() == com.storynook.nanny.mining.BagRequestParser.Kind.GIVE
+                                    && bagReq.item() != null))) {
                         if (!bagHandled) {
                             bagHandled = true;
                             String bagReply = mineHelp.handleBagRequest(data, speaker, bagReq);

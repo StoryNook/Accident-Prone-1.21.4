@@ -540,6 +540,10 @@ Code: `nanny/house/TidyPolicy` (pure, tested: `choose`, `nextMove`, `mainKind`),
 
 The nine storage slots of a changing table in her home count as her supplies, like a chest: she counts what is in them and takes diapers and other supplies from them (not when she is set to use her own inventory only).
 
+## Asking her for something she holds
+
+"Can I have 2 glass bottles?", "give me the iron", "I need a torch": when the thing named is in her work bag or among the plain things in her own inventory, she hands it over (the number asked for, or all of it when no number is given; what does not fit in your inventory is dropped at your feet). She does not hand out the plugin's own items or her care supplies this way, except empty bottles. Anything else you ask for goes to her ordinary conversation.
+
 ## Where she stands
 
 When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it (or one step below it, for a bee nest on a tree or a chest on a shelf). Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.

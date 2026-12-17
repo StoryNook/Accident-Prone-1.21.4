@@ -84,4 +84,17 @@ public class BagRequestParserTest {
         org.junit.jupiter.api.Assertions.assertEquals(BagRequestParser.Kind.TAKE,
                 BagRequestParser.parse("hold this", CARRIED).kind());
     }
+
+    @org.junit.jupiter.api.Test
+    public void askingPolitelyForSomeOfWhatSheHolds() {
+        java.util.List<String> holding = java.util.List.of("GLASS_BOTTLE", "TORCH");
+        BagRequestParser.Request r = BagRequestParser.parse("Can I have 2 glass bottles?", holding);
+        org.junit.jupiter.api.Assertions.assertEquals(BagRequestParser.Kind.GIVE, r.kind());
+        org.junit.jupiter.api.Assertions.assertEquals("GLASS_BOTTLE", r.item());
+        org.junit.jupiter.api.Assertions.assertEquals(2, r.count());
+        org.junit.jupiter.api.Assertions.assertEquals(1, BagRequestParser.parse("i need a torch", holding).count());
+        org.junit.jupiter.api.Assertions.assertEquals(0, BagRequestParser.parse("give me the torches", holding).count());
+        org.junit.jupiter.api.Assertions.assertNull(BagRequestParser.parse("can I have a hug?", holding));
+        org.junit.jupiter.api.Assertions.assertNull(BagRequestParser.parse("I need a change", holding));
+    }
 }

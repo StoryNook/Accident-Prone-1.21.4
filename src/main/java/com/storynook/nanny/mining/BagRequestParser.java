@@ -20,7 +20,10 @@ public final class BagRequestParser {
      * A parsed request. {@code item} is only set for {@link Kind#GIVE}: the
      * upper-case material name she is being asked to hand over.
      */
-    public record Request(Kind kind, String item) {}
+    public record Request(Kind kind, String item, int count) {
+        /** {@code count} 0 means "all of it". */
+        public Request(Kind kind, String item) { this(kind, item, 0); }
+    }
 
     /** "what are you carrying?", "what have you got?" */
     private static final Pattern LIST_CARRYING = Pattern.compile(
@@ -40,7 +43,20 @@ public final class BagRequestParser {
             "\\bempty (your|the) (bag|pack)\\b");
 
     /** The verb that says she should hand something over. */
-    private static final Pattern GIVE_VERB = Pattern.compile("\\b(give|hand|pass)\\b");
+    private static final Pattern GIVE_VERB = Pattern.compile(
+            "\\b(give|hand|pass|bring|fetch)\\b|\\b(can|could|may) i (have|get|take|borrow)\\b"
+            + "|\\bi (need|want|would like|'d like)\\b|\\bget me\\b");
+
+    /** "2 glass bottles", "a torch": how many she is asked for. */
+    private static final Pattern NUMBER = Pattern.compile("\\b(\\d{1,3})\\b");
+    private static final Pattern ONE = Pattern.compile("\\b(a|an|one)\\b");
+
+    /** How many were asked for: a number in the message, 1 for "a"/"an"/"one", otherwise 0 (all of it). */
+    static int amount(String msg) {
+        java.util.regex.Matcher m = NUMBER.matcher(msg);
+        if (m.find()) return Math.max(1, Math.min(999, Integer.parseInt(m.group(1))));
+        return ONE.matcher(msg).find() ? 1 : 0;
+    }
 
     /** "can you hold this", "take these for me" */
     private static final Pattern TAKE = Pattern.compile(
@@ -77,7 +93,7 @@ public final class BagRequestParser {
         }
         if (GIVE_VERB.matcher(msg).find()) {
             String item = findCarried(msg, carried);
-            if (item != null) return new Request(Kind.GIVE, item);
+            if (item != null) return new Request(Kind.GIVE, item, amount(msg));
             return null;
         }
         if (HOLD_IT_IN.matcher(msg).find()) return null;

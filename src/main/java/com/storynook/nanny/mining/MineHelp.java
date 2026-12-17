@@ -472,7 +472,7 @@ public final class MineHelp implements Listener {
             }
             case GIVE: {
                 Material m = req.item() == null ? null : Material.matchMaterial(req.item());
-                int moved = m == null ? 0 : giveMaterial(data, speaker, m);
+                int moved = m == null ? 0 : giveSome(data, speaker, m, req.count());
                 return moved > 0 ? "Here you go."
                         : "I'm not carrying any " + HouseWork.pretty(req.item()) + ".";
             }
@@ -505,6 +505,51 @@ public final class MineHelp implements Listener {
         if (name.endsWith("pickaxe") || name.endsWith("diamond") || name.endsWith("emerald")
                 || name.endsWith("bucket") || name.endsWith("block") || name.endsWith("ingot")) return name + "s";
         return name;
+    }
+
+    /**
+     * Plain things she may hand over from her own inventory when asked: nothing with custom model
+     * data (the plugin's own items) and none of her care supplies, except empty bottles.
+     */
+    public static boolean mayHandOver(ItemStack stack) {
+        if (stack == null || stack.getType() == Material.AIR) return false;
+        ItemMeta meta = stack.getItemMeta();
+        if (meta != null && meta.hasCustomModelData()) return false;
+        if (stack.getType() == Material.GLASS_BOTTLE) return true;
+        return !com.storynook.nanny.NannyInventoryManager.isUsableItem(stack);
+    }
+
+    /**
+     * Hands over up to {@code count} of a material (0 = all she has): from her work bag first, then
+     * from her own inventory. What does not fit is dropped at the player's feet.
+     */
+    private int giveSome(NannyData data, Player player, Material type, int count) {
+        int want = count <= 0 ? Integer.MAX_VALUE : count;
+        int moved = 0;
+        for (int guard = 0; guard < 64 && moved < want; guard++) {
+            ItemStack got = houseWork.takeFromBag(data, type, Math.min(type.getMaxStackSize(), want - moved));
+            if (got == null) break;
+            moved += got.getAmount();
+            handTo(player, got);
+        }
+        ItemStack[] own = data.getPersonalInventory();
+        for (int i = 0; i < own.length && moved < want; i++) {
+            ItemStack s = own[i];
+            if (s == null || s.getType() != type || !mayHandOver(s)) continue;
+            int take = Math.min(s.getAmount(), want - moved);
+            ItemStack out = s.clone();
+            out.setAmount(take);
+            if (take >= s.getAmount()) own[i] = null; else s.setAmount(s.getAmount() - take);
+            moved += take;
+            handTo(player, out);
+            data.markDirty();
+        }
+        return moved;
+    }
+
+    private static void handTo(Player player, ItemStack stack) {
+        Map<Integer, ItemStack> left = player.getInventory().addItem(stack);
+        for (ItemStack rest : left.values()) player.getWorld().dropItemNaturally(player.getLocation(), rest);
     }
 
     /** Moves all of one material from her bag to the player; what does not fit is dropped at their feet. */
