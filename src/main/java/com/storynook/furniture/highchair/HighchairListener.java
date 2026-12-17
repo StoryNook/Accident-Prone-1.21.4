@@ -55,6 +55,8 @@ public class HighchairListener implements Listener {
 
     /** little UUID → seat ArmorStand UUID (session-only). */
     private final Map<UUID, UUID> littleToSeat = new ConcurrentHashMap<>();
+    /** Littles being turned to face out of the chair as they are sat down (see spawnSeatAndMount). */
+    private final Set<UUID> turning = ConcurrentHashMap.newKeySet();
     /** little UUID → millis of last action-bar bounce, for rate-limiting LOCKED sneak rejections. */
     private final Map<UUID, Long> lockedSneakWarnAt = new ConcurrentHashMap<>();
 
@@ -96,14 +98,28 @@ public class HighchairListener implements Listener {
         // of the barrier (= top of the seat). A marker ArmorStand has zero
         // mount-point offset, so placing it at originY+1 puts the player at the
         // barrier's top surface.
+        final float face = HighchairPlacementService.facingYaw(h.yaw());
         Location seatLoc = new Location(h.world(),
-            h.originX() + 0.5, h.originY() + 1.0, h.originZ() + 0.5);
+            h.originX() + 0.5, h.originY() + HighchairPlacementService.SEAT_TOP, h.originZ() + 0.5);
+        // Turn the little to face out of the chair (over the tray) before they sit; a player can
+        // only be turned by a teleport, which must not count as leaving the chair.
+        try {
+            Location turned = little.getLocation();
+            turned.setYaw(face);
+            turned.setPitch(0f);
+            turning.add(little.getUniqueId());
+            little.teleport(turned);
+        } catch (RuntimeException e) {
+            // they sit facing as they were
+        } finally {
+            turning.remove(little.getUniqueId());
+        }
         ArmorStand seat = h.world().spawn(seatLoc, ArmorStand.class, asm -> {
             asm.setVisible(false);
             asm.setMarker(true);
             asm.setGravity(false);
             asm.setInvulnerable(true);
-            asm.setRotation(h.yaw(), 0);
+            asm.setRotation(face, 0);
             asm.setCustomName("HighchairSeat");
             asm.setPersistent(false);
         });
@@ -166,7 +182,7 @@ public class HighchairListener implements Listener {
 
         // Visual
         Location displayLoc = new Location(origin.getWorld(),
-            origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5, yaw, 0f);
+            origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5);
 
         ItemStack visual = inHand.clone();
         visual.setAmount(1);
@@ -185,12 +201,7 @@ public class HighchairListener implements Listener {
             // Y translation 0.469 was tuned empirically — at 0.969 the chair floated
             // ~0.5 blocks above the ground, suggesting NONE transform positions the
             // model differently than the geometric-centre-at-entity assumption.
-            d.setTransformation(new Transformation(
-                new Vector3f(0f, 0.469f, 0f),
-                new AxisAngle4f((float) Math.toRadians(yaw), 0, 1, 0),
-                new Vector3f(1.0f, 1.0f, 1.0f),
-                new AxisAngle4f(0, 0, 1, 0)
-            ));
+            d.setTransformation(chairTransform(yaw));
             d.setInvulnerable(true);
             d.setPersistent(true);
         });
@@ -263,6 +274,21 @@ public class HighchairListener implements Listener {
     }
 
     /**
+     * How the chair's model is set in its block: turned so the tray faces whoever placed it, and
+     * moved so the seat (which is not in the middle of the model) is in the middle of the block,
+     * where a little sits. The turn used to be given twice, once on the display and once here, and
+     * the two cancelled out: every chair faced the same way whatever way it was placed.
+     */
+    static Transformation chairTransform(float yaw) {
+        float[] shift = HighchairPlacementService.seatShift(yaw);
+        return new Transformation(
+            new Vector3f(shift[0], 0.469f, shift[1]),
+            new AxisAngle4f((float) Math.toRadians(HighchairPlacementService.modelTurnDegrees(yaw)), 0, 1, 0),
+            new Vector3f(1.0f, 1.0f, 1.0f),
+            new AxisAngle4f(0, 0, 1, 0));
+    }
+
+    /**
      * Take a chair found in the world into the books, and put its unseen block back when it has
      * gone missing (the chair then looked whole but could be walked through).
      */
@@ -271,6 +297,12 @@ public class HighchairListener implements Listener {
         registry.register(h);
         try {
             if (h.world() == null) return;
+            // A chair placed before the turn was put right is set straight.
+            org.bukkit.entity.Entity shown = Bukkit.getEntity(h.displayUuid());
+            if (shown instanceof ItemDisplay d) {
+                d.setRotation(0f, 0f);
+                d.setTransformation(chairTransform(h.yaw()));
+            }
             Block b = h.world().getBlockAt(h.originX(), h.originY(), h.originZ());
             if (b.getType().isAir()) b.setType(Material.BARRIER);
         } catch (RuntimeException e) {
@@ -485,6 +517,7 @@ public class HighchairListener implements Listener {
     public void onTeleport(PlayerTeleportEvent event) {
         if (!nurseryEnabled()) return;
         UUID id = event.getPlayer().getUniqueId();
+        if (turning.contains(id)) return;
         if (registry.highchairIdForLittle(id) != null) {
             releaseLittle(id);
         }

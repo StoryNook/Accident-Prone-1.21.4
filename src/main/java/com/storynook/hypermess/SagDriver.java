@@ -189,7 +189,9 @@ public final class SagDriver {
         UUID chairId = r.highchairIdForLittle(p.getUniqueId());
         com.storynook.furniture.highchair.Highchair h = chairId == null ? null : r.findById(chairId);
         if (h == null || h.world() == null || !h.world().equals(p.getWorld())) return null;
-        return new Location(h.world(), h.originX() + 0.5, h.originY() + 1.0, h.originZ() + 0.5, h.yaw(), 0f);
+        return new Location(h.world(), h.originX() + 0.5,
+                h.originY() + com.storynook.furniture.highchair.HighchairPlacementService.SEAT_TOP, h.originZ() + 0.5,
+                com.storynook.furniture.highchair.HighchairPlacementService.facingYaw(h.yaw()), 0f);
     }
 
     private boolean inHighchair(Player p) {
