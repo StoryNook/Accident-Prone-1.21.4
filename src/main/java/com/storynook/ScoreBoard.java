@@ -20,11 +20,13 @@ public class ScoreBoard {
 
     private static String getUnderwearStateString(int wetness, int fullness) {
         int barLength = 40;
-        double wetBars = Math.min(wetness/2.5, 40);
-        double messBars = Math.min(fullness/2.5, 50);
+        // The bar is full at 100. (Mess was allowed to run to 125, ten marks past the end; with the
+        // sagging diaper it goes far beyond 100, so the bar stuck out past its frame.)
+        double wetBars = Math.max(0, Math.min(wetness/2.5, barLength));
+        double messBars = Math.max(0, Math.min(fullness/2.5, barLength));
 
-        int filledBars = (int) Math.max(wetBars, Math.min(messBars, 50));
-        int lowerBars = (int) Math.min(wetBars, Math.min(messBars, 50));
+        int filledBars = (int) Math.max(wetBars, messBars);
+        int lowerBars = (int) Math.min(wetBars, messBars);
 
         StringBuilder UnderwearState = new StringBuilder();
         if (wetBars > messBars) {
