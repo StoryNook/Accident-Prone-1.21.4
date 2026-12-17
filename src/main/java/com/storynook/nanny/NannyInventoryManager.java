@@ -50,6 +50,7 @@ public class NannyInventoryManager {
 
     /** Ingredients of the player diaper recipe (items/underwear.createDiaperRecipe). */
     static final int DIAPER_STUFFERS = 3;
+    static final int THICK_STUFFERS = 5;
     static final int DIAPER_TAPE = 2;
     static final int DIAPER_PAPER = 2;
 
@@ -617,6 +618,12 @@ public class NannyInventoryManager {
      * are deferred to Phase 5.
      */
     public ItemStack tryCraftDiaper(NannyData data) {
+        return tryCraftDiaper(data, false);
+    }
+
+    /** The same for either kind: a thick diaper takes 5 stuffers ({@code underwear.createThickDiaperRecipe}). */
+    public ItemStack tryCraftDiaper(NannyData data, boolean thick) {
+        final int stuffersWanted = thick ? THICK_STUFFERS : DIAPER_STUFFERS;
         if (data.getCraftingMode() != NannyData.CraftingMode.ALL
                 && data.getCraftingMode() != NannyData.CraftingMode.EVIL) return null;
         if (!craftingTableInRange(data)) return null;
@@ -630,11 +637,11 @@ public class NannyInventoryManager {
             return m != null && m.hasCustomModelData() && m.getCustomModelData() == 626008;
         };
         // Same ingredients as the player recipe: shape "TST"," S ","PSP" = 3 stuffers, 2 tape, 2 paper.
-        if (countAvailable(data, isStuffer) < DIAPER_STUFFERS) return null;
+        if (countAvailable(data, isStuffer) < stuffersWanted) return null;
         if (countAvailable(data, isTape) < DIAPER_TAPE) return null;
         if (countAvailable(data, s -> s.getType() == Material.PAPER) < DIAPER_PAPER) return null;
 
-        for (int i = 0; i < DIAPER_STUFFERS; i++) takeOne(data, isStuffer);
+        for (int i = 0; i < stuffersWanted; i++) takeOne(data, isStuffer);
         for (int i = 0; i < DIAPER_TAPE; i++) takeOne(data, isTape);
         consumeFromAnywhere(data, Material.PAPER, DIAPER_PAPER);
 
@@ -642,7 +649,7 @@ public class NannyInventoryManager {
         // its CustomModelData to set the little's underwear type.
         // Always a plain diaper, also in "evil" crafting mode. Whether one gets Curse of Binding is
         // decided when it is put on (see ChangeTask): a punishment always, an ordinary change now and then.
-        return com.storynook.items.underwear.Diaper();
+        return thick ? com.storynook.items.underwear.ThickDiaper() : com.storynook.items.underwear.Diaper();
     }
 
     /** The same diaper without Curse of Binding (and without the lore line that names it). */
@@ -683,6 +690,11 @@ public class NannyInventoryManager {
      * and a crafting table in her home. Returns true when something was made.
      */
     public boolean tryCraftPart(NannyData data) {
+        return tryCraftPart(data, false);
+    }
+
+    public boolean tryCraftPart(NannyData data, boolean thick) {
+        final int stuffersWanted = thick ? THICK_STUFFERS : DIAPER_STUFFERS;
         if (data.getCraftingMode() != NannyData.CraftingMode.ALL
                 && data.getCraftingMode() != NannyData.CraftingMode.EVIL) return false;
         if (!craftingTableInRange(data)) return false;
@@ -698,7 +710,7 @@ public class NannyInventoryManager {
         int cane = countAvailable(data, s -> s.getType() == Material.SUGAR_CANE);
 
         // a. A stuffer: 1 white wool (items/underwear.createDiaperStufferRecipe).
-        if (stuffers < DIAPER_STUFFERS && wool >= 1
+        if (stuffers < stuffersWanted && wool >= 1
                 && com.storynook.items.underwear.DiaperStuffer != null) {
             consumeFromAnywhere(data, Material.WHITE_WOOL, 1);
             storeOrDrop(data, com.storynook.items.underwear.DiaperStuffer.clone(), null);
@@ -738,6 +750,11 @@ public class NannyInventoryManager {
      * sentence she can say.
      */
     public String diaperShortage(NannyData data) {
+        return diaperShortage(data, false);
+    }
+
+    public String diaperShortage(NannyData data, boolean thick) {
+        final int stuffersWanted = thick ? THICK_STUFFERS : DIAPER_STUFFERS;
         if (data.getCraftingMode() != NannyData.CraftingMode.ALL
                 && data.getCraftingMode() != NannyData.CraftingMode.EVIL) {
             return "I'm not set to craft those. You can change my crafting setting in my menu.";
@@ -753,7 +770,7 @@ public class NannyInventoryManager {
         int paper = countAvailable(data, s -> s.getType() == Material.PAPER);
         int cane = countAvailable(data, s -> s.getType() == Material.SUGAR_CANE);
 
-        int stuffersShort = Math.max(0, DIAPER_STUFFERS - stuffers);
+        int stuffersShort = Math.max(0, stuffersWanted - stuffers);
         int tapesShort = Math.max(0, DIAPER_TAPE - tape);
         int paperNeeded = DIAPER_PAPER + TAPE_PAPER * tapesShort;
 
@@ -770,7 +787,7 @@ public class NannyInventoryManager {
         int caneNeeded = Math.max(0, paperNeeded - paper);
         if (caneNeeded > 0) parts.add(caneNeeded + " more sugar cane");
         if (parts.isEmpty()) return "I have what I need.";
-        return "I need " + joinWithAnd(parts) + " to make a diaper.";
+        return "I need " + joinWithAnd(parts) + (thick ? " to make a thick diaper." : " to make a diaper.");
     }
 
     /** "a, b and c". */

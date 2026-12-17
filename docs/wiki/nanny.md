@@ -480,7 +480,7 @@ Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `Ho
 
 ## Diapers to order
 
-- **Asking.** "Nana, make 10 diapers" (also "a few", "a dozen", "some more"), "stop making diapers", "how many diapers are left to make?". Only her owner or one of her littles; up to 64 at a time.
+- **Asking.** "Nana, make 10 diapers" (also "a few", "a dozen", "some more"), "stop making diapers", "how many diapers are left to make?". Say "thick" for thick diapers ("make 2 thick diapers"): they take 5 stuffers instead of 3, are counted as an order of their own, and are made after any ordinary ones. Only her owner or one of her littles; up to 64 of each at a time.
 - **What she does.** She goes to the crafting table in her home and makes them one at a time, from 3 stuffers, 2 tape and 2 paper, the same recipe as a player.
 - **Plain, with the odd cursed one.** A diaper she makes is always plain, also in Evil crafting mode. For an ordinary change she puts on a plain one; a Nanny in Evil mode who is allowed to bind slips a cursed one in about one change in eight. A punishment binding is always cursed, as before. A cursed diaper left over from an older version is uncursed when it is used for an ordinary change.
 - **Waiting for materials.** When she is short of something she says so once and leaves the crafting table. She comes back only when what she is short of has changed (she looks every half minute), so she gets on with the work that fetches it.

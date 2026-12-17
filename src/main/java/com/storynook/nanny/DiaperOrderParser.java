@@ -22,7 +22,12 @@ public final class DiaperOrderParser {
      * (already clamped to 1..{@value #MAX_ORDER}); it is meaningless for
      * {@link Kind#STOP} and {@link Kind#STATUS}.
      */
-    public record Request(Kind kind, int count) {}
+    public record Request(Kind kind, int count, boolean thick) {
+        public Request(Kind kind, int count) { this(kind, count, false); }
+    }
+
+    /** "a thick diaper", "3 thicker diapers", "extra thick nappies". */
+    private static final Pattern THICK = Pattern.compile("\\bthick(er)?\\b");
 
     /** The most diapers she will take on in one order. */
     public static final int MAX_ORDER = 64;
@@ -63,7 +68,7 @@ public final class DiaperOrderParser {
 
     /** "a diaper" / "one diaper": exactly one. */
     private static final Pattern ONE = Pattern.compile(
-            "\\b(a|one) (diaper|nappy)\\b");
+            "\\b(a|one) (thick(er)? )?(diaper|nappy)\\b");
 
     /** How many she makes when the message names no amount. */
     private static final int DEFAULT_COUNT = 4;
@@ -84,7 +89,7 @@ public final class DiaperOrderParser {
             return new Request(Kind.STATUS, 0);
         }
         if (MAKE_VERB.matcher(msg).find()) {
-            return new Request(Kind.MAKE, amount(msg));
+            return new Request(Kind.MAKE, amount(msg), THICK.matcher(msg).find());
         }
         return null;
     }

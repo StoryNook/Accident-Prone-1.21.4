@@ -57,4 +57,15 @@ public class DiaperOrderParserTest {
         assertNull(DiaperOrderParser.parse(""));
         assertNull(DiaperOrderParser.parse("   "));
     }
+
+    @Test
+    public void thickIsHeard() {
+        DiaperOrderParser.Request r = DiaperOrderParser.parse("Nana, can you make a thick diaper");
+        assertEquals(DiaperOrderParser.Kind.MAKE, r.kind());
+        assertEquals(1, r.count());
+        org.junit.jupiter.api.Assertions.assertTrue(r.thick());
+        org.junit.jupiter.api.Assertions.assertTrue(DiaperOrderParser.parse("make 3 thick diapers").thick());
+        assertEquals(3, DiaperOrderParser.parse("make 3 thick diapers").count());
+        org.junit.jupiter.api.Assertions.assertFalse(DiaperOrderParser.parse("make 3 diapers").thick());
+    }
 }

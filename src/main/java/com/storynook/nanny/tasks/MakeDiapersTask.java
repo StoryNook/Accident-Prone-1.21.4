@@ -73,7 +73,8 @@ public final class MakeDiapersTask implements NannyTask {
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (nanny == null || engine == null || data == null || little == null) return null;
-        if (data.getDiaperOrder() <= 0) return null;
+        if (data.getDiaperOrder() <= 0 && data.getThickDiaperOrder() <= 0) return null;
+        boolean thick = data.getDiaperOrder() <= 0;
         if (engine.getManager() == null) return null;
         HomeScanner scanner = engine.getManager().getHomeScanner();
         if (scanner == null) return null;
@@ -91,7 +92,7 @@ public final class MakeDiapersTask implements NannyTask {
         // the very work that would fetch them). Look again in half a minute.
         String was = blockedWhy.get(id);
         if (was != null && engine.getInventoryManager() != null) {
-            if (was.startsWith(engine.getInventoryManager().diaperShortage(data))) {
+            if (was.startsWith(engine.getInventoryManager().diaperShortage(data, thick))) {
                 restUntilMs.put(id, System.currentTimeMillis() + 30_000L);
                 return null;
             }
@@ -135,17 +136,21 @@ public final class MakeDiapersTask implements NannyTask {
         try {
             NannyInventoryManager inv = engine.getInventoryManager();
             if (inv == null) return Result.DONE;
-            Location table = tableCentre(nanny);
-            ItemStack diaper = inv.tryCraftDiaper(data);
+            Location table = tableCentre(nanny, data);
+            // Ordinary ones first, then the thick ones she was asked for.
+            boolean thick = data.getDiaperOrder() <= 0;
+            ItemStack diaper = inv.tryCraftDiaper(data, thick);
             if (diaper != null) {
                 keep(data, inv, diaper, nanny.getLocation());
-                int left = Math.max(0, data.getDiaperOrder() - 1);
-                data.setDiaperOrder(left);
+                if (thick) data.setThickDiaperOrder(data.getThickDiaperOrder() - 1);
+                else data.setDiaperOrder(data.getDiaperOrder() - 1);
+                int left = data.getDiaperOrder() + data.getThickDiaperOrder();
                 data.markDirty();
                 lastSaid.remove(id);
                 if (TestEvents.isEnabled()) {
                     TestEvents.event("nanny_diaper_made",
-                            little == null ? null : little.getName(), "left", String.valueOf(left));
+                            little == null ? null : little.getName(), "left", String.valueOf(left),
+                            "kind", thick ? "thick" : "diaper");
                 }
                 if (table != null) nanny.faceLocation(table);
                 if (left <= 0) {
@@ -153,7 +158,7 @@ public final class MakeDiapersTask implements NannyTask {
                 }
                 return Result.DONE;
             }
-            if (inv.tryCraftPart(data)) {
+            if (inv.tryCraftPart(data, thick)) {
                 if (TestEvents.isEnabled()) {
                     TestEvents.event("nanny_diaper_part",
                             little == null ? null : little.getName());
@@ -162,7 +167,7 @@ public final class MakeDiapersTask implements NannyTask {
                 return Result.DONE;
             }
             // Stuck: say what she is missing and leave her alone for a while.
-            String why = inv.diaperShortage(data);
+            String why = inv.diaperShortage(data, thick);
             // Not just what is missing: what she is going to do about it.
             String plan = why.contains("honey") ? " I'll keep an eye on the hives."
                     : why.contains("wool") ? " I'll see to the sheep."
@@ -190,11 +195,19 @@ public final class MakeDiapersTask implements NannyTask {
         inv.storeOrDrop(data, diaper, where);
     }
 
-    /** The centre of the crafting table she is standing at, or null. */
-    private Location tableCentre(NannyEntity nanny) {
+    /**
+     * The centre of the crafting table she is working at (the nearest one in her home), or null.
+     * (It used to be the block under her own feet, so "look at the table" turned her head about.)
+     */
+    private Location tableCentre(NannyEntity nanny, NannyData data) {
         Location loc = nanny.getLocation();
-        if (loc == null || loc.getWorld() == null) return null;
-        return loc.getWorld().getBlockAt(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())
-                .getLocation().add(0.5, 0.5, 0.5);
+        if (loc == null || loc.getWorld() == null || engine.getManager() == null) return null;
+        HomeScanner scanner = engine.getManager().getHomeScanner();
+        HomeMap map = scanner == null ? null : scanner.mapFor(data.getNannyUUID());
+        if (map == null) return null;
+        HomeMap.Pos table = map.nearest(HomeMap.Kind.CRAFTING_TABLE, loc.getX(), loc.getY(), loc.getZ());
+        if (table == null) return null;
+        if (loc.getWorld().getBlockAt(table.x, table.y, table.z).getLocation().distanceSquared(loc) > 36.0) return null;
+        return centre(loc.getWorld(), table.x, table.y, table.z);
     }
 }

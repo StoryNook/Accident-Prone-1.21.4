@@ -598,20 +598,26 @@ public class NannyChatEngine implements Listener {
                                     diaperEngine == null ? null : diaperEngine.getInventoryManager();
                             switch (diaperReq.kind()) {
                                 case STOP -> {
-                                    int left = data.getDiaperOrder();
+                                    int left = data.getDiaperOrder() + data.getThickDiaperOrder();
                                     data.setDiaperOrder(0);
+                                    data.setThickDiaperOrder(0);
                                     data.markDirty();
                                     diaperReply = left > 0 ? "All right, no more diapers for now."
                                             : "I'm not making any diapers.";
                                 }
-                                case STATUS -> diaperReply = data.getDiaperOrder() > 0
-                                        ? data.getDiaperOrder() + " still to make."
+                                case STATUS -> diaperReply = data.getDiaperOrder() + data.getThickDiaperOrder() > 0
+                                        ? (data.getDiaperOrder() + data.getThickDiaperOrder()) + " still to make"
+                                            + (data.getThickDiaperOrder() > 0 ? " (" + data.getThickDiaperOrder() + " thick)." : ".")
                                         : "I'm not making any diapers.";
                                 default -> {
-                                    data.setDiaperOrder(Math.min(64, data.getDiaperOrder() + diaperReq.count()));
+                                    boolean thick = diaperReq.thick();
+                                    if (thick) data.setThickDiaperOrder(Math.min(64, data.getThickDiaperOrder() + diaperReq.count()));
+                                    else data.setDiaperOrder(Math.min(64, data.getDiaperOrder() + diaperReq.count()));
                                     data.markDirty();
-                                    String shortage = diaperInv == null ? null : diaperInv.diaperShortage(data);
-                                    diaperReply = "All right, " + diaperReq.count()
+                                    // What is short for the kind she will make next (ordinary ones come first).
+                                    String shortage = diaperInv == null ? null
+                                            : diaperInv.diaperShortage(data, data.getDiaperOrder() <= 0);
+                                    diaperReply = "All right, " + diaperReq.count() + (thick ? " thick" : "")
                                             + (diaperReq.count() == 1 ? " diaper." : " diapers.")
                                             + (shortage == null || shortage.startsWith("I have") ? "" : " " + shortage);
                                 }
@@ -623,7 +629,8 @@ public class NannyChatEngine implements Listener {
                             if (com.storynook.debug.TestEvents.isEnabled()) {
                                 com.storynook.debug.TestEvents.event("nanny_diaper_request", speaker.getName(),
                                         "kind", diaperReq.kind().name(),
-                                        "count", String.valueOf(diaperReq.count()));
+                                        "count", String.valueOf(diaperReq.count()),
+                                        "thick", String.valueOf(diaperReq.thick()));
                             }
                         }
                         continue;

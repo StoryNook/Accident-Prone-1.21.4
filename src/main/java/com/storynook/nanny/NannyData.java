@@ -96,6 +96,7 @@ public class NannyData {
     private boolean seekEnabled;
     /** How many diapers she still owes the last person who asked her to make some. */
     private int diaperOrder;
+    private int thickDiaperOrder;
     /** Ore kinds she does not point out (see mining/OrePreference). Empty = all of them. */
     private final java.util.Set<String> oreMuted = new java.util.LinkedHashSet<>();
     private boolean miningHelp;
@@ -425,6 +426,7 @@ public class NannyData {
         config.set("followMode", followMode);
         config.set("seekEnabled", seekEnabled);
         config.set("diaperOrder", diaperOrder);
+        config.set("thickDiaperOrder", thickDiaperOrder);
         config.set("oreMuted", new java.util.ArrayList<>(oreMuted));
         config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
@@ -655,6 +657,7 @@ public class NannyData {
         data.followMode = config.getBoolean("followMode", false);
         data.seekEnabled = config.getBoolean("seekEnabled", true);
         data.diaperOrder = config.getInt("diaperOrder", 0);
+        data.thickDiaperOrder = config.getInt("thickDiaperOrder", 0);
         data.oreMuted.addAll(config.getStringList("oreMuted"));
         data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
@@ -1071,6 +1074,9 @@ public class NannyData {
     public java.util.Set<String> getOreMuted() { return oreMuted; }
     public int getDiaperOrder() { return Math.max(0, diaperOrder); }
     public void setDiaperOrder(int v) { this.diaperOrder = Math.max(0, v); }
+    /** Thick diapers still to make (asked for by name; made after the ordinary ones). */
+    public int getThickDiaperOrder() { return Math.max(0, thickDiaperOrder); }
+    public void setThickDiaperOrder(int v) { this.thickDiaperOrder = Math.max(0, v); }
     /** The build in progress, encoded (see BuildPlan); never null. */
     public String getBuildPlan() {
         if (buildPlan == null) buildPlan = "";
