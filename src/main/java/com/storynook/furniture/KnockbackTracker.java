@@ -41,6 +41,14 @@ public final class KnockbackTracker {
         return lastDamage.getOrDefault(playerUuid, Long.MIN_VALUE);
     }
 
+    /** True when this player was knocked about within the last {@code windowMillis}; never hit = false. */
+    public boolean hitWithin(UUID playerUuid, long nowMillis, long windowMillis) {
+        Long last = lastDamage.get(playerUuid);
+        if (last == null) return false;
+        long age = nowMillis - last;
+        return age >= 0 && age <= windowMillis;
+    }
+
     /** Removes entries older than {@code currentTick - maxAgeTicks}. */
     public void prune(long currentTick, long maxAgeTicks) {
         long cutoff = currentTick - maxAgeTicks;

@@ -67,7 +67,7 @@ public class CribContainmentTask extends BukkitRunnable {
             if (little.getGameMode() == GameMode.CREATIVE) continue;
             if (little.getGameMode() == GameMode.SPECTATOR) continue;
 
-            if ((nowMillis - knockback.lastDamageTick(littleUuid)) <= KNOCKBACK_GRACE_MILLIS) {
+            if (knockback.hitWithin(littleUuid, nowMillis, KNOCKBACK_GRACE_MILLIS)) {
                 releaseLittle(littleUuid, little);
                 continue;
             }

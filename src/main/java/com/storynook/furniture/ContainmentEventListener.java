@@ -45,6 +45,10 @@ public class ContainmentEventListener implements Listener {
         Crib crib = registry.findById(cribId);
         if (crib == null) return;
         if (event.getTo() == null) return;
+        // Standing up from the bed or being set down moves the player too; that is not an escape
+        // (the containment loop puts them back). Commands, pearls, portals and plugins still are.
+        String cause = String.valueOf(event.getCause());
+        if (cause.equals("UNKNOWN") || cause.equals("DISMOUNT")) return;
         org.bukkit.util.BoundingBox box = crib.containmentBox();
         var to = event.getTo();
         boolean inside = box.contains(to.getX(), to.getY(), to.getZ());
