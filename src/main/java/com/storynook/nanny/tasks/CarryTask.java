@@ -331,6 +331,15 @@ public final class CarryTask implements NannyTask {
     private void cleanup(UUID nannyId, Player little, String reason) {
         ActiveCarry active = activeByNanny.remove(nannyId);
         if (active == null) return;
+        // She stopped watching faces while a little rode on her head; without this she was left
+        // staring up at the sky after a carry that did not finish.
+        try {
+            NannyEntity carrier = plugin == null || plugin.getNannyManager() == null ? null
+                    : plugin.getNannyManager().getActiveNannies().get(nannyId);
+            if (carrier != null) carrier.setLookClose(true);
+        } catch (RuntimeException e) {
+            // her gaze is not worth an error
+        }
         if (plugin != null) plugin.getLogger().fine("[carry] "
                 + (little != null ? little.getName() : "?") + " aborted: " + reason
                 + " (dest=" + active.destination.id() + ")");

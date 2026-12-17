@@ -239,23 +239,91 @@ public class NannyNavigator {
      * while still letting them override a stale entity-follow target.
      */
     /**
-     * Walk like a player: with Citizens' own pathfinder and its door examiner she plans a way
-     * through closed doors and fence gates, opens each as she reaches it and shuts it behind her.
-     * Without this a fenced field or pen had no way in, the walk failed, and the stuck fallback
-     * teleported her in and out.
+     * Every walk uses the game's own pathfinder. (Citizens' pathfinder with its door examiner was
+     * tried so she could open gates; it left her standing with a little in her arms, unable to
+     * finish a walk indoors. Gates are handled in {@link #tryGate} instead.)
      */
     private static void throughDoorsAndGates(NPC npc) {
         try {
-            net.citizensnpcs.api.ai.NavigatorParameters params = npc.getNavigator().getLocalParameters();
-            params.useNewPathfinder(true);
-            boolean has = false;
-            for (net.citizensnpcs.api.astar.pathfinder.BlockExaminer e : params.examiners()) {
-                if (e instanceof net.citizensnpcs.api.astar.pathfinder.DoorExaminer) { has = true; break; }
-            }
-            if (!has) params.examiner(new net.citizensnpcs.api.astar.pathfinder.DoorExaminer());
+            npc.getNavigator().getLocalParameters().useNewPathfinder(false);
         } catch (Throwable ignored) {
-            // an older Citizens: she walks as before
+            // an older Citizens without the switch
         }
+    }
+
+    // ---- a closed fence gate in the way ----
+
+    private int gateTries;
+    private Location gateTriesFor;
+
+    /**
+     * Her walk ended short of where she is going. If a closed fence gate lies on the way she goes
+     * through it like this: walk up to it, step to the block on its far side (a move of two blocks;
+     * the gate is never opened, so no animal gets out), and walk on. True when she is on her way again.
+     */
+    private boolean tryGate(Location here) {
+        try {
+            if (currentTarget == null || here == null || here.getWorld() == null) return false;
+            if (gateTriesFor == null || gateTriesFor.getWorld() != currentTarget.getWorld()
+                    || gateTriesFor.distanceSquared(currentTarget) > 1.0) {
+                gateTriesFor = currentTarget.clone();
+                gateTries = 0;
+            }
+            if (gateTries >= 4) return false;
+            NPC npc = entity.getNpc();
+            if (npc == null) return false;
+            Block gate = gateTowards(here, currentTarget);
+            if (gate == null) return false;
+            gateTries++;
+            org.bukkit.block.BlockFace facing = gate.getBlockData() instanceof org.bukkit.block.data.Directional d
+                    ? d.getFacing() : org.bukkit.block.BlockFace.NORTH;
+            Location centre = gate.getLocation().add(0.5, 0, 0.5);
+            double side = (centre.getX() - here.getX()) * facing.getModX()
+                    + (centre.getZ() - here.getZ()) * facing.getModZ();
+            int sign = side >= 0 ? 1 : -1;
+            Location near = centre.clone().add(-sign * facing.getModX(), 0, -sign * facing.getModZ());
+            Location far = centre.clone().add(sign * facing.getModX(), 0, sign * facing.getModZ());
+            if (!far.getBlock().isPassable() || !far.clone().add(0, 1, 0).getBlock().isPassable()) return false;
+            if (here.distanceSquared(near) > 2.25) {
+                // not at the gate yet: walk to it (the place she is really going stays remembered)
+                npc.getNavigator().getLocalParameters().distanceMargin(0.6);
+                npc.getNavigator().setTarget(near);
+                return true;
+            }
+            far.setYaw(here.getYaw());
+            far.setPitch(0f);
+            entity.teleportTo(far);
+            npc.getNavigator().getLocalParameters().distanceMargin(0.7);
+            npc.getNavigator().setTarget(currentTarget);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** The closed fence gate that best leads from here towards the target, within 10 blocks; null when none. */
+    private static Block gateTowards(Location here, Location target) {
+        org.bukkit.World world = here.getWorld();
+        double direct = here.distance(target);
+        Block best = null;
+        double bestScore = Double.MAX_VALUE;
+        int bx = here.getBlockX(), by = here.getBlockY(), bz = here.getBlockZ();
+        for (int dx = -10; dx <= 10; dx++) {
+            for (int dz = -10; dz <= 10; dz++) {
+                if (!world.isChunkLoaded((bx + dx) >> 4, (bz + dz) >> 4)) continue;
+                for (int dy = -1; dy <= 1; dy++) {
+                    Block b = world.getBlockAt(bx + dx, by + dy, bz + dz);
+                    if (!b.getType().name().endsWith("_FENCE_GATE")) continue;
+                    if (b.getBlockData() instanceof Openable o && o.isOpen()) continue;
+                    Location c = b.getLocation().add(0.5, 0, 0.5);
+                    double toTarget = c.distance(target);
+                    if (toTarget > direct + 2.0) continue;       // it leads away from where she is going
+                    double score = c.distance(here) + toTarget;
+                    if (score < bestScore) { bestScore = score; best = b; }
+                }
+            }
+        }
+        return best;
     }
 
     /** The furthest the stuck fallback may move her in one go. */
@@ -297,6 +365,7 @@ public class NannyNavigator {
         // A short hop only (the far side of a gate or a low wall). From further away she is left
         // where the walk ended and sets off again; being teleported round the home is jarring.
         double gap = sameWorld ? here.distanceSquared(currentTarget) : Double.MAX_VALUE;
+        if (sameWorld && gap > 9.0 && tryGate(here)) return;   // on her way again, through a gate
         if (!sameWorld || (gap > 9.0 && gap <= MAX_HOP * MAX_HOP)) {
             entity.teleportTo(currentTarget);
             NannyEventLog log = manager.getEventLog(data.getNannyUUID());
