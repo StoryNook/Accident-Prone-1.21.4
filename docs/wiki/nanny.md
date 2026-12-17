@@ -515,6 +515,10 @@ Code: `nanny/build/Blueprint`, `BlueprintLibrary`, `BuildPlan`, `BuildPolicy`, `
 
 Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `FarmService` (watching, readiness, jobs, chat replies), `tasks/FarmTask`; saved as `farms` and `farmJobs` in the Nanny's data. Test events: `nanny_farm_learned`, `nanny_farm_request`, `nanny_farm`.
 
+## Doors and gates
+
+When she walks to a place she uses Citizens' own pathfinder with its door examiner: she plans a way through closed doors and fence gates, opens each as she reaches it and closes it behind her. So a fenced field or an animal pen with a gate is somewhere she can walk into. (Following a player still uses the game's own pathfinder.) If a walk fails anyway and she ends more than 3 blocks from where she was going, the old fallback still teleports her there.
+
 ## Where she stands
 
 When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.

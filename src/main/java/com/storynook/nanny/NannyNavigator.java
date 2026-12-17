@@ -113,6 +113,7 @@ public class NannyNavigator {
             .stationaryTicks(600)
             .distanceMargin(2.5)   // said out loud: these settings stay on the NPC between walks
             .avoidWater(true);  // autonomous tasks (refill, care) must not path through water
+        throughDoorsAndGates(npc);
         npc.getNavigator().setTarget(dest);
     }
 
@@ -136,6 +137,7 @@ public class NannyNavigator {
             .stationaryTicks(600)
             .distanceMargin(0.7)
             .avoidWater(true);
+        throughDoorsAndGates(npc);
         npc.getNavigator().setTarget(dest);
     }
 
@@ -190,6 +192,12 @@ public class NannyNavigator {
             .stationaryTicks(600)
             .distanceMargin(2.5)
             .avoidWater(false);  // follow mode — accept entering water to stay with the little
+        try {
+            // Following a moving player stays on the game's own pathfinder (cheaper every tick).
+            npc.getNavigator().getLocalParameters().useNewPathfinder(false);
+        } catch (Throwable ignored) {
+            // an older Citizens without the switch
+        }
         npc.getNavigator().setTarget(little, false);
     }
 
@@ -230,6 +238,26 @@ public class NannyNavigator {
      * avoid the cancel/restart cycle of re-issuing {@code navigateTo} every tick
      * while still letting them override a stale entity-follow target.
      */
+    /**
+     * Walk like a player: with Citizens' own pathfinder and its door examiner she plans a way
+     * through closed doors and fence gates, opens each as she reaches it and shuts it behind her.
+     * Without this a fenced field or pen had no way in, the walk failed, and the stuck fallback
+     * teleported her in and out.
+     */
+    private static void throughDoorsAndGates(NPC npc) {
+        try {
+            net.citizensnpcs.api.ai.NavigatorParameters params = npc.getNavigator().getLocalParameters();
+            params.useNewPathfinder(true);
+            boolean has = false;
+            for (net.citizensnpcs.api.astar.pathfinder.BlockExaminer e : params.examiners()) {
+                if (e instanceof net.citizensnpcs.api.astar.pathfinder.DoorExaminer) { has = true; break; }
+            }
+            if (!has) params.examiner(new net.citizensnpcs.api.astar.pathfinder.DoorExaminer());
+        } catch (Throwable ignored) {
+            // an older Citizens: she walks as before
+        }
+    }
+
     public boolean isNavigatingToward(Location target, double radius) {
         if (currentTarget == null || target == null) return false;
         if (currentTarget.getWorld() == null
