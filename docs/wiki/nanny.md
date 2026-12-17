@@ -519,6 +519,12 @@ Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `
 
 When she walks to a place she uses Citizens' own pathfinder with its door examiner: she plans a way through closed doors and fence gates, opens each as she reaches it and closes it behind her. So a fenced field or an animal pen with a gate is somewhere she can walk into. (Following a player still uses the game's own pathfinder.) A door or gate she opened is checked again 2.5 seconds later and shut if it is still open, so animals stay in their pen. If a walk fails anyway she is moved by a short hop of at most 5 blocks (the far side of a gate or a low wall); from further away she is left where the walk ended and sets off again, and is never teleported across the home.
 
+## Putting things away tidily
+
+What is in her work bag goes where it belongs, one chest at a time: first a chest that already holds the same item (the one holding most of it), otherwise a chest with room that holds the same kind of thing (food, diaper supplies, farm things, tools, building blocks), otherwise the nearest chest with room. At a chest she puts in only what belongs there and keeps the rest for the next chest. A chest that took nothing is left alone for two minutes. She goes by what she remembers is in each chest, which she refreshes every time she uses one.
+
+Code: `nanny/house/TidyPolicy` (pure, tested), `tasks/HouseWorkTask` (the `PUT_AWAY` step).
+
 ## Where she stands
 
 When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
