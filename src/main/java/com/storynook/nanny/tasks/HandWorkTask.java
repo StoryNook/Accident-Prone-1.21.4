@@ -122,6 +122,7 @@ public final class HandWorkTask implements NannyTask {
         for (HomeMap.Pos p : map.positions(HomeMap.Kind.FARMLAND)) {
             if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
             if (tooFar(anchor, p.x, p.z)) continue;
+            if (givenUp(id, p.x, p.y, p.z)) continue;
             Block soil = world.getBlockAt(p.x, p.y, p.z);
             if (soil.getType() != Material.FARMLAND) {
                 map.remove(p.x, p.y, p.z);
@@ -142,6 +143,7 @@ public final class HandWorkTask implements NannyTask {
             for (HomeMap.Pos p : map.positions(HomeMap.Kind.HIVE)) {
                 if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
             if (tooFar(anchor, p.x, p.z)) continue;
+            if (givenUp(id, p.x, p.y, p.z)) continue;
                 Block hive = world.getBlockAt(p.x, p.y, p.z);
                 Material type = hive.getType();
                 if (type != Material.BEEHIVE && type != Material.BEE_NEST) {
@@ -161,6 +163,7 @@ public final class HandWorkTask implements NannyTask {
         for (HomeMap.Pos p : map.positions(HomeMap.Kind.CANE)) {
             if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
             if (tooFar(anchor, p.x, p.z)) continue;
+            if (givenUp(id, p.x, p.y, p.z)) continue;
             if (world.getBlockAt(p.x, p.y, p.z).getType() != Material.SUGAR_CANE) {
                 map.remove(p.x, p.y, p.z);
                 continue;
@@ -184,6 +187,7 @@ public final class HandWorkTask implements NannyTask {
                     Location at = sheep.getLocation();
                     if (!scanner.inHome(data, world.getName(), at.getBlockX(), at.getBlockY(), at.getBlockZ())) continue;
                     if (tooFar(anchor, at.getBlockX(), at.getBlockZ())) continue;
+                    if (givenUp(id, sheep.getEntityId(), 0, 0)) continue;
                     double d = at.distanceSquared(nannyLoc);
                     if (d < bestDist) {
                         bestDist = d;
@@ -199,6 +203,22 @@ public final class HandWorkTask implements NannyTask {
             // Nothing to do at home: leave her alone for a while.
             restUntilMs.put(id, System.currentTimeMillis() + HandWork.LOOK_AGAIN_MS);
             targets.remove(id);
+            return null;
+        }
+        // The same target for too long without getting to work on it: she cannot reach it. Leave it
+        // for a few minutes and look for something else.
+        String key = best[3] == KIND_SHEEP && bestSheep != null
+                ? org.bukkit.Bukkit.getEntity(bestSheep) == null ? "none" : spot(org.bukkit.Bukkit.getEntity(bestSheep).getEntityId(), 0, 0)
+                : spot(best[0], best[3] == KIND_CROP ? best[1] - 1 : best[1], best[2]);
+        long nowMs = System.currentTimeMillis();
+        if (!key.equals(tryingKey.get(id))) {
+            tryingKey.put(id, key);
+            tryingSince.put(id, nowMs);
+        } else if (nowMs - tryingSince.getOrDefault(id, nowMs) > REACH_PATIENCE_MS) {
+            gaveUp.computeIfAbsent(id, k -> new ConcurrentHashMap<>()).put(key, nowMs + GIVE_UP_MS);
+            tryingKey.remove(id);
+            targets.remove(id);
+            sheepTargets.remove(id);
             return null;
         }
         targets.put(id, best);
@@ -268,6 +288,26 @@ public final class HandWorkTask implements NannyTask {
         return dx * dx + dz * dz > WORK_RANGE * WORK_RANGE;
     }
 
+    /** How long she keeps heading for one target before deciding she cannot reach it. */
+    private static final long REACH_PATIENCE_MS = 20_000L;
+    /** How long a target she could not reach is left alone. */
+    private static final long GIVE_UP_MS = 180_000L;
+
+    private final ConcurrentHashMap<UUID, String> tryingKey = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, Long> tryingSince = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, ConcurrentHashMap<String, Long>> gaveUp = new ConcurrentHashMap<>();
+
+    private static String spot(int x, int y, int z) { return x + "," + y + "," + z; }
+
+    private boolean givenUp(UUID id, int x, int y, int z) {
+        ConcurrentHashMap<String, Long> m = gaveUp.get(id);
+        if (m == null) return false;
+        Long until = m.get(spot(x, y, z));
+        if (until == null) return false;
+        if (System.currentTimeMillis() >= until) { m.remove(spot(x, y, z)); return false; }
+        return true;
+    }
+
     private static boolean isShears(ItemStack item) {
         return item != null && item.getType() == Material.SHEARS;
     }
@@ -335,6 +375,7 @@ public final class HandWorkTask implements NannyTask {
             }
             // Nothing could be done there (not allowed, or it changed): do not come straight back.
             if (!did) restUntilMs.put(id, System.currentTimeMillis() + HandWork.LOOK_AGAIN_MS);
+            tryingKey.remove(id);   // she got there: the next target starts its own count
         } catch (RuntimeException e) {
             if (plugin != null) {
                 plugin.getLogger().warning("[HandWork] work failed: " + e);

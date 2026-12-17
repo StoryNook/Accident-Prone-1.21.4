@@ -24,13 +24,16 @@ public final class StandBeside {
             if (target == null || target.getWorld() == null) return target;
             Block block = target.getBlock();
             if (!workedFromBeside(block.getType())) return target;
-            for (BlockFace side : SIDES) {
-                Block spot = block.getRelative(side);
-                if (!spot.isPassable() || spot.isLiquid()) continue;
-                if (!spot.getRelative(BlockFace.UP).isPassable()) continue;
-                Block floor = spot.getRelative(BlockFace.DOWN);
-                if (floor.isPassable() || floor.isLiquid()) continue;
-                return new Location(target.getWorld(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+            // Beside it on its own level, or one step lower (a bee nest on a tree trunk, a chest on a shelf).
+            for (int down = 0; down <= 2; down++) {
+                for (BlockFace side : SIDES) {
+                    Block spot = block.getRelative(side).getRelative(BlockFace.DOWN, down);
+                    if (!spot.isPassable() || spot.isLiquid()) continue;
+                    if (!spot.getRelative(BlockFace.UP).isPassable()) continue;
+                    Block floor = spot.getRelative(BlockFace.DOWN);
+                    if (floor.isPassable() || floor.isLiquid()) continue;
+                    return new Location(target.getWorld(), spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+                }
             }
             return target;
         } catch (RuntimeException e) {

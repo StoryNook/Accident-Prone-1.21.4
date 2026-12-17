@@ -42,6 +42,8 @@ public final class MakeDiapersTask implements NannyTask {
     private final Map<UUID, Long> restUntilMs = new ConcurrentHashMap<>();
     /** The last sentence she said about a shortage, so she does not repeat it. */
     private final Map<UUID, String> lastSaid = new ConcurrentHashMap<>();
+    /** What she was short of when she last stood at the table; she goes back only once that has changed. */
+    private final Map<UUID, String> blockedWhy = new ConcurrentHashMap<>();
 
     public MakeDiapersTask(Plugin plugin, NannyCareEngine engine) {
         this.plugin = plugin;
@@ -85,6 +87,16 @@ public final class MakeDiapersTask implements NannyTask {
         if (data.getHomeWorld() == null || !world.getName().equals(data.getHomeWorld())) return null;
         Long rest = restUntilMs.get(id);
         if (rest != null && System.currentTimeMillis() < rest) return null;
+        // Still short of the same things: no point walking back to the table (it took her away from
+        // the very work that would fetch them). Look again in half a minute.
+        String was = blockedWhy.get(id);
+        if (was != null && engine.getInventoryManager() != null) {
+            if (was.equals(engine.getInventoryManager().diaperShortage(data))) {
+                restUntilMs.put(id, System.currentTimeMillis() + 30_000L);
+                return null;
+            }
+            blockedWhy.remove(id);
+        }
 
         HomeMap.Pos table = map.nearest(HomeMap.Kind.CRAFTING_TABLE,
                 nannyLoc.getX(), nannyLoc.getY(), nannyLoc.getZ());
@@ -151,6 +163,7 @@ public final class MakeDiapersTask implements NannyTask {
             }
             // Stuck: say what she is missing and leave her alone for a while.
             String why = inv.diaperShortage(data);
+            blockedWhy.put(id, why);
             if (why != null) say(data, little, why);
             if (TestEvents.isEnabled()) {
                 TestEvents.event("nanny_diaper_blocked",

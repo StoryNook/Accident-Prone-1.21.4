@@ -132,6 +132,11 @@ public final class ChangingTableRegistry {
         byBarrierBlock.values().removeIf(id -> id.equals(tableId));
     }
 
+    /** Every registered changing table. */
+    public java.util.Collection<ChangingTable> all() {
+        return new java.util.ArrayList<>(byId.values());
+    }
+
     public ChangingTable findById(UUID tableId) {
         return byId.get(tableId);
     }

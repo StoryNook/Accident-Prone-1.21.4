@@ -53,6 +53,18 @@ public final class ChangingTableInventoryManager implements Listener {
         player.openInventory(inv);
     }
 
+    /** The table's own storage (the nine slots a player sees), loaded when needed. For the Nanny. */
+    public Inventory storageOf(ChangingTable table) {
+        return table == null ? null : cache.computeIfAbsent(table.id(), this::loadOrCreate);
+    }
+
+    /** Write the table's storage to disk after something other than a player changed it. */
+    public void saveNow(ChangingTable table) {
+        if (table == null) return;
+        Inventory inv = cache.get(table.id());
+        if (inv != null) saveInventory(table.id(), inv);
+    }
+
     public boolean isOurInventory(Inventory inv) {
         if (inv == null) return false;
         return cache.containsValue(inv);

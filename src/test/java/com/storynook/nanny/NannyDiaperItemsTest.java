@@ -171,13 +171,19 @@ public class NannyDiaperItemsTest {
     }
 
     @Test
-    public void evilModeStillCursesTheCraftedDiaper() {
+    public void evilModeCraftsAPlainDiaperAndTheCurseIsPutOnSeparately() {
         NannyData data = craftingNanny(NannyData.CraftingMode.EVIL);
         stock(data, 3, 2, 2);
         ItemStack out = inv.tryCraftDiaper(data);
         assertNotNull(out);
-        assertTrue(out.getItemMeta().hasEnchant(Enchantment.BINDING_CURSE));
+        assertFalse(out.getItemMeta().hasEnchant(Enchantment.BINDING_CURSE), "crafted plain, also in evil mode");
         assertTrue(NannyInventoryManager.isCleanDiaper(out));
+        ItemStack cursed = NannyInventoryManager.withCurse(out);
+        assertTrue(cursed.getItemMeta().hasEnchant(Enchantment.BINDING_CURSE));
+        assertTrue(NannyInventoryManager.isCleanDiaper(cursed));
+        ItemStack plain = NannyInventoryManager.withoutCurse(cursed);
+        assertFalse(plain.getItemMeta().hasEnchant(Enchantment.BINDING_CURSE));
+        assertFalse(plain.getItemMeta().hasLore());
     }
 
     @Test

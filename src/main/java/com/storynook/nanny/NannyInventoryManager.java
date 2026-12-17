@@ -295,6 +295,20 @@ public class NannyInventoryManager {
                 return one;
             }
         }
+        for (com.storynook.furniture.changingtable.ChangingTable t : homeTables(data, world)) {
+            Inventory store = tableStore(t);
+            if (store == null) continue;
+            for (int i = 0; i < store.getSize(); i++) {
+                ItemStack stack = store.getItem(i);
+                if (stack == null || !isUsableItem(stack) || !match.test(stack)) continue;
+                ItemStack one = stack.clone();
+                one.setAmount(1);
+                if (stack.getAmount() > 1) { stack.setAmount(stack.getAmount() - 1); store.setItem(i, stack); }
+                else store.setItem(i, null);
+                plugin.getChangingTableInventoryManager().saveNow(t);
+                return one;
+            }
+        }
         return null;
     }
 
@@ -402,7 +416,40 @@ public class NannyInventoryManager {
                 if (s != null && match.test(s)) total += s.getAmount();
             }
         }
+        for (com.storynook.furniture.changingtable.ChangingTable t : homeTables(data, world)) {
+            Inventory store = tableStore(t);
+            if (store == null) continue;
+            for (ItemStack s : store.getContents()) {
+                if (s != null && match.test(s)) total += s.getAmount();
+            }
+        }
         return total;
+    }
+
+    /**
+     * The changing tables in her home, for supplies kept in their own storage. Empty when she may
+     * only use her own inventory.
+     */
+    private List<com.storynook.furniture.changingtable.ChangingTable> homeTables(NannyData data, World world) {
+        List<com.storynook.furniture.changingtable.ChangingTable> out = new ArrayList<>();
+        try {
+            if (data == null || world == null || data.getChestMode() == NannyData.ChestMode.INVENTORY_ONLY) return out;
+            if (plugin.getChangingTableRegistry() == null || plugin.getChangingTableInventoryManager() == null) return out;
+            com.storynook.nanny.home.HomeScanner scanner = plugin.getNannyManager() == null ? null
+                    : plugin.getNannyManager().getHomeScanner();
+            for (com.storynook.furniture.changingtable.ChangingTable t : plugin.getChangingTableRegistry().all()) {
+                if (!world.getName().equals(t.worldName())) continue;
+                if (scanner != null && !scanner.inHome(data, world.getName(), t.anchorX(), t.anchorY(), t.anchorZ())) continue;
+                out.add(t);
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // no changing tables on this server
+        }
+        return out;
+    }
+
+    private Inventory tableStore(com.storynook.furniture.changingtable.ChangingTable t) {
+        return plugin.getChangingTableInventoryManager().storageOf(t);
     }
 
     private void consumeFromAnywhere(NannyData data, Material mat, int amount) {
@@ -435,6 +482,22 @@ public class NannyInventoryManager {
                 if (s.getAmount() <= 0) chest.setItem(i, null);
                 remaining -= take;
             }
+        }
+        for (com.storynook.furniture.changingtable.ChangingTable t : homeTables(data, world)) {
+            if (remaining <= 0) break;
+            Inventory store = tableStore(t);
+            if (store == null) continue;
+            boolean took = false;
+            for (int i = 0; i < store.getSize() && remaining > 0; i++) {
+                ItemStack s = store.getItem(i);
+                if (s == null || s.getType() != mat) continue;
+                int take = Math.min(remaining, s.getAmount());
+                s.setAmount(s.getAmount() - take);
+                store.setItem(i, s.getAmount() <= 0 ? null : s);
+                remaining -= take;
+                took = true;
+            }
+            if (took) plugin.getChangingTableInventoryManager().saveNow(t);
         }
     }
 
@@ -577,18 +640,40 @@ public class NannyInventoryManager {
 
         // The plugin's own Diaper item (a registered design); Changing.applyChange reads
         // its CustomModelData to set the little's underwear type.
-        ItemStack diaper = com.storynook.items.underwear.Diaper();
-        if (data.getCraftingMode() == NannyData.CraftingMode.EVIL) {
-            ItemMeta meta = diaper.getItemMeta();
-            if (meta != null) {
-                meta.addEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1, true);
-                meta.setLore(java.util.Arrays.asList(
-                        net.md_5.bungee.api.ChatColor.RED + "Curse of Binding"));
-                diaper.setItemMeta(meta);
-            }
+        // Always a plain diaper, also in "evil" crafting mode. Whether one gets Curse of Binding is
+        // decided when it is put on (see ChangeTask): a punishment always, an ordinary change now and then.
+        return com.storynook.items.underwear.Diaper();
+    }
+
+    /** The same diaper without Curse of Binding (and without the lore line that names it). */
+    public static ItemStack withoutCurse(ItemStack diaper) {
+        if (diaper == null) return null;
+        ItemMeta meta = diaper.getItemMeta();
+        if (meta == null || !meta.hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) return diaper;
+        meta.removeEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE);
+        if (meta.hasLore()) {
+            java.util.List<String> lore = new java.util.ArrayList<>(meta.getLore());
+            lore.removeIf(line -> line != null
+                    && org.bukkit.ChatColor.stripColor(line).trim().equalsIgnoreCase("Curse of Binding"));
+            meta.setLore(lore.isEmpty() ? null : lore);
         }
+        diaper.setItemMeta(meta);
         return diaper;
     }
+
+    /** The same diaper with Curse of Binding on it. */
+    public static ItemStack withCurse(ItemStack diaper) {
+        if (diaper == null) return null;
+        ItemMeta meta = diaper.getItemMeta();
+        if (meta == null || meta.hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) return diaper;
+        meta.addEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1, true);
+        meta.setLore(java.util.Arrays.asList(net.md_5.bungee.api.ChatColor.RED + "Curse of Binding"));
+        diaper.setItemMeta(meta);
+        return diaper;
+    }
+
+    /** One ordinary change in this many gets a cursed diaper from an "evil" Nanny who may bind. */
+    public static final int EVIL_CURSE_ONE_IN = 8;
 
     /**
      * Crafts ONE part of a diaper she is shortest of, from raw materials, and

@@ -482,6 +482,8 @@ Code: `nanny/house/SmeltBook`, `FuelBook`, `HouseJob`, `HouseRequestParser`, `Ho
 
 - **Asking.** "Nana, make 10 diapers" (also "a few", "a dozen", "some more"), "stop making diapers", "how many diapers are left to make?". Only her owner or one of her littles; up to 64 at a time.
 - **What she does.** She goes to the crafting table in her home and makes them one at a time, from 3 stuffers, 2 tape and 2 paper, the same recipe as a player.
+- **Plain, with the odd cursed one.** A diaper she makes is always plain, also in Evil crafting mode. For an ordinary change she puts on a plain one; a Nanny in Evil mode who is allowed to bind slips a cursed one in about one change in eight. A punishment binding is always cursed, as before. A cursed diaper left over from an older version is uncursed when it is used for an ordinary change.
+- **Waiting for materials.** When she is short of something she says so once and leaves the crafting table. She comes back only when what she is short of has changed (she looks every half minute), so she gets on with the work that fetches it.
 - **Parts.** She makes the parts herself when they are missing: a stuffer from 1 white wool, a tape from 2 honey bottles or 2 slime balls (not one of each; the empty bottles come back to her) and 2 paper, paper from sugar cane.
 - **Where the materials come from.** Her own supplies and the chests she may use, the same as when she crafts for herself. Her crafting setting must allow it (All or Evil) and she needs a crafting table in her home.
 - **When she is short** she says once exactly what is missing ("I need 2 more white wool and 4 more slime balls to make a diaper.") and tries again every minute.
@@ -534,9 +536,13 @@ What is in her work bag goes where it belongs, one chest at a time: first a ches
 
 Code: `nanny/house/TidyPolicy` (pure, tested: `choose`, `nextMove`, `mainKind`), `tasks/HouseWorkTask` (the `PUT_AWAY` and `TIDY_TAKE` steps). Test event: `nanny_house_step` with action `TIDY_TAKE`.
 
+## Changing-table storage
+
+The nine storage slots of a changing table in her home count as her supplies, like a chest: she counts what is in them and takes diapers and other supplies from them (not when she is set to use her own inventory only).
+
 ## Where she stands
 
-When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
+When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it (or one step below it, for a bee nest on a tree or a chest on a shelf). Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
 
 A little being carried by a Nanny holds it until they are set down: no accident happens on the way (nothing tells the player), so a trip to the toilet is not wasted. A hypnosis trigger word still works while carried.
 
@@ -579,6 +585,7 @@ Besides farms with a switch, she works at home the way a player would. It is on 
 - **Honey.** When a beehive or bee nest in her home is full and she has an empty bottle (hers or in a chest she may use), she takes one honey bottle and the hive starts again.
 - **Wool.** When she has shears (hers or in a chest she may use), she shears grown sheep in her home area, up to 48 blocks from her home point, for 2 wool each in the sheep's colour. The shears do not wear out.
 - **Where it goes.** Into her work bag, and from there into a chest like her other work. With a full bag she stops until it is put away.
+- **Out of reach.** A crop, hive or sheep she has headed for during 20 seconds without getting to work on it is left alone for 3 minutes, and she turns to the next thing.
 - **When.** Only at home, never while she is away following someone, and below every care task. When there is nothing to do she looks again after a minute. Other plugins are asked before each crop, hive and sheep.
 - Newly placed farmland and hives are noticed when she next looks over her home (at most 10 minutes).
 

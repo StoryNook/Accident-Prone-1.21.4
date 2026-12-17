@@ -120,6 +120,14 @@ public final class ChangeTask implements NannyTask {
         } else {
             cleanDiaper = craftedOwn != null ? craftedOwn
                     : inv.takeOne(data, com.storynook.nanny.NannyInventoryManager::isCleanDiaper);
+            // An ordinary change gets a plain diaper. An "evil" Nanny who is allowed to bind slips a
+            // cursed one in now and then.
+            boolean mayCurse = data.getCraftingMode() == NannyData.CraftingMode.EVIL
+                    && com.storynook.nanny.NannyPolicy.allows(data, Capability.BINDING_LEGGINGS);
+            cleanDiaper = mayCurse && java.util.concurrent.ThreadLocalRandom.current()
+                        .nextInt(com.storynook.nanny.NannyInventoryManager.EVIL_CURSE_ONE_IN) == 0
+                    ? com.storynook.nanny.NannyInventoryManager.withCurse(cleanDiaper)
+                    : com.storynook.nanny.NannyInventoryManager.withoutCurse(cleanDiaper);
         }
         if (com.storynook.debug.TestEvents.isEnabled()) {
             if (harsh) {
