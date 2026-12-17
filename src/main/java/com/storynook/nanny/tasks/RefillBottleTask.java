@@ -47,6 +47,9 @@ public final class RefillBottleTask implements NannyTask {
      */
     private final ConcurrentHashMap<UUID, int[]> waterTargets = new ConcurrentHashMap<>();
 
+    /** She keeps this many water bottles ready (hers and in her chests); beyond it she leaves empty bottles alone. */
+    public static final int WATER_BOTTLES_KEPT = 6;
+
     public RefillBottleTask(Plugin plugin, NannyCareEngine engine) {
         this.plugin = plugin;
         this.engine = engine;
@@ -69,6 +72,7 @@ public final class RefillBottleTask implements NannyTask {
         NannyInventoryManager inv = engine.getInventoryManager();
         if (inv == null) return null;
         if (inv.countAvailable(data, NannyInventoryManager::isEmptyGlassBottle) <= 0) return null;
+        if (inv.countAvailable(data, NannyInventoryManager::isWaterBottle) >= WATER_BOTTLES_KEPT) return null;
 
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || nannyLoc.getWorld() == null) return null;
@@ -148,6 +152,7 @@ public final class RefillBottleTask implements NannyTask {
 
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || !nannyLoc.getWorld().equals(little.getWorld())) return Result.FAIL_RETRY;
+        if (inv.countAvailable(data, NannyInventoryManager::isWaterBottle) >= WATER_BOTTLES_KEPT) return Result.DONE;
 
         // Re-scan: water can vanish between ticks.
         Block atFeet = nannyLoc.getBlock();
