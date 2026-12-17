@@ -224,3 +224,7 @@ trim-variant routing). They are kept on disk for traceability but are
 **not** read by the build — they exist only as a record of what the
 migration produced. New designs added after the migration use the
 generator script described above.
+
+## Items that need a 1.21.4 definition
+
+From 1.21.4 the game picks an item's custom look from `assets/minecraft/items/<item>.json`; the older `overrides` inside `models/item/<item>.json` are ignored. An item with custom looks but no such file shows as its plain vanilla item (the diaper stuffer showed as a barrier). `tools/pack_items.py <pack_root>` writes the file for every model that has custom looks and none yet; existing files are left alone. It added `barrier` (diaper stuffer), `cookie` (the sweets), `furnace` (washer) and `glowstone_dust` (laxative).

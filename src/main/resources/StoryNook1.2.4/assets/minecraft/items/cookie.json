@@ -1,0 +1,167 @@
+{
+  "model": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:custom_model_data",
+    "scale": 1.0,
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/cookie"
+    },
+    "entries": [
+      {
+        "threshold": 630000.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/blue_hard_candy"
+        }
+      },
+      {
+        "threshold": 630001.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/blue_lollipop"
+        }
+      },
+      {
+        "threshold": 630002.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/candy_corn"
+        }
+      },
+      {
+        "threshold": 630003.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/chocolate_bar"
+        }
+      },
+      {
+        "threshold": 630004.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/green_hard_candy"
+        }
+      },
+      {
+        "threshold": 630005.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/green_lollipop"
+        }
+      },
+      {
+        "threshold": 630006.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/halloween_oreo"
+        }
+      },
+      {
+        "threshold": 630007.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/jelly_beans"
+        }
+      },
+      {
+        "threshold": 630008.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/orange_hard_candy"
+        }
+      },
+      {
+        "threshold": 630009.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/orange_lollipop"
+        }
+      },
+      {
+        "threshold": 630010.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/oreo"
+        }
+      },
+      {
+        "threshold": 630011.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/pink_lollipop"
+        }
+      },
+      {
+        "threshold": 630012.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/pumpkin_reeses"
+        }
+      },
+      {
+        "threshold": 630013.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/purple_hard_candy"
+        }
+      },
+      {
+        "threshold": 630014.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/purple_lollipop"
+        }
+      },
+      {
+        "threshold": 630015.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/red_hard_candy"
+        }
+      },
+      {
+        "threshold": 630016.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/reeses_cup"
+        }
+      },
+      {
+        "threshold": 630017.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/skittles"
+        }
+      },
+      {
+        "threshold": 630018.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/twizzlers"
+        }
+      },
+      {
+        "threshold": 630019.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/yellow_hard_candy"
+        }
+      },
+      {
+        "threshold": 630020.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/yellow_lollipop"
+        }
+      },
+      {
+        "threshold": 630021.0,
+        "model": {
+          "type": "minecraft:model",
+          "model": "minecraft:item/cookie"
+        }
+      }
+    ]
+  }
+}
