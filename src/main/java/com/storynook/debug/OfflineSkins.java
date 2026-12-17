@@ -43,6 +43,25 @@ public final class OfflineSkins implements Listener {
         }
     }
 
+    /**
+     * A named skin from {@code skins.yml} as {value, signature}, or null when there is no such
+     * entry. A Nanny whose skin setting is one of these names wears it (on any server).
+     */
+    public static String[] named(Plugin plugin, String name) {
+        if (plugin == null || name == null || name.isEmpty()) return null;
+        File file = new File(plugin.getDataFolder(), "skins.yml");
+        if (!file.isFile()) return null;
+        try {
+            YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+            String value = yml.getString(name + ".value");
+            String signature = yml.getString(name + ".signature");
+            if (value == null || value.isEmpty() || signature == null || signature.isEmpty()) return null;
+            return new String[] {value, signature};
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** Paper only, reached by name so the plugin still builds against the plain API. */
     private void apply(Player player, String value, String signature) {
         if (!player.isOnline()) return;

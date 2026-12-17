@@ -83,7 +83,7 @@ public class NannyEntity {
 
             // Apply skin if one has been set.
             if (SelfName.isPlayerName(data.getSkinUrl())) {
-                npc.getOrAddTrait(SkinTrait.class).setSkinName(data.getSkinUrl());
+                applySkin(data.getSkinUrl());
             }
 
             enableLookClose(npc);
@@ -160,7 +160,7 @@ public class NannyEntity {
         if (!plugin.citizensEnabled || npc == null) {
             return;
         }
-        npc.getOrAddTrait(SkinTrait.class).setSkinName(skinName);
+        applySkin(skinName);
     }
 
     /**
@@ -318,5 +318,14 @@ public class NannyEntity {
      */
     public NannyData getData() {
         return data;
+    }
+
+    /** A named skin from skins.yml when there is one; otherwise the skin of the player with that name. */
+    private void applySkin(String skinName) {
+        if (npc == null || skinName == null || skinName.isEmpty()) return;
+        String[] named = com.storynook.debug.OfflineSkins.named(plugin, skinName);
+        SkinTrait trait = npc.getOrAddTrait(SkinTrait.class);
+        if (named != null) trait.setSkinPersistent(skinName, named[1], named[0]);
+        else trait.setSkinName(skinName);
     }
 }
