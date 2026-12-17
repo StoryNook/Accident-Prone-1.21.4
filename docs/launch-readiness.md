@@ -8,6 +8,42 @@ This is the "massive update" that bundles the Nanny NPC system, the furniture re
 
 ---
 
+## Status update, 2026-12-17
+
+Everything below this section was written on 2026-06-01 and is kept as the record of that audit. Since then about 115 commits of Nanny, home, hyper mess and release work have landed on `feat/test-tooling` (not yet merged to `dev`). What changed against this document:
+
+**No longer true below**
+
+- **Hyper mess (D3, §4.1).** The old stuck-diaper manager is still switched off (`HypermessManager.FEATURE_ENABLED = false`). A newer path now does the work: a sagging diaper model that grows with fullness, slowness that scales with it, and a Strict or Warden Nanny who may make the little wait. The visuals are per player and off by default. Whether this ships in 1.2.5 is still the owner's decision.
+- **Test count.** "376 unit tests" is out of date; the suite has grown a lot and passes.
+- **Resource pack.** The jar carries one pack only (the old pre-1.21.4 packs and the unpacked folder are gone). Players are offered the pack automatically from the release page; see `docs/wiki/resource-pack-1-21-4.md`.
+- **`api-version`** in `plugin.yml` is now `1.21` (was `1.19`).
+
+**New since June** (each is described in `docs/wiki/nanny.md` unless noted)
+
+- Nanny: work by hand (crops, honey, wool, sugar cane), tidy chests, a home area that grows and shrinks with an outline view, bedtime in a crib, walking through fence gates, standing beside chests and tables, handing items over, using changing-table storage, skins by name, calling herself by her name.
+- Hypnosis: she works the trigger word into her replies (`docs/wiki/hypnosis.md`).
+- Players: size setting in the settings menu, a new incontinence scale (`docs/wiki/toilet-warnings.md`), rash capped while sagging (`docs/wiki/rash.md`).
+- Also switched off in code: Nanny farm building (`BuildService.ENABLED = false`) and vein digging (`MineHelp.VEIN_DIGGING = false`; she points ore out and does not dig it, which is intended).
+
+**Added to the release steps in §2**
+
+- [ ] Merge `feat/test-tooling` into `dev`
+- [ ] Test on a 26.x server (nothing from this period has run there)
+- [ ] Create the release tag `v<version>` and upload `StoryNook-resource-pack.zip`, taken out of the released jar unchanged. Without it no server offers the pack to players.
+- [ ] Recheck that `docs/sfw-1.21.4` still fits; it predates these wiki changes
+
+**Still open from the code sweep of 2026-12-17**
+
+- A deleted Nanny leaves about a dozen small per-Nanny records in memory.
+- Seat markers (sitting, toilet), carried players and the home outline are not cleaned up when the server stops. Not reproduced.
+- A Nanny reload may leave the old chat handler active. Not confirmed.
+- `/stats` shows fullness past 100 as a number out of 100.
+
+The in-game list in §6 has not been re-run. From the event log of the test server, these were seen working in December: change, refill, carry to toilet and table, the mercy break, and a hypnosis trigger firing.
+
+---
+
 ## 0. TL;DR — what you must do before shipping
 
 If you only read one section, read this.
