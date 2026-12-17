@@ -1,6 +1,7 @@
 package com.storynook.nanny.house;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -176,5 +177,108 @@ public class TidyPolicyTest {
         Map<String, Integer> c = contents("WHEAT", 2, "@free", 4);
         List<TidyPolicy.Chest> chests = Collections.singletonList(chest(0, 0, 0, 1.0, 4, c));
         assertEquals(0, TidyPolicy.choose("CARROT", chests), "wheat is food, so it goes here");
+    }
+
+    // ------------------------------------------------------------------
+    // mainKind
+    // ------------------------------------------------------------------
+
+    @Test
+    public void mainKindPicksTheKindWithTheMostItems() {
+        TidyPolicy.Chest c = chest(0, 0, 0, 1.0, 5,
+                contents("OAK_PLANKS", 3, "OAK_LOG", 2, "WHEAT", 1, "NETHER_STAR", 9));
+        assertEquals(TidyPolicy.Kind.BUILDING, TidyPolicy.mainKind(c),
+                "planks and logs are both building, and @ keys and OTHER do not count");
+    }
+
+    @Test
+    public void mainKindBreaksATieOnTheEnumOrder() {
+        TidyPolicy.Chest c = chest(0, 0, 0, 1.0, 5, contents("WHEAT", 2, "OAK_PLANKS", 2));
+        assertEquals(TidyPolicy.Kind.FOOD, TidyPolicy.mainKind(c), "FOOD comes before BUILDING");
+    }
+
+    @Test
+    public void mainKindIsNullWhenThereIsNothingToCount() {
+        assertNull(TidyPolicy.mainKind(null), "null chest");
+        assertNull(TidyPolicy.mainKind(chest(0, 0, 0, 1.0, 5, null)), "null contents");
+        assertNull(TidyPolicy.mainKind(chest(0, 0, 0, 1.0, 5, contents())), "no contents");
+        assertNull(TidyPolicy.mainKind(chest(0, 0, 0, 1.0, 5,
+                contents("NETHER_STAR", 4, "@free", 3))), "only OTHER items and @ keys");
+    }
+
+    // ------------------------------------------------------------------
+    // nextMove
+    // ------------------------------------------------------------------
+
+    @Test
+    public void nextMoveRule1GathersASplitItemIntoTheChestWithTheMost() {
+        List<TidyPolicy.Chest> chests = Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("BREAD", 2)),
+                chest(9, 9, 9, 100.0, 5, contents("BREAD", 7)),
+                chest(5, 5, 5, 4.0, 5, contents("WHEAT", 3)));
+        TidyPolicy.Move move = TidyPolicy.nextMove(chests);
+        assertEquals(0, move.from(), "taken from the chest with the less bread");
+        assertEquals(1, move.to(), "gathered into the chest with the most bread");
+        assertEquals("BREAD", move.itemKey());
+    }
+
+    @Test
+    public void nextMoveRule1BreaksATieOnTheLowestIndex() {
+        List<TidyPolicy.Chest> chests = Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("BREAD", 4)),
+                chest(9, 9, 9, 100.0, 5, contents("BREAD", 4)));
+        TidyPolicy.Move move = TidyPolicy.nextMove(chests);
+        assertEquals(1, move.from(), "the later chest gives");
+        assertEquals(0, move.to(), "the lower index is the home");
+    }
+
+    @Test
+    public void nextMoveRule1IsSkippedWhenTheHomeIsFull() {
+        List<TidyPolicy.Chest> chests = Arrays.asList(
+                chest(0, 0, 0, 1.0, 0, contents("BREAD", 7)),
+                chest(9, 9, 9, 100.0, 5, contents("BREAD", 2)),
+                chest(5, 5, 5, 4.0, 5, contents("WHEAT", 3)));
+        assertNull(TidyPolicy.nextMove(chests), "nowhere to gather the bread");
+    }
+
+    @Test
+    public void nextMoveRule2MovesAnItemAmongTheWrongKind() {
+        List<TidyPolicy.Chest> chests = Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("OAK_PLANKS", 9, "WHEAT", 1)),
+                chest(9, 9, 9, 100.0, 5, contents("CARROT", 3, "BREAD", 2)),
+                chest(5, 5, 5, 4.0, 5, contents("STONE", 3)));
+        TidyPolicy.Move move = TidyPolicy.nextMove(chests);
+        assertEquals(0, move.from(), "the wheat sits among the planks");
+        assertEquals(1, move.to(), "it goes to the chest of food");
+        assertEquals("WHEAT", move.itemKey());
+    }
+
+    @Test
+    public void nextMoveRule2IsNotUsedWhileARule1MoveExists() {
+        List<TidyPolicy.Chest> chests = Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("OAK_PLANKS", 9, "WHEAT", 1)),
+                chest(9, 9, 9, 100.0, 5, contents("BREAD", 2)),
+                chest(5, 5, 5, 4.0, 5, contents("BREAD", 7)));
+        TidyPolicy.Move move = TidyPolicy.nextMove(chests);
+        assertEquals(1, move.from(), "the bread split over two chests comes first");
+        assertEquals(2, move.to());
+        assertEquals("BREAD", move.itemKey());
+    }
+
+    @Test
+    public void nextMoveIsNullWhenEverythingIsTidy() {
+        List<TidyPolicy.Chest> chests = Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("OAK_PLANKS", 9)),
+                chest(9, 9, 9, 100.0, 5, contents("WHEAT", 3)),
+                chest(5, 5, 5, 4.0, 5, contents("DIAMOND_PICKAXE", 1)));
+        assertNull(TidyPolicy.nextMove(chests));
+    }
+
+    @Test
+    public void nextMoveIsNullAndSingleChestLists() {
+        assertNull(TidyPolicy.nextMove(null));
+        assertNull(TidyPolicy.nextMove(Collections.emptyList()));
+        assertNull(TidyPolicy.nextMove(Collections.singletonList(
+                chest(0, 0, 0, 1.0, 5, contents("BREAD", 2)))));
     }
 }

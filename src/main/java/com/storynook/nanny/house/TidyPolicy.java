@@ -1,8 +1,11 @@
 package com.storynook.nanny.house;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeSet;
 
 /**
  * Where a thing in her work bag belongs: with the same thing if a chest already
@@ -175,5 +178,123 @@ public final class TidyPolicy {
         if (bestCount < 0) return true;
         if (count != bestCount) return count > bestCount;
         return dist < bestDist;
+    }
+
+    /**
+     * One tidy move: take the item {@code itemKey} out of the chest at index
+     * {@code from} and put it in the chest at index {@code to} of the same list.
+     */
+    public record Move(int from, int to, String itemKey) {}
+
+    /**
+     * The kind with the most items in this chest, ignoring keys that start with
+     * {@code @} and items of kind {@link Kind#OTHER}; null when the chest is
+     * null, holds nothing, or holds nothing but {@code @} keys and OTHER items.
+     * Ties go to the kind that comes first in {@link Kind} order.
+     */
+    public static Kind mainKind(Chest chest) {
+        if (chest == null || chest.contents() == null || chest.contents().isEmpty()) return null;
+        Map<Kind, Integer> totals = new EnumMap<>(Kind.class);
+        for (Map.Entry<String, Integer> e : chest.contents().entrySet()) {
+            String key = e.getKey();
+            if (key == null || key.startsWith("@")) continue;
+            if (e.getValue() == null) continue;
+            Kind kind = kindOf(key);
+            if (kind == Kind.OTHER) continue;
+            totals.merge(kind, e.getValue(), Integer::sum);
+        }
+        Kind best = null;
+        int bestCount = 0;
+        for (Kind kind : Kind.values()) {
+            Integer n = totals.get(kind);
+            if (n != null && n > bestCount) {
+                best = kind;
+                bestCount = n;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The one move to make now, or null when everything is tidy (also for a null
+     * list or fewer than two chests). Keys are looked at in sorted order, so the
+     * same input always gives the same answer.
+     *
+     * <p>Rule 1: an item split over two or more chests goes to the chest that
+     * holds the most of it (ties: the lowest index), taken from the first other
+     * chest that holds it, when that chest has room. Rule 2 (only when Rule 1
+     * found nothing): an item held by exactly one chest whose main kind is not
+     * its own kind moves to the chest of its own kind with the most of that kind.
+     */
+    public static Move nextMove(List<Chest> chests) {
+        if (chests == null || chests.size() < 2) return null;
+        List<Chest> live = new ArrayList<>();
+        for (Chest c : chests) {
+            if (c != null && c.contents() != null && !c.contents().isEmpty()) live.add(c);
+        }
+        if (live.size() < 2) return null;
+
+        TreeSet<String> keys = new TreeSet<>();
+        for (Chest c : live) {
+            for (String key : c.contents().keySet()) {
+                if (key != null && !key.startsWith("@")) keys.add(key);
+            }
+        }
+
+        // Rule 1: an item split over chests.
+        for (String key : keys) {
+            int home = -1;
+            int most = 0;
+            int holders = 0;
+            for (int i = 0; i < live.size(); i++) {
+                int held = live.get(i).countOf(key);
+                if (held <= 0) continue;
+                holders++;
+                if (held > most) {
+                    most = held;
+                    home = i;
+                }
+            }
+            if (holders < 2) continue;
+            for (int i = 0; i < live.size(); i++) {
+                if (i == home) continue;
+                if (live.get(i).countOf(key) <= 0) continue;
+                if (live.get(home).freeSlots > 0) return new Move(i, home, key);
+                break; // the first other chest holding it; its home is full
+            }
+        }
+
+        // Rule 2: an item among the wrong kind.
+        for (String key : keys) {
+            Kind k = kindOf(key);
+            if (k == Kind.OTHER) continue;
+            int holder = -1;
+            int holders = 0;
+            for (int i = 0; i < live.size(); i++) {
+                if (live.get(i).countOf(key) > 0) {
+                    holders++;
+                    holder = i;
+                }
+            }
+            if (holders != 1) continue;
+            Chest c = live.get(holder);
+            Kind main = mainKind(c);
+            if (main == null || main == k) continue;
+            int dest = -1;
+            int most = 0;
+            for (int i = 0; i < live.size(); i++) {
+                if (i == holder) continue;
+                Chest d = live.get(i);
+                if (d.freeSlots <= 0) continue;
+                if (mainKind(d) != k) continue;
+                int ofKind = d.countOfKind(k);
+                if (ofKind > most) {
+                    most = ofKind;
+                    dest = i;
+                }
+            }
+            if (dest >= 0) return new Move(holder, dest, key);
+        }
+        return null;
     }
 }

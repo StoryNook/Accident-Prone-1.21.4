@@ -544,6 +544,24 @@ public class NannyMenu implements Listener {
         menu.setItem(21, chat);
         menu.setItem(23, respondTo);
 
+        boolean tidyOn = data.isTidyChests();
+        ItemStack tidy = new ItemStack(Material.HOPPER);
+        ItemMeta tidyMeta = tidy.getItemMeta();
+        if (tidyMeta != null) {
+            tidyMeta.setDisplayName((tidyOn ? ChatColor.GREEN : ChatColor.GRAY) + "Tidy Chests");
+            tidyMeta.setLore(Arrays.asList(
+                tidyOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "With nothing else to do she sorts",
+                ChatColor.GRAY + "the chests, one small move at a time:",
+                ChatColor.GRAY + "split items together, each kind of",
+                ChatColor.GRAY + "thing in its own chest.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            tidy.setItemMeta(tidyMeta);
+        }
+        if (tidyOn) glow(tidy);
+        menu.setItem(22, tidy);
+
         boolean handOn = data.isHandWork();
         ItemStack hand = new ItemStack(Material.SHEARS);
         ItemMeta handMeta = hand.getItemMeta();
@@ -1538,6 +1556,12 @@ public class NannyMenu implements Listener {
             data.setChatRespondTo(order[next]);
             data.save(plugin.getDataFolder());
             player.sendMessage("Chat scope: " + ChatColor.YELLOW + order[next].name());
+            openBehavior(player, plugin);
+        } else if (type == Material.HOPPER) {
+            data.setTidyChests(!data.isTidyChests());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Tidy chests: "
+                    + (data.isTidyChests() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         } else if (type == Material.SHEARS) {
             data.setHandWork(!data.isHandWork());

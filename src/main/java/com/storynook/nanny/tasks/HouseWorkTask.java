@@ -41,6 +41,8 @@ import org.bukkit.inventory.ItemStack;
 public final class HouseWorkTask implements NannyTask {
 
     private static final long REST_MS = 10_000L;
+    /** How long she waits between two slow tidy moves. */
+    private static final long TIDY_GAP_MS = 45_000L;
 
     private final Plugin plugin;
     private final NannyCareEngine engine;
@@ -49,6 +51,12 @@ public final class HouseWorkTask implements NannyTask {
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     /** After a step that moved nothing she waits a little before the next one. */
     private final Map<UUID, Long> restUntilMs = new ConcurrentHashMap<>();
+    /** The item key she is carrying to tidy, per Nanny. */
+    private final Map<UUID, String> tidyKey = new ConcurrentHashMap<>();
+    /** The chest ({@code {x, y, z}}) the tidy item must go to, per Nanny. */
+    private final Map<UUID, int[]> tidyDest = new ConcurrentHashMap<>();
+    /** No new tidy move before this time, per Nanny. */
+    private final Map<UUID, Long> tidyNextMs = new ConcurrentHashMap<>();
 
     /** One chosen step. {@code hasPos} is false for "hand it to herself". */
     private record Pending(String action, int x, int y, int z, boolean hasPos, String item,
@@ -112,6 +120,21 @@ public final class HouseWorkTask implements NannyTask {
         } else if (hasThingsToPutAway(data) && data.getBuildPlan().isEmpty()) {
             // Left-overs after a stopped or finished order: put them away, each thing
             // where it belongs (with the same thing, else the same kind, else nearest).
+            String key = tidyKey.get(id);
+            int[] d = tidyDest.get(id);
+            if (key != null && d != null) {
+                for (ItemStack stack : data.getWorkBag()) {
+                    if (stack != null && stack.getType() != Material.AIR
+                            && key.equals(HomeScanner.itemKey(stack))) {
+                        // The thing she is tidying always goes into this chest.
+                        pending.put(id, new Pending("PUT_AWAY", d[0], d[1], d[2], true, null, 0, null, 0,
+                                false, false));
+                        return new Candidate(30, little, centre(world, d[0], d[1], d[2]), this.id());
+                    }
+                }
+                tidyKey.remove(id);
+                tidyDest.remove(id);
+            }
             ItemStack first = firstToPutAway(data);
             if (first == null) return null;
             List<TidyPolicy.Chest> chests = chests(hw, map, data, nannyLoc);
@@ -122,7 +145,29 @@ public final class HouseWorkTask implements NannyTask {
                     false, false));
             return new Candidate(30, little, centre(world, chest.x(), chest.y(), chest.z()), this.id());
         } else {
-            return null;
+            // Nothing else to do: slowly tidy what is already in the chests, one
+            // small move at a time.
+            if (!data.isTidyChests() || mode == NannyData.ChestMode.INVENTORY_ONLY
+                    || !data.getBuildPlan().isEmpty() || hw.bagFreeItems(data) <= 0) {
+                return null;
+            }
+            Long next = tidyNextMs.get(id);
+            if (next != null && System.currentTimeMillis() < next) return null;
+            long now = System.currentTimeMillis();
+            List<TidyPolicy.Chest> chests = chests(hw, map, data, nannyLoc);
+            TidyPolicy.Move move = TidyPolicy.nextMove(chests);
+            if (move == null) {
+                tidyNextMs.put(id, now + TIDY_GAP_MS);
+                return null;
+            }
+            TidyPolicy.Chest from = chests.get(move.from());
+            TidyPolicy.Chest to = chests.get(move.to());
+            tidyKey.put(id, move.itemKey());
+            tidyDest.put(id, new int[] {to.x(), to.y(), to.z()});
+            tidyNextMs.put(id, now + TIDY_GAP_MS);
+            pending.put(id, new Pending("TIDY_TAKE", from.x(), from.y(), from.z(), true,
+                    move.itemKey(), 0, null, 0, false, false));
+            return new Candidate(8, little, centre(world, from.x(), from.y(), from.z()), this.id());
         }
 
         HousePlanner.Step step = HousePlanner.next(hw.inputFor(data, nannyLoc, output, remaining, forSelf));
@@ -324,6 +369,36 @@ public final class HouseWorkTask implements NannyTask {
                     scanner.remember(data, block, now);
                 }
                 case "DELIVER" -> moved = deliver(hw, scanner, data, little, p, block, map, now);
+                case "TIDY_TAKE" -> {
+                    if (block == null || !(block.getState() instanceof InventoryHolder holder)) {
+                        tidyKey.remove(id);
+                        tidyDest.remove(id);
+                    } else {
+                        Inventory inv = holder.getInventory();
+                        if (inv.getViewers().isEmpty()) {
+                            for (int i = 0; i < inv.getSize(); i++) {
+                                ItemStack stack = inv.getItem(i);
+                                if (stack == null || stack.getType() == Material.AIR) continue;
+                                if (!p.item().equals(HomeScanner.itemKey(stack))) continue;
+                                if (hw.bagFreeItems(data) <= 0) break;
+                                int put = hw.addToBag(data, stack);
+                                if (put >= stack.getAmount()) {
+                                    inv.setItem(i, null);
+                                } else if (put > 0) {
+                                    stack.setAmount(stack.getAmount() - put);
+                                    inv.setItem(i, stack);
+                                }
+                                moved += put;
+                            }
+                        }
+                        data.markDirty();
+                        scanner.remember(data, block, now);
+                    }
+                    if (moved == 0) {
+                        tidyKey.remove(id);
+                        tidyDest.remove(id);
+                    }
+                }
                 case "PUT_AWAY" -> {
                     if (block == null || !(block.getState() instanceof InventoryHolder holder)) {
                         if (map != null) map.remove(p.x(), p.y(), p.z());
@@ -342,7 +417,12 @@ public final class HouseWorkTask implements NannyTask {
                         if (stack == null || stack.getType() == Material.AIR) continue;
                         if (isKeptTool(stack)) continue; // her pickaxe and torches stay with her
                         int best = TidyPolicy.choose(HomeScanner.itemKey(stack), chests);
-                        if (best >= 0 && best != here) continue; // belongs in another chest
+                        String key = tidyKey.get(id);
+                        int[] d = tidyDest.get(id);
+                        boolean isTidy = key != null && d != null
+                                && key.equals(HomeScanner.itemKey(stack))
+                                && d[0] == p.x() && d[1] == p.y() && d[2] == p.z();
+                        if (!isTidy && best >= 0 && best != here) continue; // belongs in another chest
                         int before = stack.getAmount();
                         Map<Integer, ItemStack> left = inv.addItem(stack.clone());
                         int back = 0;
@@ -375,7 +455,25 @@ public final class HouseWorkTask implements NannyTask {
                     }
                     data.markDirty();
                     scanner.remember(data, block, now);
+                    String key = tidyKey.get(id);
+                    if (key != null) {
+                        boolean stillHeld = false;
+                        for (ItemStack stack : data.getWorkBag()) {
+                            if (stack != null && stack.getType() != Material.AIR
+                                    && key.equals(HomeScanner.itemKey(stack))) {
+                                stillHeld = true;
+                                break;
+                            }
+                        }
+                        if (!stillHeld) {
+                            tidyKey.remove(id);
+                            tidyDest.remove(id);
+                        }
+                    }
                     if (moved == 0) {
+                        // The chest she was tidying into took nothing: stop insisting on it.
+                        tidyKey.remove(id);
+                        tidyDest.remove(id);
                         noRoomUntil.computeIfAbsent(id, k -> new java.util.concurrent.ConcurrentHashMap<>())
                                 .put(p.x() + "," + p.y() + "," + p.z(), now + 120_000L);
                     }

@@ -521,6 +521,19 @@ She opens doors as she walks. A closed fence gate she does not open: when a walk
 
 (Citizens' own pathfinder with its door examiner was tried for gates and taken out again: it left her unable to finish ordinary walks indoors.)
 
+## Putting things away tidily
+
+What is in her work bag goes where it belongs, one chest at a time: first a chest that already holds the same item (the one holding most of it), otherwise a chest with room that holds the same kind of thing (food, diaper supplies, farm things, tools, building blocks), otherwise the nearest chest with room. At a chest she puts in only what belongs there and keeps the rest for the next chest. A chest that took nothing is left alone for two minutes. She goes by what she remembers is in each chest, which she refreshes every time she uses one.
+
+**Tidying what is already there.** With nothing else to do she sorts the chests, one small move at a time and at least 45 seconds apart (the "Tidy Chests" button on her Behavior page switches it off):
+
+- An item that is split over several chests is gathered into the chest holding most of it.
+- Once nothing is split, an item sitting among another kind of thing (wheat in a chest of planks) moves to a chest whose contents are mostly its own kind.
+- She takes as much of the item as her bag holds, carries it over and puts it in. A chest a player has open is left alone, and a chest that takes nothing is given up on for two minutes.
+- It ranks just above standing about, so any real work comes first.
+
+Code: `nanny/house/TidyPolicy` (pure, tested: `choose`, `nextMove`, `mainKind`), `tasks/HouseWorkTask` (the `PUT_AWAY` and `TIDY_TAKE` steps). Test event: `nanny_house_step` with action `TIDY_TAKE`.
+
 ## Where she stands
 
 When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.

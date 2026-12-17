@@ -99,6 +99,8 @@ public class NannyData {
     /** Ore kinds she does not point out (see mining/OrePreference). Empty = all of them. */
     private final java.util.Set<String> oreMuted = new java.util.LinkedHashSet<>();
     private boolean miningHelp;
+    /** Whether she slowly tidies what is already in the chests when she has nothing else to do. */
+    private boolean tidyChests;
     /** Whether her home area grows where the household is active. */
     private boolean homeAuto = true;
     /** False only for a Nanny saved before the growing home area: her old radius is looked over once. */
@@ -239,6 +241,7 @@ public class NannyData {
         this.followMode = false;
         this.seekEnabled = true;
         this.miningHelp = true;
+        this.tidyChests = true;
         this.handWork = true;
         this.skinUrl = "";
 
@@ -423,6 +426,7 @@ public class NannyData {
         config.set("oreMuted", new java.util.ArrayList<>(oreMuted));
         config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
+        config.set("tidyChests", tidyChests);
         config.set("handWork", handWork);
         config.set("changeThreshold", changeThreshold);
         config.set("feedThreshold", feedThreshold);
@@ -652,6 +656,7 @@ public class NannyData {
         data.oreMuted.addAll(config.getStringList("oreMuted"));
         data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
+        data.tidyChests = config.getBoolean("tidyChests", true);
         data.handWork = config.getBoolean("handWork", true);
 
         data.changeThreshold = config.getInt("changeThreshold", 70);
@@ -1075,6 +1080,9 @@ public class NannyData {
         this.homeAreaLines = lines == null ? new ArrayList<>() : new ArrayList<>(lines);
     }
     public void setMiningHelp(boolean v) { this.miningHelp = v; }
+    /** Whether she slowly tidies what is already in the chests when she has nothing else to do. */
+    public boolean isTidyChests() { return tidyChests; }
+    public void setTidyChests(boolean v) { this.tidyChests = v; }
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
     public boolean isHandWork() { return handWork; }
     public void setHandWork(boolean v) { this.handWork = v; }
