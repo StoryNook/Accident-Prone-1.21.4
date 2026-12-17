@@ -74,4 +74,12 @@ public class HandWorkTest {
         assertEquals(2.5, HandWork.REACH, 0.0);
         assertEquals(60_000L, HandWork.LOOK_AGAIN_MS);
     }
+
+    @org.junit.jupiter.api.Test
+    public void caneIsCutWhenGrownAndTheBottomStays() {
+        org.junit.jupiter.api.Assertions.assertEquals(0, HandWork.caneTaken(1));
+        org.junit.jupiter.api.Assertions.assertEquals(0, HandWork.caneTaken(2));
+        org.junit.jupiter.api.Assertions.assertEquals(2, HandWork.caneTaken(3));
+        org.junit.jupiter.api.Assertions.assertEquals(3, HandWork.caneTaken(4));
+    }
 }

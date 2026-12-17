@@ -583,4 +583,9 @@ public class HomeMapTest {
         assertEquals(Kind.HIVE, HomeMap.kindOf("BEEHIVE"));
         assertEquals(Kind.HIVE, HomeMap.kindOf("BEE_NEST"));
     }
+
+    @Test
+    public void kindOf_sugarCane() {
+        assertEquals(Kind.CANE, HomeMap.kindOf("SUGAR_CANE"));
+    }
 }

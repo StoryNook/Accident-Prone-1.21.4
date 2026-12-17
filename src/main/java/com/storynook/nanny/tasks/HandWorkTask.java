@@ -41,6 +41,8 @@ public final class HandWorkTask implements NannyTask {
     private static final int KIND_HIVE = 1;
     /** Target kind: a sheep with its wool on. */
     private static final int KIND_SHEEP = 2;
+    /** Target kind: the bottom piece of a grown sugar cane. */
+    private static final int KIND_CANE = 3;
     /** How far from her home point she looks for sheep (never beyond her home area). */
     private static final double SHEEP_RANGE = 48.0;
     /** Wool from one sheep. */
@@ -147,6 +149,20 @@ public final class HandWorkTask implements NannyTask {
             }
         }
 
+        // d. Grown sugar cane (the map holds every piece; only the bottom one of a grown cane is a target).
+        for (HomeMap.Pos p : map.positions(HomeMap.Kind.CANE)) {
+            if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+            if (world.getBlockAt(p.x, p.y, p.z).getType() != Material.SUGAR_CANE) {
+                map.remove(p.x, p.y, p.z);
+                continue;
+            }
+            if (HandWork.caneTaken(caneHeight(world, p.x, p.y, p.z)) <= 0) continue;
+            double d = centreDistanceSquared(px, py, pz, p.x, p.y, p.z);
+            if (d < bestDist) {
+                bestDist = d;
+                best = new int[]{p.x, p.y, p.z, KIND_CANE};
+            }
+        }
         // c. Sheep with their wool on, in her home area: only when she has shears.
         UUID bestSheep = null;
         if (inv != null && inv.countAvailable(data, HandWorkTask::isShears) > 0) {
@@ -197,6 +213,41 @@ public final class HandWorkTask implements NannyTask {
         org.bukkit.block.data.BlockData bd = block.getBlockData();
         if (!(bd instanceof Ageable ageable)) return false;
         return HandWork.ripe(ageable.getAge(), ageable.getMaximumAge());
+    }
+
+    /** Height of the cane whose BOTTOM piece is here; 0 when this is not the bottom piece of a cane. */
+    private static int caneHeight(World world, int x, int y, int z) {
+        if (world.getBlockAt(x, y, z).getType() != Material.SUGAR_CANE) return 0;
+        if (world.getBlockAt(x, y - 1, z).getType() == Material.SUGAR_CANE) return 0;
+        int h = 1;
+        while (h < 5 && world.getBlockAt(x, y + h, z).getType() == Material.SUGAR_CANE) h++;
+        return h;
+    }
+
+    /** Cut the grown canes in the 5 x 5 square around the target, leaving each bottom piece. */
+    private boolean cutCane(NannyEntity nanny, NannyData data, Player little, World world, int[] target) {
+        HouseWork houseWork = engine.getManager() == null ? null : engine.getManager().getHouseWork();
+        if (houseWork == null) return false;
+        int n = 0;
+        for (int dx = -2; dx <= 2 && n < HandWork.CROPS_PER_VISIT; dx++) {
+            for (int dz = -2; dz <= 2 && n < HandWork.CROPS_PER_VISIT; dz++) {
+                if (houseWork.bagFreeItems(data) <= 0) return n > 0;
+                int x = target[0] + dx, y = target[1], z = target[2] + dz;
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+                int height = caneHeight(world, x, y, z);
+                int take = HandWork.caneTaken(height);
+                if (take <= 0) continue;
+                if (!Protection.mayBreak(data, little, world.getBlockAt(x, y + 1, z))) continue;
+                for (int up = height - 1; up >= 1; up--) world.getBlockAt(x, y + up, z).setType(Material.AIR);
+                houseWork.addToBag(data, new ItemStack(Material.SUGAR_CANE, take));
+                n++;
+            }
+        }
+        nannyFace(nanny, world, target[0], target[1], target[2]);
+        if (n > 0 && TestEvents.isEnabled()) {
+            TestEvents.event("nanny_hand_work", little.getName(), "what", "cane", "count", String.valueOf(n));
+        }
+        return n > 0;
     }
 
     private static boolean isShears(ItemStack item) {
@@ -257,6 +308,8 @@ public final class HandWorkTask implements NannyTask {
             boolean did;
             if (target[3] == KIND_SHEEP) {
                 did = shear(nanny, data, little, id);
+            } else if (target[3] == KIND_CANE) {
+                did = cutCane(nanny, data, little, world, target);
             } else if (target[3] == KIND_HIVE) {
                 did = takeHoney(nanny, data, little, world, target);
             } else {

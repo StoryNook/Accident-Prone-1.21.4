@@ -520,13 +520,14 @@ Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `
 Besides farms with a switch, she works at home the way a player would. It is on by default; the "Work by Hand" button on her Behavior page turns it off.
 
 - **Crops.** She remembers where farmland is in her home. When wheat, carrots, potatoes or beetroot on it are ripe she walks over, picks up to 6 plants near her and replants each one on the spot. She keeps 1 wheat, 2 carrots, 2 potatoes or 1 beetroot per plant.
+- **Sugar cane.** Cane that stands 3 high or more is cut down to its bottom piece, which grows again.
 - **Honey.** When a beehive or bee nest in her home is full and she has an empty bottle (hers or in a chest she may use), she takes one honey bottle and the hive starts again.
 - **Wool.** When she has shears (hers or in a chest she may use), she shears grown sheep in her home area, up to 48 blocks from her home point, for 2 wool each in the sheep's colour. The shears do not wear out.
 - **Where it goes.** Into her work bag, and from there into a chest like her other work. With a full bag she stops until it is put away.
 - **When.** Only at home, never while she is away following someone, and below every care task. When there is nothing to do she looks again after a minute. Other plugins are asked before each crop, hive and sheep.
 - Newly placed farmland and hives are noticed when she next looks over her home (at most 10 minutes).
 
-Code: `nanny/farm/HandWork` (pure, tested), `tasks/HandWorkTask`; the home map kinds `FARMLAND` and `HIVE`. Test event: `nanny_hand_work` (`what` = `crop`, `honey` or `wool`).
+Code: `nanny/farm/HandWork` (pure, tested), `tasks/HandWorkTask`; the home map kinds `FARMLAND`, `HIVE` and `CANE`. Test event: `nanny_hand_work` (`what` = `crop`, `cane`, `honey` or `wool`).
 
 ## Helping while mining
 

@@ -72,4 +72,12 @@ public final class HandWork {
     public static boolean ripe(int age, int maxAge) {
         return maxAge > 0 && age >= maxAge;
     }
+
+    /** Sugar cane is cut when it stands this tall; the bottom piece is always left to grow again. */
+    public static final int CANE_FULL = 3;
+
+    /** How many pieces she takes from a cane of this height (0 when it is not grown yet). */
+    public static int caneTaken(int height) {
+        return height >= CANE_FULL ? height - 1 : 0;
+    }
 }
