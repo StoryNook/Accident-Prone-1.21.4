@@ -301,25 +301,30 @@ public class NannyNavigator {
         }
     }
 
-    /** The closed fence gate that best leads from here towards the target, within 10 blocks; null when none. */
+    /** The closed fence gate that best leads from here towards the target (within 10 blocks of her or of the target); null when none. */
     private static Block gateTowards(Location here, Location target) {
         org.bukkit.World world = here.getWorld();
         double direct = here.distance(target);
         Block best = null;
         double bestScore = Double.MAX_VALUE;
-        int bx = here.getBlockX(), by = here.getBlockY(), bz = here.getBlockZ();
-        for (int dx = -10; dx <= 10; dx++) {
-            for (int dz = -10; dz <= 10; dz++) {
-                if (!world.isChunkLoaded((bx + dx) >> 4, (bz + dz) >> 4)) continue;
-                for (int dy = -1; dy <= 1; dy++) {
-                    Block b = world.getBlockAt(bx + dx, by + dy, bz + dz);
-                    if (!b.getType().name().endsWith("_FENCE_GATE")) continue;
-                    if (b.getBlockData() instanceof Openable o && o.isOpen()) continue;
-                    Location c = b.getLocation().add(0.5, 0, 0.5);
-                    double toTarget = c.distance(target);
-                    if (toTarget > direct + 2.0) continue;       // it leads away from where she is going
-                    double score = c.distance(here) + toTarget;
-                    if (score < bestScore) { bestScore = score; best = b; }
+        // Round her, and round the place she is going: a fenced field across the yard has its gate
+        // near the field, not near her. (Looking only round her left her standing in the house,
+        // unable to start a walk to a crop behind a fence.)
+        for (Location centre : new Location[] {here, target}) {
+            int bx = centre.getBlockX(), by = centre.getBlockY(), bz = centre.getBlockZ();
+            for (int dx = -10; dx <= 10; dx++) {
+                for (int dz = -10; dz <= 10; dz++) {
+                    if (!world.isChunkLoaded((bx + dx) >> 4, (bz + dz) >> 4)) continue;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        Block b = world.getBlockAt(bx + dx, by + dy, bz + dz);
+                        if (!b.getType().name().endsWith("_FENCE_GATE")) continue;
+                        if (b.getBlockData() instanceof Openable o && o.isOpen()) continue;
+                        Location c = b.getLocation().add(0.5, 0, 0.5);
+                        double toTarget = c.distance(target);
+                        if (toTarget > direct + 2.0) continue;       // it leads away from where she is going
+                        double score = c.distance(here) + toTarget;
+                        if (score < bestScore) { bestScore = score; best = b; }
+                    }
                 }
             }
         }

@@ -519,7 +519,7 @@ Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `
 
 ## Doors and gates
 
-She opens doors as she walks. A closed fence gate she does not open: when a walk ends short of where she is going and a closed gate lies on the way (within 10 blocks), she walks up to it and steps to the block on its far side, a move of two blocks, then walks on. The gate stays shut, so animals stay in their pen. If there is no gate and she ended within 5 blocks of where she was going she is moved there by a short hop; from further away she is left where the walk ended and sets off again. She is never teleported across the home.
+She opens doors as she walks. A closed fence gate she does not open: when a walk ends short of where she is going and a closed gate lies on the way (within 10 blocks of her or of the place she is going), she walks up to it and steps to the block on its far side, a move of two blocks, then walks on. The gate stays shut, so animals stay in their pen. If there is no gate and she ended within 5 blocks of where she was going she is moved there by a short hop; from further away she is left where the walk ended and sets off again. She is never teleported across the home.
 
 (Citizens' own pathfinder with its door examiner was tried for gates and taken out again: it left her unable to finish ordinary walks indoors.)
 
