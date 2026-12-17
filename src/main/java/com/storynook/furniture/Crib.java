@@ -84,6 +84,29 @@ public record Crib(
      * used by the soft-containment task to detect "little outside the crib."
      * Roughly 1.4w × 2h × 1.9L oriented to the crib yaw.
      */
+    /** How far inside the edge of the crib a held little is stopped. */
+    static final double WALL_INSET = 0.02;
+
+    /**
+     * The nearest place inside the box {min..max} to (x, y, z), as {x, y, z}; null when the point
+     * is inside already. Used as the crib's unseen wall: a little walking out is stopped at the
+     * edge and can slide along it. Below the floor counts as inside (they are standing in the bed).
+     */
+    static double[] heldInside(double minX, double minZ, double maxX, double maxY, double maxZ,
+                               double x, double y, double z) {
+        double cx = Math.max(minX + WALL_INSET, Math.min(maxX - WALL_INSET, x));
+        double cz = Math.max(minZ + WALL_INSET, Math.min(maxZ - WALL_INSET, z));
+        double cy = Math.min(maxY - WALL_INSET, y);
+        if (cx == x && cz == z && cy == y) return null;
+        return new double[] {cx, cy, cz};
+    }
+
+    /** {@link #heldInside} for this crib. */
+    public double[] heldInside(double x, double y, double z) {
+        BoundingBox b = containmentBox();
+        return heldInside(b.getMinX(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ(), x, y, z);
+    }
+
     public BoundingBox containmentBox() {
         double minX = Math.min(bedHeadX, bedFootX());
         double minY = bedHeadY;
