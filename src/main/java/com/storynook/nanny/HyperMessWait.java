@@ -33,7 +33,9 @@ public final class HyperMessWait {
     public static State decide(boolean sternMood, boolean sagOn, boolean stuck, long stuckForMs,
                                boolean laxativeWorking, double fullness, long holdMs) {
         if (!sternMood || !sagOn) return State.NONE;
-        if (stuck) return stuckForMs < holdMs ? State.HELD : State.RELEASE;
+        // Stuck: left there while a laxative is still working (so the diaper can go on growing),
+        // and for the hold time at least.
+        if (stuck) return laxativeWorking || stuckForMs < holdMs ? State.HELD : State.RELEASE;
         return laxativeWorking && fullness > 0 ? State.BUILDING : State.NONE;
     }
 
@@ -54,6 +56,8 @@ public final class HyperMessWait {
             long holdMs = Math.max(10, Math.min(600,
                     plugin.getConfig().getInt("Nanny.Hypermess_Hold_Seconds", 90))) * 1000L;
             State state = decide(stern, sagOn, stuck, stuckFor, lax, stats.getDiaperFullness(), holdMs);
+            if (state == State.BUILDING || state == State.HELD) anotherDose(plugin, data, little, mood, now);
+            else { SCORE_AT.remove(id); DOSES.remove(id); }
             switch (state) {
                 case BUILDING -> { if (SAID_BUILDING.add(id)) say(plugin, data, little, mood, BUILDING_STRICT, BUILDING_WARDEN); }
                 case HELD -> { if (SAID_HELD.add(id)) say(plugin, data, little, mood, HELD_STRICT, HELD_WARDEN); }
@@ -68,6 +72,54 @@ public final class HyperMessWait {
             return State.NONE;
         }
     }
+
+    // ---- a brat earns another dose ----
+
+    /** The behaviour score has to fall this far (since she started waiting, or since the last dose). */
+    public static final int BRAT_DROP = 8;
+    /** At most this many extra doses while she waits, and never closer together than this. */
+    public static final int MAX_EXTRA_DOSES = 3;
+    private static final long DOSE_GAP_MS = 60_000L;
+
+    private static final Map<UUID, Integer> SCORE_AT = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> DOSES = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_DOSE_MS = new ConcurrentHashMap<>();
+
+    /** Whether the fall in score since the mark, with this many doses given, earns one more. */
+    public static boolean earnsDose(int scoreAtMark, int scoreNow, int dosesGiven, long sinceLastDoseMs) {
+        return scoreAtMark - scoreNow >= BRAT_DROP && dosesGiven < MAX_EXTRA_DOSES && sinceLastDoseMs >= DOSE_GAP_MS;
+    }
+
+    private static void anotherDose(Plugin plugin, NannyData data, Player little, NannyData.MoodTier mood, long now) {
+        UUID id = little.getUniqueId();
+        int score = data.getBehaviorScore().getOrDefault(id, 0);
+        Integer mark = SCORE_AT.putIfAbsent(id, score);
+        if (mark == null) return;                      // she has only just started waiting
+        if (score > mark) { SCORE_AT.put(id, score); return; }   // behaving better moves the mark up
+        int given = DOSES.getOrDefault(id, 0);
+        Long last = LAST_DOSE_MS.get(id);
+        if (!earnsDose(mark, score, given, last == null ? Long.MAX_VALUE : now - last)) return;
+        if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
+        NannyCareEngine care = plugin.getNannyManager() == null ? null : plugin.getNannyManager().getCareEngine();
+        if (care == null) return;
+        say(plugin, data, little, mood, DOSE_STRICT, DOSE_WARDEN);
+        care.publicForceFeedLaxative(data, little);
+        SCORE_AT.put(id, score);
+        DOSES.put(id, given + 1);
+        LAST_DOSE_MS.put(id, now);
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("nanny_hypermess_dose", little.getName(), "dose", String.valueOf(given + 1));
+        }
+    }
+
+    private static final String[] DOSE_STRICT = {
+        "Still answering back, {name}? Then you can have another dose.",
+        "That attitude earns you more, {name}. Open up.",
+    };
+    private static final String[] DOSE_WARDEN = {
+        "Keep that up, {name}, and you keep filling it. Another dose for you.",
+        "You don't learn, do you, {name}? More laxative, then. You'll be sitting there a good while longer.",
+    };
 
     /** True while she is deliberately not changing (or moving) this little. */
     public static boolean waiting(Plugin plugin, NannyData data, PlayerStats stats, Player little) {

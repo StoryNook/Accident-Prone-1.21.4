@@ -24,7 +24,21 @@ public class HyperMessWaitTest {
     @Test
     public void stuckIsHeldForAWhileThenChanged() {
         assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 0, false, 300, 90_000));
-        assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 89_999, true, 300, 90_000));
-        assertEquals(State.RELEASE, HyperMessWait.decide(true, true, true, 90_000, true, 300, 90_000));
+        assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 89_999, false, 300, 90_000));
+        assertEquals(State.RELEASE, HyperMessWait.decide(true, true, true, 90_000, false, 300, 90_000));
+    }
+
+    @Test
+    public void noChangeUntilTheLaxativesHaveWornOff() {
+        assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 600_000, true, 900, 90_000));
+        assertEquals(State.RELEASE, HyperMessWait.decide(true, true, true, 600_000, false, 900, 90_000));
+    }
+
+    @Test
+    public void aBratEarnsAnotherDoseButNotEndlessly() {
+        org.junit.jupiter.api.Assertions.assertTrue(HyperMessWait.earnsDose(-50, -58, 0, Long.MAX_VALUE));
+        org.junit.jupiter.api.Assertions.assertFalse(HyperMessWait.earnsDose(-50, -57, 0, Long.MAX_VALUE), "not enough of a drop");
+        org.junit.jupiter.api.Assertions.assertFalse(HyperMessWait.earnsDose(-50, -70, HyperMessWait.MAX_EXTRA_DOSES, Long.MAX_VALUE));
+        org.junit.jupiter.api.Assertions.assertFalse(HyperMessWait.earnsDose(-50, -70, 1, 30_000), "too soon after the last one");
     }
 }
