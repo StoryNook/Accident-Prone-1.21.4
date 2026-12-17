@@ -122,6 +122,8 @@ public class NannyCareEngine {
         // Make the diapers a player asked for, one at a time, at her crafting table.
         this.makeDiapersTask = new com.storynook.nanny.tasks.MakeDiapersTask(plugin, this);
         arbiter.register(this.makeDiapersTask);
+        // Work the farm by hand at home: pick ripe crops, replant, take honey.
+        arbiter.register(new com.storynook.nanny.tasks.HandWorkTask(plugin, this));
         // Build a small farm from a plan, one block at a time.
         arbiter.register(new com.storynook.nanny.tasks.BuildTask(plugin, this));
         // Nothing else to do at home: potter about, check chests, keep company, sleep at night.

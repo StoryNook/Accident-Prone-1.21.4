@@ -97,6 +97,8 @@ public class NannyData {
     /** Ore kinds she does not point out (see mining/OrePreference). Empty = all of them. */
     private final java.util.Set<String> oreMuted = new java.util.LinkedHashSet<>();
     private boolean miningHelp;
+    /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
+    private boolean handWork;
     private int changeThreshold;
     private int feedThreshold;
     private int hydrationThreshold;
@@ -231,6 +233,7 @@ public class NannyData {
         this.followMode = false;
         this.seekEnabled = true;
         this.miningHelp = true;
+        this.handWork = true;
         this.skinUrl = "";
 
         Object changeObj = globalConfig.getOrDefault("Nanny_Default_Change_Threshold", 70);
@@ -411,6 +414,7 @@ public class NannyData {
         config.set("oreMuted", new java.util.ArrayList<>(oreMuted));
         config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
+        config.set("handWork", handWork);
         config.set("changeThreshold", changeThreshold);
         config.set("feedThreshold", feedThreshold);
         config.set("hydrationThreshold", hydrationThreshold);
@@ -636,6 +640,7 @@ public class NannyData {
         data.oreMuted.addAll(config.getStringList("oreMuted"));
         data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
+        data.handWork = config.getBoolean("handWork", true);
 
         data.changeThreshold = config.getInt("changeThreshold", 70);
         data.feedThreshold = config.getInt("feedThreshold", 14);
@@ -1047,6 +1052,9 @@ public class NannyData {
     /** Whether she helps while the owner or a little is mining (vein, torches, warnings). */
     public boolean isMiningHelp() { return miningHelp; }
     public void setMiningHelp(boolean v) { this.miningHelp = v; }
+    /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
+    public boolean isHandWork() { return handWork; }
+    public void setHandWork(boolean v) { this.handWork = v; }
 
     public Map<String, Boolean> getCustomSettings() {
         if (customSettings == null) customSettings = new HashMap<>();

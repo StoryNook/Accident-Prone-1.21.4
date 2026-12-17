@@ -576,4 +576,11 @@ public class HomeMapTest {
                 map.nearestUnseenStorage(0.5, 0.5, 0.5, null));
         assertNull(map.nearestUnseenStorage(0.5, 0.5, 0.5, p -> false));
     }
+
+    @Test
+    public void kindOf_handWork() {
+        assertEquals(Kind.FARMLAND, HomeMap.kindOf("FARMLAND"));
+        assertEquals(Kind.HIVE, HomeMap.kindOf("BEEHIVE"));
+        assertEquals(Kind.HIVE, HomeMap.kindOf("BEE_NEST"));
+    }
 }

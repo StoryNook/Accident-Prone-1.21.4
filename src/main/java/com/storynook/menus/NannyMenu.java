@@ -485,6 +485,24 @@ public class NannyMenu implements Listener {
         menu.setItem(21, chat);
         menu.setItem(23, respondTo);
 
+        boolean handOn = data.isHandWork();
+        ItemStack hand = new ItemStack(Material.SHEARS);
+        ItemMeta handMeta = hand.getItemMeta();
+        if (handMeta != null) {
+            handMeta.setDisplayName((handOn ? ChatColor.GREEN : ChatColor.GRAY) + "Work by Hand");
+            handMeta.setLore(Arrays.asList(
+                handOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "At home she picks ripe crops and",
+                ChatColor.GRAY + "replants them, takes honey from full",
+                ChatColor.GRAY + "hives (needs empty bottles) and",
+                ChatColor.GRAY + "shears sheep (needs shears).",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            hand.setItemMeta(handMeta);
+        }
+        if (handOn) glow(hand);
+        menu.setItem(24, hand);
+
         boolean seekOn = data.isSeekEnabled();
         ItemStack seek = new ItemStack(Material.COMPASS);
         ItemMeta seekMeta = seek.getItemMeta();
@@ -1434,6 +1452,12 @@ public class NannyMenu implements Listener {
             data.setChatRespondTo(order[next]);
             data.save(plugin.getDataFolder());
             player.sendMessage("Chat scope: " + ChatColor.YELLOW + order[next].name());
+            openBehavior(player, plugin);
+        } else if (type == Material.SHEARS) {
+            data.setHandWork(!data.isHandWork());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Work by hand: "
+                    + (data.isHandWork() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         } else if (type == Material.COMPASS) {
             data.setSeekEnabled(!data.isSeekEnabled());
