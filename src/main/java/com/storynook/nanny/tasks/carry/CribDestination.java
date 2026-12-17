@@ -108,10 +108,22 @@ public final class CribDestination implements CarryDestination {
         if (!c.hasBed()) return false;
         Location dest = c.bedHeadLocation();
         if (dest == null) return false;
+        com.storynook.furniture.BedState.freeIfEmpty(dest);   // a stale "occupied" mark would refuse them
         little.teleport(dest);
         r.containLittle(little.getUniqueId(), cribId);
         if (isNight(little.getWorld()) && little.getFoodLevel() > 6) {
             bedtime.add(little.getUniqueId());
+            // Really tuck them in: lying down and asleep, so the night can pass.
+            final Location bedAt = dest.clone();
+            org.bukkit.Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                try {
+                    if (little.isOnline() && !little.isSleeping() && isNight(little.getWorld())) {
+                        little.sleep(bedAt.getBlock().getLocation(), true);
+                    }
+                } catch (RuntimeException e) {
+                    // they are in the crib either way
+                }
+            }, 3L);
             say(nanny.getData(), little, "Bedtime, " + little.getName() + ". In you go.");
             if (com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("nanny_bedtime", little.getName(), "action", "crib");

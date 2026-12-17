@@ -258,6 +258,9 @@ public class NannyNavigator {
         }
     }
 
+    /** The furthest the stuck fallback may move her in one go. */
+    private static final double MAX_HOP = 5.0;
+
     public boolean isNavigatingToward(Location target, double radius) {
         if (currentTarget == null || target == null) return false;
         if (currentTarget.getWorld() == null
@@ -291,7 +294,10 @@ public class NannyNavigator {
         boolean sameWorld = currentTarget.getWorld() != null
                 && here.getWorld().equals(currentTarget.getWorld());
 
-        if (!sameWorld || here.distanceSquared(currentTarget) > 9.0) {
+        // A short hop only (the far side of a gate or a low wall). From further away she is left
+        // where the walk ended and sets off again; being teleported round the home is jarring.
+        double gap = sameWorld ? here.distanceSquared(currentTarget) : Double.MAX_VALUE;
+        if (!sameWorld || (gap > 9.0 && gap <= MAX_HOP * MAX_HOP)) {
             entity.teleportTo(currentTarget);
             NannyEventLog log = manager.getEventLog(data.getNannyUUID());
             if (log != null) {

@@ -227,6 +227,9 @@ public class NannyEntity {
      * @param bed the bed block to lie in
      * @return {@code true} when she is now lying down
      */
+    /** The bed she is lying in, so it can be left free when she gets up. */
+    private Location lyingIn;
+
     public boolean lieDown(Location bed) {
         if (!plugin.citizensEnabled || npc == null || !npc.isSpawned() || bed == null) {
             return false;
@@ -234,6 +237,7 @@ public class NannyEntity {
         try {
             npc.getOrAddTrait(net.citizensnpcs.trait.SleepTrait.class).setSleeping(bed);
             lyingDown = true;
+            lyingIn = bed.clone();
             return true;
         } catch (Throwable ignored) {
             // Trait API varies across Citizens versions — best effort.
@@ -253,6 +257,13 @@ public class NannyEntity {
         }
         try {
             npc.getOrAddTrait(net.citizensnpcs.trait.SleepTrait.class).setSleeping(null);
+            // Her lying down marked the bed occupied; leave it free for whoever sleeps there next.
+            final org.bukkit.Location was = lyingIn;
+            lyingIn = null;
+            if (was != null) {
+                org.bukkit.Bukkit.getScheduler().runTaskLater(plugin,
+                        () -> com.storynook.furniture.BedState.freeIfEmpty(was), 2L);
+            }
         } catch (Throwable ignored) {
             // Trait API varies across Citizens versions — best effort.
         }

@@ -272,6 +272,13 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     PaciRegistry.init();
     getServer().getPluginManager().registerEvents(new com.storynook.debug.OfflineSkins(this), this);
     getServer().getPluginManager().registerEvents(new PlayerSize(this), this);
+    try {
+        if (getServer().getPluginManager().getPlugin("Citizens") != null) {
+            getServer().getPluginManager().registerEvents(new com.storynook.nanny.GateCloser(this), this);
+        }
+    } catch (Throwable t) {
+        getLogger().info("Gate closing for NPCs is not available with this Citizens version.");
+    }
     if (getServer().getPluginManager().getPlugin("VentureChat") != null) {
         getLogger().info("VentureChat found; enabling VC integration.");
         VentureChat = true;

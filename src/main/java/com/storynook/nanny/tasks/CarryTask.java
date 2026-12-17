@@ -252,6 +252,8 @@ public final class CarryTask implements NannyTask {
                         + " deposit " + active.destination.id() + " -> " + ok);
                 if (!ok) {
                     cleanup(nannyId, little, "deposit_failed");
+                    // Not straight back to the same place: that was a loop of picking the little up.
+                    putCooldown(little.getUniqueId(), active.destination.id(), 120);
                     return Result.FAIL_GIVEUP;
                 }
                 logCarriedTo(data, little, active.destination.id());

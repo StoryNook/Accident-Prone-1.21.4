@@ -517,7 +517,7 @@ Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `
 
 ## Doors and gates
 
-When she walks to a place she uses Citizens' own pathfinder with its door examiner: she plans a way through closed doors and fence gates, opens each as she reaches it and closes it behind her. So a fenced field or an animal pen with a gate is somewhere she can walk into. (Following a player still uses the game's own pathfinder.) If a walk fails anyway and she ends more than 3 blocks from where she was going, the old fallback still teleports her there.
+When she walks to a place she uses Citizens' own pathfinder with its door examiner: she plans a way through closed doors and fence gates, opens each as she reaches it and closes it behind her. So a fenced field or an animal pen with a gate is somewhere she can walk into. (Following a player still uses the game's own pathfinder.) A door or gate she opened is checked again 2.5 seconds later and shut if it is still open, so animals stay in their pen. If a walk fails anyway she is moved by a short hop of at most 5 blocks (the far side of a gate or a low wall); from further away she is left where the walk ended and sets off again, and is never teleported across the home.
 
 ## Where she stands
 
@@ -531,7 +531,7 @@ She carries a little to the changing table only when she is going to change them
 
 ## Bedtime
 
-A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). Sleeping in the crib's bed skips the night as usual.
+A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). She tucks them in: they are laid in the crib's bed asleep, so the night can pass as usual. A bed's "occupied" mark left behind by her own lying down is cleared when she gets up and before a little is put to bed (`furniture/BedState`).
 
 She only remembers whom she put to bed until the server restarts; after a restart during the night that little is not let out by her in the morning.
 
