@@ -101,6 +101,7 @@ public class LoadStats {
         stats.setHyperMessEnabled(config.getBoolean("Perks.HyperMessEnabled", false));
         stats.setSaggingDiaper(config.getBoolean("Sagging.Mine", false));
         stats.setSeeSagging(config.getBoolean("Sagging.SeeOthers", true));
+        stats.setPlayerSize(config.getDouble("PlayerSize", 1.0));
         stats.setHyperWetEnabled(config.getBoolean("Perks.HyperWetEnabled", false));
         stats.setLaxativeIntenseEnabled(config.getBoolean("Perks.LaxativeIntenseEnabled", false));
         if (Globalconfig.get("Hypno") != null && (Boolean) Globalconfig.get("Hypno")) {

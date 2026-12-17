@@ -34,6 +34,7 @@ public class PlayerStats {
     private boolean saggingDiaper = false;
     /** Settings menu: I see other players' sagging diapers while they can still walk. */
     private boolean seeSagging = true;
+    private double playerSize = 1.0;
     private boolean hyperWetEnabled = false;
     private boolean laxativeIntenseEnabled = false;
     private boolean pottyHelp = false;
@@ -204,6 +205,8 @@ public class PlayerStats {
     public void setSaggingDiaper(boolean on) { saggingDiaper = on; }
     public boolean getSeeSagging() { return seeSagging; }
     public void setSeeSagging(boolean on) { seeSagging = on; }
+    public double getPlayerSize() { return playerSize; }
+    public void setPlayerSize(double size) { playerSize = size > 0 ? size : 1.0; }
     public boolean getHyperMessEnabled() {return hyperMessEnabled;}
     public void setHyperMessEnabled(boolean bool) {hyperMessEnabled = bool;}
 

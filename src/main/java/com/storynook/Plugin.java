@@ -271,6 +271,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     DesignRegistry.init();
     PaciRegistry.init();
     getServer().getPluginManager().registerEvents(new com.storynook.debug.OfflineSkins(this), this);
+    getServer().getPluginManager().registerEvents(new PlayerSize(this), this);
     if (getServer().getPluginManager().getPlugin("VentureChat") != null) {
         getLogger().info("VentureChat found; enabling VC integration.");
         VentureChat = true;

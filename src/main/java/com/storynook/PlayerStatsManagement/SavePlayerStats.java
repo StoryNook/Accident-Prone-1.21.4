@@ -89,6 +89,7 @@ public class SavePlayerStats {
         config.set("Perks.HyperMessEnabled", stats.getHyperMessEnabled());
         config.set("Sagging.Mine", stats.getSaggingDiaper());
         config.set("Sagging.SeeOthers", stats.getSeeSagging());
+        config.set("PlayerSize", stats.getPlayerSize());
         config.set("Perks.HyperWetEnabled", stats.getHyperWetEnabled());
         config.set("Perks.LaxativeIntenseEnabled", stats.getLaxativeIntenseEnabled());
         

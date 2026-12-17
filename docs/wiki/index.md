@@ -35,3 +35,7 @@ Detailed reference docs that don't need to live in `CLAUDE.md`. Open the relevan
 ## Skins on an offline test server
 
 An offline-mode server shows everyone the default skin. Put a `skins.yml` in the plugin folder with an entry per player name (`value` and `signature` of a signed texture from Mojang) and that skin is put on the player when they join. It does nothing on an online-mode server, without the file, or on a server that is not Paper. A Nanny whose skin setting is the name of an entry in this file wears that skin (on any server); any other name is taken as a player name. Code: `debug/OfflineSkins`.
+
+## Player size
+
+The Settings menu has a **Player Size** button (armour stand): left click for the next size, right click for the previous. The default sizes are 0.25, 0.5, 0.75, 1 and 1.25 times normal. It uses the game's own scale attribute, so the hitbox, eye height and reach change with it, and it is put back on each join. `Settings_Menu.Player_Size: false` removes the button and returns players to normal size; `Settings_Menu.Player_Sizes` lists the sizes offered (0.1 to 2.0). The sagging diaper is drawn at the wearer's size. Code: `PlayerSize` (the choosing is pure and tested).

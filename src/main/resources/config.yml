@@ -51,6 +51,11 @@ Rash:
 
 #Control what other players can change
 Settings_Menu:
+#Can players choose their own size in the Settings menu? Uses the game's scale attribute, so the
+#hitbox, eye height and reach change too (a half-size player fits through a one-block gap).
+  Player_Size: true
+#The sizes offered, where 1.0 is normal. Allowed range 0.1 to 2.0.
+  Player_Sizes: [0.25, 0.5, 0.75, 1.0, 1.25]
 #Can they choose to opt out of messing?
   Messing: true
 #Are they allowed to have caregivers

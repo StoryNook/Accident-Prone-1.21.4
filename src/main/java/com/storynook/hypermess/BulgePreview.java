@@ -81,6 +81,8 @@ public final class BulgePreview implements Listener {
         final java.util.Set<UUID> hiddenFrom = new java.util.HashSet<>();
         double lastX, lastZ;
         double rideHeight = Double.NaN;
+        /** The wearer's size (the game's scale), so the diaper is drawn to match. */
+        double size = 1.0;
         long growNextTick;
         boolean glueNew = true;
     }
@@ -243,6 +245,7 @@ public final class BulgePreview implements Listener {
 
     private void apply(Player p, State s, boolean animate) {
         if (s.manual || s.model == null) s.model = BulgeMath.modelName(s.level);
+        s.size = com.storynook.PlayerSize.of(p);
         Location feet = p.getLocation();
         if (s.part == null || !s.part.isValid()) {
             Location at = feet.clone();
@@ -314,9 +317,10 @@ public final class BulgePreview implements Listener {
         boolean low = s.sneak && !s.lifted;
         double down = low ? BulgeMath.SNEAK_DOWN : 0.0;
         double further = low ? BulgeMath.SNEAK_BACK : 0.0;
-        Vector3f move = new Vector3f(0f, (float) (BulgeMath.centreY(s.level) + yOffset - down),
-                (float) -(BulgeMath.back(s.level) + further));
-        Vector3f scale = new Vector3f(1f, 1f, 1f);
+        float k = (float) (s.size > 0 ? s.size : 1.0);
+        Vector3f move = new Vector3f(0f, (float) ((BulgeMath.centreY(s.level) - down) * k + yOffset),
+                (float) -(BulgeMath.back(s.level) + further) * k);
+        Vector3f scale = new Vector3f(k, k, k);
         s.part.setInterpolationDelay(0);
         s.part.setInterpolationDuration(ticks);
         s.part.setTransformation(new Transformation(move, rot, scale, new Quaternionf()));
@@ -454,6 +458,7 @@ public final class BulgePreview implements Listener {
                 if (sync) s.part.teleport(at); else if (turned) s.part.setRotation(yaw, 0f);
                 if (turned || sync) s.lastYaw = yaw;
                 double h = p.getHeight();
+                s.size = com.storynook.PlayerSize.of(p);
                 boolean sneak = p.isSneaking();
                 if (Double.isNaN(s.rideHeight) || Math.abs(h - s.rideHeight) > 0.01 || sneak != s.sneak) {
                     s.rideHeight = h;

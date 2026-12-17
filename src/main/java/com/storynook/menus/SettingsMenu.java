@@ -67,6 +67,8 @@ public class SettingsMenu implements Listener {
             boolean sagAllowed = config.get("Accidents") != null && (Boolean) config.get("Accidents")
                 && config.get("Hypermess_Threshold") instanceof Number && ((Number) config.get("Hypermess_Threshold")).intValue() > 0;
             if (sagAllowed) totalItems += 2;
+            boolean sizeAllowed = com.storynook.PlayerSize.allowed(plugin);
+            if (sizeAllowed) totalItems++;
             totalItems += urlCount;
 
             // Calculate inventory rows needed (9 items per row)
@@ -381,6 +383,25 @@ public class SettingsMenu implements Listener {
                 }
                 menu.setItem(slot++, seeSagging);
             }
+            if (sizeAllowed) {
+                ItemStack size = new ItemStack(Material.ARMOR_STAND);
+                ItemMeta sizeMeta = size.getItemMeta();
+                if (sizeMeta != null) {
+                    sizeMeta.setDisplayName("Player Size");
+                    java.util.List<String> sizeLore = new java.util.ArrayList<>();
+                    sizeLore.add("Your size: " + ChatColor.GREEN + com.storynook.PlayerSize.label(stats.getPlayerSize()));
+                    StringBuilder offered = new StringBuilder();
+                    for (Double d : com.storynook.PlayerSize.choices(plugin)) {
+                        if (offered.length() > 0) offered.append(", ");
+                        offered.append(com.storynook.PlayerSize.label(d));
+                    }
+                    sizeLore.add("Sizes: " + offered);
+                    sizeLore.add("Left click: next. Right click: previous.");
+                    sizeMeta.setLore(sizeLore);
+                    size.setItemMeta(sizeMeta);
+                }
+                menu.setItem(slot++, size);
+            }
             menu.setItem(slot++, AudioSettings);
             menu.setItem(slot++, PottyHelp);
 
@@ -489,6 +510,17 @@ public class SettingsMenu implements Listener {
                     }
                     SavePlayerStats.savePlayerStats(player);
                 } else {player.sendMessage("You must be opted in to change this setting");}
+                OpenSettings(player, plugin);
+            }
+            else if (event.getCurrentItem().getType() == Material.ARMOR_STAND && "Player Size".equals(meta.getDisplayName())) {
+                if (com.storynook.PlayerSize.allowed(plugin)) {
+                    double size = com.storynook.PlayerSize.next(com.storynook.PlayerSize.choices(plugin),
+                            stats.getPlayerSize(), !event.getClick().isRightClick());
+                    stats.setPlayerSize(size);
+                    com.storynook.PlayerSize.apply(player, size);
+                    player.sendMessage("Player Size: " + ChatColor.GREEN + com.storynook.PlayerSize.label(size));
+                    SavePlayerStats.savePlayerStats(player);
+                }
                 OpenSettings(player, plugin);
             }
             else if (event.getCurrentItem().getType() == Material.SPYGLASS && "See Sagging Diapers".equals(meta.getDisplayName())) {
