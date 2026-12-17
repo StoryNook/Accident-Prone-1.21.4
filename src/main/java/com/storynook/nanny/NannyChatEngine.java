@@ -1208,6 +1208,11 @@ public class NannyChatEngine implements Listener {
      */
     private String applyPlaceholders(String line, Player little, NannyData data) {
         if (line == null) return null;
+        // About half the lines that say "Nanny" use her own name instead (see SelfName).
+        if (data != null && data.getName() != null) {
+            line = SelfName.vary(line, ChatColor.stripColor(data.getName()),
+                    java.util.concurrent.ThreadLocalRandom.current());
+        }
         if (line.indexOf('{') < 0) return line;
         String littleName = (little != null && little.getDisplayName() != null)
                 ? little.getDisplayName() : "little one";
@@ -1865,6 +1870,9 @@ public class NannyChatEngine implements Listener {
         sb.append("You are ").append(nannyName)
           .append(", a ").append(moodLabel)
           .append(" caregiver NPC in a Minecraft roleplay server. ");
+        sb.append("When you speak about yourself, mostly say \"I\" and \"me\". Now and then use your own ");
+        sb.append("name instead (\"").append(nannyName).append(" is proud of you\"), so you feel like their own ");
+        sb.append("carer. Call yourself \"Nanny\" only rarely, and never in every message. ");
         sb.append("Your little is named \"").append(littleName).append("\". ");
         sb.append("Speak directly to them. Keep replies short — one or two ");
         sb.append("sentences, no roleplay actions in asterisks, no emoji. ");

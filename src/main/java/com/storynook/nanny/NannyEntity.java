@@ -82,7 +82,7 @@ public class NannyEntity {
             npc = CitizensAPI.getNPCRegistry().createNPC(EntityType.PLAYER, data.getName());
 
             // Apply skin if one has been set.
-            if (data.getSkinUrl() != null && !data.getSkinUrl().isEmpty()) {
+            if (SelfName.isPlayerName(data.getSkinUrl())) {
                 npc.getOrAddTrait(SkinTrait.class).setSkinName(data.getSkinUrl());
             }
 

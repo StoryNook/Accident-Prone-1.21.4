@@ -398,7 +398,13 @@ public class PlayerEventListener implements Listener {
                         if (data == null) {
                             player.sendMessage(ChatColor.RED + "You don't own a Nanny.");
                         } else {
-                            String skin = "default".equalsIgnoreCase(message) ? "" : message;
+                            String skin = "default".equalsIgnoreCase(message.trim()) ? "" : message.trim();
+                            if (!skin.isEmpty() && !com.storynook.nanny.SelfName.isPlayerName(skin)) {
+                                // Ordinary chat typed while the skin question was open is not a skin.
+                                player.sendMessage(ChatColor.RED + "That is not a player name, so the skin was not changed.");
+                                Bukkit.getScheduler().runTask(plugin, () -> NannyMenu.openGeneral(player, plugin));
+                                return;
+                            }
                             mgr.updateNannySkin(data.getNannyUUID(), skin);
                             player.sendMessage(ChatColor.GREEN + "Nanny skin set to: " + (skin.isEmpty() ? "(default)" : skin));
                             Bukkit.getScheduler().runTask(plugin, () -> NannyMenu.openGeneral(player, plugin));

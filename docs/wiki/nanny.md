@@ -725,3 +725,11 @@ Code: `nanny/NannyNeedIcon.java`.
 - Tone: Sweet and Caring are gentle. Strict and Warden are meant for adults and can be sharp and humiliating. No mood curses.
 - Updates: an update adds its new lines to the file a server already has, each line once. The plugin keeps `nanny_messages.offered.txt` next to it to remember what has been offered, so a line you delete does not come back. Lines you add yourself are kept. On the very first start with this version, bundled lines that were deleted earlier come back once.
 - New lines are drafted with a local model (`tools/lines/gen_lines.py`), checked by rules and read by a person before they go in (`tools/lines/merge_lines.py`).
+
+## What she calls herself
+
+Her written lines say "Nanny" ("Tell Nanny what's wrong"). About half the time a line is said, that word becomes her own name ("Tell Waterford what's wrong"), so she feels like this little's own carer. "Your Nanny" and "a Nanny" are left as they are, and a Nanny who is simply named Nanny is unchanged. On the AI chat tier she is told to say "I" most of the time, use her own name now and then, and call herself "Nanny" only rarely.
+
+A skin is copied from a Minecraft player name. Text that cannot be a player name (3 to 16 letters, digits or underscores) is refused, so a chat message typed while the skin question is open no longer becomes the skin.
+
+Code: `nanny/SelfName` (pure, tested).
