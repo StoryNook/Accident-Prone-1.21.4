@@ -94,7 +94,14 @@ public class NannyTaskArbiter {
         if (here.getWorld() == null || target.getWorld() == null) return false;
         if (!here.getWorld().equals(target.getWorld())) return false;
         double range = activeTask.task().actionRangeBlocks();
-        return here.distanceSquared(target) <= range * range;
+        if (here.distanceSquared(target) <= range * range) return true;
+        // Working at a chest, hive or work block she stands on the spot beside it. Her walk stops a
+        // step or so short of that spot, which could leave her just outside the reach the task
+        // allows from the block itself, standing still. Being at the spot (within 1.75 blocks)
+        // counts as being there.
+        Location beside = StandBeside.of(target);
+        return beside != target && here.getWorld().equals(beside.getWorld())
+                && here.distanceSquared(beside) <= 1.75 * 1.75;
     }
 
     /**

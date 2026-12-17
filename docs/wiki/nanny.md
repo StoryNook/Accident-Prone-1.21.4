@@ -546,7 +546,7 @@ The nine storage slots of a changing table in her home count as her supplies, li
 
 ## Where she stands
 
-When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it (or one step below it, for a bee nest on a tree or a chest on a shelf). Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
+When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it (or one step below it, for a bee nest on a tree or a chest on a shelf). Being within 1.75 blocks of that spot counts as having arrived, since her walk stops a step short of it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
 
 A little being carried by a Nanny holds it until they are set down: no accident happens on the way (nothing tells the player), so a trip to the toilet is not wasted. A hypnosis trigger word still works while carried.
 
