@@ -31,3 +31,7 @@ Detailed reference docs that don't need to live in `CLAUDE.md`. Open the relevan
 - `docs/security/hardening.md` — admin hardening guide for at-rest encryption.
 - `docs/security/oauth-redirect.html` — reference static helper page for OAuth code-paste flow.
 - `docs/membership-setup.md` — admin setup guide for Patreon / Subscribestar / Permission paths.
+
+## Skins on an offline test server
+
+An offline-mode server shows everyone the default skin. Put a `skins.yml` in the plugin folder with an entry per player name (`value` and `signature` of a signed texture from Mojang) and that skin is put on the player when they join. It does nothing on an online-mode server, without the file, or on a server that is not Paper. Code: `debug/OfflineSkins`.
