@@ -602,7 +602,7 @@ Code: `nanny/TrapRequestParser` (pure, tested), `nanny/house/TrapService` (order
 
 ## At home with nothing to do
 
-When no little needs anything she does not just stand still: she checks chests she has not looked into for a while, keeps a little company, potters between pieces of furniture, and lies down in a bed at night once her littles are asleep or away.
+When no little needs anything she does not just stand still: she checks chests she has not looked into for a while, keeps a little company, potters between pieces of furniture, and lies down in a bed at night once her littles are asleep or away. She takes the nearest bed nobody is sleeping in, never the bed inside a crib, and stays in it until a little wakes or morning comes (following and home-keeping wait meanwhile). A little she picks up out of bed is woken first.
 
 Code: `nanny/IdlePolicy` (pure, tested), `tasks/IdleTask`. Test event: `nanny_idle`.
 

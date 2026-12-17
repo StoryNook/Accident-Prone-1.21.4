@@ -289,6 +289,8 @@ public final class CarryTask implements NannyTask {
         org.bukkit.entity.Entity ent = nanny.getNpcEntity();
         if (ent == null) return false;
         try {
+            // Picked up out of bed: the little is awake now (a sleeping player cannot ride anyway).
+            if (little.isSleeping()) little.wakeup(false);
             boolean added = ent.addPassenger(little);
             if (added) {
                 // Stop the Nanny craning up to stare at the head-mounted little.

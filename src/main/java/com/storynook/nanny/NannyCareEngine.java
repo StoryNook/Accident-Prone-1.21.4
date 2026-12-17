@@ -1363,6 +1363,9 @@ public class NannyCareEngine {
     }
 
     private void checkHomeEnforcement(NannyEntity entity, NannyData data) {
+        // In bed for the night: following and home-keeping wait until she is up again
+        // (they kept getting her out of bed every couple of seconds).
+        if (entity != null && entity.isLyingDown()) return;
         if (data.isAwayFollowing()) return;
         if (data.getHomeWorld() == null || data.getHomeWorld().isEmpty()) return;
         Location here = entity.getLocation();
@@ -1389,6 +1392,9 @@ public class NannyCareEngine {
     }
 
     private void checkFollowBoundary(NannyEntity entity, NannyData data) {
+        // In bed for the night: following and home-keeping wait until she is up again
+        // (they kept getting her out of bed every couple of seconds).
+        if (entity != null && entity.isLyingDown()) return;
         if (!data.isFollowMode()) {
             data.clearTailing();
             return;
@@ -1458,6 +1464,9 @@ public class NannyCareEngine {
      * already close to the owner, or when she is already navigating.
      */
     private void ensureFollowing(NannyEntity entity, NannyData data) {
+        // In bed for the night: following and home-keeping wait until she is up again
+        // (they kept getting her out of bed every couple of seconds).
+        if (entity != null && entity.isLyingDown()) return;
         try {
             if (data == null || !data.isFollowMode()) return;
             if (!data.isTailing()) return;

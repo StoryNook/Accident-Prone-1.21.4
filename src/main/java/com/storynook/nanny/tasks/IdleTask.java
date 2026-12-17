@@ -116,7 +116,7 @@ public final class IdleTask implements NannyTask {
         double py = nannyLoc.getY();
         double pz = nannyLoc.getZ();
         int roll = roll(id);
-        HomeMap.Pos bed = map.nearest(HomeMap.Kind.BED, px, py, pz);
+        HomeMap.Pos bed = freeBed(map, world, px, py, pz);
         HomeMap.Pos stale = map.stalestStorage(px, py, pz, data.getHomeRadius() * 2.0,
                 now - STALE_AFTER_MS);
         double distanceToLittle = -1.0;
@@ -260,5 +260,35 @@ public final class IdleTask implements NannyTask {
         TestEvents.event("nanny_idle", little == null ? null : little.getName(),
                 "choice", choice,
                 "at", at.getX() + "," + at.getY() + "," + at.getZ());
+    }
+
+    /**
+     * The nearest bed she may lie in: not one somebody is sleeping in, and not the bed inside a crib.
+     */
+    private HomeMap.Pos freeBed(HomeMap map, World world, double px, double py, double pz) {
+        HomeMap.Pos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (HomeMap.Pos p : map.positions(HomeMap.Kind.BED)) {
+            if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+            org.bukkit.block.Block block = world.getBlockAt(p.x, p.y, p.z);
+            if (!(block.getBlockData() instanceof org.bukkit.block.data.type.Bed bedData)) continue;
+            if (bedData.isOccupied()) continue;
+            Location at = block.getLocation().add(0.5, 0.0, 0.5);
+            boolean taken = false;
+            for (Player other : world.getPlayers()) {
+                if (other.isSleeping() && other.getLocation().distanceSquared(at) < 4.0) { taken = true; break; }
+            }
+            if (taken) continue;
+            try {
+                if (plugin != null && plugin.getCribRegistry() != null
+                        && !(plugin.getCribRegistry().findNearestCrib(at, 2)
+                                instanceof com.storynook.furniture.CribLookupResult.None)) continue;
+            } catch (RuntimeException | LinkageError e) {
+                // no crib system: every free bed is fine
+            }
+            double d = p.distanceSquared(px, py, pz);
+            if (d < bestDist) { bestDist = d; best = p; }
+        }
+        return best;
     }
 }
