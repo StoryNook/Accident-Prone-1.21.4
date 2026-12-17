@@ -617,6 +617,8 @@ Code: `nanny/mining/MiningPolicy`, `BagRequestParser` (pure, tested), `MineHelp`
 
 ## Switches and traps
 
+**Traps are held back for a later release** (switched off in code, `TrapService.ENABLED`). She still learns what switches do by watching, but she takes no trap orders, never picks a trap as a discipline, and does not touch a trap's switch. In play she got the direction of a lever wrong about half the time and shut a little in while meaning to let them out. What follows describes the held-back part.
+
 - **She learns by watching.** A lever or button means nothing to her until a player uses it in her home while she is there. She then works out what it did: a door switch, a trap (pistons with honey blocks) or another machine.
 - **She never guesses.** She does not press a switch she has not seen used, and she no longer flips levers she walks past.
 - **Use Traps permission.** Strict and Warden have it by default; toggle it on the permissions page for Custom. The owner can say "Nana, put Alex in the trap" (or "put me in the trap", "time out for Sam"). A Nanny who may use traps also chooses it herself as a discipline, like the leash: "That's enough, Alex. Time out." (see below). She carries the little to the trap, closes it, and opens it again after `Nanny.Trap.Hold_Seconds` (default 60, 10 to 600) or when told "let Alex out" or "open the trap". Letting someone out never needs the permission.

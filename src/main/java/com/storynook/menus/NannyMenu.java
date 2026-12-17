@@ -166,7 +166,8 @@ public class NannyMenu implements Listener {
             "Use Traps",
             "Nanny can put a little in a trap she has",
             "seen used in her home: on the owner's word,",
-            "or as a discipline of her own."
+            "or as a discipline of her own.",
+            "(Held back: not in this update.)"
         });
         CAP_INFO.put(Capability.BASIC_CARE, new String[] {
             "Basic Care",

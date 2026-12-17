@@ -44,6 +44,14 @@ import org.bukkit.entity.Player;
  */
 public final class TrapService {
 
+    /**
+     * Held back for a later release. She learns which way a lever closes a trap by watching it used,
+     * and in play that came out wrong about half the time: she "let out" a little by shutting the
+     * trap on them. While this is false she takes no trap orders, never chooses a trap as a
+     * discipline, does not act on a little standing in one, and never touches a trap's switch.
+     */
+    public static final boolean ENABLED = false;
+
     /** An order older than this is dropped. */
     private static final long ORDER_MAX_AGE_MS = 3 * 60_000L;
 
@@ -121,6 +129,7 @@ public final class TrapService {
     /** Handle an order from chat and return the sentence she says. Never null. */
     public String handleRequest(NannyData data, Player speaker, TrapRequestParser.Request req) {
         if (data == null || speaker == null || req == null) return "I'm not sure what you mean.";
+        if (!ENABLED) return "I don't use traps.";
         ensureLoaded(data);
         // By id, not by role: an owner who is also one of her littles still decides this.
         if (data.getOwnerUUID() == null || !data.getOwnerUUID().equals(speaker.getUniqueId())) {
@@ -228,6 +237,7 @@ public final class TrapService {
      */
     public boolean shouldHandle(NannyData data, Player speaker, TrapRequestParser.Request req) {
         if (data == null || speaker == null || req == null) return false;
+        if (!ENABLED) return false;
         ensureLoaded(data);
         if (req.kind() == TrapRequestParser.Kind.RELEASE && "me".equals(req.name())) {
             Hold h = holds.get(speaker.getUniqueId());
@@ -243,6 +253,7 @@ public final class TrapService {
     /** Read the Nanny's saved holds the first time she is seen. */
     public void ensureLoaded(NannyData data) {
         if (data == null || data.getNannyUUID() == null) return;
+        if (!ENABLED) return;
         if (loaded.putIfAbsent(data.getNannyUUID(), data) != null) return;
         for (String line : data.getTrapHolds()) {
             TrapHold th = TrapHold.decode(line);
@@ -270,6 +281,7 @@ public final class TrapService {
     /** True when she knows a trap with a known cell and the little is not held or ordered already. */
     public boolean canOrderHold(NannyData data, Player little) {
         if (data == null || little == null) return false;
+        if (!ENABLED) return false;
         ensureLoaded(data);
         UUID id = little.getUniqueId();
         if (holds.containsKey(id) || orderFor(id) != null) return false;
@@ -343,7 +355,7 @@ public final class TrapService {
 
     /** The trap she knows nearest the point whose cell is known, or null. */
     public SwitchBook.Entry trapFor(NannyData data, Location near) {
-        if (data == null || switchWatcher == null) return null;
+        if (!ENABLED || data == null || switchWatcher == null) return null;
         SwitchBook book = switchWatcher.bookFor(data);
         if (book == null) return null;
         double px = near == null ? 0 : near.getX();
@@ -489,6 +501,7 @@ public final class TrapService {
      * shut in. Each part is on its own so a failure in one does not stop the rest.
      */
     public void tick(Collection<NannyEntity> active, long now) {
+        if (!ENABLED) return;
         Map<UUID, NannyEntity> spawned = new HashMap<>();
         if (active != null) {
             for (NannyEntity e : active) {
