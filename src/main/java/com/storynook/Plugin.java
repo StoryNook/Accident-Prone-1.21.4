@@ -272,6 +272,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     PaciRegistry.init();
     getServer().getPluginManager().registerEvents(new com.storynook.debug.OfflineSkins(this), this);
     getServer().getPluginManager().registerEvents(new PlayerSize(this), this);
+    packServer = new com.storynook.pack.PackServer(this, "StoryNook1.2.4.zip");
+    if (packServer.start()) getServer().getPluginManager().registerEvents(packServer, this);
     try {
         if (getServer().getPluginManager().getPlugin("Citizens") != null) {
             getServer().getPluginManager().registerEvents(new com.storynook.nanny.GateCloser(this), this);
@@ -809,6 +811,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
       return composite;
   }
 
+  private com.storynook.pack.PackServer packServer;
+
   public void mergeConfigFiles(String fileName) {
     File dataFile = new File(getDataFolder(), fileName);
 
@@ -903,6 +907,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   @Override
   public void onDisable()
   {
+    if (packServer != null) packServer.stop();
     if (effects != null) {
         effects.shutdown();
     }

@@ -1,7 +1,7 @@
 name: Accident-Prone
 main: com.storynook.Plugin
 version: 1.2.5
-api-version: 1.19
+api-version: '1.21'
 author: ["StoryNook"]
 description: "Bladder, bowels, diapers and more tracking, and usage"
 # softdepend: [Vault]
@@ -92,6 +92,12 @@ commands:
     permission: accidentprone.pottyhelp
 
 permissions:
+  accidentprone.nanny.admin:
+    description: "Manage any Nanny on the server"
+    default: op
+  accidentprone.nanny.give:
+    description: "Give a Nanny to another player"
+    default: op
   accidentprone.settings:
     description: "Open the settings GUI"
     default: true

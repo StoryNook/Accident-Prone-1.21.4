@@ -94,6 +94,15 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+				<excludes>
+					<!-- the pack ships once, as StoryNook1.2.4.zip (rebuilt from this folder below) -->
+					<exclude>StoryNook1.2.4/**</exclude>
+				</excludes>
+			</resource>
+		</resources>
 		<pluginManagement>
 			<plugins>
 				<plugin>

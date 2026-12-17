@@ -13,8 +13,8 @@ import java.util.function.Supplier;
 
 /**
  * Keeps the Nanny's home maps in sync with the world: a placed or broken block
- * inside a home area updates that Nanny's {@link HomeMap} immediately. Not
- * registered anywhere yet — wiring it in is a later job.
+ * inside a home area updates that Nanny's {@link HomeMap} immediately.
+ * Registered by the Nanny manager.
  */
 public final class HomeBlockListener implements Listener {
 

@@ -35,6 +35,10 @@ order:
   - nanny_rules
   - nanny_permissions
   - nanny_carry
+  - nanny_home
+  - nanny_housework
+  - nanny_hypermess_wait
+  - player_size
   - nanny_encouragement
   - toilet_awareness
   - cribs
@@ -323,6 +327,33 @@ sections:
       She'll also carry you to a crib at bedtime, or to a toilet if you're
       almost bursting. Shift to slide off her shoulders — she'll come back
       and try again unless you really fight it.
+
+  nanny_home:
+    requires: Nanny
+    heading: "Nanny's home"
+    body: |
+      Nanny's home grows by itself as you build and use things near it, and shrinks again where nobody goes any more.
+
+      In her menu you can show the outline of her home for a moment, and add or take out the square you are standing in.
+
+  nanny_housework:
+    requires: Nanny
+    heading: "Nanny keeps house"
+    body: |
+      Turn on Work by Hand in her menu and she harvests and replants crops, collects honey, shears sheep and cuts sugar cane around home.
+
+      With Tidy Chests on she puts things away with others of their kind, and slowly sorts what is already in the chests.
+
+  nanny_hypermess_wait:
+    requires: Hypermess
+    heading: "Hidden: Nanny makes you wait"
+    body: |
+      A strict or warden Nanny who has given you a laxative may leave you in a very full diaper for a while before she changes you, and she will have something to say about it.
+
+  player_size:
+    heading: "Your size"
+    body: |
+      If your server allows it, the settings menu lets you pick how big you are, from a quarter size up to a little taller than normal. Smaller players fit through smaller gaps.
 
   nanny_encouragement:
     requires: Nanny

@@ -119,6 +119,8 @@ Warnings:
 # Nanny NPC System
 Nanny:
   enabled: true
+  # A floating icon above her head when she has run out of something she needs.
+  Need_Icon: true
   # She asks claim/protection plugins first, as her owner (or the little if the owner is offline). false = never ask.
   Respect_Protection: true
   Owner_Timeout_Days: 14
@@ -613,3 +615,19 @@ Effects:
   Puddle_Seconds: 90
   # Block material used for the puddle.
   Puddle_Material: YELLOW_STAINED_GLASS
+
+# The resource pack that comes inside this plugin (the plugin keeps a fresh copy in its folder at every start).
+Resource_Pack:
+  # true = offer the pack to every player when they join, so nobody has to install it by hand.
+  Send: false
+  # true = a player who says no cannot stay on the server (the game itself enforces this).
+  Required: false
+  # Where players download the pack from. Leave empty and the plugin hands it out itself on Port below.
+  # Fill in a web address only when you host the zip somewhere else.
+  Url: ""
+  # Port the plugin hands the pack out on. It must be reachable by players, like the game port.
+  Port: 8163
+  # The address players reach this server on. Leave empty to use the address each player typed to connect.
+  Public_Host: ""
+  # Shown on the player's screen when the pack is offered.
+  Prompt: "This server uses the StoryNook resource pack for its items and clothes."
