@@ -238,6 +238,18 @@ public final class HomeScanner {
         return true;
     }
 
+    /**
+     * Whether a block next to her home shows that the place is built on and belongs with it: the
+     * things she remembers (not water, and not sugar cane, which also grows wild) and fences.
+     */
+    static boolean pullsHomeOut(Material type) {
+        if (type == null) return false;
+        String name = type.name();
+        if (name.endsWith("_FENCE") || name.endsWith("_FENCE_GATE")) return true;
+        HomeMap.Kind kind = HomeMap.kindOf(name);
+        return kind != null && kind != HomeMap.Kind.WATER && kind != HomeMap.Kind.CANE;
+    }
+
     /** Once a day: squares nobody used for a while, and that hold nothing she remembers, drop out. */
     private void expireArea(NannyData data, HomeArea area, HomeMap map, long nowMs) {
         long day = nowMs / DAY_MS;
@@ -306,8 +318,10 @@ public final class HomeScanner {
             } else if (area != null) {
                 seeding.remove(id);
                 expireArea(data, area, map, nowMs);
+                // The ring of squares just outside is looked over too: what is built there joins home.
                 int[] b = area.bounds();
-                cursor = HomeScanCursor.box(b[0], b[2], b[1], b[3], homeY, DOWN, UP);
+                int ring = HomeArea.NEAR * HomeArea.CELL;
+                cursor = HomeScanCursor.box(b[0] - ring, b[2] + ring, b[1] - ring, b[3] + ring, homeY, DOWN, UP);
             } else {
                 cursor = new HomeScanCursor(homeX, homeY, homeZ, radius, DOWN, UP);
             }
@@ -320,9 +334,25 @@ public final class HomeScanner {
             int y = cursor.y();
             int z = cursor.z();
             boolean seedingNow = area != null && seeding.contains(id);
-            if (!world.isChunkLoaded(x >> 4, z >> 4) || (area != null && !seedingNow && !area.contains(x, z))) {
+            boolean outside = area != null && !seedingNow && !area.contains(x, z);
+            if (!world.isChunkLoaded(x >> 4, z >> 4) || (outside && !area.near(x, z))) {
                 // Never load a chunk just to scan it; and the box round a grown area has gaps.
                 cursor.skipColumn();
+                looked++;
+                continue;
+            }
+            if (outside) {
+                // Next to home: something built here makes the square part of home (when the
+                // household may use it; another player's claim stays out).
+                Block built = world.getBlockAt(x, y, z);
+                if (pullsHomeOut(built.getType()) && com.storynook.nanny.Protection.wouldAllowUse(data, built)
+                        && area.use(x, z, nowMs / DAY_MS)) {
+                    rescanSoon.add(id);   // go round again: the square beyond may join next
+                    saveArea(data, area);
+                    cursor.skipColumn();  // its blocks are recorded on that next round
+                } else {
+                    cursor.advance();
+                }
                 looked++;
                 continue;
             }

@@ -114,4 +114,14 @@ public class HomeAreaTest {
         assertFalse(a.include(300, 300, 1));
         assertEquals(1, a.expire(99, 7, null), "an included square can still drop out");
     }
+
+    @Test
+    public void nearMeansNextToHomeAndNotTakenOut() {
+        HomeArea a = home();
+        assertTrue(a.near(115, -50));
+        assertFalse(a.near(100, -50), "already home");
+        assertFalse(a.near(600, -50), "too far");
+        a.remove(115, -50);
+        assertFalse(a.near(115, -50), "taken out by hand");
+    }
 }

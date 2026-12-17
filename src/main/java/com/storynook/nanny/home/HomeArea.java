@@ -101,6 +101,16 @@ public final class HomeArea {
         return true;
     }
 
+    /** True for a square that is not home yet, was not taken out by hand, and lies next to home. */
+    public synchronized boolean near(int x, int z) {
+        int cx = cell(x);
+        int cz = cell(z);
+        if (isSeed(cx, cz)) return false;
+        Cell c = new Cell(cx, cz);
+        if (members.containsKey(c) || excluded.contains(c)) return false;
+        return touchesArea(cx, cz);
+    }
+
     public synchronized boolean add(int x, int z, long day) {
         int cx = cell(x);
         int cz = cell(z);

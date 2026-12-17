@@ -91,6 +91,27 @@ public final class Protection {
     }
 
     /** May she use this switch, door, container, furnace? */
+    /**
+     * Like {@link #mayUse} but without her saying or noting anything when the answer is no. For
+     * looking ahead (should this spot become part of her home?) and not for an action.
+     */
+    public static boolean wouldAllowUse(NannyData data, Block block) {
+        if (!enabled()) return true;
+        if (data == null || block == null) return false;
+        Player actor = actor(data, null);
+        if (actor == null) return false;
+        String key = actor.getUniqueId() + "|" + block.getWorld().getName() + "|"
+                + block.getX() + "|" + block.getY() + "|" + block.getZ();
+        Boolean known = CACHE.get(data.getNannyUUID(), key);
+        if (known != null) return known;
+        boolean allow = true;
+        PlayerInteractEvent ev = new PlayerInteractEvent(actor, Action.RIGHT_CLICK_BLOCK,
+                null, block, BlockFace.UP, EquipmentSlot.HAND);
+        if (fire(ev)) allow = ev.useInteractedBlock() != Event.Result.DENY;
+        CACHE.put(data.getNannyUUID(), key, allow);
+        return allow;
+    }
+
     public static boolean mayUse(NannyData data, Player little, Block block) {
         if (!enabled()) return true;
         if (data == null || block == null) return false;

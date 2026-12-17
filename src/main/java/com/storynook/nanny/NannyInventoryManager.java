@@ -675,8 +675,13 @@ public class NannyInventoryManager {
         List<String> parts = new ArrayList<>();
         int woolNeeded = Math.max(0, stuffersShort - wool);
         if (woolNeeded > 0) parts.add(woolNeeded + " more white wool");
-        int slimeNeeded = Math.max(0, TAPE_SLIME * tapesShort - slime - honey);
-        if (slimeNeeded > 0) parts.add(slimeNeeded + " more slime balls");
+        // A tape takes 2 honey bottles or 2 slime balls (not one of each), so she asks for either.
+        int tapesPossible = slime / TAPE_SLIME + honey / TAPE_SLIME;
+        int stickyNeeded = Math.max(0, tapesShort - tapesPossible) * TAPE_SLIME;
+        if (stickyNeeded > 0) stickyNeeded -= Math.max(slime % TAPE_SLIME, honey % TAPE_SLIME);
+        if (stickyNeeded > 0) {
+            parts.add(stickyNeeded + " more honey " + (stickyNeeded == 1 ? "bottle" : "bottles") + " or slime balls");
+        }
         int caneNeeded = Math.max(0, paperNeeded - paper);
         if (caneNeeded > 0) parts.add(caneNeeded + " more sugar cane");
         if (parts.isEmpty()) return "I have what I need.";
