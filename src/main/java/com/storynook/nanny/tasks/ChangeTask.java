@@ -74,6 +74,9 @@ public final class ChangeTask implements NannyTask {
             // Refusal gate: honors per-little refusal state and mood-configured unlock condition.
             needsChange = engine.shouldChangeLittle(data, stats, little);
         }
+        // Stuck on a hyper mess: only a change frees them, so she never waits for more (not even
+        // during a diaper punishment, which otherwise wants the diaper wet AND messy first).
+        if (!needsChange && stuck(little)) needsChange = true;
         if (!needsChange) return null;
 
         if (data.isOutOf("diapers")) return null;
@@ -209,5 +212,14 @@ public final class ChangeTask implements NannyTask {
             }
         }
         return Result.CONTINUE;
+    }
+
+    private static boolean stuck(Player little) {
+        try {
+            com.storynook.Plugin p = org.bukkit.plugin.java.JavaPlugin.getPlugin(com.storynook.Plugin.class);
+            return p.getHypermessManager() != null && p.getHypermessManager().isStuck(little);
+        } catch (RuntimeException | LinkageError e) {
+            return false;   // unit tests have no plugin
+        }
     }
 }

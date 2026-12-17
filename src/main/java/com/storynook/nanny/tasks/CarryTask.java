@@ -88,6 +88,9 @@ public final class CarryTask implements NannyTask {
         PlayerStats stats = (plugin != null) ? plugin.getPlayerStats(little.getUniqueId()) : null;
         if (stats == null) return null;
 
+        // A little stuck on a hyper mess cannot be picked up; she changes them where they sit.
+        if (plugin.getHypermessManager() != null && plugin.getHypermessManager().isStuck(little)) return null;
+
         CarryDestination chosen = pickDestinationFor(stats, data, little);
         if (chosen == null) return null;
         int p = chosen.priority(stats, data, little);

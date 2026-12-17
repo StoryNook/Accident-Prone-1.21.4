@@ -366,9 +366,16 @@ public final class BulgePreview implements Listener {
         s.busy = true;
         try {
             if (s.seat != null) {
-                s.seat.eject();
-                s.seat.remove();
+                // Riders are let off one at a time: Entity.eject() threw when a dismount handler changed
+                // the riders under it, which left the model and the seat behind and broke the change.
+                Entity seat = s.seat;
                 s.seat = null;
+                try {
+                    for (Entity rider : new java.util.ArrayList<>(seat.getPassengers())) rider.leaveVehicle();
+                } catch (RuntimeException e) {
+                    // the seat is removed just below, which lets everyone off anyway
+                }
+                try { seat.remove(); } catch (RuntimeException e) { /* already gone */ }
             }
             if (s.ground != null && p.isOnline()) {
                 Location back = s.ground.clone();
@@ -385,9 +392,15 @@ public final class BulgePreview implements Listener {
         State s = states.remove(id);
         if (s == null) return;
         Player p = plugin.getServer().getPlayer(id);
-        if (s.lifted && p != null) unseat(p, s);
-        if (s.seat != null) s.seat.remove();
-        if (s.part != null) s.part.remove();
+        try {
+            if (s.lifted && p != null) unseat(p, s);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[Sag] could not set " + p.getName() + " down cleanly: " + e);
+        } finally {
+            // Whatever happened above, nothing of the sag stays in the world.
+            try { if (s.seat != null) s.seat.remove(); } catch (RuntimeException e) { /* gone */ }
+            try { if (s.part != null) s.part.remove(); } catch (RuntimeException e) { /* gone */ }
+        }
     }
 
     // ------------------------------------------------------------ every tick
