@@ -104,18 +104,24 @@ public final class SagDriver {
         }
         // Never lift someone off a changing table, out of a crib or out of a carry: until they are
         // set down it stays at the biggest size that can still walk.
+        // In a high chair the chair is the seat: they are not lifted off it, but they are every bit as
+        // stuck (not let out, not carried, changed where they sit) until the change.
+        boolean chair = false;
         if (model != null && BulgeMath.lifted(level) && !preview.isLifted(p) && p.getVehicle() != null) {
+            chair = inHighchair(p);
             level = BulgeMath.LIFT_LEVEL - 1;
             model = BulgeMath.modelName(level);
         }
+        if (chair) chairStuck.add(p.getUniqueId()); else chairStuck.remove(p.getUniqueId());
         if (model != null && !BulgeMath.lifted(level) && bodyHidden(p)) model = null;
         if (model == null) preview.hide(p); else preview.show(p, level, model);
 
-        boolean stuck = model != null && BulgeMath.lifted(level);
+        boolean stuck = chair || (model != null && BulgeMath.lifted(level));
         if (stuck && !stats.getHypermessStuck()) {
             stats.setHypermessStuck(true);
-            p.sendMessage(ChatColor.DARK_RED
-                    + "You can't hold anything more. You're stuck on the mess until you are changed.");
+            p.sendMessage(ChatColor.DARK_RED + (chair
+                    ? "You can't hold anything more. You're stuck in the chair until you are changed."
+                    : "You can't hold anything more. You're stuck on the mess until you are changed."));
             fire(p, stats, com.storynook.Integrations.events.ActionId.HYPERMESS_TRIGGERED);
         } else if (!stuck && stats.getHypermessStuck()) {
             stats.setHypermessStuck(false);
@@ -124,7 +130,7 @@ public final class SagDriver {
 
         // Two warnings on the way up, each said once.
         UUID id = p.getUniqueId();
-        if (model == null || !model.equals(BulgeMath.modelName(level)) || level < BulgeMath.LIFT_LEVEL - 2) {
+        if (chair || model == null || !model.equals(BulgeMath.modelName(level)) || level < BulgeMath.LIFT_LEVEL - 2) {
             warned.remove(id);
         } else if (level < BulgeMath.LIFT_LEVEL && !Integer.valueOf(level).equals(warned.get(id))) {
             warned.put(id, level);
@@ -149,16 +155,26 @@ public final class SagDriver {
     /** A change happened: the sag goes at once (the numbers are reset by the change itself). */
     public void release(Player p) {
         warned.remove(p.getUniqueId());
+        chairStuck.remove(p.getUniqueId());
         preview.hide(p);
     }
 
     /** Lifted off the ground by the mess and unable to walk. */
     public boolean isStuck(Player p) {
-        return preview.isLifted(p) && !preview.isManual(p);
+        return (preview.isLifted(p) && !preview.isManual(p)) || chairStuck.contains(p.getUniqueId());
     }
 
     public void forget(UUID id) {
         warned.remove(id);
+        chairStuck.remove(id);
+    }
+
+    /** Players whose diaper would lift them, were they not sitting in a high chair. */
+    private final java.util.Set<UUID> chairStuck = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private boolean inHighchair(Player p) {
+        return plugin.getHighchairRegistry() != null
+                && plugin.getHighchairRegistry().highchairIdForLittle(p.getUniqueId()) != null;
     }
 
     private static boolean bodyHidden(Player p) {

@@ -18,4 +18,16 @@ public class HighchairMealTest {
         assertTrue(HighchairDestination.mealOver(8, 14, true, 10_000L));
         assertTrue(HighchairDestination.mealOver(8, 14, false, HighchairDestination.MEAL_MILLIS + 1));
     }
+
+    @Test
+    public void aFinishedMealDoesNotEndTheSittingWhileTheDiaperIsStillInPlay() {
+        assertTrue(HighchairDestination.mayLetOut(true, false, false, 60_000L));
+        // she is letting a laxative work, or they are too full to move: they stay
+        assertFalse(HighchairDestination.mayLetOut(true, true, false, 60_000L));
+        assertFalse(HighchairDestination.mayLetOut(true, false, true, 60_000L));
+        // still eating
+        assertFalse(HighchairDestination.mayLetOut(false, false, false, 60_000L));
+        // but never for ever
+        assertTrue(HighchairDestination.mayLetOut(false, true, true, HighchairDestination.HARD_CAP_MILLIS + 1));
+    }
 }

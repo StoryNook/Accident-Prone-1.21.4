@@ -46,6 +46,22 @@ public final class HighchairDestination implements CarryDestination {
     @Override public String id() { return "highchair"; }
     @Override public Capability requiredCapability() { return Capability.BASIC_CARE; }
 
+    /** However things stand, nobody sits in the chair longer than this. */
+    static final long HARD_CAP_MILLIS = 900_000L;
+
+    /**
+     * Whether she lifts them out now. A finished meal is not enough while she is waiting on a
+     * laxative to fill the diaper, or while they are too full to move: they stay in the chair
+     * until the change. The hard cap ends it whatever happened.
+     */
+    static boolean mayLetOut(boolean mealOver, boolean waitingOnMess, boolean stuck, long seatedForMillis) {
+        if (seatedForMillis > HARD_CAP_MILLIS) return true;
+        return mealOver && !waitingOnMess && !stuck;
+    }
+
+    /** Littles she has told they are staying in the chair, so she says it once a sitting. */
+    private final java.util.Set<UUID> toldToStay = ConcurrentHashMap.newKeySet();
+
     /** True when the meal is over: fed, out of food, or it has gone on long enough. */
     static boolean mealOver(int food, int feedThreshold, boolean outOfFood, long seatedForMillis) {
         return food >= feedThreshold || outOfFood || seatedForMillis > MEAL_MILLIS;
@@ -61,13 +77,27 @@ public final class HighchairDestination implements CarryDestination {
             // In a chair already. One she sat them in is hers to end; their own sitting is left alone.
             Long since = seatedAt.get(id);
             if (since != null && data.getNannyUUID() != null
-                    && data.getNannyUUID().equals(r.placerForLittle(id))
-                    && mealOver(little.getFoodLevel(), data.getFeedThreshold(), data.isOutOf("food"), now - since)) {
-                letOut(data, little);
+                    && data.getNannyUUID().equals(r.placerForLittle(id))) {
+                boolean over = mealOver(little.getFoodLevel(), data.getFeedThreshold(), data.isOutOf("food"), now - since);
+                boolean waiting = plugin != null && stats != null
+                        && com.storynook.nanny.HyperMessWait.waiting(plugin, data, stats, little);
+                boolean stuck = plugin != null && plugin.getHypermessManager() != null
+                        && plugin.getHypermessManager().isStuck(little);
+                if (mayLetOut(over, waiting, stuck, now - since)) {
+                    letOut(data, little);
+                } else if (over && toldToStay.add(id)) {
+                    say(data, little, "Not yet, " + little.getName()
+                            + ". You stay in that chair until your diaper has been seen to.");
+                    if (com.storynook.debug.TestEvents.isEnabled()) {
+                        com.storynook.debug.TestEvents.event("nanny_mealtime", little.getName(), "action", "stay",
+                                "waiting", String.valueOf(waiting), "stuck", String.valueOf(stuck));
+                    }
+                }
             }
             return -1;
         }
         seatedAt.remove(id);
+        toldToStay.remove(id);
         if (little.isInsideVehicle() || little.isSleeping()) return -1;
         if (little.getFoodLevel() >= data.getFeedThreshold() || data.isOutOf("food")) return -1;
         Long wait = notBefore.get(id);
@@ -83,6 +113,7 @@ public final class HighchairDestination implements CarryDestination {
     private void letOut(NannyData data, Player little) {
         UUID id = little.getUniqueId();
         seatedAt.remove(id);
+        toldToStay.remove(id);
         notBefore.put(id, System.currentTimeMillis() + AGAIN_MILLIS);
         HighchairListener listener = plugin != null ? plugin.getHighchairListener() : null;
         if (listener != null) listener.releaseLittle(id);
