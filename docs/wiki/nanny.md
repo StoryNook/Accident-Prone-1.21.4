@@ -532,6 +532,7 @@ What is in her work bag goes where it belongs, one chest at a time: first a ches
 - An item that is split over several chests is gathered into the chest holding most of it.
 - Once nothing is split, an item sitting among another kind of thing (wheat in a chest of planks) moves to a chest whose contents are mostly its own kind.
 - She takes as much of the item as her bag holds, carries it over and puts it in. A chest a player has open is left alone, and a chest that takes nothing is given up on for two minutes.
+- **Inside a chest.** Each time she puts something into a chest or looks into one, she also tidies its inside: split stacks of the same thing are merged and everything is laid out in order, one kind of thing after another and the same item side by side. Not while a player has the chest open, and not with Tidy Chests switched off.
 - It ranks just above standing about, so any real work comes first.
 
 Code: `nanny/house/TidyPolicy` (pure, tested: `choose`, `nextMove`, `mainKind`), `tasks/HouseWorkTask` (the `PUT_AWAY` and `TIDY_TAKE` steps). Test event: `nanny_house_step` with action `TIDY_TAKE`.
@@ -542,7 +543,7 @@ The nine storage slots of a changing table in her home count as her supplies, li
 
 ## Asking her for something she holds
 
-"Can I have 2 glass bottles?", "give me the iron", "I need a torch": when the thing named is in her work bag or among the plain things in her own inventory, she hands it over (the number asked for, or all of it when no number is given; what does not fit in your inventory is dropped at your feet). She does not hand out the plugin's own items or her care supplies this way, except empty bottles. Anything else you ask for goes to her ordinary conversation.
+"Can I have 2 glass bottles?", "give me the iron", "I need a torch": when the thing named is in her work bag or among the plain things in her own inventory, she tosses it across to you, the number asked for or all of it when no number is given. You have to be within 8 blocks; from further away she asks you to come closer. She does not hand out the plugin's own items or her care supplies this way, except empty bottles. Anything else you ask for goes to her ordinary conversation.
 
 ## Where she stands
 

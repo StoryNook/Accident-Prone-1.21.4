@@ -247,6 +247,40 @@ public final class HouseWorkTask implements NannyTask {
     /** Per Nanny: chests that took nothing on her last visit ("x,y,z" -> skip until), so she tries another. */
     private final Map<java.util.UUID, Map<String, Long>> noRoomUntil = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * Tidies the inside of one chest: split stacks of the same thing are merged, and everything is
+     * laid out in order, one kind of thing after another (food, diaper supplies, farm things, tools,
+     * building blocks, the rest) and the same item side by side. Left alone while a player has it open.
+     */
+    static void tidyInside(Inventory inv) {
+        try {
+            if (inv == null || !inv.getViewers().isEmpty()) return;
+            List<ItemStack> stacks = new ArrayList<>();
+            for (ItemStack stack : inv.getContents()) {
+                if (stack == null || stack.getType() == Material.AIR) continue;
+                ItemStack rest = stack.clone();
+                for (ItemStack have : stacks) {
+                    if (rest.getAmount() <= 0) break;
+                    if (!have.isSimilar(rest) || have.getAmount() >= have.getMaxStackSize()) continue;
+                    int add = Math.min(rest.getAmount(), have.getMaxStackSize() - have.getAmount());
+                    have.setAmount(have.getAmount() + add);
+                    rest.setAmount(rest.getAmount() - add);
+                }
+                if (rest.getAmount() > 0) stacks.add(rest);
+            }
+            if (stacks.size() > inv.getSize()) return;   // cannot happen, but never lose an item
+            stacks.sort(java.util.Comparator
+                    .comparingInt((ItemStack st) -> TidyPolicy.kindOf(HomeScanner.itemKey(st)).ordinal())
+                    .thenComparing(st -> String.valueOf(HomeScanner.itemKey(st)))
+                    .thenComparing(st -> -st.getAmount()));
+            ItemStack[] laid = new ItemStack[inv.getSize()];
+            for (int i = 0; i < stacks.size(); i++) laid[i] = stacks.get(i);
+            inv.setContents(laid);
+        } catch (RuntimeException e) {
+            // a chest left as it was is better than an error
+        }
+    }
+
     /** The first thing in her bag she would put away; null when she has none. */
     private static ItemStack firstToPutAway(NannyData data) {
         for (ItemStack stack : data.getWorkBag()) {
@@ -350,6 +384,10 @@ public final class HouseWorkTask implements NannyTask {
             int moved = 0;
             switch (p.action()) {
                 case "LOOK" -> {
+                    if (block != null && data.isTidyChests()
+                            && block.getState() instanceof InventoryHolder looked) {
+                        tidyInside(looked.getInventory());
+                    }
                     if (block != null) scanner.remember(data, block, now);
                 }
                 case "FETCH_INPUT", "FETCH_FUEL" -> {
@@ -476,6 +514,7 @@ public final class HouseWorkTask implements NannyTask {
                             moved += before - back;
                         }
                     }
+                    if (data.isTidyChests()) tidyInside(inv);
                     data.markDirty();
                     scanner.remember(data, block, now);
                     String key = tidyKey.get(id);

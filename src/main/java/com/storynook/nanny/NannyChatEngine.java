@@ -2551,8 +2551,20 @@ public class NannyChatEngine implements Listener {
         }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {
-            return " (They just used their diaper. You approve: that is what it is for. Say so in your"
-                 + " own voice. Do not coo, do not comfort, and do not offer to clean them up.)";
+            // A different angle each time, or she says the same sentence after every accident.
+            String[] angles = {
+                "Remark on how full or heavy it is getting.",
+                "Tell them to carry on with what they were doing.",
+                "Remind them it stays on, however they feel about it.",
+                "Note, drily, that they did not even try to stop it.",
+                "Say you heard or noticed it, and leave it at that.",
+                "Tell them that is exactly what you expect of them now.",
+                "Mention how often it has been today, without giving a number you do not know.",
+            };
+            String angle = angles[java.util.concurrent.ThreadLocalRandom.current().nextInt(angles.length)];
+            return " (They just used their diaper, and you approve of them using it. " + angle
+                 + " Use your own words and do NOT repeat a sentence you have said before in this"
+                 + " conversation. Do not coo, do not comfort, and do not offer to clean them up.)";
         }
         return " (They just had an accident in their diaper.)";
     }

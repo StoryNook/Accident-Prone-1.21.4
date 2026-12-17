@@ -49,6 +49,19 @@ Rash:
   # so it never weakens the stronger slowness from a full diaper)
   rash_slowness: true
 
+# What an incontinence level (1 to 10) means. Level 1 is full control: no accident before the
+# bladder or bowels are full, and only a plain reminder now and then. Level 10 is none: it can
+# happen at almost any amount, with no warning and sometimes no message. In between it scales, and
+# that is where the "hold sneak" prompts are. The chances are per check, about every 14 seconds.
+Incontinence_Model:
+  # The fullness from which a level 10 player can have an accident (level 1 is always 100).
+  Lowest_Start: 5
+  # The chance of an accident per check once 100% full, for everyone, and its ceiling as it is held longer.
+  Chance_At_Full: 0.5
+  Chance_Max: 0.9
+  # How often a level 10 accident comes with no message at all (less at lower levels, never at level 1).
+  Silent_Max: 0.35
+
 #Control what other players can change
 Settings_Menu:
 #Can players choose their own size in the Settings menu? Uses the game's scale attribute, so the

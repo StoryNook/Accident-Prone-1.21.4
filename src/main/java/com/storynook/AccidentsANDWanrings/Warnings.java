@@ -55,48 +55,44 @@ public class Warnings {
     }
   }
           
+  /** Per player and need: when the last plain reminder was shown (full control only). */
+  private static final java.util.Map<String, Long> lastReminderMs = new java.util.concurrent.ConcurrentHashMap<>();
+
   private static void handleWarning(Player player, PlayerStats stats, boolean isBladder) {
     double fullness = isBladder ? stats.getBladder() : stats.getBowels();
     fullness += stats.getUrgeToGo();
     double incontinenceLevel = isBladder ? stats.getBladderIncontinence() : stats.getBowelIncontinence();
-    double minFullnessForAccident = 100 - (8 * (incontinenceLevel - 1));
-    if (minFullnessForAccident <= fullness) {
-      double accidentProbability;
-      if (incontinenceLevel >= 10.0) {
-        accidentProbability = 0.95;
-      } else if (incontinenceLevel >= 9.0) {
-          accidentProbability = 0.80;
-      } else if (incontinenceLevel >= 8.0) {
-          accidentProbability = 0.70;
-      } else if (incontinenceLevel >= 7.0) {
-          accidentProbability = 0.60;
-      } else if (incontinenceLevel >= 6.0) {
-          accidentProbability = 0.50;
-      } else if (incontinenceLevel >= 5.0) {
-          accidentProbability = 0.40;
-      } else if (incontinenceLevel >= 4.0) {
-          accidentProbability = 0.25;
-      } else if (incontinenceLevel >= 3.0) {
-          accidentProbability = 0.20;
-      } else if (incontinenceLevel >= 2.0) {
-          accidentProbability = 0.15;
-      } else if (incontinenceLevel >= 0.0) {
-          accidentProbability = 0.10;
-      } else {
-          accidentProbability = 0.0;
-      }
-
-      accidentProbability *= fullness / 100;
-      accidentProbability = Math.min(accidentProbability, 1.0);
-      double random = Math.random();
-
-      if (random < accidentProbability) {
-        HandleAccident.handleAccident(isBladder, player, true, "Couldn't Hold");
-        return;
-      }
-      return; 
+    // What the level means is in IncontinenceModel: 1 is full control, 10 is none.
+    IncontinenceModel.Tuning tuning = new IncontinenceModel.Tuning(
+        plugin.getConfig().getDouble("Incontinence_Model.Lowest_Start", 5.0),
+        plugin.getConfig().getDouble("Incontinence_Model.Chance_At_Full", 0.50),
+        plugin.getConfig().getDouble("Incontinence_Model.Chance_Max", 0.90),
+        plugin.getConfig().getDouble("Incontinence_Model.Silent_Max", 0.35));
+    if (Math.random() < IncontinenceModel.accidentChance(incontinenceLevel, fullness, tuning)) {
+      boolean silent = Math.random() < IncontinenceModel.silentChance(incontinenceLevel, tuning);
+      HandleAccident.handleAccident(isBladder, player, true, silent ? "SILENT" : "Couldn't Hold");
+      return;
     }
-    else if ((fullness/10) >= ((Math.random() * 8) + 1)) {
+    IncontinenceModel.Prompt prompt = IncontinenceModel.prompt(incontinenceLevel);
+    if (prompt == IncontinenceModel.Prompt.NONE) return;          // no control: no warnings at all
+    if (prompt == IncontinenceModel.Prompt.REMINDER) {
+      // Full control: a plain reminder now and then, never a "hold it" demand. It still opens the
+      // toilet window, like any warning.
+      if (fullness < 40) return;
+      long nowMs = System.currentTimeMillis();
+      String key = player.getUniqueId() + (isBladder ? ":b" : ":m");
+      Long last = lastReminderMs.get(key);
+      long gap = fullness >= 90 ? 30_000L : fullness >= 70 ? 60_000L : 120_000L;
+      if (last != null && nowMs - last < gap) return;
+      lastReminderMs.put(key, nowMs);
+      if (!isBladder) PlaySounds.playsounds(player,"tummyrumble", 5,1.0,0.2, false);
+      player.sendMessage(ChatColor.GOLD + (fullness >= 85
+          ? (isBladder ? plugin.getRandomMessage("Desperate_Pee") : plugin.getRandomMessage("Desperate_Poop"))
+          : (isBladder ? plugin.getRandomMessage("Need_To_Pee") : plugin.getRandomMessage("Need_To_Poop"))));
+      stampWarning(player, isBladder);
+      return;
+    }
+    if ((fullness/10) >= ((Math.random() * 8) + 1)) {
       if (!isBladder) {
         PlaySounds.playsounds(player,"tummyrumble", 5,1.0,0.2, false);
       }

@@ -170,3 +170,22 @@ The proactive threshold reuses `MinFill` (root key, default 30) — no separate 
 ## Player-facing documentation
 
 `welcomebook.yml` has a `toilet_smarts` section (gated `requires: Accidents`) that explains this behavior to players. Its `order:` entry sits between `toilets` and `accidents`.
+
+## What an incontinence level means (`IncontinenceModel`)
+
+This replaces the older accident table and applies to every check (about every 14 seconds). Accidents raise a player's level and toilet use lowers it, as before.
+
+| | Level 1 | Level 5 | Level 10 |
+|---|---|---|---|
+| Accidents can start at | 100% full | about 58% | 5% |
+| Chance per check below 100% | none | up to about 33% | 4% when nearly empty, up to 74% |
+| Chance per check from 100% | 50%, rising 4 points per percent over, to 90% | the same | the same |
+| What the player is told | a plain reminder | a "hold sneak" prompt (may not show) | nothing |
+| Accident with no message | never | about 1 in 15 | about 1 in 3 |
+
+- **Level 1 is full control.** No accident before 100%, and never a "hold sneak" demand. A plain reminder shows from 40% full: every 2 minutes, every minute from 70%, every 30 seconds from 90%. It opens the toilet window like any warning.
+- **Levels 2 to 8** get the "hold sneak" prompt (still thinned out by `Warnings.Probability_*`), and ignoring it causes an accident, as before.
+- **Levels 9 and 10** get no warnings at all.
+- **Past 100% everyone is at real risk.**
+
+The numbers are in the config under `Incontinence_Model` (`Lowest_Start`, `Chance_At_Full`, `Chance_Max`, `Silent_Max`). Code: `AccidentsANDWanrings/IncontinenceModel` (pure, tested), used by `Warnings.handleWarning`.

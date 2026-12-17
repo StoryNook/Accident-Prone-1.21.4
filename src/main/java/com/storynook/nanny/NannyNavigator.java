@@ -365,6 +365,12 @@ public class NannyNavigator {
         // A short hop only (the far side of a gate or a low wall). From further away she is left
         // where the walk ended and sets off again; being teleported round the home is jarring.
         double gap = sameWorld ? here.distanceSquared(currentTarget) : Double.MAX_VALUE;
+        if (gap > 9.0 && com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("nanny_walk_short", data.getName(),
+                    "from", here.getBlockX() + "," + here.getBlockY() + "," + here.getBlockZ(),
+                    "to", currentTarget.getBlockX() + "," + currentTarget.getBlockY() + "," + currentTarget.getBlockZ(),
+                    "gap", String.valueOf((int) Math.sqrt(Math.min(gap, 1.0e8))));
+        }
         if (sameWorld && gap > 9.0 && tryGate(here)) return;   // on her way again, through a gate
         if (!sameWorld || (gap > 9.0 && gap <= MAX_HOP * MAX_HOP)) {
             entity.teleportTo(currentTarget);

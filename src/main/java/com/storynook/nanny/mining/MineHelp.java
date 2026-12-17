@@ -463,6 +463,7 @@ public final class MineHelp implements Listener {
             case LIST:
                 return listSentence(houseWork.bagCounts(data));
             case GIVE_ALL: {
+                if (!nearEnough(data, speaker)) return "Come a bit closer and I'll hand it over.";
                 int moved = 0;
                 for (String name : new ArrayList<>(houseWork.bagCounts(data).keySet())) {
                     Material m = Material.matchMaterial(name);
@@ -471,6 +472,7 @@ public final class MineHelp implements Listener {
                 return moved > 0 ? "Here you go." : "I'm not carrying anything.";
             }
             case GIVE: {
+                if (!nearEnough(data, speaker)) return "Come a bit closer and I'll hand it over.";
                 Material m = req.item() == null ? null : Material.matchMaterial(req.item());
                 int moved = m == null ? 0 : giveSome(data, speaker, m, req.count());
                 return moved > 0 ? "Here you go."
@@ -547,9 +549,45 @@ public final class MineHelp implements Listener {
         return moved;
     }
 
-    private static void handTo(Player player, ItemStack stack) {
-        Map<Integer, ItemStack> left = player.getInventory().addItem(stack);
-        for (ItemStack rest : left.values()) player.getWorld().dropItemNaturally(player.getLocation(), rest);
+    /** She tosses it across, as a player would, so it is seen coming; it never just appears in the inventory. */
+    private void handTo(Player player, ItemStack stack) {
+        try {
+            com.storynook.nanny.NannyEntity her = null;
+            for (com.storynook.nanny.NannyEntity e : manager.getActiveNannies().values()) {
+                Location at = e.getLocation();
+                if (at != null && at.getWorld() == player.getWorld() && at.distanceSquared(player.getLocation()) <= TOSS_RANGE * TOSS_RANGE) {
+                    her = e;
+                    break;
+                }
+            }
+            if (her != null) {
+                Location from = her.getLocation().add(0, 1.3, 0);
+                org.bukkit.util.Vector way = player.getLocation().add(0, 1.0, 0).toVector().subtract(from.toVector());
+                double far = Math.max(0.5, way.length());
+                org.bukkit.entity.Item item = from.getWorld().dropItem(from, stack);
+                item.setPickupDelay(15);
+                item.setVelocity(way.normalize().multiply(Math.min(0.45, 0.12 + far * 0.05)).setY(0.25));
+                her.faceLocation(player.getLocation());
+                return;
+            }
+        } catch (RuntimeException e) {
+            // fall back to dropping it at their feet
+        }
+        player.getWorld().dropItemNaturally(player.getLocation(), stack);
+    }
+
+    /** She hands things over to a player this close; from further away she asks them to come nearer. */
+    public static final double TOSS_RANGE = 8.0;
+
+    private boolean nearEnough(NannyData data, Player player) {
+        try {
+            com.storynook.nanny.NannyEntity her = manager.getActiveNannies().get(data.getNannyUUID());
+            Location at = her == null ? null : her.getLocation();
+            return at != null && at.getWorld() == player.getWorld()
+                    && at.distanceSquared(player.getLocation()) <= TOSS_RANGE * TOSS_RANGE;
+        } catch (RuntimeException e) {
+            return true;
+        }
     }
 
     /** Moves all of one material from her bag to the player; what does not fit is dropped at their feet. */
@@ -559,10 +597,7 @@ public final class MineHelp implements Listener {
             ItemStack got = houseWork.takeFromBag(data, type, type.getMaxStackSize());
             if (got == null) break;
             moved += got.getAmount();
-            Map<Integer, ItemStack> left = player.getInventory().addItem(got);
-            for (ItemStack rest : left.values()) {
-                player.getWorld().dropItemNaturally(player.getLocation(), rest);
-            }
+            handTo(player, got);
         }
         return moved;
     }

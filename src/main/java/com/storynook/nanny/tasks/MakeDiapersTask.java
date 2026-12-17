@@ -91,7 +91,7 @@ public final class MakeDiapersTask implements NannyTask {
         // the very work that would fetch them). Look again in half a minute.
         String was = blockedWhy.get(id);
         if (was != null && engine.getInventoryManager() != null) {
-            if (was.equals(engine.getInventoryManager().diaperShortage(data))) {
+            if (was.startsWith(engine.getInventoryManager().diaperShortage(data))) {
                 restUntilMs.put(id, System.currentTimeMillis() + 30_000L);
                 return null;
             }
@@ -163,6 +163,11 @@ public final class MakeDiapersTask implements NannyTask {
             }
             // Stuck: say what she is missing and leave her alone for a while.
             String why = inv.diaperShortage(data);
+            // Not just what is missing: what she is going to do about it.
+            String plan = why.contains("honey") ? " I'll keep an eye on the hives."
+                    : why.contains("wool") ? " I'll see to the sheep."
+                    : why.contains("sugar cane") ? " I'll check the sugar cane." : "";
+            if (data.isHandWork() && why.startsWith("I need")) why = why + plan;
             blockedWhy.put(id, why);
             if (why != null) say(data, little, why);
             if (TestEvents.isEnabled()) {

@@ -214,8 +214,18 @@ public final class HandWorkTask implements NannyTask {
         if (!key.equals(tryingKey.get(id))) {
             tryingKey.put(id, key);
             tryingSince.put(id, nowMs);
+            if (TestEvents.isEnabled()) {
+                TestEvents.event("nanny_hand_target", little.getName(),
+                        "what", best[3] == KIND_CROP ? "crop" : best[3] == KIND_HIVE ? "hive" : best[3] == KIND_CANE ? "cane" : "sheep",
+                        "at", best[0] + "," + best[1] + "," + best[2],
+                        "from", nannyLoc.getBlockX() + "," + nannyLoc.getBlockY() + "," + nannyLoc.getBlockZ());
+            }
         } else if (nowMs - tryingSince.getOrDefault(id, nowMs) > REACH_PATIENCE_MS) {
             gaveUp.computeIfAbsent(id, k -> new ConcurrentHashMap<>()).put(key, nowMs + GIVE_UP_MS);
+            if (TestEvents.isEnabled()) {
+                TestEvents.event("nanny_hand_giveup", little.getName(), "target", key,
+                        "from", nannyLoc.getBlockX() + "," + nannyLoc.getBlockY() + "," + nannyLoc.getBlockZ());
+            }
             tryingKey.remove(id);
             targets.remove(id);
             sheepTargets.remove(id);
