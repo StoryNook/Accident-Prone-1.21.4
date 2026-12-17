@@ -114,4 +114,19 @@ public class HighchairRegistryTest {
 
         assertNull(reg.highchairIdForLittle(little));
     }
+
+    @org.junit.jupiter.api.Test
+    public void nearestFreeChairSkipsTakenAndFarOnes() {
+        HighchairRegistry r = new HighchairRegistry();
+        java.util.UUID near = java.util.UUID.randomUUID(), far = java.util.UUID.randomUUID();
+        java.util.UUID o = java.util.UUID.randomUUID();
+        r.register(new Highchair(near, "world", 5, 64, 5, 0f, 0, java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), o));
+        r.register(new Highchair(far, "world", 15, 64, 5, 0f, 0, java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), o));
+        org.junit.jupiter.api.Assertions.assertEquals(near, r.findNearestFree("world", 4, 64, 5, 20).id());
+        java.util.UUID little = java.util.UUID.randomUUID();
+        r.recordSeating(little, near, HighchairRegistry.LockMode.SELF, null);
+        org.junit.jupiter.api.Assertions.assertEquals(far, r.findNearestFree("world", 4, 64, 5, 20).id());
+        org.junit.jupiter.api.Assertions.assertNull(r.findNearestFree("world", 4, 64, 5, 5));
+        org.junit.jupiter.api.Assertions.assertNull(r.findNearestFree("nether", 4, 64, 5, 20));
+    }
 }

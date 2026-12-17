@@ -69,10 +69,11 @@ public class CarryDestinationPriorityTest {
     }
 
     @Test
-    public void crib_returnsBasePriority_whenLittleHungry() {
+    public void crib_isNotForAHungryLittle() {
+        // A hungry little used to be put in the crib; mealtime is at the high chair now.
         CribDestination d = new CribDestination(null);
         little.setFoodLevel(6);
-        assertEquals(60, d.priority(stats, data, little));
+        assertEquals(-1, d.priority(stats, data, little));
     }
 
     // -------- ToiletDestination ---------------------------------------------

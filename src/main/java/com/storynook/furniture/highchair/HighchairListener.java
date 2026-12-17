@@ -90,7 +90,7 @@ public class HighchairListener implements Listener {
      * anchor, mounts the little as a passenger, and records bookkeeping. The
      * caller is responsible for {@code registry.recordSeating(...)}.
      */
-    void spawnSeatAndMount(Highchair h, Player little) {
+    public void spawnSeatAndMount(Highchair h, Player little) {
         if (h.world() == null) return;
         // The barrier sits at originY..originY+1; we want the little's butt on top
         // of the barrier (= top of the seat). A marker ArmorStand has zero

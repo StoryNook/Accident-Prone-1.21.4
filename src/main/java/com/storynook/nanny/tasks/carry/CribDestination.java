@@ -47,7 +47,6 @@ public final class CribDestination implements CarryDestination {
         bedtime.remove(little.getUniqueId());
         untag(little);
         if (little.isInsideVehicle()) return -1;
-        if (little.getFoodLevel() <= 6) return 60;
         // Bedtime: at night a little who is not asleep goes into a free crib, when one is near.
         if (night && !little.isSleeping()) {
             CribRegistry r = registry();

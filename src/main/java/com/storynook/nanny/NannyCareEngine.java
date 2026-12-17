@@ -146,6 +146,7 @@ public class NannyCareEngine {
         java.util.List<com.storynook.nanny.tasks.carry.CarryDestination> carryDests = java.util.List.of(
             new com.storynook.nanny.tasks.carry.TableDestination(plugin),
             new com.storynook.nanny.tasks.carry.CribDestination(plugin),
+            new com.storynook.nanny.tasks.carry.HighchairDestination(plugin),
             new com.storynook.nanny.tasks.carry.ToiletDestination(
                 plugin, littleId -> plugin.isOnToilet(littleId)),
             new com.storynook.nanny.tasks.carry.TrapDestination(plugin));

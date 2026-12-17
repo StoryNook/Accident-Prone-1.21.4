@@ -555,6 +555,12 @@ On the AI chat tier she is told whether she is about to change the little, so sh
 
 She carries a little to the changing table only when she is going to change them there: not during a diaper punishment before the diaper is both wet and messy, and not while the little may refuse a change.
 
+## Mealtime
+
+When a little is hungry (below her feed setting) and a free high chair stands in her home, she carries them to it and sits them in it ("Up you go. Time to eat."), then feeds them there with the ordinary feeding. They cannot sneak out while she holds them there. She lifts them out again once they have eaten, when she has no food left, or after three minutes at most, and does not sit the same little down again for five minutes. A little in a high chair is not carried anywhere else; a change is done where they sit. With no free chair about she feeds them where they stand, as before. A hungry little is no longer put in the crib.
+
+Code: `tasks/carry/HighchairDestination`, `HighchairRegistry.findNearestFree`. Test event: `nanny_mealtime` (`chair`, `done`).
+
 ## Bedtime
 
 A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). A crib counts as having a bed when a whole bed starts in the crib's cell, whichever way the bed lies (it need not line up with the way the crib was turned). She tucks them in: they are laid in the crib's bed asleep, so the night can pass as usual. A bed's "occupied" mark left behind by her own lying down is cleared when she gets up and before a little is put to bed (`furniture/BedState`).

@@ -93,8 +93,15 @@ public final class CarryTask implements NannyTask {
 
         CarryDestination chosen = pickDestinationFor(stats, data, little);
         if (chosen == null) return null;
+        if (inHighchair(little)) return null;
         int p = chosen.priority(stats, data, little);
         return new Candidate(p, little, little.getLocation(), "carry:" + chosen.id());
+    }
+
+    /** Seated in a high chair: they are fed and changed where they sit, not carried off. */
+    private boolean inHighchair(Player little) {
+        return plugin != null && plugin.getHighchairRegistry() != null
+                && plugin.getHighchairRegistry().highchairIdForLittle(little.getUniqueId()) != null;
     }
 
     private CarryDestination pickDestinationFor(PlayerStats stats, NannyData data, Player little) {
@@ -125,6 +132,7 @@ public final class CarryTask implements NannyTask {
             if (stats == null) return Result.FAIL_RETRY;
             CarryDestination chosen = pickDestinationFor(stats, data, little);
             if (chosen == null) return Result.FAIL_GIVEUP;
+            if (inHighchair(little)) return Result.FAIL_GIVEUP;
             int radius = (data.getHomeReach() > 0) ? data.getHomeReach() : 50;
             CarryDestination.Target target = chosen.findNearest(
                     little.getLocation(), radius, little.getUniqueId());
@@ -368,7 +376,7 @@ public final class CarryTask implements NannyTask {
         if (mgr == null) return;
         NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
         if (log == null) return;
-        if ("trap".equals(destId)) return;   // no event type for the trap
+        if ("trap".equals(destId) || "highchair".equals(destId)) return;   // no event type of their own
         NannyEventLog.NannyEventType type = switch (destId) {
             case "table"  -> NannyEventLog.NannyEventType.CARRIED_TO_TABLE;
             case "crib"   -> NannyEventLog.NannyEventType.CARRIED_TO_CRIB;

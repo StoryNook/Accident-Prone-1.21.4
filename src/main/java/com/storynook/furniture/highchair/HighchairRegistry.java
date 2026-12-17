@@ -148,6 +148,24 @@ public final class HighchairRegistry {
         return byId.get(highchairId);
     }
 
+    /** The nearest high chair in this world within {@code radius} blocks that nobody sits in; null when none. */
+    public Highchair findNearestFree(String worldName, double x, double y, double z, double radius) {
+        if (worldName == null) return null;
+        java.util.Set<UUID> taken = new java.util.HashSet<>(littleToHighchair.values());
+        Highchair best = null;
+        double bestSq = radius * radius;
+        for (Highchair h : byId.values()) {
+            if (!worldName.equals(h.worldName()) || taken.contains(h.id())) continue;
+            double dx = h.originX() + 0.5 - x, dy = h.originY() - y, dz = h.originZ() + 0.5 - z;
+            double sq = dx * dx + dy * dy + dz * dz;
+            if (sq <= bestSq) {
+                bestSq = sq;
+                best = h;
+            }
+        }
+        return best;
+    }
+
     public Highchair findByOriginBlock(String worldName, int x, int y, int z) {
         return byOriginBlockKey.get(originKey(worldName, x, y, z));
     }
