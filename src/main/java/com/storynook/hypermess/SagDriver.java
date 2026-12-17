@@ -62,6 +62,20 @@ public final class SagDriver {
         return v instanceof Number ? ((Number) v).intValue() : 0;
     }
 
+    /** The fullness at which the diaper lifts its wearer (0 = the feature is off). */
+    public static int threshold(Plugin plugin) {
+        Object v = plugin.getGlobalConfig().getOrDefault("Hypermess_Threshold", 0);
+        return v instanceof Number ? ((Number) v).intValue() : 0;
+    }
+
+    /** True when this player's diaper may sag at all (the same test the driver uses), for other code. */
+    public static boolean on(Plugin plugin, PlayerStats stats) {
+        return plugin != null && stats != null && threshold(plugin) > 0
+                && Boolean.TRUE.equals(plugin.getGlobalConfig().get("Accidents"))
+                && stats.getOptin() && stats.getSaggingDiaper()
+                && stats.getUnderwearType() >= 2;
+    }
+
     /** True when this player's diaper may sag at all. */
     boolean wanted(Player p, PlayerStats stats) {
         return threshold() > 0

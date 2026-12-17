@@ -136,8 +136,12 @@ public class HandleAccident {
         } else {
             if (stats.getUnderwearType() == 0) {stats.increaseDiaperFullness(100);}
             else if (stats.getUnderwearType() == 1) {stats.increaseDiaperFullness(triggerStats.getBowels());}
-            else if (stats.getUnderwearType() == 2) {stats.increaseDiaperFullness(triggerStats.getBowels()/2);}
-            else if (stats.getUnderwearType() == 3) {stats.increaseDiaperFullness(triggerStats.getBowels()/4);}
+            else {
+                // A diaper takes half of a mess and a thick one a quarter; with the sagging diaper on, more.
+                boolean sagging = com.storynook.hypermess.SagDriver.on(plugin, stats);
+                stats.increaseDiaperFullness(triggerStats.getBowels()
+                        * com.storynook.hypermess.BulgeMath.messShare(stats.getUnderwearType(), sagging));
+            }
             triggerStats.setBowels(0);
             if(!triggerStats.getBowelLockIncon()){
                 triggerStats.increaseBowelIncontinence(accidentInconDelta(triggerStats.getUnderwearType()));

@@ -94,3 +94,5 @@ Older versions used "rash points" with a threshold of 250. The saved number is r
 | Testing | `/debug rash <percent>`; the test event log records `rash_stage` |
 
 Used diapers and underwear produced by a change still carry a "Rash Points" line in their lore: it is the meter percentage at the moment of the change.
+
+A player with the Sagging Diaper setting on never reaches "bad rash": the meter stops just short of it, and their slowness follows the sag instead (see the sagging diaper section of the particle effects page).

@@ -146,4 +146,29 @@ public final class BulgeMath {
         if (d < -180f) d += 360f;
         return d;
     }
+
+    /**
+     * How much of a mess ends up as diaper fullness (1.0 = all of it). A diaper normally takes half
+     * and a thick diaper a quarter. With the sagging diaper on they take the whole mess and half
+     * of it, so the sag grows at a pace a player can reach: about three Minecraft days to the lift.
+     */
+    public static double messShare(int underwearType, boolean sagging) {
+        if (underwearType >= 3) return sagging ? 0.5 : 0.25;
+        if (underwearType == 2) return sagging ? 1.0 : 0.5;
+        return 1.0;
+    }
+
+    /**
+     * Slowness for a player whose diaper may sag (0 = none, 1 = Slowness I ...). It follows the sag
+     * so it builds towards being stuck: nothing under half full, I up to level 1, II at levels 2-3,
+     * III at 4-5, IV at 6 and above.
+     */
+    public static int sagSlowness(double fullness, int threshold) {
+        if (fullness < 50) return 0;
+        int level = messLevel(fullness, threshold);
+        if (level <= 1) return 1;
+        if (level <= 3) return 2;
+        if (level <= 5) return 3;
+        return 4;
+    }
 }

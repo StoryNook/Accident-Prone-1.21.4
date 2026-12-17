@@ -45,7 +45,8 @@ Rash:
   # damage mode: HP dealt every 2 seconds (bottoms out at half a heart, cannot kill)
   # health_reduction mode: hearts of max health removed (1 heart = 2 HP)
   amount: 1
-  # Apply Slowness I from the "rash" stage onward (stacks with diaper-fullness slowness)
+  # Apply Slowness I from the "rash" stage onward (only when the player has no slowness already,
+  # so it never weakens the stronger slowness from a full diaper)
   rash_slowness: true
 
 #Control what other players can change
@@ -500,9 +501,12 @@ Secret_Menu:
   #   - messy: a sag that shows from DiaperFullness 100 and grows in seven steps up to this
   #     number, where the diaper lifts the player off the ground and they cannot move until
   #     they are changed. It keeps growing at 1.25, 1.5 and 2 times this number.
-  # A full mess adds about 50 in a diaper and 25 in a thick diaper, so 400 is about
-  # 8 unchanged messes (16 in a thick diaper). 0 switches the whole feature off.
-  Hypermess_Threshold: 400
+  # With the setting on, a diaper takes a whole mess (about 100) and a thick diaper half of one,
+  # so 300 is about 3 unchanged messes: roughly an hour of play, or 3 Minecraft days (twice that
+  # in a thick diaper; a third of it with the hyper mess perk). Their rash never goes past
+  # "rash" (no health effect), and their slowness follows the sag: I from half full, II at
+  # levels 2-3, III at 4-5, IV at 6. 0 switches the whole feature off.
+  Hypermess_Threshold: 300
   # Multiplier applied to the change cast time while a player is stuck in
   # hypermess. Default 3.0 -> a normal 5s caregiver change becomes 15s.
   Hypermess_Change_Multiplier: 3.0

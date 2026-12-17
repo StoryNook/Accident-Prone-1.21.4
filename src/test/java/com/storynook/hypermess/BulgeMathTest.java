@@ -109,4 +109,28 @@ class BulgeMathTest {
         // Looking round while standing still drags the body once past the limit.
         org.junit.jupiter.api.Assertions.assertEquals(40f, BulgeMath.nextBodyYaw(0f, 90f, 0, 0), 0.001f);
     }
+
+    @org.junit.jupiter.api.Test
+    public void aSaggingDiaperTakesMoreOfEachMess() {
+        org.junit.jupiter.api.Assertions.assertEquals(0.5, BulgeMath.messShare(2, false));
+        org.junit.jupiter.api.Assertions.assertEquals(0.25, BulgeMath.messShare(3, false));
+        org.junit.jupiter.api.Assertions.assertEquals(1.0, BulgeMath.messShare(2, true));
+        org.junit.jupiter.api.Assertions.assertEquals(0.5, BulgeMath.messShare(3, true));
+        org.junit.jupiter.api.Assertions.assertEquals(1.0, BulgeMath.messShare(1, true));
+    }
+
+    @org.junit.jupiter.api.Test
+    public void slownessBuildsWithTheSag() {
+        org.junit.jupiter.api.Assertions.assertEquals(0, BulgeMath.sagSlowness(49, 300));
+        org.junit.jupiter.api.Assertions.assertEquals(1, BulgeMath.sagSlowness(50, 300));
+        org.junit.jupiter.api.Assertions.assertEquals(1, BulgeMath.sagSlowness(100, 300));
+        int last = 1;
+        for (int f = 100; f < 300; f += 5) {
+            int now = BulgeMath.sagSlowness(f, 300);
+            org.junit.jupiter.api.Assertions.assertTrue(now >= last && now <= 4, "never drops, never past IV");
+            last = now;
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(4, BulgeMath.sagSlowness(299, 300));
+        org.junit.jupiter.api.Assertions.assertEquals(4, BulgeMath.sagSlowness(300, 300));
+    }
 }

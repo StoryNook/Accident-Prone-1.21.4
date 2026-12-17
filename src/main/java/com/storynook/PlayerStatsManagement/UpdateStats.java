@@ -215,6 +215,9 @@ public class UpdateStats {
               RashModel.Stage rashOld = RashModel.stageFor(rashBefore, rashSettings);
               double rashAfter = RashModel.advance(rashBefore, stats.getUnderwearType(),
                   stats.getDiaperWetness(), stats.getDiaperFullness(), 2.0, rashSettings);
+              // A player who chose the sagging diaper stays in it on purpose: slowness, never the health effect.
+              boolean sagOn = com.storynook.hypermess.SagDriver.on(plugin, stats);
+              if (sagOn) rashAfter = Math.min(rashAfter, rashSettings.badAt - 0.01);
               stats.setRashPoints((float) rashAfter);
               RashModel.Stage rashNow = RashModel.stageFor(rashAfter, rashSettings);
               if (stats.getDiaperFullness() > 0) {
@@ -231,7 +234,12 @@ public class UpdateStats {
                 };
                 
                 int slownessLevel = 0;
-                int[] thresholdsForType = fullnessThresholds[underweartype];
+                int[] thresholdsForType = sagOn ? new int[0] : fullnessThresholds[underweartype];
+                // With the sagging diaper on, slowness follows the sag and builds towards being stuck.
+                if (sagOn) {
+                    slownessLevel = com.storynook.hypermess.BulgeMath.sagSlowness(
+                            stats.getDiaperFullness(), com.storynook.hypermess.SagDriver.threshold(plugin));
+                }
                 
                 // Iterate from highest to lowest threshold
                 for (int i = thresholdsForType.length - 1; i >= 0; i--) {
