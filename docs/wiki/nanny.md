@@ -556,7 +556,7 @@ She carries a little to the changing table only when she is going to change them
 
 ## Bedtime
 
-A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). She tucks them in: they are laid in the crib's bed asleep, so the night can pass as usual. A bed's "occupied" mark left behind by her own lying down is cleared when she gets up and before a little is put to bed (`furniture/BedState`).
+A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). A crib counts as having a bed when a whole bed starts in the crib's cell, whichever way the bed lies (it need not line up with the way the crib was turned). She tucks them in: they are laid in the crib's bed asleep, so the night can pass as usual. A bed's "occupied" mark left behind by her own lying down is cleared when she gets up and before a little is put to bed (`furniture/BedState`).
 
 She only remembers whom she put to bed until the server restarts; after a restart during the night that little is not let out by her in the morning.
 

@@ -2085,6 +2085,9 @@ public class NannyChatEngine implements Listener {
         return "deeply naughty, the maximum tools are appropriate";
     }
 
+    /** Per little: no trigger word worked into her lines before this time. */
+    private final Map<UUID, Long> noWeaveUntil = new java.util.concurrent.ConcurrentHashMap<>();
+
     /** When she slips a little's trigger word into what she says (see {@link TriggerWeave}). */
     private final TriggerWeave triggerWeave = new TriggerWeave();
 
@@ -2113,6 +2116,8 @@ public class NannyChatEngine implements Listener {
             if (data == null || little == null) return "";
             if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)
                     || !isFeatureGloballyEnabled(Capability.HYPNOSIS_USE)) return "";
+            Long quiet = noWeaveUntil.get(little.getUniqueId());
+            if (quiet != null && System.currentTimeMillis() < quiet) return "";
             PlayerStats weaveStats = plugin.getPlayerStats(little.getUniqueId());
             boolean punished = weaveStats != null && weaveStats.isDiaperPunishment();
             String word = triggerWeave.due(data.getNannyUUID(), little.getUniqueId(),
@@ -2539,6 +2544,11 @@ public class NannyChatEngine implements Listener {
 
     /** A plain-words note for the model on what an event name means, so it does not guess from the name. */
     static String eventHint(String category) {
+        if (category != null && category.startsWith("toilet_success")) {
+            return " (They used the toilet, and you allowed it: you took them there or gave permission."
+                 + " This is good behaviour. Do not scold them and do not take points away; a brief word"
+                 + " of approval in your own voice, and a neutral or positive SCORE.)";
+        }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {
             return " (They just used their diaper. You approve: that is what it is for. Say so in your"
@@ -2552,6 +2562,11 @@ public class NannyChatEngine implements Listener {
         UUID prev = eventOnlyNanny;
         eventOnlyNanny = nannyUUID;
         try {
+            // Not the trigger word straight after a toilet trip she allowed: that reads as a punishment
+            // for doing what she wanted.
+            if (category != null && category.startsWith("toilet_success") && little != null) {
+                noWeaveUntil.put(little.getUniqueId(), System.currentTimeMillis() + 60_000L);
+            }
             fireSynthetic(little, "*event: " + category + " — react briefly in character*" + eventHint(category));
         } finally {
             eventOnlyNanny = prev;

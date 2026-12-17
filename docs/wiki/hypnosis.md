@@ -36,6 +36,7 @@ A Nanny who is allowed hypnosis works her little's trigger word into what she sa
 - **When.** There is no clock to learn. `TriggerWeave` gives each of her replies to that little a chance of carrying the word: 1 in 10, or 1 in 4 while the little is under a diaper punishment. After the hypnosis, and after each use, she leaves the word alone for 3 to 9 minutes. This is kept in memory, so a restart starts a new rest.
 - **How.** When a reply is chosen and she is on the AI chat tier, her next reply to that little carries one extra instruction: say the word once as an ordinary word in a natural sentence, without stressing it or mentioning hypnosis. If the reply does not contain the word, the next reply gets the instruction again.
 - **Counting.** Any line of hers that contains the word counts as a use and starts the next rest, also when she said it by chance (easy with words such as "please").
+- She does not work the word in during the minute after a toilet trip she allowed.
 - A Nanny on written lines does not do this yet.
 
 Test events: `nanny_trigger_weave_asked` and `nanny_trigger_weave_said`.

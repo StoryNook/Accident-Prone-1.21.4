@@ -105,7 +105,11 @@ public final class CribDestination implements CarryDestination {
         UUID cribId = (UUID) target.opaqueId();
         Crib c = r.findById(cribId);
         if (c == null) return false;
-        if (!c.hasBed()) return false;
+        if (!c.hasBed()) {
+            if (plugin != null) plugin.getLogger().info("[carry] crib at " + c.originX() + "," + c.originY() + ","
+                    + c.originZ() + " has no whole bed in it; " + little.getName() + " was not put to bed");
+            return false;
+        }
         Location dest = c.bedHeadLocation();
         if (dest == null) return false;
         com.storynook.furniture.BedState.freeIfEmpty(dest);   // a stale "occupied" mark would refuse them

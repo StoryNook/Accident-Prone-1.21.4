@@ -68,8 +68,15 @@ public record Crib(
         World w = world();
         if (w == null) return false;
         Block head = w.getBlockAt(bedHeadX, bedHeadY, bedHeadZ);
+        if (!(head.getBlockData() instanceof Bed bed)) return false;
         Block foot = w.getBlockAt(bedFootX(), bedFootY(), bedFootZ());
-        return head.getBlockData() instanceof Bed && foot.getBlockData() instanceof Bed;
+        if (foot.getBlockData() instanceof Bed) return true;
+        // The bed may lie another way than the crib was turned (a crib set down a quarter-turn
+        // from its bed used to count as having no bed at all, so nobody could be put in it).
+        // Its own other half decides: a whole bed in the crib's cell is a bed.
+        org.bukkit.block.BlockFace toOther = bed.getPart() == Bed.Part.HEAD
+                ? bed.getFacing().getOppositeFace() : bed.getFacing();
+        return head.getRelative(toOther).getBlockData() instanceof Bed;
     }
 
     /**
