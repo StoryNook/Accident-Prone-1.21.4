@@ -1,31 +1,41 @@
 package com.storynook.furniture;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 public class CribWallTest {
 
-    // a crib over x 10..12, z 5..6, up to y 66
-    private static double[] held(double x, double y, double z) {
-        return Crib.heldInside(10, 5, 12, 66, 6, x, y, z);
+    private static boolean has(List<int[]> cells, int x, int y, int z) {
+        for (int[] c : cells) if (c[0] == x && c[1] == y && c[2] == z) return true;
+        return false;
     }
 
     @Test
-    public void insideIsLeftAlone() {
-        assertNull(held(11.0, 64.6, 5.5));
+    public void theWallGoesRoundTheBedAndLeavesTheBedFree() {
+        // a bed lying on (10,5) and (11,5), at height 64
+        List<int[]> cells = Crib.ringCells(10, 5, 11, 5, 64, 3);
+        // 4 x 3 cells round a 2 x 1 bed is 10 a level
+        assertEquals(30, cells.size());
+        assertFalse(has(cells, 10, 64, 5));
+        assertFalse(has(cells, 11, 65, 5));
+        assertTrue(has(cells, 9, 64, 5));
+        assertTrue(has(cells, 12, 66, 5));
+        assertTrue(has(cells, 9, 64, 4));    // a corner
+        assertTrue(has(cells, 10, 65, 6));
+        assertFalse(has(cells, 10, 67, 6));  // no higher than asked
     }
 
     @Test
-    public void aStepOverTheEdgeStopsAtTheEdgeAndKeepsTheSlide() {
-        // walking out over the east side while moving along z: x is held, z carries on
-        assertArrayEquals(new double[] {12 - Crib.WALL_INSET, 64.6, 5.7}, held(12.3, 64.6, 5.7), 1e-9);
-        assertArrayEquals(new double[] {11.0, 64.6, 5 + Crib.WALL_INSET}, held(11.0, 64.6, 4.8), 1e-9);
-    }
-
-    @Test
-    public void jumpingOverTheTopIsHeldToo() {
-        assertArrayEquals(new double[] {11.0, 66 - Crib.WALL_INSET, 5.5}, held(11.0, 66.4, 5.5), 1e-9);
+    public void theBedMayLieEitherWay() {
+        List<int[]> cells = Crib.ringCells(3, 8, 3, 7, 70, 1);
+        assertEquals(10, cells.size());
+        assertFalse(has(cells, 3, 70, 7));
+        assertFalse(has(cells, 3, 70, 8));
+        assertTrue(has(cells, 3, 70, 6));
+        assertTrue(has(cells, 3, 70, 9));
     }
 }

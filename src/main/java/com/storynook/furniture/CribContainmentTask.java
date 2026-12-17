@@ -21,6 +21,17 @@ public class CribContainmentTask extends BukkitRunnable {
     private final KnockbackTracker knockback;
     private long pruneCounter = 0L;
 
+    /**
+     * The unseen wall round a held little: barrier blocks shown to that player only. Their own game
+     * stops them at it like any block; nobody else sees or touches it and nothing is put in the
+     * world, so there is nothing to clean up after a crash. Kept here: where each player was shown one.
+     */
+    private final java.util.Map<UUID, java.util.List<Location>> walls = new java.util.HashMap<>();
+    private final java.util.Map<UUID, UUID> wallCrib = new java.util.HashMap<>();
+    private long wallCounter = 0L;
+    /** The wall is shown again this often (task runs), in case the player's game dropped a piece. */
+    private static final long WALL_RESEND_RUNS = 5L;
+
     /** Knockback grace window: 500ms (matches the 10-tick spec at 50ms/tick). */
     private static final long KNOCKBACK_GRACE_MILLIS = 500L;
 
@@ -47,6 +58,52 @@ public class CribContainmentTask extends BukkitRunnable {
             pruneCounter = 0L;
         }
 
+        boolean resendWalls = (++wallCounter % WALL_RESEND_RUNS) == 0L;
+        java.util.Set<UUID> held = new java.util.HashSet<>();
+        try {
+            runContainment(nowMillis, resendWalls, held);
+        } finally {
+            // Anyone no longer held gets the real blocks back.
+            for (UUID id : new java.util.ArrayList<>(walls.keySet())) {
+                if (!held.contains(id)) hideWall(id);
+            }
+        }
+    }
+
+    private void showWall(Player little, Crib crib) {
+        org.bukkit.World w = little.getWorld();
+        if (!w.getName().equals(crib.worldName())) return;
+        org.bukkit.block.data.BlockData barrier = org.bukkit.Material.BARRIER.createBlockData();
+        java.util.List<Location> shown = new java.util.ArrayList<>();
+        for (int[] c : crib.wallCells()) {
+            // Only where there is nothing: a real block there already stops them.
+            if (!w.getBlockAt(c[0], c[1], c[2]).getType().isAir()) continue;
+            Location at = new Location(w, c[0], c[1], c[2]);
+            little.sendBlockChange(at, barrier);
+            shown.add(at);
+        }
+        // A cell that has since been built in is no longer ours to hand back as air.
+        walls.put(little.getUniqueId(), shown);
+        wallCrib.put(little.getUniqueId(), crib.id());
+    }
+
+    private void hideWall(UUID littleUuid) {
+        java.util.List<Location> shown = walls.remove(littleUuid);
+        wallCrib.remove(littleUuid);
+        Player little = Bukkit.getPlayer(littleUuid);
+        if (shown == null || little == null || !little.isOnline()) return;
+        for (Location at : shown) {
+            if (at.getWorld() == null || !at.getWorld().equals(little.getWorld())) continue;
+            little.sendBlockChange(at, at.getBlock().getBlockData());
+        }
+    }
+
+    /** Give every player their real blocks back (plugin stopping). */
+    public void hideAllWalls() {
+        for (UUID id : new java.util.ArrayList<>(walls.keySet())) hideWall(id);
+    }
+
+    private void runContainment(long nowMillis, boolean resendWalls, java.util.Set<UUID> held) {
         for (UUID littleUuid : registry.containedLittles()) {
             UUID cribId = registry.cribIdForLittle(littleUuid);
             if (cribId == null) continue;
@@ -70,6 +127,12 @@ public class CribContainmentTask extends BukkitRunnable {
             if (knockback.hitWithin(littleUuid, nowMillis, KNOCKBACK_GRACE_MILLIS)) {
                 releaseLittle(littleUuid, little);
                 continue;
+            }
+
+            held.add(littleUuid);
+            if (resendWalls || !cribId.equals(wallCrib.get(littleUuid))) {
+                if (!cribId.equals(wallCrib.get(littleUuid))) hideWall(littleUuid);
+                showWall(little, crib);
             }
 
             org.bukkit.util.BoundingBox box = crib.containmentBox();

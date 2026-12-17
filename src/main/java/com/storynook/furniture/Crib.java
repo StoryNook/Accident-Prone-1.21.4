@@ -84,27 +84,31 @@ public record Crib(
      * used by the soft-containment task to detect "little outside the crib."
      * Roughly 1.4w × 2h × 1.9L oriented to the crib yaw.
      */
-    /** How far inside the edge of the crib a held little is stopped. */
-    static final double WALL_INSET = 0.02;
+    /** How many blocks high the wall round a held little stands (from the bed's own level). */
+    static final int WALL_HEIGHT = 3;
 
     /**
-     * The nearest place inside the box {min..max} to (x, y, z), as {x, y, z}; null when the point
-     * is inside already. Used as the crib's unseen wall: a little walking out is stopped at the
-     * edge and can slide along it. Below the floor counts as inside (they are standing in the bed).
+     * The cells of a wall one block thick round a bed lying on (hx,hz)-(fx,fz): every cell that
+     * touches the bed, corners too, for {@code height} levels from y up. Each is {x, y, z}.
      */
-    static double[] heldInside(double minX, double minZ, double maxX, double maxY, double maxZ,
-                               double x, double y, double z) {
-        double cx = Math.max(minX + WALL_INSET, Math.min(maxX - WALL_INSET, x));
-        double cz = Math.max(minZ + WALL_INSET, Math.min(maxZ - WALL_INSET, z));
-        double cy = Math.min(maxY - WALL_INSET, y);
-        if (cx == x && cz == z && cy == y) return null;
-        return new double[] {cx, cy, cz};
+    static java.util.List<int[]> ringCells(int hx, int hz, int fx, int fz, int y, int height) {
+        int minX = Math.min(hx, fx), maxX = Math.max(hx, fx);
+        int minZ = Math.min(hz, fz), maxZ = Math.max(hz, fz);
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        for (int dy = 0; dy < height; dy++) {
+            for (int x = minX - 1; x <= maxX + 1; x++) {
+                for (int z = minZ - 1; z <= maxZ + 1; z++) {
+                    boolean bed = x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+                    if (!bed) out.add(new int[] {x, y + dy, z});
+                }
+            }
+        }
+        return out;
     }
 
-    /** {@link #heldInside} for this crib. */
-    public double[] heldInside(double x, double y, double z) {
-        BoundingBox b = containmentBox();
-        return heldInside(b.getMinX(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ(), x, y, z);
+    /** The wall cells round this crib's bed. */
+    public java.util.List<int[]> wallCells() {
+        return ringCells(bedHeadX, bedHeadZ, bedFootX(), bedFootZ(), bedHeadY, WALL_HEIGHT);
     }
 
     public BoundingBox containmentBox() {
