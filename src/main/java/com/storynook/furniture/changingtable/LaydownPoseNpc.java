@@ -283,6 +283,38 @@ public final class LaydownPoseNpc {
             available = false;     // give up cleanly — calls become no-ops
         }
     }
+    /**
+     * The packet that gives the double the real player's size, or null when the player is normal
+     * size or the server has no such thing. Kept apart from the rest: if any step is missing the
+     * double is simply shown at normal size.
+     */
+    private Object scalePacket() {
+        try {
+            double k = com.storynook.PlayerSize.of(template);
+            if (Math.abs(k - 1.0) < 0.001 || npcHandle == null) return null;
+            Object scale = Class.forName("net.minecraft.world.entity.ai.attributes.Attributes").getField("SCALE").get(null);
+            Method getAttribute = null;
+            for (Method m : npcHandle.getClass().getMethods()) {
+                if (m.getName().equals("getAttribute") && m.getParameterCount() == 1
+                        && m.getParameterTypes()[0].isInstance(scale)) { getAttribute = m; break; }
+            }
+            if (getAttribute == null) return null;
+            Object instance = getAttribute.invoke(npcHandle, scale);
+            if (instance == null) return null;
+            instance.getClass().getMethod("setBaseValue", double.class).invoke(instance, k);
+            Class<?> packet = Class.forName("net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket");
+            for (Constructor<?> c : packet.getConstructors()) {
+                Class<?>[] t = c.getParameterTypes();
+                if (t.length == 2 && t[0] == int.class && java.util.Collection.class.isAssignableFrom(t[1])) {
+                    return c.newInstance(npcId, java.util.List.of(instance));
+                }
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** Sends the (re-)create bundle to every player within simulation-distance
      *  of the seat. Safe to call every tick. Sends:
      *    - ClientboundPlayerInfoUpdatePacket (adds the NPC to viewers' tab list)
@@ -339,6 +371,7 @@ public final class LaydownPoseNpc {
             Object teleportPacket = packetTeleportEntity_ctor.newInstance(
                 npcId, posRot, emptyRelativeSet, false);
 
+            Object scalePacket = scalePacket();
             int range = template.getWorld().getSimulationDistance() * 16;
             int rangeSq = range * range;
             for (Player viewer : template.getWorld().getPlayers()) {
@@ -361,6 +394,7 @@ public final class LaydownPoseNpc {
                 }
                 sendPacket(viewer, infoPacket);
                 sendPacket(viewer, addPacket);
+                if (scalePacket != null) sendPacket(viewer, scalePacket);
                 sendPacket(viewer, blockUpdatePacket);
                 if (dataPacket != null) sendPacket(viewer, dataPacket);
                 sendPacket(viewer, teleportPacket);

@@ -345,7 +345,7 @@ public final class BulgePreview implements Listener {
                 s.seat.eject();
                 s.seat.remove();
             }
-            Location at = s.ground.clone().add(0, BulgeMath.seatY(s.level), 0);
+            Location at = s.ground.clone().add(0, BulgeMath.seatY(s.level) * (s.size > 0 ? s.size : 1.0), 0);
             s.seat = p.getWorld().spawn(at, ArmorStand.class, a -> {
                 a.setVisible(false);
                 a.setGravity(false);

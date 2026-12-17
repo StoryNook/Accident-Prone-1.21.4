@@ -392,8 +392,9 @@ public final class PlayerEffects implements Listener {
         if (fx.drops.size() < DROPS_MAX && tick >= fx.nextDropTick) {
             double yaw = bodyYaw(p);
             Location at = dropWorldPos(p, yaw, DROP_BACK);
-            double[] side = EffectMath.right(yaw, (random.nextDouble() * 2 - 1) * DROP_SIDE_SPREAD);
-            at.add(side[0], (random.nextDouble() - 0.5) * 0.08, side[1]);
+            double dk = size(p);
+            double[] side = EffectMath.right(yaw, (random.nextDouble() * 2 - 1) * DROP_SIDE_SPREAD * dk);
+            at.add(side[0], (random.nextDouble() - 0.5) * 0.08 * dk, side[1]);
             fx.drops.add(new PlayerFx.Drop(spawnDrop(p, at.clone()), at,
                     tick + FALL_MIN + random.nextInt(FALL_RANDOM)));
             fx.nextDropTick = tick + NEXT_DROP_MIN + random.nextInt(NEXT_DROP_RANDOM);
@@ -402,9 +403,16 @@ public final class PlayerEffects implements Listener {
 
     /** World position of the hanging drop's centre (also where it lets go and where drips start). */
     private static Location dropWorldPos(Player p, double yaw, double back) {
-        double[] b = EffectMath.behind(yaw, back);
+        double k = size(p);
+        double[] b = EffectMath.behind(yaw, back * k);
         Location l = p.getLocation();
-        return l.add(b[0], Math.max(0.3, p.getHeight() - DROP_DOWN), b[1]);
+        return l.add(b[0], Math.max(0.3 * k, p.getHeight() - DROP_DOWN * k), b[1]);
+    }
+
+    /** The player's size (1 = normal): everything drawn on them is scaled and placed by it. */
+    private static double size(Player p) {
+        double k = com.storynook.PlayerSize.of(p);
+        return k > 0 ? k : 1.0;
     }
 
     private static float[] dropSize() {
@@ -413,7 +421,12 @@ public final class PlayerEffects implements Listener {
 
     /** Centres the block on the entity position horizontally. */
     private static Transformation dropTransform() {
+        return dropTransform(1f);
+    }
+
+    private static Transformation dropTransform(float k) {
         float[] s = dropSize();
+        s = new float[] {s[0] * k, s[1] * k, s[2] * k};
         return new Transformation(new Vector3f(-s[0] / 2f, -s[1] / 2f, -s[2] / 2f),
                 new AxisAngle4f(), new Vector3f(s[0], s[1], s[2]), new AxisAngle4f());
     }
@@ -427,7 +440,7 @@ public final class PlayerEffects implements Listener {
             d.addScoreboardTag(TAG);
             d.setShadowRadius(0f);
             d.setViewRange(0.5f);
-            d.setTransformation(dropTransform());
+            d.setTransformation(dropTransform((float) size(p)));
         });
     }
 
@@ -469,16 +482,18 @@ public final class PlayerEffects implements Listener {
         double base = p.isSneaking() ? STINK_BASE_HEIGHT_SNEAK : STINK_BASE_HEIGHT;
         Location feet = p.getLocation();
         World w = p.getWorld();
-        Particle.DustOptions dust = new Particle.DustOptions(STINK_COLOR, STINK_SIZE);
+        double k = size(p);
+        Particle.DustOptions dust = new Particle.DustOptions(STINK_COLOR, (float) Math.max(0.25, STINK_SIZE * k));
         for (int line = 0; line < EffectMath.STINK_LINES; line++) {
             double[] o = EffectMath.stinkOffset(line, t, yaw, base);
-            w.spawnParticle(Particle.DUST, feet.getX() + o[0], feet.getY() + o[1], feet.getZ() + o[2],
+            w.spawnParticle(Particle.DUST, feet.getX() + o[0] * k, feet.getY() + o[1] * k, feet.getZ() + o[2] * k,
                     1, 0, 0, 0, 0, dust);
         }
     }
 
     /** "lines" style: advance the live lines (rise, fade, remove), then maybe start a new one. */
     private void runStinkLines(Player p, PlayerFx fx) {
+        final float k = (float) size(p);
         Iterator<PlayerFx.Line> it = fx.lines.iterator();
         while (it.hasNext()) {
             PlayerFx.Line l = it.next();
@@ -493,7 +508,7 @@ public final class PlayerEffects implements Listener {
                 l.risen = true;
                 l.display.setInterpolationDuration(LINE_RISE_TICKS);
                 l.display.setInterpolationDelay(0);
-                l.display.setTransformation(lineTransform((float) l.sway, LINE_RISE, LINE_SCALE_END));
+                l.display.setTransformation(lineTransform((float) l.sway * k, LINE_RISE * k, LINE_SCALE_END * k));
             }
             if (opacity != l.opacity) {
                 l.opacity = opacity;
@@ -506,10 +521,10 @@ public final class PlayerEffects implements Listener {
         fx.nextLineTick = EffectMath.nextLineDue(tick);
         double base = p.isSneaking() ? STINK_BASE_HEIGHT_SNEAK : STINK_BASE_HEIGHT;
         double yaw = bodyYaw(p);
-        double[] b = EffectMath.behind(yaw, EffectMath.STINK_BEHIND);
-        double[] r = EffectMath.right(yaw, EffectMath.lineSide(n));
+        double[] b = EffectMath.behind(yaw, EffectMath.STINK_BEHIND * k);
+        double[] r = EffectMath.right(yaw, EffectMath.lineSide(n) * k);
         Location feet = p.getLocation();
-        Location at = new Location(feet.getWorld(), feet.getX() + b[0] + r[0], feet.getY() + base,
+        Location at = new Location(feet.getWorld(), feet.getX() + b[0] + r[0], feet.getY() + base * k,
                 feet.getZ() + b[1] + r[1], 0f, 0f);
         String text = ChatColor.of(STINK_LINE_COLOR) + STINK_GLYPH;
         TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, e -> {
@@ -524,7 +539,7 @@ public final class PlayerEffects implements Listener {
             e.addScoreboardTag(TAG);
             e.setShadowRadius(0f);
             e.setViewRange(0.6f);
-            e.setTransformation(lineTransform(0f, 0f, LINE_SCALE_START));
+            e.setTransformation(lineTransform(0f, 0f, LINE_SCALE_START * k));
         });
         fx.lines.add(new PlayerFx.Line(d, tick, EffectMath.lineSway(n)));
     }
