@@ -198,6 +198,8 @@ public final class RefillBottleTask implements NannyTask {
             return Result.CONTINUE;
         }
 
+        // No bottle in her hand, no water bottle: never make one from nothing.
+        if (inv.takeOne(data, NannyInventoryManager::isEmptyGlassBottle) == null) return Result.DONE;
         // Within reach — fill one bottle this tick.
         if (water.getType() == Material.WATER_CAULDRON) {
             org.bukkit.block.data.BlockData bd = water.getBlockData();
@@ -211,7 +213,6 @@ public final class RefillBottleTask implements NannyTask {
                 }
             }
         }
-        inv.takeOne(data, NannyInventoryManager::isEmptyGlassBottle);
         ItemStack waterBottle = new ItemStack(Material.POTION, 1);
         org.bukkit.inventory.meta.PotionMeta pm = (org.bukkit.inventory.meta.PotionMeta) waterBottle.getItemMeta();
         if (pm != null) {

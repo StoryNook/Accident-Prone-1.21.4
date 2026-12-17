@@ -87,6 +87,9 @@ public class NannyInventoryManager {
         if (item.getType() == Material.LEATHER_LEGGINGS) return true;
         // Water bottles are supplies too; without this she could never take one from a chest.
         if (isWaterBottle(item)) return true;
+        // Empty bottles too: they were counted in chests but could not be taken out, so she
+        // filled a bottle she never picked up, again and again.
+        if (isEmptyGlassBottle(item)) return true;
         // Mining help: torches to light the way and pickaxes to dig with.
         if (item.getType() == Material.TORCH) return true;
         if (item.getType().name().endsWith("_PICKAXE")) return true;
