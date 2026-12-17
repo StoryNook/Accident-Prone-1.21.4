@@ -2151,6 +2151,12 @@ public class NannyChatEngine implements Listener {
                     || cap == Capability.CRIB_PLACEMENT || cap == Capability.BLOCK_CAREGIVERS
                     || cap == Capability.ARMOR_LOCK || cap == Capability.ROOM_LOCKDOWN
                     || cap == Capability.EVIL_CRAFTING) continue;  // care primitives, not discipline tools
+            // A trap she has never seen used is not a tool: listing it made her threaten a time out
+            // in a trap that does not exist.
+            if (cap == Capability.TRAP_USE) {
+                com.storynook.nanny.house.TrapService traps = manager.getTrapService();
+                if (traps == null || little == null || !traps.canOrderHold(data, little)) continue;
+            }
             s.append("\n  - ").append(cap.name());
             if (cap == Capability.HYPNOSIS_USE) {
                 String triggers = "(none)";
