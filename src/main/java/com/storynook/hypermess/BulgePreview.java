@@ -62,6 +62,8 @@ public final class BulgePreview implements Listener {
         /** "glue" or "follow". */
         String mode = FakeMount.available() ? "glue" : "follow";
         boolean lifted;
+        /** Resting in a high chair under its seated wearer (see showInChair). */
+        boolean chair;
         boolean busy; // true while we move the player on or off the seat ourselves
         /** Turned half round: the debug switch for a model that faces the wrong way. */
         boolean turned;
@@ -120,16 +122,89 @@ public final class BulgePreview implements Listener {
         State s = states.get(id);
         if (s != null && s.manual) return;
         int l = BulgeMath.clamp(level);
+        boolean leftChair = s != null && s.chair;
+        if (leftChair) {
+            // Out of the chair: it follows the wearer again (or lifts them, where they now stand).
+            s.chair = false;
+            s.ground = null;
+            s.glueNew = true;
+            s.rideHeight = Double.NaN;
+            s.lastYaw = Float.NaN;
+            if (s.part != null && s.part.isValid()) s.part.setTeleportDuration(2);
+        }
         if (s == null) {
             s = new State();
             states.put(id, s);
-        } else if (s.level == l && model.equals(s.model) && s.part != null && s.part.isValid()) {
+        } else if (!leftChair && s.level == l && model.equals(s.model) && s.part != null && s.part.isValid()) {
             return;
         }
         s.level = l;
         s.model = model;
         s.growNextTick = 0;
         apply(p, s, false);
+    }
+
+    /**
+     * The mess of a little sitting in a high chair, too big to walk with: the full-size model is set
+     * down in the chair under them, its top where they sit, so it swells out past the seat on every
+     * side. They are not lifted; the chair holds them. {@code seatTop} is where they sit, facing
+     * the way the chair faces.
+     */
+    public void showInChair(Player p, int level, String model, Location seatTop) {
+        UUID id = p.getUniqueId();
+        State s = states.get(id);
+        if (s != null && s.manual) return;
+        int l = BulgeMath.clamp(level);
+        if (s == null) {
+            s = new State();
+            states.put(id, s);
+        } else if (s.chair && s.level == l && model.equals(s.model) && s.part != null && s.part.isValid()) {
+            return;
+        }
+        if (s.lifted) {
+            unseat(p, s);
+            s.lifted = false;
+        }
+        s.level = l;
+        s.model = model;
+        s.growNextTick = 0;
+        s.size = com.storynook.PlayerSize.of(p);
+        double k = s.size > 0 ? s.size : 1.0;
+        // Its top (where a lifted wearer would sit) meets the seat; never lower than the chair's feet.
+        final Location rest = seatTop.clone();
+        rest.setPitch(0);
+        rest.setY(Math.max(seatTop.getY() - 1.0, seatTop.getY() - BulgeMath.seatY(l) * k));
+        final State st = s;
+        if (s.part == null || !s.part.isValid()) {
+            s.part = p.getWorld().spawn(rest, ItemDisplay.class, d -> {
+                d.setItemStack(modelItem(st.model));
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                d.setPersistent(false);
+                d.addScoreboardTag(TAG);
+                d.setShadowRadius(0f);
+                d.setTeleportDuration(0);
+            });
+            s.shown = s.model;
+            s.hiddenFrom.clear();
+        } else {
+            if (!s.chair && s.mode.equals("glue")) glue(p, s, false);
+            if (!s.model.equals(s.shown)) {
+                s.part.setItemStack(modelItem(s.model));
+                s.shown = s.model;
+            }
+            // Taken off the player a client leaves it where it rode until the server next sends a
+            // position, so it is moved a touch now and set down exactly two ticks later.
+            s.part.setTeleportDuration(0);
+            s.part.teleport(rest.clone().add(0, 0.05, 0));
+            final ItemDisplay part = s.part;
+            plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+                if (part.isValid() && st.chair && st.part == part) part.teleport(rest);
+            }, 2L);
+        }
+        s.chair = true;
+        s.sneak = false;
+        s.ground = rest;
+        shape(s, 0.0, GROW_TICKS);
     }
 
     /** Takes the player's sag away (and sets them down); leaves a "/debug bulge" one alone. */
@@ -155,7 +230,7 @@ public final class BulgePreview implements Listener {
     private void visibility(Player p, State s) {
         for (Player viewer : p.getWorld().getPlayers()) {
             if (viewer == p) continue;
-            boolean see = s.lifted || s.manual || viewerRule == null || viewerRule.test(viewer, p);
+            boolean see = s.lifted || s.chair || s.manual || viewerRule == null || viewerRule.test(viewer, p);
             boolean hidden = s.hiddenFrom.contains(viewer.getUniqueId());
             if (!see && !hidden) {
                 viewer.hideEntity(plugin, s.part);
@@ -430,6 +505,7 @@ public final class BulgePreview implements Listener {
             }
             if (s.part == null || !s.part.isValid()) continue;
             if (tick % GLUE_RESEND_TICKS == 0) visibility(p, s);
+            if (s.chair) continue;   // set down in a high chair: it stays where it is
             if (s.lifted) {
                 // Held on the seat: put the player back if something took them off.
                 if (s.seat != null && s.seat.isValid() && p.getVehicle() == null) {

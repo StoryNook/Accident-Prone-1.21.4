@@ -30,4 +30,13 @@ public class HighchairMealTest {
         // but never for ever
         assertTrue(HighchairDestination.mayLetOut(false, true, true, HighchairDestination.HARD_CAP_MILLIS + 1));
     }
+
+    @Test
+    public void onlyTheSternMoodsAddALaxativeOfTheirOwnAccordAndNotOften() {
+        org.junit.jupiter.api.Assertions.assertEquals(0.0, HighchairDestination.chairDoseChance("SWEET"));
+        org.junit.jupiter.api.Assertions.assertEquals(0.0, HighchairDestination.chairDoseChance("CARING"));
+        assertTrue(HighchairDestination.chairDoseChance("STRICT") > 0 && HighchairDestination.chairDoseChance("STRICT") <= 0.15);
+        assertTrue(HighchairDestination.chairDoseChance("WARDEN") > HighchairDestination.chairDoseChance("STRICT"));
+        assertTrue(HighchairDestination.chairDoseChance("WARDEN") <= 0.25);
+    }
 }

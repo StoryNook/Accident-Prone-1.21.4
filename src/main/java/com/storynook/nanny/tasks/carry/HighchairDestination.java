@@ -59,6 +59,36 @@ public final class HighchairDestination implements CarryDestination {
         return mealOver && !waitingOnMess && !stuck;
     }
 
+    /** Littles given a laxative in the chair this sitting (once a sitting at most). */
+    private static final java.util.Set<UUID> DOSED = ConcurrentHashMap.newKeySet();
+    /** When she next says something to a little in the chair. */
+    private final Map<UUID, Long> nextTalk = new ConcurrentHashMap<>();
+    private static final java.util.Random RANDOM = new java.util.Random();
+
+    /** The chance, at each feeding in the chair, that she adds a laxative of her own accord. */
+    public static double chairDoseChance(String mood) {
+        if ("WARDEN".equals(mood)) return 0.20;
+        if ("STRICT".equals(mood)) return 0.10;
+        return 0.0;
+    }
+
+    /** True when this little sits in a high chair this Nanny put them in. */
+    public static boolean seatedBy(Plugin plugin, NannyData data, Player little) {
+        HighchairRegistry r = plugin == null ? null : plugin.getHighchairRegistry();
+        if (r == null || data == null || little == null || data.getNannyUUID() == null) return false;
+        return r.highchairIdForLittle(little.getUniqueId()) != null
+                && data.getNannyUUID().equals(r.placerForLittle(little.getUniqueId()));
+    }
+
+    /** Marks the sitting as dosed; false when it was already. */
+    public static boolean markDosed(UUID little) {
+        return DOSED.add(little);
+    }
+
+    public static boolean wasDosed(UUID little) {
+        return DOSED.contains(little);
+    }
+
     /** Littles she has told they are staying in the chair, so she says it once a sitting. */
     private final java.util.Set<UUID> toldToStay = ConcurrentHashMap.newKeySet();
 
@@ -85,12 +115,27 @@ public final class HighchairDestination implements CarryDestination {
                         && plugin.getHypermessManager().isStuck(little);
                 if (mayLetOut(over, waiting, stuck, now - since)) {
                     letOut(data, little);
-                } else if (over && toldToStay.add(id)) {
-                    say(data, little, "Not yet, " + little.getName()
+                    return -1;
+                }
+                if (over && toldToStay.add(id)) {
+                    com.storynook.nanny.MealtimeLines.say(plugin, data, little, "stay", "Not yet, " + little.getName()
                             + ". You stay in that chair until your diaper has been seen to.");
+                    nextTalk.put(id, now + 25_000L + RANDOM.nextInt(20_000));
                     if (com.storynook.debug.TestEvents.isEnabled()) {
                         com.storynook.debug.TestEvents.event("nanny_mealtime", little.getName(), "action", "stay",
                                 "waiting", String.valueOf(waiting), "stuck", String.valueOf(stuck));
+                    }
+                } else {
+                    // Not one line and then silence: every so often she has something to say about
+                    // how things stand.
+                    Long next = nextTalk.get(id);
+                    if (next == null) {
+                        nextTalk.put(id, now + 15_000L + RANDOM.nextInt(15_000));
+                    } else if (now >= next) {
+                        boolean lax = stats != null && (stats.getLaxEffectDuration() > 0 || stats.getLaxEffectDelay() > 0);
+                        String moment = stuck ? "stuck" : (waiting || lax) ? "building" : over ? null : "idle";
+                        if (moment != null) com.storynook.nanny.MealtimeLines.say(plugin, data, little, moment, null);
+                        nextTalk.put(id, now + 25_000L + RANDOM.nextInt(20_000));
                     }
                 }
             }
@@ -98,6 +143,8 @@ public final class HighchairDestination implements CarryDestination {
         }
         seatedAt.remove(id);
         toldToStay.remove(id);
+        nextTalk.remove(id);
+        DOSED.remove(id);
         if (little.isInsideVehicle() || little.isSleeping()) return -1;
         if (little.getFoodLevel() >= data.getFeedThreshold() || data.isOutOf("food")) return -1;
         Long wait = notBefore.get(id);
@@ -114,23 +161,15 @@ public final class HighchairDestination implements CarryDestination {
         UUID id = little.getUniqueId();
         seatedAt.remove(id);
         toldToStay.remove(id);
+        nextTalk.remove(id);
+        DOSED.remove(id);
         notBefore.put(id, System.currentTimeMillis() + AGAIN_MILLIS);
         HighchairListener listener = plugin != null ? plugin.getHighchairListener() : null;
         if (listener != null) listener.releaseLittle(id);
-        say(data, little, "All done. Down you get, " + little.getName() + ".");
+        com.storynook.nanny.MealtimeLines.say(plugin, data, little, "done", "All done. Down you get, " + little.getName() + ".");
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("nanny_mealtime", little.getName(), "action", "done",
                     "food", String.valueOf(little.getFoodLevel()));
-        }
-    }
-
-    private void say(NannyData data, Player little, String line) {
-        try {
-            if (plugin == null || plugin.getNannyManager() == null) return;
-            com.storynook.nanny.NannyChatEngine chat = plugin.getNannyManager().getChatEngine();
-            if (chat != null) chat.sayPlain(data, little, line);
-        } catch (RuntimeException e) {
-            // a missing line never stops the meal
         }
     }
 
@@ -160,7 +199,7 @@ public final class HighchairDestination implements CarryDestination {
         r.recordSeating(little.getUniqueId(), h.id(), HighchairRegistry.LockMode.LOCKED, data.getNannyUUID());
         listener.spawnSeatAndMount(h, little);
         seatedAt.put(little.getUniqueId(), System.currentTimeMillis());
-        say(data, little, "Up you go, " + little.getName() + ". Time to eat.");
+        com.storynook.nanny.MealtimeLines.say(plugin, data, little, "seat", "Up you go, " + little.getName() + ". Time to eat.");
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("nanny_mealtime", little.getName(), "action", "chair");
         }

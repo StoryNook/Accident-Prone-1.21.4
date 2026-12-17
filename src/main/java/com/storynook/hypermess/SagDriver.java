@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -107,6 +108,7 @@ public final class SagDriver {
         // In a high chair the chair is the seat: they are not lifted off it, but they are every bit as
         // stuck (not let out, not carried, changed where they sit) until the change.
         boolean chair = false;
+        int full = level;
         if (model != null && BulgeMath.lifted(level) && !preview.isLifted(p) && p.getVehicle() != null) {
             chair = inHighchair(p);
             level = BulgeMath.LIFT_LEVEL - 1;
@@ -114,7 +116,15 @@ public final class SagDriver {
         }
         if (chair) chairStuck.add(p.getUniqueId()); else chairStuck.remove(p.getUniqueId());
         if (model != null && !BulgeMath.lifted(level) && bodyHidden(p)) model = null;
-        if (model == null) preview.hide(p); else preview.show(p, level, model);
+        Location seat = chair ? chairSeat(p) : null;
+        if (seat != null) {
+            // Bursting out of the chair: the full size, set down under them (they are not lifted).
+            preview.showInChair(p, full, BulgeMath.modelName(full), seat);
+        } else if (model == null) {
+            preview.hide(p);
+        } else {
+            preview.show(p, level, model);
+        }
 
         boolean stuck = chair || (model != null && BulgeMath.lifted(level));
         if (stuck && !stats.getHypermessStuck()) {
@@ -171,6 +181,16 @@ public final class SagDriver {
 
     /** Players whose diaper would lift them, were they not sitting in a high chair. */
     private final java.util.Set<UUID> chairStuck = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Where a little sits in their high chair, facing the way the chair faces; null when not in one. */
+    private Location chairSeat(Player p) {
+        com.storynook.furniture.highchair.HighchairRegistry r = plugin.getHighchairRegistry();
+        if (r == null) return null;
+        UUID chairId = r.highchairIdForLittle(p.getUniqueId());
+        com.storynook.furniture.highchair.Highchair h = chairId == null ? null : r.findById(chairId);
+        if (h == null || h.world() == null || !h.world().equals(p.getWorld())) return null;
+        return new Location(h.world(), h.originX() + 0.5, h.originY() + 1.0, h.originZ() + 0.5, h.yaw(), 0f);
+    }
 
     private boolean inHighchair(Player p) {
         return plugin.getHighchairRegistry() != null

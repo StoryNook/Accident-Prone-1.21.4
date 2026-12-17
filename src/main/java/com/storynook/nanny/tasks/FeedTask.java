@@ -88,6 +88,7 @@ public final class FeedTask implements NannyTask {
                         harsh ? "food=provided_harsh" : "food=provided");
             }
             engine.speakPostAction(little, "fed_ward");
+            inTheChair(data, little, harsh);
             return Result.DONE;
         }
         ItemStack food = craftedOwn != null ? craftedOwn : inv.takeOne(data, NannyInventoryManager::isAnyFood);
@@ -103,6 +104,42 @@ public final class FeedTask implements NannyTask {
                     "food=" + food.getType().name());
         }
         engine.speakPostAction(little, "fed_ward");
+        inTheChair(data, little, false);
         return Result.DONE;
+    }
+
+    private static final java.util.Random RANDOM = new java.util.Random();
+
+    /**
+     * A feeding in the high chair she sat them in: a Strict or Warden Nanny who may give laxatives
+     * now and then adds one of her own accord (once a sitting at most), and says so.
+     */
+    private void inTheChair(NannyData data, Player little, boolean alreadyDosed) {
+        try {
+            if (plugin == null) return;
+            if (!com.storynook.nanny.tasks.carry.HighchairDestination.seatedBy(plugin, data, little)) return;
+            java.util.UUID id = little.getUniqueId();
+            boolean dosed = alreadyDosed;
+            if (!dosed) {
+                if (com.storynook.nanny.tasks.carry.HighchairDestination.wasDosed(id)) return;
+                if (!com.storynook.nanny.NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
+                double chance = com.storynook.nanny.tasks.carry.HighchairDestination.chairDoseChance(
+                        com.storynook.nanny.MealtimeLines.moodKey(data.getMoodTier()));
+                if (RANDOM.nextDouble() >= chance) return;
+                ItemStack lax = engine.conjureLaxative();
+                if (lax == null) return;
+                FeedingAction.applyFeed(little, lax);
+                dosed = true;
+            }
+            if (com.storynook.nanny.tasks.carry.HighchairDestination.markDosed(id)) {
+                com.storynook.nanny.MealtimeLines.say(plugin, data, little, "dose", null);
+                if (com.storynook.debug.TestEvents.isEnabled()) {
+                    com.storynook.debug.TestEvents.event("nanny_mealtime", little.getName(), "action", "dose",
+                            "own_accord", String.valueOf(!alreadyDosed));
+                }
+            }
+        } catch (RuntimeException e) {
+            // the meal itself went fine
+        }
     }
 }
