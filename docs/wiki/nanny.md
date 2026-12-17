@@ -519,7 +519,7 @@ Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `
 
 When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
 
-A little being carried by a Nanny holds it until they are set down: no accident happens on the way (nothing tells the player), so a trip to the toilet is not wasted.
+A little being carried by a Nanny holds it until they are set down: no accident happens on the way (nothing tells the player), so a trip to the toilet is not wasted. A hypnosis trigger word still works while carried.
 
 On the AI chat tier she is told whether she is about to change the little, so she does not promise a change she will not give, and a Strict or Warden Nanny is reminded to keep her stern voice after an accident.
 

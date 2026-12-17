@@ -399,6 +399,7 @@ public class Hypno implements Listener {
                             "type", String.valueOf(trigger.getType()));
                 }
 
+                    com.storynook.nanny.tasks.CarryTask.releaseHold(target);
                     String messageType = (Math.random() < 0.2) ? "SILENT"
                         : "wetting".equals(trigger.getType()) ? "Hypno_Wetting" : "Hypno_Messing";
 

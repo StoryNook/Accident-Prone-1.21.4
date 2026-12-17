@@ -280,6 +280,11 @@ public final class CarryTask implements NannyTask {
         return true;
     }
 
+    /** A trigger word beats the hold: the accident it causes happens even in her arms. */
+    public static void releaseHold(Player player) {
+        if (player != null) HOLD_UNTIL.remove(player.getUniqueId());
+    }
+
     private boolean mountLittle(NannyEntity nanny, Player little) {
         org.bukkit.entity.Entity ent = nanny.getNpcEntity();
         if (ent == null) return false;
