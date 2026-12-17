@@ -264,6 +264,22 @@ public final class CarryTask implements NannyTask {
         return Result.FAIL_RETRY;
     }
 
+    /** Littles being carried by a Nanny: they hold it until they are set down (see HandleAccident). */
+    private static final Map<UUID, Long> HOLD_UNTIL = new ConcurrentHashMap<>();
+    private static final long HOLD_MS = 30_000L;
+
+    /** True while a Nanny is carrying this player (and for at most half a minute after the pick-up). */
+    public static boolean holding(Player player) {
+        if (player == null) return false;
+        Long until = HOLD_UNTIL.get(player.getUniqueId());
+        if (until == null) return false;
+        if (System.currentTimeMillis() > until || !player.isInsideVehicle()) {
+            HOLD_UNTIL.remove(player.getUniqueId());
+            return false;
+        }
+        return true;
+    }
+
     private boolean mountLittle(NannyEntity nanny, Player little) {
         org.bukkit.entity.Entity ent = nanny.getNpcEntity();
         if (ent == null) return false;
@@ -272,6 +288,7 @@ public final class CarryTask implements NannyTask {
             if (added) {
                 // Stop the Nanny craning up to stare at the head-mounted little.
                 nanny.setLookClose(false);
+                HOLD_UNTIL.put(little.getUniqueId(), System.currentTimeMillis() + HOLD_MS);
             }
             if (added && plugin != null && plugin.getCarryManager() != null) {
                 plugin.getCarryManager().recordCarry(nanny.getData().getNannyUUID(),

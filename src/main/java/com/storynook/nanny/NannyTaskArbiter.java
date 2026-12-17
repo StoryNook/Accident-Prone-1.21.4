@@ -112,8 +112,12 @@ public class NannyTaskArbiter {
         if (navigator == null) return;
         // She works at a chest, hive or work block from beside it, never from on top of it.
         Location go = StandBeside.of(activeTask.target());
-        if (!navigator.isNavigatingToward(go, 3.0)) {
-            navigator.navigateTo(go);
+        boolean beside = go != activeTask.target();
+        // Also set off again when the walk ended short of the target (she is not in reach yet,
+        // or this method would not have been called).
+        if (!navigator.isNavigatingToward(go, 3.0) || (beside && !navigator.isNavigating())) {
+            if (beside) navigator.navigateToExact(go);
+            else navigator.navigateTo(go);
         }
     }
 

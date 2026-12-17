@@ -31,6 +31,9 @@ public class HandleAccident {
             handleAccident(isBladder, player, PlaySound, MessageType, false);
         }
         public static void handleAccident(boolean isBladder, Player player, Boolean PlaySound, String MessageType, boolean isVoluntary) {
+        // Being carried by a Nanny (to the toilet, the table or a crib): the little holds it, without
+        // being told, so the trip is not wasted. Nothing is reset, so it comes once they are set down.
+        if (!isVoluntary && com.storynook.nanny.tasks.CarryTask.holding(player)) return;
 
         com.storynook.debug.TestEvents.event("accident", player == null ? null : player.getName(), "kind", isBladder ? "bladder" : "bowel");
         PlayerStats triggerStats = plugin.getPlayerStats(player.getUniqueId());

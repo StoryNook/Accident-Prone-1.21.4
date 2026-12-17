@@ -1983,6 +1983,7 @@ public class NannyChatEngine implements Listener {
                 if (stats.getDiaperWetness() > 50 || stats.getDiaperFullness() > 50) {
                     sb.append(" Your little's diaper is soiled.");
                 }
+                sb.append(changeIntent(data, little, stats));
                 if (little.getFoodLevel() < 10) sb.append(" Your little is hungry.");
                 if (stats.getHydration() < 30) sb.append(" Your little is thirsty.");
             }
@@ -2496,12 +2497,54 @@ public class NannyChatEngine implements Listener {
         return littles != null && littles.contains(player);
     }
 
+    /**
+     * Whether she is about to change this little, told to the model so her words match what she
+     * does: no "let me take care of that" when the care rules say she will leave them in it.
+     */
+    private String changeIntent(NannyData data, Player little, PlayerStats stats) {
+        try {
+            if (data == null || little == null || stats == null) return "";
+            if (stats.getDiaperWetness() <= 0 && stats.getDiaperFullness() <= 0) return "";
+            boolean punished = stats.isDiaperPunishment();
+            boolean will;
+            if (punished) {
+                will = stats.getDiaperWetness() >= 100 && stats.getDiaperFullness() >= 100;
+            } else {
+                NannyCareEngine care = manager.getCareEngine();
+                will = care != null && care.shouldChangeLittle(data, stats, little);
+            }
+            if (plugin.getHypermessManager() != null && plugin.getHypermessManager().isStuck(little)) will = true;
+            if (data.isOutOf("diapers")) will = false;
+            String voice = "";
+            NannyData.MoodTier mood = data.getMoodTier();
+            if (mood == NannyData.MoodTier.STRICT || mood == NannyData.MoodTier.WARDEN) {
+                voice = " Keep your stern voice: no cooing, no \"sweet baby\", no comforting.";
+            }
+            if (will) return " You are going to change their diaper shortly." + voice;
+            return " You are NOT going to change their diaper now"
+                    + (punished ? " (they are being punished and stay in it until it is both soaked and full)" : "")
+                    + ". Never say or hint that you will clean them up, change them or take care of it." + voice;
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    /** A plain-words note for the model on what an event name means, so it does not guess from the name. */
+    static String eventHint(String category) {
+        if (category == null || !category.startsWith("accident_reaction")) return "";
+        if (category.contains("encourag")) {
+            return " (They just used their diaper. You approve: that is what it is for. Say so in your"
+                 + " own voice. Do not coo, do not comfort, and do not offer to clean them up.)";
+        }
+        return " (They just had an accident in their diaper.)";
+    }
+
     /** Runs the AI reaction for one Nanny only, so one event never fans out over every Nanny in range. */
     private void fireEventReaction(Player little, UUID nannyUUID, String category) {
         UUID prev = eventOnlyNanny;
         eventOnlyNanny = nannyUUID;
         try {
-            fireSynthetic(little, "*event: " + category + " — react briefly in character*");
+            fireSynthetic(little, "*event: " + category + " — react briefly in character*" + eventHint(category));
         } finally {
             eventOnlyNanny = prev;
         }

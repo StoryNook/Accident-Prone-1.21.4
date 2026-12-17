@@ -111,7 +111,31 @@ public class NannyNavigator {
             .range(128)
             .speedModifier(1.0f)
             .stationaryTicks(600)
+            .distanceMargin(2.5)   // said out loud: these settings stay on the NPC between walks
             .avoidWater(true);  // autonomous tasks (refill, care) must not path through water
+        npc.getNavigator().setTarget(dest);
+    }
+
+    /**
+     * Walk right up to a spot (the free place beside a chest, hive or work block). The usual walk
+     * stops up to 2.5 blocks short, which from beside a block is out of reach of it.
+     */
+    public void navigateToExact(Location dest) {
+        if (dest == null) return;
+        entity.wakeUp();
+        if (!plugin.citizensEnabled || !entity.isSpawned()) {
+            entity.teleportTo(dest);
+            return;
+        }
+        NPC npc = entity.getNpc();
+        if (npc == null) return;
+        currentTarget = dest;
+        npc.getNavigator().getLocalParameters()
+            .range(128)
+            .speedModifier(1.0f)
+            .stationaryTicks(600)
+            .distanceMargin(0.7)
+            .avoidWater(true);
         npc.getNavigator().setTarget(dest);
     }
 
