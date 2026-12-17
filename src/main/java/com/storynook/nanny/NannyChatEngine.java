@@ -2521,6 +2521,8 @@ public class NannyChatEngine implements Listener {
             }
             if (plugin.getHypermessManager() != null && plugin.getHypermessManager().isStuck(little)) will = true;
             if (data.isOutOf("diapers")) will = false;
+            // Letting a laxative fill the diaper, or leaving a stuck little where they sit.
+            if (HyperMessWait.waiting(plugin, data, stats, little)) will = false;
             String voice = "";
             NannyData.MoodTier mood = data.getMoodTier();
             if (mood == NannyData.MoodTier.STRICT || mood == NannyData.MoodTier.WARDEN) {

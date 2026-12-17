@@ -40,6 +40,8 @@ public final class ToiletDestination implements CarryDestination {
     @Override
     public int priority(PlayerStats stats, NannyData data, Player little) {
         if (stats == null || data == null || little == null || plugin == null) return -1;
+        // She is letting a laxative fill the diaper, or leaving a stuck little where they sit.
+        if (plugin != null && com.storynook.nanny.HyperMessWait.waiting(plugin, data, stats, little)) return -1;
         // Already on a toilet — nothing to escort.
         if (isLittleOnToilet.test(little.getUniqueId())) return -1;
         // Leggings that would block the seat are NOT a refusal anymore —

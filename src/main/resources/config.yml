@@ -117,6 +117,9 @@ Nanny:
   # beds, farmland and so on), drops out again. The fixed radius above is used when the owner
   # switches the growing area off.
   Home_Shrink_After_Days: 7
+  # Strict and Warden, with a little who has Sagging Diaper on: once the little is stuck on a hyper
+  # mess she leaves them there this many seconds before changing them (10 to 600).
+  Hypermess_Hold_Seconds: 90
   Default_Mood: CARING
   Default_Chest_Mode: INVENTORY_ONLY
   # Honey-block trap she has learned: how long she keeps a little in it (10-600 seconds)

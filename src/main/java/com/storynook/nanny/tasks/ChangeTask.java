@@ -76,6 +76,9 @@ public final class ChangeTask implements NannyTask {
         }
         // Stuck on a hyper mess: only a change frees them, so she never waits for more (not even
         // during a diaper punishment, which otherwise wants the diaper wet AND messy first).
+        // Strict and Warden: a laxative at work is left to fill the diaper, and a little who has
+        // just got stuck is left sitting there for a while (see HyperMessWait).
+        if (waitingOnHyperMess(data, stats, little)) return null;
         if (!needsChange && stuck(little)) needsChange = true;
         if (!needsChange) return null;
 
@@ -226,6 +229,15 @@ public final class ChangeTask implements NannyTask {
         try {
             com.storynook.Plugin p = org.bukkit.plugin.java.JavaPlugin.getPlugin(com.storynook.Plugin.class);
             return p.getHypermessManager() != null && p.getHypermessManager().isStuck(little);
+        } catch (RuntimeException | LinkageError e) {
+            return false;   // unit tests have no plugin
+        }
+    }
+
+    private static boolean waitingOnHyperMess(NannyData data, PlayerStats stats, Player little) {
+        try {
+            com.storynook.Plugin p = org.bukkit.plugin.java.JavaPlugin.getPlugin(com.storynook.Plugin.class);
+            return com.storynook.nanny.HyperMessWait.waiting(p, data, stats, little);
         } catch (RuntimeException | LinkageError e) {
             return false;   // unit tests have no plugin
         }
