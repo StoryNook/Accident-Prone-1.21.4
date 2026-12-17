@@ -521,6 +521,14 @@ When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she 
 
 She carries a little to the changing table only when she is going to change them there: not during a diaper punishment before the diaper is both wet and messy, and not while the little may refuse a change.
 
+## Bedtime
+
+A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). Sleeping in the crib's bed skips the night as usual.
+
+She only remembers whom she put to bed until the server restarts; after a restart during the night that little is not let out by her in the morning.
+
+Code: `tasks/carry/CribDestination`. Test event: `nanny_bedtime` (`crib`, `wake`).
+
 ## Her home area
 
 What counts as "home" decides where she works, what she remembers and which switches she learns. There are two ways, chosen with the **Home Area** button on her General page.

@@ -30,10 +30,57 @@ public final class CribDestination implements CarryDestination {
     @Override
     public int priority(PlayerStats stats, NannyData data, Player little) {
         if (little == null) return -1;
-        if (little.getFoodLevel() > 6) return -1;
+        boolean night = isNight(little.getWorld());
+        if (stats != null && stats.getContainedInCribId() != null) {
+            // Morning: a little she put to bed is let out again.
+            if (!night && bedtime.remove(little.getUniqueId())) wake(data, stats, little);
+            return -1;
+        }
+        bedtime.remove(little.getUniqueId());
         if (little.isInsideVehicle()) return -1;
-        if (stats != null && stats.getContainedInCribId() != null) return -1;
-        return 60;
+        if (little.getFoodLevel() <= 6) return 60;
+        // Bedtime: at night a little who is not asleep goes into a free crib, when one is near.
+        if (night && !little.isSleeping()) {
+            CribRegistry r = registry();
+            if (r != null && r.findNearestAvailableCrib(little.getLocation(), BEDTIME_CRIB_RANGE) != null) return 50;
+        }
+        return -1;
+    }
+
+    /** How near a free crib must be for bedtime. */
+    static final int BEDTIME_CRIB_RANGE = 32;
+
+    /** Littles she put to bed (as opposed to a nap for hunger), so she knows whom to wake. */
+    private final java.util.Set<UUID> bedtime = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** The hours a player can sleep in a bed. */
+    static boolean isNightTime(long time) {
+        long t = ((time % 24000L) + 24000L) % 24000L;
+        return t >= 12542L && t < 23460L;
+    }
+
+    private static boolean isNight(org.bukkit.World world) {
+        return world != null && isNightTime(world.getTime());
+    }
+
+    private void say(NannyData data, Player little, String line) {
+        try {
+            if (plugin == null || plugin.getNannyManager() == null) return;
+            com.storynook.nanny.NannyChatEngine chat = plugin.getNannyManager().getChatEngine();
+            if (chat != null) chat.sayPlain(data, little, line);
+        } catch (RuntimeException e) {
+            // a missing line never stops the care
+        }
+    }
+
+    private void wake(NannyData data, PlayerStats stats, Player little) {
+        CribRegistry r = registry();
+        if (r != null) r.releaseLittle(little.getUniqueId());
+        stats.setContainedInCribId(null);
+        say(data, little, "Good morning, " + little.getName() + ". Up you get.");
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("nanny_bedtime", little.getName(), "action", "wake");
+        }
     }
 
     @Override
@@ -63,6 +110,13 @@ public final class CribDestination implements CarryDestination {
         if (dest == null) return false;
         little.teleport(dest);
         r.containLittle(little.getUniqueId(), cribId);
+        if (isNight(little.getWorld()) && little.getFoodLevel() > 6) {
+            bedtime.add(little.getUniqueId());
+            say(nanny.getData(), little, "Bedtime, " + little.getName() + ". In you go.");
+            if (com.storynook.debug.TestEvents.isEnabled()) {
+                com.storynook.debug.TestEvents.event("nanny_bedtime", little.getName(), "action", "crib");
+            }
+        }
         return true;
     }
 }
