@@ -49,6 +49,18 @@ public final class TableDestination implements CarryDestination {
         boolean dirty = stats.getDiaperWetness() > thresh
                      || stats.getDiaperFullness() > thresh;
         if (!dirty) return -1;
+        // Only carry them there when she is really going to change them. During a diaper punishment
+        // she waits until the diaper is both wet and messy, and a little may be refusing a change:
+        // without this she laid them on the table and walked off.
+        if (stats.isDiaperPunishment()
+                && !(stats.getDiaperWetness() >= 100 && stats.getDiaperFullness() >= 100)) return -1;
+        try {
+            com.storynook.nanny.NannyCareEngine engine = plugin == null || plugin.getNannyManager() == null
+                    ? null : plugin.getNannyManager().getCareEngine();
+            if (engine != null && !stats.isDiaperPunishment() && !engine.shouldChangeLittle(data, stats, little)) return -1;
+        } catch (RuntimeException e) {
+            // keep the old behaviour when the check itself fails
+        }
         int p = 95;
         // +20 (matching ChangeTask's full-fill bonus) so carry-to-table stays
         // above the in-place ChangeTask (90+20=110) at full fill — otherwise a

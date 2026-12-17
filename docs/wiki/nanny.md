@@ -515,6 +515,12 @@ Code: `nanny/build/Blueprint`, `BlueprintLibrary`, `BuildPlan`, `BuildPolicy`, `
 
 Code: `nanny/farm/FarmBook`, `FarmPolicy`, `FarmRequestParser` (pure, tested), `FarmService` (watching, readiness, jobs, chat replies), `tasks/FarmTask`; saved as `farms` and `farmJobs` in the Nanny's data. Test events: `nanny_farm_learned`, `nanny_farm_request`, `nanny_farm`.
 
+## Where she stands
+
+When a job is at a chest, barrel, furnace, crafting table, cauldron or hive she walks to the free spot beside it, not onto it. Code: `nanny/StandBeside`, used by `NannyTaskArbiter`.
+
+She carries a little to the changing table only when she is going to change them there: not during a diaper punishment before the diaper is both wet and messy, and not while the little may refuse a change.
+
 ## Her home area
 
 What counts as "home" decides where she works, what she remembers and which switches she learns. There are two ways, chosen with the **Home Area** button on her General page.
