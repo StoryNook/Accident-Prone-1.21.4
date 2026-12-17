@@ -106,18 +106,43 @@ public record Crib(
         return out;
     }
 
+    /**
+     * Where the other half of the bed really is, as {x, z}. The bed itself says so: it may lie
+     * another way than the crib was turned (the wall and the "is she still in it" check used to
+     * follow the crib's turn and so stood a quarter-turn off). Without a bed, the crib's turn.
+     */
+    public int[] bedOtherCell() {
+        try {
+            World w = world();
+            if (w != null) {
+                Block head = w.getBlockAt(bedHeadX, bedHeadY, bedHeadZ);
+                if (head.getBlockData() instanceof Bed bed) {
+                    org.bukkit.block.BlockFace toOther = bed.getPart() == Bed.Part.HEAD
+                            ? bed.getFacing().getOppositeFace() : bed.getFacing();
+                    Block other = head.getRelative(toOther);
+                    if (other.getBlockData() instanceof Bed) return new int[] {other.getX(), other.getZ()};
+                }
+            }
+        } catch (RuntimeException e) {
+            // no world to look at: go by the way the crib was turned
+        }
+        return new int[] {bedFootX(), bedFootZ()};
+    }
+
     /** The wall cells round this crib's bed. */
     public java.util.List<int[]> wallCells() {
-        return ringCells(bedHeadX, bedHeadZ, bedFootX(), bedFootZ(), bedHeadY, WALL_HEIGHT);
+        int[] o = bedOtherCell();
+        return ringCells(bedHeadX, bedHeadZ, o[0], o[1], bedHeadY, WALL_HEIGHT);
     }
 
     public BoundingBox containmentBox() {
-        double minX = Math.min(bedHeadX, bedFootX());
+        int[] o = bedOtherCell();
+        double minX = Math.min(bedHeadX, o[0]);
         double minY = bedHeadY;
-        double minZ = Math.min(bedHeadZ, bedFootZ());
-        double maxX = Math.max(bedHeadX, bedFootX()) + 1.0;
+        double minZ = Math.min(bedHeadZ, o[1]);
+        double maxX = Math.max(bedHeadX, o[0]) + 1.0;
         double maxY = bedHeadY + 2.0;
-        double maxZ = Math.max(bedHeadZ, bedFootZ()) + 1.0;
+        double maxZ = Math.max(bedHeadZ, o[1]) + 1.0;
         return new BoundingBox(minX - 0.2, minY, minZ - 0.2, maxX + 0.2, maxY, maxZ + 0.2);
     }
 
