@@ -581,7 +581,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
                         com.storynook.furniture.highchair.HighchairPdcKeys.SCOREBOARD_TAG)) continue;
                 com.storynook.furniture.highchair.Highchair h =
                     com.storynook.furniture.highchair.Highchair.fromPdc(inter, highchairKeys);
-                if (h != null) highchairRegistry.register(h);
+                if (h != null) highchairListener.adopt(h);
             }
         }
     }

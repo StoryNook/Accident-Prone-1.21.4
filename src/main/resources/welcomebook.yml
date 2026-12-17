@@ -385,7 +385,7 @@ sections:
     body: |
       Craft a highchair from 4 sticks, any wooden slab, and a coloured carpet (light blue or pink to start). Right-click on top of a block to place one. Right-click an empty highchair to sit in it; sneak to leave.
 
-      A caregiver carrying you can right-click a highchair to set you down — there's a 3-second timer, and you can't sneak out until they release you. If you log out or get teleported, you'll come back free.
+      A caregiver carrying you can right-click a highchair to set you down — there's a 3-second timer, and you can't sneak out until they right-click the chair again to let you out. If you log out or get teleported, you'll come back free.
 
   changing_tables:
     heading: "Changing Tables"

@@ -242,6 +242,43 @@ public class HighchairListener implements Listener {
     }
 
     /**
+     * A punch usually lands on the chair's click box, not on the unseen block inside it; that
+     * did nothing, so a chair was hard to pick up again (and one whose block had gone missing could
+     * not be removed at all). Treated the same as punching the block.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onAttackInteraction(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (!nurseryEnabled()) return;
+        if (!(event.getDamager() instanceof Player)) return;
+        if (!(event.getEntity() instanceof Interaction interaction)) return;
+        if (!interaction.getScoreboardTags().contains(HighchairPdcKeys.SCOREBOARD_TAG)) return;
+        event.setCancelled(true);
+        Highchair h = Highchair.fromPdc(interaction, keys);
+        if (h == null) {
+            interaction.remove();   // a click box with nothing behind it
+            return;
+        }
+        Highchair known = registry.findById(h.id());
+        teardown(known != null ? known : h, /*dropItem*/ true);
+    }
+
+    /**
+     * Take a chair found in the world into the books, and put its unseen block back when it has
+     * gone missing (the chair then looked whole but could be walked through).
+     */
+    public void adopt(Highchair h) {
+        if (h == null) return;
+        registry.register(h);
+        try {
+            if (h.world() == null) return;
+            Block b = h.world().getBlockAt(h.originX(), h.originY(), h.originZ());
+            if (b.getType().isAir()) b.setType(Material.BARRIER);
+        } catch (RuntimeException e) {
+            // the chair still works as a seat
+        }
+    }
+
+    /**
      * Tears down a highchair: frees any contained little, despawns paired entities,
      * sets the barrier to AIR, optionally drops the item, unregisters.
      */
@@ -331,7 +368,7 @@ public class HighchairListener implements Listener {
                 interaction.remove();
                 continue;
             }
-            registry.register(h);
+            adopt(h);
         }
     }
 
@@ -373,8 +410,15 @@ public class HighchairListener implements Listener {
         // Already someone in this chair?
         for (UUID w : registry.containedLittles()) {
             if (h.id().equals(registry.highchairIdForLittle(w))) {
-                clicker.spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                    new TextComponent("Someone's already sitting here."));
+                if (mayLetOut(clicker, w)) {
+                    Player seated = Bukkit.getPlayer(w);
+                    releaseLittle(w);
+                    clicker.spigot().sendMessage(ChatMessageType.ACTION_BAR,
+                        new TextComponent("You let " + (seated == null ? "them" : seated.getName()) + " out."));
+                } else {
+                    clicker.spigot().sendMessage(ChatMessageType.ACTION_BAR,
+                        new TextComponent("Someone's already sitting here."));
+                }
                 event.setCancelled(true);
                 return;
             }
@@ -390,6 +434,19 @@ public class HighchairListener implements Listener {
         registry.recordSeating(clicker.getUniqueId(), h.id(), HighchairRegistry.LockMode.SELF, null);
         spawnSeatAndMount(h, clicker);
         event.setCancelled(true);
+    }
+
+    /** Who may lift a little out of a chair they are held in: whoever put them there, or a caregiver of theirs. */
+    private boolean mayLetOut(Player clicker, UUID seated) {
+        if (clicker.getUniqueId().equals(seated)) return false;
+        if (registry.lockModeForLittle(seated) != HighchairRegistry.LockMode.LOCKED) return false;
+        if (clicker.getUniqueId().equals(registry.placerForLittle(seated))) return true;
+        try {
+            var stats = plugin.getPlayerStats(seated);
+            return stats != null && stats.isCaregiver(clicker.getUniqueId(), true);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     @EventHandler
