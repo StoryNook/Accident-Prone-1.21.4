@@ -99,9 +99,9 @@ public final class ChangeDelayWiring {
         if (plugin == null || data == null || little == null) return "";
         long now = System.currentTimeMillis();
         if (!data.changeDelayActive(little.getUniqueId(), now)) return "";
-        return "\n\nYou are delaying this little's diaper changes as a punishment right now: you will not change them yet "
-                + "(they wait about " + delayMinutes(plugin, data, little.getUniqueId()) + " extra minutes). "
-                + "Never promise a change, never use the CARE change tag for them, and tell them plainly it is not yet. "
-                + "If they are stuck, soaked through or sore you end the delay yourself.";
+        return "\n\nYou are delaying this little's diaper changes as a punishment: you will not change them yet "
+                + "(about " + delayMinutes(plugin, data, little.getUniqueId()) + " more minutes). "
+                + "Never promise a change or use the CARE change tag for them; tell them plainly it is not yet. "
+                + "If they are stuck, soaked through or sore, you end the delay yourself.";
     }
 }

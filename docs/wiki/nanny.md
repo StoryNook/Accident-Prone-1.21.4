@@ -220,6 +220,45 @@ Spec: `docs/superpowers/specs/2026-05-15-nanny-personality-prompt-design.md`. Re
 
 ---
 
+## The prompt adapts to the message (shipped)
+
+A small local model follows a long prompt badly, and the old prompt was about 3,600 tokens for every request, whatever was said ("hi" cost as much as a potty question). The prompt is now built in code from named sections, and only the ones that matter for THIS message are sent. This replaces the fixed assembly order described under "Personality-driven AI prompt" above.
+
+**Code:** `PromptFacts` (everything the prompt may need, plain data, filled by `NannyChatEngine.collectFacts`), `PromptPlan` (section list, tiers, priorities, and the cheap relevance test of each), `PromptText` (the words of each section), `PromptAssembler` (budget, history, voice lines). All pure and unit tested (`PromptAssemblerTest`). `LegacyPromptBaseline` in the tests is a frozen copy of the old prompt, so the size report can show before and after (`mvn test -Dtest=PromptSizeReportTest -Dprompt.report=1`).
+
+| Tier | Section (log code) | Included when |
+|---|---|---|
+| Always | core (`core`) | always: who she is, her voice, reply length, the content rule, who is talking, pet names, the one-line `<SCORE:+0>` syntax for a real message from a little |
+| Always | the server's own text (`adm`) | `Nanny.Chat.AI.System_Prompt` is not empty |
+| Sometimes | potty decision (`pot`) | the little asked for the potty and code decided the answer (`PottyAnswer`) |
+| Sometimes | trigger-word suggestion (`wev`) | `TriggerWeave` says this reply is due |
+| Sometimes | accident guidance (`acc`) | an accident or bedwetting event, or the little's words mention one |
+| Sometimes | change delay (`dly`) / active punishments (`pun`) | one is running (for her own events: only for events about changes, accidents or punishments) |
+| Sometimes | care tags (`car`) | `CareRequest.detect` finds a drink, food or change request |
+| Sometimes | permit tags (`prm`) | `PermissionLedger.askedAbout` finds a subject other than the potty (plus her earlier decisions) |
+| Sometimes | SCORE guide (`sco`) | a real message from a little; never for her own `*event:` reactions |
+| Sometimes | diaper state and change intent (`stt`) | talk about diapers, changes, the potty, or a change/accident/toilet event |
+| Sometimes | hungry / thirsty (`nee`) | below the thresholds, and a real message or a feeding event |
+| Sometimes | their record (`std`) | score is 30 or more away from zero, or discipline words |
+| Sometimes | discipline tags (`dsc`) | a real message and (record at or below the warn threshold, a rude message, a punishment running, or discipline words). Only tags she is allowed to use are listed |
+| Sometimes | supplies (`sup`) | a care request, a question about supplies, or a low-supplies event |
+| Sometimes | others nearby (`nby`) | other players within the chat radius (at most three names) |
+| Rare | what she expects (`rul`) | the full list only when the little asks about the rules; otherwise just the one rule the message or event is about (rude = manners, hitting = gentle, resisting a change = accept care, a potty without asking, and so on) |
+| Rare | what she can do in the world (`can`) | a task request (`TaskPromiseGuard.asksForTask`) or a question about chores, farms, laundry, crafting |
+| Rare | her abilities from `nanny_personalities.yml` (`pow`) | the little asks what she can do |
+| Rare | what she did lately (`evt`) | the little asks about the past ("did you", "earlier", "how often"); at most 5 lines from her event log, never more than `Context_Event_Count` |
+| Rare | time and weather (`scn`) | the words or the event are about night, sleep, rain |
+
+**Budget.** `Nanny.Chat.AI.Prompt_Budget_Tokens` (default `1200`, `0` = no limit) counts the system prompt, the replayed chat and the new message, estimated as characters / 4. The core and the server's own text are always kept. The relevant sections are then added most important first (the code decided ones first, then accident, delay, punishments, care, permit, SCORE, state, needs, record, discipline, supplies, nearby, then the rare ones); the first one that does not fit and everything after it is dropped. Chat history and voice lines get what is left: by default the last 6 lines (each cut to 220 characters) and 2 voice lines; a bigger budget allows more, up to `Context_Chat_Count` (two lines per round) and `Voice_Sample_Count`. Those two and `Context_Event_Count` are upper limits now. Her own event reactions (`*event: ...`) get no SCORE block and no discipline tags.
+
+**Log and stats.** Each request logs `[NannyChat] AI request -> ... prompt~NNNt [core,car,sco v2 h6] for: '...'`: the estimated size, the sections (codes above) and `v` voice lines / `h` history lines sent. `/nanny aistats` shows the average estimated prompt and the average the model counted.
+
+**Tightened while splitting:** the old text said the same thing in several places (rules, accidents, banned phrases, tag lists, "never reply without SCORE"). The long action-phrase ban is now one sentence; only the discipline tags she may really use are listed (it used to list every tag); the capability fragments are no longer sent on every request; the accident guidance is no longer repeated inside the accident event prompt; the weave, change-delay and task-list wording is shorter.
+
+**No cursing, in any mood.** One sentence in the core (`PromptText.CONTENT_RULE`, 13 tokens), and the same rule in code: `LanguageGuard` checks every AI reply against `forbidden_output_words` in `nanny_behavior_words.yml` (whole words, any case, `f*ck` / `sh1t` too). A reply with a listed word is swapped for a `language_redirect` line in her mood's voice (`nanny_messages.yml`). To change the list, edit that file and reload; an older data-folder copy without the list uses the bundled one.
+
+---
+
 ## AI chat behavior (shipped)
 
 Several refinements to how the AI tier actually decides when and how to reply:

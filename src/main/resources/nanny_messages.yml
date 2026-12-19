@@ -3066,3 +3066,22 @@ change_delay_started:
   WARDEN:
     - "You will sit in it a while before I change you, {little}. That is the price."
     - "Changes come when I say, {little}, and I will take my time."
+
+# --- Used when an AI reply held a forbidden word (see LanguageGuard, nanny_behavior_words.yml): the reply is swapped for one of these.
+language_redirect:
+  SWEET:
+    - "Let's keep our words kind and gentle, {little}. Nanny is right here."
+    - "Oh sweetheart, nice words only. Nanny has you."
+    - "Let's try that again with sweet words, {little}."
+  CARING:
+    - "Let's keep our words kind, {little}. I am right here with you."
+    - "Gentle words, dear. I am listening."
+    - "Let's find nicer words for that, {little}."
+  STRICT:
+    - "Mind your language, {little}. We keep our words clean here."
+    - "That is not how we speak, {little}. Clean words, please."
+    - "Watch your words, {little}. I expect better."
+  WARDEN:
+    - "You will keep your words clean, {little}. Every one of them."
+    - "I do not allow that kind of talk, {little}. Clean words only."
+    - "Language, {little}. You know better, and so do I."

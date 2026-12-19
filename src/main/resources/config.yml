@@ -422,13 +422,21 @@ Nanny:
       #       API_Key: "xai-..."
       Order: []
       Providers: {}
+      # The most things she may be shown about what she did lately, and the most past chat lines
+      # (Context_Chat_Count rounds, two lines each) and example voice lines she may be given. These are
+      # upper limits: Prompt_Budget_Tokens below decides how much of each is really sent.
       Context_Event_Count: 25
       Context_Chat_Count: 10
       # Number of example lines from nanny_messages.yml injected into the
       # AI system prompt to teach the Nanny's voice. 0 disables exemplars.
-      # Higher values give the model more voice to work with but cost more
-      # tokens per request.
       Voice_Sample_Count: 6
+      # How big one AI request may be, in estimated tokens (characters / 4): her instructions, the
+      # replayed chat and the new message. The code decides what she needs to know for THIS message
+      # (a potty question, an accident, a care request, a rule...) and only that is sent; a small model
+      # follows a short prompt much better. A greeting is a few hundred tokens. When it does not all
+      # fit, the least important parts are dropped first and her core instructions never are.
+      # 0 = no limit (everything relevant, up to the counts above). Raise it for a big cloud model.
+      Prompt_Budget_Tokens: 1200
       # Total token cap on the AI response (includes any internal "thinking"
       # the model does, not just the visible reply). Set high so reasoning
       # models like qwen3 have room to think AND emit content; reply brevity

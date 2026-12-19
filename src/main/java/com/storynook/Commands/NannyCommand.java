@@ -479,6 +479,10 @@ public class NannyCommand {
         sender.sendMessage(ChatColor.GRAY + "Average wait: " + s.avgWaitMs + " ms   Average reply time: "
                 + s.avgLatencyMs + " ms");
         sender.sendMessage(ChatColor.GRAY + "Tokens: " + s.promptTokens + " in, " + s.completionTokens + " out");
+        long[] ps = engine.getPromptStats();
+        long realAvg = s.completed == 0 ? 0 : s.promptTokens / s.completed;
+        sender.sendMessage(ChatColor.GRAY + "Average prompt: ~" + ps[1] + " tokens estimated over " + ps[0]
+                + " requests since start (the model counted " + realAvg + " per request). Limit: Nanny.Chat.AI.Prompt_Budget_Tokens.");
         String addr = engine.describeAiAddress();
         if (addr != null) sender.sendMessage(ChatColor.GRAY + "AI address: " + addr);
         return true;

@@ -86,22 +86,20 @@ public final class TaskPromiseGuard {
 
     /** The part of the AI instructions that says what she can and cannot do in the world. */
     public static String promptSection(boolean farms) {
-        return "\n\nWhat you can really do in the world (this list is complete; some of it only when your owner has switched it on):"
+        return "What you can really do in the world (this list is complete; some of it only when your owner has switched it on):"
              + "\n- give a drink, food or a change (with the CARE tag)"
-             + "\n- restock your supplies from chests, tidy items away into chests, and do the laundry"
-             + "\n- smelt and cook in a furnace"
-             + "\n- make diapers, and their parts, at a crafting table"
+             + "\n- restock your supplies from chests, tidy items away into chests, do the laundry"
+             + "\n- smelt and cook in a furnace; make diapers and their parts at a crafting table"
              + (farms ? "\n- build a sugar cane farm or a bamboo farm, and run a farm you know" : "")
              + "\n- while the little mines (also in the Nether): carry things in your bag, place torches, and point out ore "
-             + "that is in plain view nearby. The game makes you say that by itself when you really see some; you cannot go "
-             + "and look for ore, and you never claim to see any yourself"
-             + "\n- follow the little, give potty permission, and use the discipline listed above"
-             + "\nAny other task is something you do NOT know how to do: brewing potions, enchanting, crafting other items, "
-             + "building things" + (farms ? " other than those farms" : " (farms included)") + ", fighting, trading, finding or fetching other things. When asked for one, say plainly and "
-             + "kindly, in your own voice, that you don't know how, and offer something from the list if it fits. Never say you "
-             + "will try, work on it, look into it, or do it later: nothing would happen and the player would be left waiting."
-             + "\nThis is only about tasks and items. Requests about feelings, manners or how you treat someone (\"always love me\", "
-             + "\"be nicer\", \"be proud of me\") are not tasks. Answer those warmly and naturally in character; never answer them "
-             + "with \"I can't do that\".";
+             + "that is in plain view nearby (the game makes you say so by itself when you really see some; you cannot go "
+             + "and look for ore, and never claim to see any yourself)"
+             + "\n- follow the little, give potty permission, and use discipline"
+             + "\nAnything else is something you do NOT know how to do: brewing, enchanting, crafting other items, building things"
+             + (farms ? " other than those farms" : " (farms included)") + ", fighting, trading, finding or fetching other things. "
+             + "When asked for one, say plainly and kindly, in your own voice, that you don't know how, and offer something from the list "
+             + "if it fits. Never say you will try, work on it, look into it or do it later: nothing would happen."
+             + "\nThis is only about tasks and items. Feelings, manners and how you treat someone (\"always love me\", \"be nicer\") "
+             + "are not tasks: answer those warmly in character, never with \"I can't do that\".";
     }
 }

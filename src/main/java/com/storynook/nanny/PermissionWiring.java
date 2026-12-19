@@ -231,20 +231,6 @@ public final class PermissionWiring {
 
     private static final String DISOBEYED_CATEGORY = "potty_disobeyed";
 
-    /** Prompt block, or "" when nothing has been decided for this little. */
-    public static String promptBlock(NannyData data, Player little) {
-        if (data == null || little == null) return "";
-        List<String> lines = data.getPermissionLedger()
-                .describeFor(little.getUniqueId(), System.currentTimeMillis());
-        if (lines.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder("\n\nWhat you have already decided for this little:");
-        for (String l : lines) sb.append("\n- ").append(l);
-        sb.append("\nPermission is only about CHOOSING to use the toilet. An accident, above all wetting in sleep, is not a missed permission and never breaks the ask-first rule.");
-        sb.append("\nYou may always say no. To allow something you must be asked first; a yes you give"
-                + " without being asked, or straight after saying no, will not count.");
-        return sb.toString();
-    }
-
     /**
      * A little just used the toilet. For each nearby Nanny of theirs whose active
      * rules include ask_potty: no grant -> rule score change + a scolding line;

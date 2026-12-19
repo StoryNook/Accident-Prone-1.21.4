@@ -37,13 +37,21 @@ class AccidentGuidanceTest {
     }
 
     @Test
-    void bedwettingHintsCarryTheGuidance() {
+    void accidentEventsGetTheGuidanceInTheirPromptSection() {
+        // The event prompt itself only says what happened; what she may say about it is the ACCIDENT section.
         String h = NannyChatEngine.eventHint("bedwetting_reaction_encouraging", NannyData.MoodTier.STRICT);
         assertTrue(h.contains("asleep"));
-        assertTrue(h.contains("never a broken rule"));
+        assertFalse(h.contains("never a broken rule"));
         assertTrue(NannyChatEngine.eventHint("bedwetting_reaction", null).contains("could not help"));
-        assertTrue(NannyChatEngine.eventHint("accident_reaction", NannyData.MoodTier.WARDEN).contains("never a broken rule"));
-        assertTrue(NannyChatEngine.eventHint("accident_reaction_encouraging", NannyData.MoodTier.WARDEN).contains("never a broken rule"));
+        for (String cat : new String[]{"bedwetting_reaction_encouraging", "bedwetting_reaction", "accident_reaction", "accident_reaction_encouraging"}) {
+            PromptFacts f = new PromptFacts();
+            f.mood = NannyData.MoodTier.WARDEN;
+            f.synthetic = true;
+            f.eventCategory = cat;
+            f.message = "*event: " + cat + " — react briefly in character*";
+            assertTrue(PromptPlan.relevant(f).contains(PromptPlan.Sec.ACCIDENT), cat);
+            assertTrue(PromptText.render(PromptPlan.Sec.ACCIDENT, f).contains("never a broken rule"), cat);
+        }
     }
 
     @Test

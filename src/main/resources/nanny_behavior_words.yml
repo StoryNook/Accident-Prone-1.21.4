@@ -51,6 +51,35 @@ rude_phrases:
   - "worst nanny"
   - "worst nana"
 
+# Words the Nanny may never say, in any mood (whole words, any case; f*ck and sh1t are caught too).
+# A reply that contains one is swapped for a written "language_redirect" line in her mood's voice.
+# This is the code side of the one-line content rule in her prompt: a small model sometimes ignores a prompt.
+forbidden_output_words:
+  - "fuck"
+  - "fucking"
+  - "fucked"
+  - "fucker"
+  - "motherfucker"
+  - "shit"
+  - "shitty"
+  - "bullshit"
+  - "bitch"
+  - "bitches"
+  - "bastard"
+  - "asshole"
+  - "dumbass"
+  - "jackass"
+  - "dickhead"
+  - "cunt"
+  - "damn"
+  - "damned"
+  - "goddamn"
+  - "hell"
+  - "piss"
+  - "pissed"
+  - "wtf"
+  - "stfu"
+
 nice_phrases:
   - "thank you"
   - "thanks"

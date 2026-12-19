@@ -51,7 +51,7 @@ The prices above are placeholders. Use your provider's current price list.
 
 The cost of each reply is worked out from the real token counts the model reports. If your endpoint does not report them, the plugin estimates from the length of the text.
 
-As a guide, one reply sends about 2,000 tokens and receives about 150. `/nanny aistats` shows your server's real totals.
+As a guide, one reply now sends roughly 500 to 1,000 tokens (a greeting is the smallest; a rules question or a task request the largest) and receives about 150. The size is capped by `Nanny.Chat.AI.Prompt_Budget_Tokens` (default 1200; the old prompt was about 3,600 every time). `/nanny aistats` shows your server's real totals and the average prompt size.
 
 **Running a local model?** Leave both prices at 0 and nothing is ever used up. Or set a price anyway if you want allowances to limit how much players use your hardware.
 

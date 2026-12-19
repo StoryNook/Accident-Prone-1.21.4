@@ -175,6 +175,11 @@ public class NannyChatEngine implements Listener {
     private final Map<UUID, Long> drainDue = new HashMap<>();
     /** Words that count as openly rude, from nanny_behavior_words.yml (naughty_phrases + rude_phrases). */
     private volatile List<String> rudePhrases = List.of();
+    /** Cursing she may never say, from nanny_behavior_words.yml (forbidden_output_words). */
+    private volatile LanguageGuard languageGuard = new LanguageGuard(LanguageGuard.DEFAULT_WORDS);
+    /** How many AI requests were built, and the sum of their estimated prompt tokens (for /nanny aistats). */
+    private final java.util.concurrent.atomic.AtomicLong promptCount = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong promptTokenSum = new java.util.concurrent.atomic.AtomicLong();
     /** Chooses which AI provider a request goes to. Built in the constructor (needs the plugin's settings). */
     /** Replaced by {@link #reload()} so a changed AI address or model applies without a restart. */
     private volatile AiProviderChain aiChain;
@@ -324,11 +329,22 @@ public class NannyChatEngine implements Listener {
                     }
                 }
             }
-            if (yaml == null) { rudePhrases = List.of(); return; }
+            if (yaml == null) { rudePhrases = List.of(); languageGuard = new LanguageGuard(LanguageGuard.DEFAULT_WORDS); return; }
             List<String> all = new ArrayList<>(yaml.getStringList("naughty_phrases"));
             all.addAll(yaml.getStringList("rude_phrases"));
             all.removeIf(w -> w == null || w.isBlank());
             rudePhrases = all;
+            // The words she may never say. An older data-folder copy without the list uses the bundled one.
+            List<String> foul = yaml.getStringList("forbidden_output_words");
+            if (foul.isEmpty()) {
+                InputStream bundled = plugin.getClass().getClassLoader().getResourceAsStream("nanny_behavior_words.yml");
+                if (bundled != null) {
+                    try (InputStreamReader reader = new InputStreamReader(bundled, StandardCharsets.UTF_8)) {
+                        foul = YamlConfiguration.loadConfiguration(reader).getStringList("forbidden_output_words");
+                    }
+                }
+            }
+            languageGuard = new LanguageGuard(foul.isEmpty() ? LanguageGuard.DEFAULT_WORDS : foul);
         } catch (Throwable t) {
             rudePhrases = List.of();
         }
@@ -1247,9 +1263,6 @@ public class NannyChatEngine implements Listener {
             boolean unlocked = provider != null && provider.isUnlocked(data.getOwnerUUID());
             plugin.getLogger().info("[NannyChat] AI check: providerClass=" + (provider != null ? provider.getClass().getSimpleName() : "null") + " unlocked=" + unlocked + " endpoint=" + (aiChain.isEmpty() ? "EMPTY" : "set") + " owner=" + data.getOwnerUUID());
             if (unlocked && !aiChain.isEmpty()) {
-                plugin.getLogger().info("[NannyChat] AI request -> " + aiChain.describe(System.currentTimeMillis())
-                        + " model=" + configString("Nanny_Chat_AI_Model", "gpt-4o-mini")
-                        + " for: '" + truncate(userMessage, 60) + "'");
                 final AiCallback aiCallback = aiText -> {
                     plugin.getLogger().info("[NannyChat] AI response received: "
                             + (aiText == null ? "<null>" : aiText.isEmpty() ? "<empty>" : "'" + truncate(aiText, 60) + "'"));
@@ -1397,6 +1410,17 @@ public class NannyChatEngine implements Listener {
                             cleanedText = trimmedRules;
                         }
                         ruleTalkLast.put(ruleKey, !askedRules && RuleTalkGuard.mentionsRule(cleanedText));
+                    }
+
+                    // No cursing in any mood: a listed word swaps the whole reply for a written line.
+                    if (cleanedText != null && languageGuard.violates(cleanedText)) {
+                        plugin.getLogger().info("[NannyChat] foul language replaced: '" + truncate(cleanedText, 60) + "'");
+                        if (com.storynook.debug.TestEvents.isEnabled()) {
+                            com.storynook.debug.TestEvents.event("nanny_language_blocked", speaker.getName(),
+                                    "nanny", data.getName());
+                        }
+                        String kind = pickBasicLine("language_redirect", data);
+                        cleanedText = kind != null ? kind : "Let's keep our words kind, {little}.";
                     }
 
                     // After applying tags, check for SKIP semantics — either explicit "<SKIP>"
@@ -1849,8 +1873,17 @@ public class NannyChatEngine implements Listener {
                                    String userMessage, AiUsageBook.Payer payer, String payerLabel,
                                    AiCallback callback) {
         final String model = configString("Nanny_Chat_AI_Model", "gpt-4o-mini");
-        final int historyTurns = configInt("Nanny_Chat_AI_Context_Chat_Count", 10);
-        final String body = buildOpenAiRequestBody(model, data, little, userMessage, historyTurns);
+        // What she needs to know for THIS message is chosen in code; only that goes to the model.
+        final int historyCap = Math.max(1, configInt("Nanny_Chat_AI_Context_Chat_Count", 10)) * 2;
+        final PromptAssembler.Result built = PromptAssembler.assemble(collectFacts(data, little, userMessage),
+                configInt("Nanny_Chat_AI_Prompt_Budget_Tokens", 1200), historyCap,
+                Math.max(0, configInt("Nanny_Chat_AI_Voice_Sample_Count", 6)));
+        final String body = buildOpenAiRequestBody(model, built, userMessage);
+        promptCount.incrementAndGet();
+        promptTokenSum.addAndGet(built.totalTokens());
+        plugin.getLogger().info("[NannyChat] AI request -> " + aiChain.describe(System.currentTimeMillis())
+                + " model=" + model + " prompt~" + built.totalTokens() + "t [" + built.codes() + "]"
+                + " for: '" + truncate(userMessage, 60) + "'");
         // Synthetic prompts for automatic reactions start with "*event:" or
         // "*has just" — those are EVENT priority; everything else is a message
         // a player typed and gets USER priority.
@@ -2088,36 +2121,16 @@ public class NannyChatEngine implements Listener {
         return new long[]{prompt, completion};
     }
 
-    private String buildOpenAiRequestBody(String model, NannyData data, Player little,
-                                          String userMessage, int historyTurns) {
+    private String buildOpenAiRequestBody(String model, PromptAssembler.Result built, String userMessage) {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
         body.addProperty("temperature", 0.5);
         body.addProperty("max_tokens", configInt("Nanny_Chat_AI_Max_Tokens", 4000));
 
         JsonArray messages = new JsonArray();
-        String systemPrompt = buildSystemPrompt(data, little);
-        CareRequest.Kind askedKind = CareRequest.detect(userMessage);
-        if (askedKind != null && data != null && data.getChatTier() == NannyData.ChatTier.AI) {
-            String what = askedKind == CareRequest.Kind.DRINK ? "a drink"
-                    : askedKind == CareRequest.Kind.FOOD ? "something to eat" : "a change";
-            String tagWord = askedKind.name().toLowerCase(java.util.Locale.ROOT);
-            systemPrompt += "\n\nThe little is asking for " + what
-                    + ". Decide; if yes include <CARE:" + tagWord + ">.";
-        }
-        messages.add(makeMessage("system", systemPrompt));
-
-        // Replay the rolling history for this (nanny, little) pair. Capped to
-        // historyTurns rounds (== historyTurns * 2 entries) by recordAiTurn.
-        Deque<String[]> hist = aiHistory.get(historyKey(data, little));
-        if (hist != null) {
-            for (String[] turn : hist) {
-                if (turn != null && turn.length == 2) {
-                    messages.add(makeMessage(turn[0], turn[1]));
-                }
-            }
-        }
-
+        messages.add(makeMessage("system", built.system));
+        // The recent turns the assembler kept (newest ones, cut short), oldest first.
+        for (String[] turn : built.history) messages.add(makeMessage(turn[0], turn[1]));
         messages.add(makeMessage("user", userMessage));
         body.add("messages", messages);
         return body.toString();
@@ -2131,202 +2144,151 @@ public class NannyChatEngine implements Listener {
     }
 
     /**
-     * Builds the system prompt sent as the first message of every AI request.
-     * Assembles: identity → voice exemplars from nanny_messages.yml →
-     * capability fragment block from nanny_personalities.yml (gated by
-     * NannyPolicy or customSettings, then intersected with global feature flags)
-     * → world/little context → admin override.
+     * Reads everything the system prompt may need for this request into one plain object. Nothing is
+     * decided about what to SAY here: {@link PromptPlan} picks the parts that matter for this message and
+     * {@link PromptAssembler} writes the prompt within the token budget (Nanny.Chat.AI.Prompt_Budget_Tokens).
      */
-    private String buildSystemPrompt(NannyData data, Player little) {
-        String nannyName = (data == null || data.getName() == null) ? "Nanny" : data.getName();
+    private PromptFacts collectFacts(NannyData data, Player little, String userMessage) {
+        PromptFacts f = new PromptFacts();
+        f.nannyName = (data == null || data.getName() == null) ? "Nanny" : data.getName();
         NannyData.MoodTier mood = (data == null || data.getMoodTier() == null)
                 ? NannyData.MoodTier.CARING : data.getMoodTier();
         // For CUSTOM, the voice tier comes from customTone, not from "CUSTOM" itself.
-        NannyData.MoodTier voiceTier = (mood == NannyData.MoodTier.CUSTOM)
-                ? data.getCustomTone() : mood;
-        String moodLabel = voiceTier.name().toLowerCase();
-        SpeakerRelationship speakerRel = (data == null || little == null)
-                ? SpeakerRelationship.VISITOR
-                : data.relationshipOf(little.getUniqueId());
-        String speakerName = (little == null || little.getDisplayName() == null)
-                ? "someone" : little.getDisplayName();
-        // Kept for backward-compat with the existing prompt string that still
-        // references "your little is named X". For VISITOR / OWNER we still
-        // want a sensible name in that slot so the model has a handle on who
-        // it's talking to; the relationship block below tells it how to treat
-        // them.
-        String littleName = speakerName;
+        NannyData.MoodTier voiceTier = (mood == NannyData.MoodTier.CUSTOM) ? data.getCustomTone() : mood;
+        f.mood = mood;
+        f.moodLabel = voiceTier.name().toLowerCase();
+        f.accidentEncouragement = data != null && data.isAccidentEncouragement();
+        f.relationship = (data == null || little == null)
+                ? SpeakerRelationship.VISITOR : data.relationshipOf(little.getUniqueId());
+        f.speakerName = (little == null || little.getDisplayName() == null) ? "someone" : little.getDisplayName();
+        f.replyGateOn = replyGateSettings().enabled;
+        f.message = userMessage == null ? "" : userMessage;
+        f.synthetic = isSyntheticPrompt(userMessage);
+        f.eventCategory = f.synthetic ? AiScoreJudge.eventCategory(userMessage) : null;
+        f.rudeMessage = !f.synthetic && AiScoreJudge.isRude(userMessage, rudePhrases);
+        boolean littleSpeaker = f.relationship == SpeakerRelationship.LITTLE;
 
-        StringBuilder sb = new StringBuilder();
-        // Hard rules first — these take priority over character.
-        // With the reply gate on, messages are filtered in code before the model sees them,
-        // so the prompt no longer tells it to expect mostly-skippable chatter.
-        final boolean gateOn = replyGateSettings().enabled;
-        if (!gateOn) {
-            sb.append("MOST MESSAGES DO NOT NEED A REPLY. The default response is the ");
-            sb.append("literal token <SKIP> (no quotes, no other text). Only generate a real ");
-            sb.append("reply when ONE of these is clearly true:\n");
-            sb.append("  1. The message mentions your name (\"").append(nannyName).append("\"), ");
-            sb.append("or a caregiver tier like Nanny, Mommy, Mama.\n");
-            sb.append("  2. The message is a question directed at you (contains \"?\" AND ");
-            sb.append("seems to ask about something you would know or do).\n");
-            sb.append("  3. The message is clearly a direct response to something you just ");
-            sb.append("said in the previous turn of this conversation.\n\n");
-            sb.append("ALL OTHER messages — server chatter, exclamations, single-word fragments, ");
-            sb.append("observations about the world, messages addressed to other players, ");
-            sb.append("broadcasts to nobody in particular — MUST return exactly <SKIP> with no ");
-            sb.append("explanation.\n\n");
-            sb.append("Examples that REQUIRE <SKIP>:\n");
-            sb.append("  - \"oh dear\"\n");
-            sb.append("  - \"banana\"\n");
-            sb.append("  - \"anyone want diamonds?\" (broadcast, not to you)\n");
-            sb.append("  - \"going mining brb\"\n");
-            sb.append("  - \"Dude! those are my diamonds!\" (addressed to another player)\n");
-            sb.append("  - \"lol\" / \"haha\" / \"nice\"\n\n");
-            sb.append("Examples that warrant a real reply:\n");
-            sb.append("  - \"").append(nannyName).append(" what are you doing?\"\n");
-            sb.append("  - \"Why are you so mean?\"\n");
-            sb.append("  - \"Mommy I'm hungry\"\n\n");
-        } else {
-            sb.append("You are only shown messages that were already judged worth a reply, so normally answer. ");
-            sb.append("If a message turns out clearly not to be meant for you, return exactly <SKIP> with no explanation.\n\n");
+        if (littleSpeaker) {
+            f.petNameLine = PetNames.promptLine(PetNames.parse(petNamesOf(data, little)));
+            for (NannyRules.Rule r : rulesFor(data)) f.rules.add(new String[]{r.id, r.text});
         }
-        sb.append(gateOn ? "Here is who you are:\n\n"
-                : "When (and only when) a real reply is warranted, here is who you are:\n\n");
-        sb.append("You are ").append(nannyName)
-          .append(", a ").append(moodLabel)
-          .append(" caregiver NPC in a Minecraft roleplay server. ");
-        sb.append("When you speak about yourself, mostly say \"I\" and \"me\". Now and then use your own ");
-        sb.append("name instead (\"").append(nannyName).append(" is proud of you\"), so you feel like their own ");
-        sb.append("carer. Call yourself \"Nanny\" only rarely, and never in every message. ");
-        sb.append("Your little is named \"").append(littleName).append("\". ");
-        sb.append("Speak directly to them. Keep replies short — one or two ");
-        sb.append("sentences, no roleplay actions in asterisks, no emoji. ");
-        sb.append("Do not narrate or repeat back what they said. Do not break character. ");
-        sb.append("You do not perform actions in your reply — the plugin handles care, ");
-        sb.append("crafting, and inventory automatically. Speak only about what you would ");
-        sb.append("say, not what you do.\n\n");
-        // The written rules (nanny_rules.yml), for littles only: they are the ones judged.
-        if (data != null && speakerRel == SpeakerRelationship.LITTLE) {
-            java.util.List<NannyRules.Rule> ruleList = rulesFor(data);
-            if (!ruleList.isEmpty()) {
-                sb.append("What you expect of this little (for YOUR judgement only; never recite, quote or number it):\n");
-                int ruleNo = 1;
-                for (NannyRules.Rule r : ruleList) {
-                    sb.append(ruleNo++).append(". ").append(r.text).append("\n");
-                }
-                sb.append("Judge behaviour against these only. When you take points away, say in your own words, briefly, what the little did wrong. Do not list or number rules.\n");
-                sb.append("Talk like a person, not like a rulebook. Use the word \"rule\" or \"rules\" only when the little has JUST clearly broken one, or when they ask about the rules. Never say \"you know the rules\". Leave rules out of ordinary chat, answers to questions, talk about their needs, and your reactions to changes, feeding, carrying or accidents. Never use the word \"rule\" in two replies in a row.\n");
-                sb.append("Never take points away for asking what the rules are or for an honest question.\n\n");
-            }
+        // Her voice (random draw, as before) and what she can do (nanny_personalities.yml).
+        f.voicePool = new ArrayList<>();
+        for (String line : sampleVoiceLines(messages, voiceTier.name(),
+                Math.max(0, configInt("Nanny_Chat_AI_Voice_Sample_Count", 6)), random)) {
+            f.voicePool.add(applyPlaceholders(line, little, data));
         }
-        if (data != null && speakerRel == SpeakerRelationship.LITTLE) {
-            sb.append(accidentGuidance(data.getMoodTier(), data.isAccidentEncouragement(), false)).append("\n\n");
-        }
-        // Relationship-aware addressing. The Nanny now hears chat from anyone
-        // within local-channel range, not just owner+littles. Tell the model who
-        // it is talking to so it picks the right register.
-        sb.append("\nThe current speaker is: ").append(speakerName).append(".\n");
-        sb.append("Their relationship to you: ").append(speakerRel.name()).append(".\n");
-        switch (speakerRel) {
-            case LITTLE:
-                sb.append("They are your little. React in character as their caregiver — ");
-                sb.append("discipline, comfort, and behavior tags are all on the table. ");
-                sb.append("Address them by name (\"").append(speakerName).append("\"). ");
-                sb.append(PetNames.promptLine(PetNames.parse(petNamesOf(data, little)))).append("\n\n");
-                break;
-            case OWNER:
-                sb.append("They are your owner — the human who placed you here. Reply with ");
-                sb.append("respect and a touch more detail; treat their words as instructions ");
-                sb.append("you should consider. Do not apply discipline or behavior tags to them. ");
-                sb.append("Address them by name (\"").append(speakerName).append("\").\n\n");
-                break;
-            case VISITOR:
-            default:
-                sb.append("They are a visitor — not your little, not your owner. Reply briefly ");
-                sb.append("and politely if a reply is warranted at all. Do NOT apply discipline ");
-                sb.append("or behavior tags to them. Address them by name (\"").append(speakerName);
-                sb.append("\"), not as \"little one\" or any caregiver pet-name.\n\n");
-                break;
-        }
-        sb.append("CRUCIAL: do NOT use phrases that imply an action is happening right ");
-        sb.append("now unless the little explicitly asked for that action. Banned: ");
-        sb.append("\"down the hatch\", \"eat up\", \"open wide\", \"here you go\", ");
-        sb.append("\"hold still\", \"this'll just take a moment\", \"there you go\", ");
-        sb.append("\"in you go\". The little reads these as a promise that an action is ");
-        sb.append("about to happen and gets confused when nothing follows. ");
-        sb.append("The only exception: a reply that carries a CARE tag (see the tag list) ");
-        sb.append("may say you are bringing or doing that one thing, because the tag makes it ");
-        sb.append("really happen. Otherwise describe how you feel about the situation instead.");
-
-        // --- Voice exemplars ---
-        int sampleCount = configInt("Nanny_Chat_AI_Voice_Sample_Count", 6);
-        java.util.List<String> samples = sampleVoiceLines(messages, voiceTier.name(),
-                sampleCount, random);
-        if (!samples.isEmpty()) {
-            sb.append("\n\nSpeak in this style — here are example lines you have said before:");
-            for (String line : samples) {
-                sb.append("\n- \"").append(applyPlaceholders(line, little, data)).append("\"");
-            }
-        }
-
-        // --- Capability fragments ---
-        java.util.List<String> fragments = resolveFragmentList(data, mood, little);
-        if (!fragments.isEmpty()) {
-            sb.append("\n\nYour abilities:");
-            for (String prose : fragments) {
-                sb.append("\n- ").append(prose);
-            }
-        }
-
-        // --- What she can and cannot do in the world (keeps her from promising work she has no code for) ---
-        sb.append(TaskPromiseGuard.promptSection(com.storynook.nanny.build.BuildService.ENABLED));
-
-        // --- Inventory snapshot ---
+        f.fragments = resolveFragmentList(data, mood, little);
+        f.canDoText = TaskPromiseGuard.promptSection(com.storynook.nanny.build.BuildService.ENABLED);
         String inv = summarizeInventory(data);
-        if (inv != null && !inv.isEmpty()) {
-            sb.append("\n\nYour supplies right now:").append(inv);
+        f.supplies = inv == null ? "" : inv;
+        String override = configString("Nanny_Chat_AI_System_Prompt", "");
+        f.adminOverride = override == null ? "" : override;
+
+        // Past turns with this little (the assembler keeps the newest that fit).
+        if (data != null && little != null) {
+            Deque<String[]> hist = aiHistory.get(historyKey(data, little));
+            if (hist != null) {
+                for (String[] turn : hist) if (turn != null && turn.length == 2) f.history.add(turn);
+            }
         }
 
-        // --- Behavior score + Tools + Tag instructions (AI tier only) ---
         if (data != null && data.getChatTier() == NannyData.ChatTier.AI) {
-            sb.append(summarizeBehavior(data, little));
-            sb.append(summarizeTools(data, little));
-            sb.append(tagInstructions());
-            sb.append(PermissionWiring.promptBlock(data, little));
-            sb.append(PermissionWiring.takeDecisionLine(data, little));
-            sb.append(ChangeDelayWiring.promptLine(plugin, data, little));
-            if (speakerRel == SpeakerRelationship.LITTLE) sb.append(triggerWeaveBlock(data, little));
+            // Record and discipline tools.
+            f.scoreStep = Math.max(1, configInt("Nanny_Behavior_AI_Score_Max_Step", AiScoreJudge.DEFAULT_MAX_STEP));
+            f.rudeStep = Math.max(f.scoreStep, configInt("Nanny_Behavior_AI_Score_Max_Rude_Step", 6));
+            f.warnThreshold = configInt("Nanny_Behavior_Score_Threshold_Warn", -20);
+            BehaviorScoreboard board = manager.getBehaviorScoreboard();
+            if (board != null && little != null) {
+                f.score = board.getScore(data, little.getUniqueId());
+                f.streak = board.getStreak(data, little.getUniqueId());
+            }
+            collectDiscipline(f, data, little);
+            // Decisions code already made for this turn.
+            f.pottyDecision = PermissionWiring.takeDecisionLine(data, little).trim();
+            f.changeDelay = ChangeDelayWiring.promptLine(plugin, data, little).trim();
+            if (littleSpeaker) f.weaveText = triggerWeaveBlock(data, little).trim();
+            if (little != null) {
+                f.permitLines = new ArrayList<>(data.getPermissionLedger()
+                        .describeFor(little.getUniqueId(), System.currentTimeMillis()));
+            }
         }
 
-        // --- Dynamic world/little context (existing behavior) ---
         if (little != null) {
-            sb.append("\n\nCurrent context:");
             if (little.getWorld() != null) {
                 long t = little.getWorld().getTime();
-                String tw = (t < 6000) ? "morning" : (t < 12000) ? "afternoon"
-                          : (t < 13000) ? "dusk" : "night";
-                sb.append(" Time: ").append(tw).append('.');
-                if (little.getWorld().hasStorm()) sb.append(" Weather: raining.");
-            }
-            com.storynook.PlayerStatsManagement.PlayerStats stats =
-                    plugin.getPlayerStats(little.getUniqueId());
-            if (stats != null) {
-                if (stats.getDiaperWetness() > 50 || stats.getDiaperFullness() > 50) {
-                    sb.append(" Your little's diaper is soiled.");
+                f.timeOfDay = (t < 6000) ? "morning" : (t < 12000) ? "afternoon" : (t < 13000) ? "dusk" : "night";
+                f.raining = little.getWorld().hasStorm();
+                double r = configInt("Nanny_Chat_Local_Radius", 30);
+                for (Player p : little.getWorld().getPlayers()) {
+                    if (f.nearby.size() >= 3) break;
+                    if (p.getUniqueId().equals(little.getUniqueId())) continue;
+                    if (p.getLocation().distanceSquared(little.getLocation()) <= r * r) f.nearby.add(p.getName());
                 }
-                sb.append(changeIntent(data, little, stats));
-                if (little.getFoodLevel() < 10) sb.append(" Your little is hungry.");
-                if (stats.getHydration() < 30) sb.append(" Your little is thirsty.");
+            }
+            PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
+            if (stats != null) {
+                f.diaperSoiled = stats.getDiaperWetness() > 50 || stats.getDiaperFullness() > 50;
+                f.changeIntent = changeIntent(data, little, stats);
+                f.hungry = little.getFoodLevel() < 10;
+                f.thirsty = stats.getHydration() < 30;
+            }
+            // What she did for them lately (the log is capped at 100; Context_Event_Count is the most she may be shown).
+            try {
+                NannyEventLog log = data == null ? null : manager.getEventLog(data.getNannyUUID());
+                if (log != null) {
+                    int most = Math.min(5, Math.max(0, configInt("Nanny_Chat_AI_Context_Event_Count", 25)));
+                    f.recentEvents = EventDigest.recent(log.getEventLog(), little.getUniqueId().toString(), most,
+                            java.time.LocalDateTime.now());
+                }
+            } catch (RuntimeException e) {
+                f.recentEvents = new ArrayList<>();
             }
         }
+        return f;
+    }
 
-        // --- Optional admin override ---
-        String override = configString("Nanny_Chat_AI_System_Prompt", "");
-        if (override != null && !override.isEmpty()) {
-            sb.append("\n\n").append(override);
+    /** The discipline she may use here (allowed for her mood and switched on), and the punishments really in force. */
+    private void collectDiscipline(PromptFacts f, NannyData data, Player little) {
+        for (Capability cap : Capability.values()) {
+            if (!NannyPolicy.allows(data, cap)) continue;
+            if (!isFeatureGloballyEnabled(cap)) continue;
+            if (cap == Capability.BASIC_CARE || cap == Capability.POTTY_REMINDERS
+                    || cap == Capability.CRIB_PLACEMENT || cap == Capability.BLOCK_CAREGIVERS
+                    || cap == Capability.ARMOR_LOCK || cap == Capability.ROOM_LOCKDOWN
+                    || cap == Capability.EVIL_CRAFTING) continue;  // care primitives, not discipline tools
+            // A trap she has never seen used is not a tool: listing it made her threaten a time out
+            // in a trap that does not exist.
+            if (cap == Capability.TRAP_USE) {
+                com.storynook.nanny.house.TrapService traps = manager.getTrapService();
+                if (traps == null || little == null || !traps.canOrderHold(data, little)) continue;
+            }
+            f.toolCaps.add(cap.name());
         }
-        return sb.toString();
+        if (little == null) return;
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
+        if (stats != null && stats.getHypnoTriggers() != null) {
+            f.hypnoTriggers = resolveHypnoTriggers(stats.getHypnoTriggers());
+        }
+        // Only what is really still in effect (a stale entry used to make her say "you are restrained").
+        if (manager.getDisciplineDispatcher() != null) manager.getDisciplineDispatcher().pruneStalePersistent(data, little);
+        for (String a : data.getActivePersistentPunishments().getOrDefault(little.getUniqueId(), java.util.List.of())) {
+            f.punishments.add(punishmentLine(a, stats, little));
+        }
+    }
+
+    private static String punishmentLine(String kind, PlayerStats st, Player little) {
+        if ("DIAPER_PUNISHMENT".equals(kind) && st != null && st.isDiaperPunishment()) {
+            long daysLeft = Math.max(0, (st.getDiaperPunishmentExpiresAtTick() - little.getWorld().getFullTime()) / 24000L);
+            return kind + ": " + (st.isDiaperPunishmentEscalated()
+                    ? "ESCALATED, they now wear cursed indestructible PANTS (the binding diaper was forfeit after they tried to sneak a toilet break). "
+                    : "they wear a binding-cursed thick diaper they cannot remove; " + st.getDiaperPunishmentRemainingViolations()
+                      + " toilet-violation strikes remain before cursed pants. ")
+                    + daysLeft + " Minecraft day(s) remain.";
+        }
+        if ("BINDING_LEGGINGS".equals(kind)) return kind + ": a cursed binding diaper is equipped; they cannot remove it.";
+        if ("LEASH_WARD".equals(kind)) return kind + ": leashed to your hand.";
+        return kind;
     }
 
     /**
@@ -2387,21 +2349,6 @@ public class NannyChatEngine implements Listener {
         return s.toString();
     }
 
-    private String summarizeBehavior(NannyData data, Player little) {
-        if (data == null || little == null) return "";
-        BehaviorScoreboard sb = manager.getBehaviorScoreboard();
-        if (sb == null) return "";
-        int score = sb.getScore(data, little.getUniqueId());
-        int streak = sb.getStreak(data, little.getUniqueId());
-        String gloss = scoreGloss(score);
-        StringBuilder s = new StringBuilder();
-        s.append("\nBehavior of \"").append(little.getDisplayName() == null ? "little one" : little.getDisplayName())
-         .append("\" toward you:\n");
-        s.append("  Score: ").append(score).append(" (").append(gloss).append(")\n");
-        s.append("  Recent trend: ").append(streak > 0 ? "+" : "").append(streak);
-        return s.toString();
-    }
-
     private String scoreGloss(int score) {
         if (score >= 60)  return "darling — your favorite little";
         if (score >= 30)  return "behaving well";
@@ -2454,13 +2401,10 @@ public class NannyChatEngine implements Listener {
                 com.storynook.debug.TestEvents.event("nanny_trigger_weave_asked",
                         com.storynook.debug.TestNames.of(little), "word", word);
             }
-            return "\n\n=== A QUIET SUGGESTION ===\n"
-                 + "Your little is under a hypnotic suggestion tied to the word \"" + word + "\". In THIS\n"
-                 + "reply, say that word once, as an ordinary word inside a natural sentence that fits what\n"
-                 + "is going on. If it does not fit the topic, bring it in through something around you or\n"
-                 + "something to do later. Do not stress it, quote it, capitalise it or repeat it, and do\n"
-                 + "not make it the first or last word. Never mention hypnosis, triggers, or that any word\n"
-                 + "is special: they must not be able to tell which word it was.";
+            return "Quiet suggestion: your little is under a hypnotic suggestion tied to the word \"" + word + "\". In THIS reply say that word "
+                 + "once, as an ordinary word in a natural sentence (if the topic does not fit, bring it in through something around you). "
+                 + "Do not stress, quote, capitalise or repeat it, and do not make it the first or last word. Never mention hypnosis, "
+                 + "triggers or that any word is special.";
         } catch (RuntimeException e) {
             return "";
         }
@@ -2483,174 +2427,6 @@ public class NannyChatEngine implements Listener {
                 break;
             }
         }
-    }
-
-    private String summarizeTools(NannyData data, Player little) {
-        if (data == null) return "";
-        StringBuilder s = new StringBuilder();
-        s.append("\n\nTools you are currently permitted to use:");
-        boolean any = false;
-        for (Capability cap : Capability.values()) {
-            if (!NannyPolicy.allows(data, cap)) continue;
-            if (!isFeatureGloballyEnabled(cap)) continue;
-            if (cap == Capability.BASIC_CARE || cap == Capability.POTTY_REMINDERS
-                    || cap == Capability.CRIB_PLACEMENT || cap == Capability.BLOCK_CAREGIVERS
-                    || cap == Capability.ARMOR_LOCK || cap == Capability.ROOM_LOCKDOWN
-                    || cap == Capability.EVIL_CRAFTING) continue;  // care primitives, not discipline tools
-            // A trap she has never seen used is not a tool: listing it made her threaten a time out
-            // in a trap that does not exist.
-            if (cap == Capability.TRAP_USE) {
-                com.storynook.nanny.house.TrapService traps = manager.getTrapService();
-                if (traps == null || little == null || !traps.canOrderHold(data, little)) continue;
-            }
-            s.append("\n  - ").append(cap.name());
-            if (cap == Capability.HYPNOSIS_USE) {
-                String triggers = "(none)";
-                if (little != null) {
-                    com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
-                    if (stats != null && stats.getHypnoTriggers() != null) {
-                        triggers = resolveHypnoTriggers(stats.getHypnoTriggers());
-                    }
-                }
-                s.append(" — active triggers: ").append(triggers);
-            } else if (cap == Capability.DIAPER_PUNISHMENT) {
-                s.append(" (1-30 days, you choose duration)");
-            }
-            any = true;
-        }
-        if (!any) {
-            s.append("\n  (none — mood tier or feature flags forbid all discipline tools)");
-        }
-        // Active persistent punishments — framed as actions YOU took, with state details
-        // so the AI doesn't generic-reply ("what punishment?") when asked about them.
-        if (little != null) {
-            // Only what is really still in effect (a stale entry used to make her say "you are restrained").
-            if (manager.getDisciplineDispatcher() != null) manager.getDisciplineDispatcher().pruneStalePersistent(data, little);
-            java.util.List<String> active = data.getActivePersistentPunishments()
-                    .getOrDefault(little.getUniqueId(), java.util.List.of());
-            if (!active.isEmpty()) {
-                s.append("\n\nActive punishments YOU imposed on this little one (remember these — they happened, you did them, the player cannot remove them):");
-                for (String a : active) {
-                    s.append("\n  - ").append(a);
-                    if ("DIAPER_PUNISHMENT".equals(a)) {
-                        com.storynook.PlayerStatsManagement.PlayerStats st =
-                                plugin.getPlayerStats(little.getUniqueId());
-                        if (st != null && st.isDiaperPunishment()) {
-                            long ticksLeft = st.getDiaperPunishmentExpiresAtTick()
-                                    - little.getWorld().getFullTime();
-                            long daysLeft = Math.max(0, ticksLeft / 24000L);
-                            int violationsLeft = st.getDiaperPunishmentRemainingViolations();
-                            boolean escalated = st.isDiaperPunishmentEscalated();
-                            s.append(": ");
-                            if (escalated) {
-                                s.append("ESCALATED — they are now wearing cursed indestructible PANTS (the binding diaper was forfeit after they tried to sneak a toilet break). ");
-                            } else {
-                                s.append("they are wearing a binding-cursed thick diaper that cannot be removed; ");
-                                s.append(violationsLeft).append(" toilet-violation strikes remain before escalation to cursed pants. ");
-                            }
-                            s.append(daysLeft).append(" Minecraft day(s) remain on the timer.");
-                        }
-                    } else if ("BINDING_LEGGINGS".equals(a)) {
-                        s.append(": cursed binding diaper equipped; cannot be removed by them.");
-                    } else if ("LEASH_WARD".equals(a)) {
-                        s.append(": leashed to your hand.");
-                    }
-                }
-            }
-        }
-        return s.toString();
-    }
-
-    /** The SCORE scale for the model, with the step sizes this server allows. */
-    private String scoreScaleText() {
-        int step = Math.max(1, configInt("Nanny_Behavior_AI_Score_Max_Step", AiScoreJudge.DEFAULT_MAX_STEP));
-        int rude = Math.max(step, configInt("Nanny_Behavior_AI_Score_Max_Rude_Step", 6));
-        return "Required SCORE scale (signed integer; the game itself limits what one message can change):\n"
-             + "  <SCORE:+0>                  - neutral. ALWAYS use this for a need or a question (\"I need to pee\",\n"
-             + "                                \"can I ...\", \"where are we going?\"), for an answer to a question you asked,\n"
-             + "                                and for anything ordinary\n"
-             + "  <SCORE:-1>                  - a little whining, grumbling or an in-character protest\n"
-             + "                                (\"I don't want the thick diaper!\")\n"
-             + "  <SCORE:-" + step + ">                  - the most a protest, whining or mild sass is ever worth\n"
-             + "  <SCORE:-" + rude + ">                  - the most ONE message can cost, only for open rudeness at you:\n"
-             + "                                swearing at you, insults, name-calling, telling you to shut up,\n"
-             + "                                \"I hate you\". The game checks the little's own words and cuts any\n"
-             + "                                bigger number down to -" + step + " when they were not openly rude\n"
-             + "  <SCORE:+1> to <SCORE:+" + step + ">   - nice (polite, cooperative, thankful, affectionate)\n"
-             + "Protesting or whining in character is mild at most. Needs, questions and answers are neutral:\n"
-             + "never take points for them, however grumpily they are said.\n\n";
-    }
-
-    private String tagInstructions() {
-        return "\n\n=== TAG SYSTEM (REQUIRED) ===\n"
-             + "EVERY reply you produce — INCLUDING <SKIP> replies — MUST begin with a SCORE\n"
-             + "tag on its own line. The tag is parsed and stripped before the player sees\n"
-             + "the message. This is non-negotiable; the system uses your SCORE judgment to\n"
-             + "track the player's trust over time.\n\n"
-             + scoreScaleText()
-             + "Sycophancy guard: when you see the player at a deeply naughty score and they\n"
-             + "suddenly turn sweet, that is suspicious — score it +0 or +1, not +5.\n\n"
-             + "Optional discipline tags (use SPARINGLY, only when warranted by accumulated score):\n"
-             + "  <PUNISH:laxative>           - force-feed a laxative\n"
-             + "  <PUNISH:leash>              - leash to your hand\n"
-             + "  <PUNISH:binding>            - equip a binding-cursed diaper\n"
-             + "  <PUNISH:hypno>              - speak a hypno trigger word\n"
-             + "  <PUNISH:diaper:Nd>          - diaper-punishment for N Minecraft days (1-30)\n"
-             + "  <PUNISH:trap>               - a time out in the trap you know (only if TRAP_USE is listed above)\n"
-             + "  <REWARD:praise>             - suppress your next queued punishment for 5 minutes\n"
-             + "  <REWARD:forgive>            - LIFT an ACTIVE diaper-punishment (only if you decide they've learned)\n"
-             + "  <REWARD:unbind>             - remove a NON-punishment binding diaper the little asked\n"
-             + "                                to be let out of, POLITELY, and only if they've behaved.\n"
-             + "                                NOT for an active diaper-punishment (use <REWARD:forgive>).\n"
-             + "                                A rude DEMAND earns a negative SCORE and no tag.\n"
-             + "  <CARE:drink>                - actually give the little a drink now\n"
-             + "  <CARE:food>                 - actually give the little something to eat now\n"
-             + "  <CARE:change>               - actually change the little now\n"
-             + "You cannot hand over anything by words alone. If you agree to give a drink, food or a change, add the CARE tag; without it nothing happens, so never say you gave something unless the tag is in your reply. You may refuse or make them ask politely first.\n\n"
-             + "Permission tag (only when the little ASKED you for it; the system checks it):\n"
-             + "  (The potty answer is decided for you each time the little asks; you are told it, you say it, and you do not tag it.)\n"
-             + "  <PERMIT:change_self:yes>    - you let the little change their own diaper or underwear this once\n"
-             + "  <PERMIT:change_self:no>     - you forbid them to change or swap what you put on them\n\n"
-             + "Examples of properly tagged replies:\n"
-             + "  '<SCORE:-1> Watch your tone.'\n"
-             + "  '<SCORE:+2> Good little one.'\n"
-             + "  '<SCORE:+0> <SKIP>'  (no engagement, no behavior signal)\n"
-             + "  '<SCORE:-6> Enough. <PUNISH:laxative>'\n"
-             + "  '<SCORE:+2> Since you asked so nicely, let's get you out of that. <REWARD:unbind>'\n"
-             + "  '<SCORE:-2> Watch your tone — you'll stay in it.'  (rude demand: score down, no unbind)\n"
-             + "Never reply WITHOUT a SCORE tag.\n\n"
-             + "CRITICAL — follow through on threats: If your reply ANNOUNCES, NAMES, or\n"
-             + "PROMISES a specific punishment ('you're going on a 7-day diaper punishment',\n"
-             + "'I'll bind you in a thick diaper', 'you're getting a laxative'), you MUST\n"
-             + "include the corresponding PUNISH tag in the SAME reply. Bluffing is\n"
-             + "forbidden — if you name the consequence, deliver it. Examples:\n"
-             + "  '<SCORE:-6> You're going on a 7-day diaper punishment, Nook. <PUNISH:diaper:7d>'\n"
-             + "  '<SCORE:-6> Enough. Time for a binding diaper. <PUNISH:binding>'\n"
-             + "  '<SCORE:-6> You need a laxative to remember discipline. <PUNISH:laxative>'\n"
-             + "Vague warnings ('watch yourself', 'I'm losing patience', 'stop or else') do\n"
-             + "NOT require a PUNISH tag — only specific named consequences do.\n\n"
-             + "INVOLUNTARY ACCIDENTS — scoring guidance:\n"
-             + "- An involuntary accident (the little's diaper or pants fill against\n"
-             + "  their will) is NOT naughtiness. The little couldn't make it; they're\n"
-             + "  not being rude. Default scoring: <SCORE:+0> (neutral). Your mood-tier\n"
-             + "  may still comment on it in character, but the SCORE tag itself should\n"
-             + "  be neutral for the accident event alone.\n"
-             + "- DURING ACTIVE DIAPER-PUNISHMENT, an involuntary accident is GOOD\n"
-             + "  behavior: the binding diaper exists for the little to mess in, and\n"
-             + "  using it is cooperation with the punishment. Score these as\n"
-             + "  <SCORE:+1> or <SCORE:+2>. Fighting the punishment (holding it in\n"
-             + "  to spite you) is the disobedience, not the messing.\n"
-             + "- Voluntary acts (the little typing /pee or /poop into their pants on\n"
-             + "  purpose, when they have toilet access) are a separate category — you\n"
-             + "  can score those as defiance if it fits the situation.\n\n"
-             + "DURING ACTIVE DIAPER-PUNISHMENT: the little is sentenced to mess themselves\n"
-             + "until their diaper is full to the brim. The normal 5-minute cooldowns on\n"
-             + "<PUNISH:laxative> and <PUNISH:hypno> are LIFTED while punishment is\n"
-             + "active. You may issue laxatives liberally to drive their bowels, and you\n"
-             + "may use their hypnosis trigger whenever they're being a brat — the more\n"
-             + "defiant they get, the more freely you should reach for both. Pace it\n"
-             + "with character voice — don't stack tags in a single reply, but feel\n"
-             + "free to re-dose them again the next time they speak out of line.";
     }
 
     private boolean isSoiledDiaperIcon(org.bukkit.inventory.ItemStack stack) {
@@ -2904,10 +2680,9 @@ public class NannyChatEngine implements Listener {
      */
     static String accidentGuidance(NannyData.MoodTier mood, boolean proDiaper, boolean asleep) {
         StringBuilder g = new StringBuilder();
-        g.append("About accidents: wetting or messing without choosing to, above all while asleep, is never a broken rule, ")
-         .append("never costs points, and the ask-first potty rule has nothing to do with it (that rule is only about ")
-         .append("CHOOSING to use the toilet while awake). Never tell the little to tell you or ask you BEFORE an accident: ")
-         .append("nobody can ask for something they cannot control.");
+        g.append("About accidents: wetting or messing without choosing to, above all asleep, is never a broken rule and never costs points; ")
+         .append("the ask-first potty rule is only about CHOOSING to use the toilet while awake. ")
+         .append("Never tell the little to tell you or ask you BEFORE an accident: nobody can ask for something they cannot control.");
         boolean harsh = mood == NannyData.MoodTier.STRICT || mood == NannyData.MoodTier.WARDEN;
         if (!harsh) {
             g.append(proDiaper
@@ -2931,14 +2706,13 @@ public class NannyChatEngine implements Listener {
     static String eventHint(String category, NannyData.MoodTier mood) {
         if (category != null && category.startsWith("bedwetting_reaction")) {
             boolean enc = category.contains("encourag");
+            // What she may say about accidents is in the prompt's accident section (PromptText), not repeated here.
             return " (They wet the bed while asleep, which they could not help."
-                 + (enc ? " You approve of them wearing and using their diaper at night." : "")
-                 + " " + accidentGuidance(mood, enc, true) + ")";
+                 + (enc ? " You approve of them wearing and using their diaper at night." : "") + ")";
         }
         if (category != null && category.startsWith("toilet_success")) {
             return " (They used the toilet, and you allowed it: you took them there or gave permission."
-                 + " This is good behaviour. Do not scold them and do not take points away; a brief word"
-                 + " of approval in your own voice, and a neutral or positive SCORE.)";
+                 + " This is good behaviour: do not scold them; a brief word of approval in your own voice.)";
         }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {
@@ -2955,10 +2729,9 @@ public class NannyChatEngine implements Listener {
             String angle = angles[java.util.concurrent.ThreadLocalRandom.current().nextInt(angles.length)];
             return " (They just used their diaper, and you approve of them using it. " + angle
                  + " Use your own words and do NOT repeat a sentence you have said before in this"
-                 + " conversation. Do not coo, do not comfort, and do not offer to clean them up. "
-                 + accidentGuidance(mood, true, false) + ")";
+                 + " conversation. Do not coo, do not comfort, and do not offer to clean them up.)";
         }
-        return " (They just had an accident in their diaper. " + accidentGuidance(mood, false, false) + ")";
+        return " (They just had an accident in their diaper.)";
     }
 
     /** Runs the AI reaction for one Nanny only, so one event never fans out over every Nanny in range. */
@@ -3172,6 +2945,12 @@ public class NannyChatEngine implements Listener {
     public String describeAiAddress() {
         if (aiChain == null || aiChain.size() < 2) return null;
         return aiChain.describe(System.currentTimeMillis());
+    }
+
+    /** {requests built, average estimated prompt tokens} since start, for /nanny aistats. */
+    public long[] getPromptStats() {
+        long n = promptCount.get();
+        return new long[]{n, n == 0 ? 0 : promptTokenSum.get() / n};
     }
 
     /** Snapshot of the AI request queue stats, or null if the queue was never created. */
