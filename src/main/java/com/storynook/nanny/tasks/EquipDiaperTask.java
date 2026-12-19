@@ -2,7 +2,6 @@ package com.storynook.nanny.tasks;
 
 import com.storynook.Plugin;
 import com.storynook.PlayerStatsManagement.PlayerStats;
-import com.storynook.Commands.EquipArmor;
 import com.storynook.nanny.Capability;
 import com.storynook.nanny.NannyCareEngine;
 import com.storynook.nanny.NannyData;
@@ -117,7 +116,7 @@ public final class EquipDiaperTask implements NannyTask {
             engine.warnLowSupplies(data, little, "diapers");
             return Result.FAIL_RETRY;
         }
-        EquipArmor.applyEquip(little, diaper);
+        engine.equipReturningWorn(data, little, diaper);
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("change",
                     com.storynook.debug.TestNames.of(little),

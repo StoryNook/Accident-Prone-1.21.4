@@ -391,6 +391,34 @@ public class NannyCareEngine {
         }
     }
 
+    /**
+     * Puts a diaper on the little and hands back what they were wearing, so nothing is lost:
+     * a clean or lightly used item goes to the little (at their feet if their inventory is
+     * full); a soiled one goes into her bag, else a pail within 30 blocks, else to the little.
+     * The same rules as a change at the table ({@code ChangeTask}).
+     */
+    public void equipReturningWorn(NannyData data, Player little, ItemStack diaper) {
+        ItemStack soiled = null, clean = null;
+        com.storynook.PlayerStatsManagement.PlayerStats worn = plugin.getPlayerStats(little.getUniqueId());
+        if (worn != null) {
+            int type = worn.getUnderwearType();
+            int wet = (int) worn.getDiaperWetness(), mess = (int) worn.getDiaperFullness();
+            soiled = com.storynook.Event_Listeners.Changing.createDirtyDiaperItem(
+                    little, type, wet, mess, (int) worn.getRashPoints());
+            if (soiled == null) clean = com.storynook.Event_Listeners.Changing.createCleanReturnItem(type, wet, mess);
+        }
+        EquipArmor.applyEquip(little, diaper);
+        ItemStack back = clean;
+        if (soiled != null) {
+            ItemStack left = getInventoryManager().addToPersonalInventory(data, soiled);
+            if (left != null && !com.storynook.Event_Listeners.DiaperPail.deposit(little.getLocation(), 30.0, left)) back = left;
+        }
+        if (back == null) return;
+        for (ItemStack drop : little.getInventory().addItem(back).values()) {
+            little.getWorld().dropItemNaturally(little.getLocation(), drop);
+        }
+    }
+
     /** Switches her "look at the nearest player" off or on as {@link GazeHold} says. */
     private void updateGaze(NannyEntity entity, UUID nannyId, boolean wantHold) {
         switch (gaze.update(nannyId, wantHold)) {
@@ -484,7 +512,7 @@ public class NannyCareEngine {
             diaper.setItemMeta(meta);
         }
         speakDiscipline(little, "bound_in_diaper");
-        EquipArmor.applyEquip(little, diaper);
+        equipReturningWorn(data, little, diaper);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(), "binding");
     }
