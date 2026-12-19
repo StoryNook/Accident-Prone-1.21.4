@@ -3085,3 +3085,67 @@ language_redirect:
     - "You will keep your words clean, {little}. Every one of them."
     - "I do not allow that kind of talk, {little}. Clean words only."
     - "Language, {little}. You know better, and so do I."
+
+# --- The laxative she gave (see LaxRecord / LaxTalk). Written-line tiers only; the AI tier gets a short prompt section instead. ---
+# She says one of these only on a cue (the little mentions their tummy, an accident, a change, a potty request), at
+# most once every few minutes to the same little. lax_pending is the dose before it works: a Sweet or Caring Nanny
+# tells the little, a Strict or Warden Nanny only says it when asked ("what did you give me").
+lax_pending:
+  SWEET:
+    - "I gave you a little something to help your tummy, {little}. It will start working soon, and I am right here."
+    - "Nanny put something gentle in your food, sweetheart. Your tummy may feel funny in a bit."
+  CARING:
+    - "I gave you a laxative a little while ago, {little}. It will start working soon, so stay close to me."
+    - "That was a laxative, dear. Your tummy will feel it before long, and I will be here."
+  STRICT:
+    - "You had a laxative, {little}. It is not working yet, but it will."
+    - "A laxative, {little}. Yes, I gave it to you, and you will feel it soon enough."
+  WARDEN:
+    - "It was a laxative, {little}. You will feel it when it starts, and not before."
+    - "You asked what I gave you: a laxative. Sit tight and wait for it."
+lax_working:
+  SWEET:
+    - "Is your tummy doing its work, {little}? It will settle soon, and Nanny will take care of you."
+    - "Poor {little}, that laxative is working. It will be over before you know it."
+  CARING:
+    - "That laxative is working, {little}. It will take a while yet, and I will keep an eye on you."
+    - "Your tummy is busy, dear. The laxative will keep working for a little longer."
+  STRICT:
+    - "That is the laxative, {little}. It has a good while left to run."
+    - "Your tummy is doing what I meant it to, {little}. It is not finished."
+  WARDEN:
+    - "The laxative is not done with you, {little}. Sit in it and think."
+    - "That is what you earned, {little}, and there is more of it to come."
+lax_ended:
+  SWEET:
+    - "The laxative has worn off, {little}. Your tummy can rest now."
+    - "All done, sweetheart. Your tummy is back to normal."
+  CARING:
+    - "That laxative has worn off, {little}. How is your tummy now?"
+    - "It should be over now, dear. Tell me if your tummy still hurts."
+  STRICT:
+    - "The laxative has run its course, {little}. Remember what led to it."
+    - "That is over for now, {little}. I would rather not have to do it again."
+  WARDEN:
+    - "The laxative has worn off, {little}. Do not make me give you another."
+    - "It is done, {little}. For now."
+
+# --- A small remark that carries one of the little's trigger words (see TriggerWeave). {word} is the word, whatever it is,
+# so every line works with any word. Used now and then in place of an idle line, or after a keyword reply. Never any cursing. ---
+weave_carrier:
+  SWEET:
+    - "I keep thinking about {word} today, {little}, for no reason at all."
+    - "Somebody was just talking about {word}, {little}. Isn't that funny?"
+    - "Nanny hummed a little song about {word} earlier, {little}."
+  CARING:
+    - "I was just thinking about {word}, {little}. It came to mind out of nowhere."
+    - "Funny how {word} came up today, {little}. Have you thought about it?"
+    - "I had {word} on my mind this morning, {little}."
+  STRICT:
+    - "I was thinking about {word} just now, {little}. Pay attention."
+    - "{word}. It came to mind, {little}. Remember it."
+    - "Somebody mentioned {word} to me earlier, {little}. Keep it in mind."
+  WARDEN:
+    - "{word}, {little}. That is what is on my mind. Think about it."
+    - "I want you thinking about {word} today, {little}. Do as I say."
+    - "Keep {word} in your head, {little}. I will say it again."

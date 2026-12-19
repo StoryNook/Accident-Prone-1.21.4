@@ -145,7 +145,7 @@ public class PlayerEventListener implements Listener {
                 stats.increaseHydration(90);
                 // That's a lot of milk: 1/100 chance it acts like a laxative.
                 if (Math.random() < 0.01) {
-                    Laxative.applyLaxDose(plugin, event.getPlayer(), 25);
+                    Laxative.applyLaxDose(plugin, event.getPlayer(), com.storynook.PlayerStatsManagement.LaxMath.DOSE_POISON);
                 }
             } else if (isHydrating(consumedItem)) {
                 // Increase hydration when the player drinks

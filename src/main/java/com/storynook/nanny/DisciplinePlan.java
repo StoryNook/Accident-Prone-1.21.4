@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -122,6 +123,17 @@ public final class DisciplinePlan {
     public static Decision decide(DisciplineDispatcher.Band band, boolean praiseGrace, boolean pacing,
                                   Collection<String> running, List<Option> options, IntUnaryOperator random,
                                   String lastAction, int maxPerKind) {
+        return decide(band, praiseGrace, pacing, running, options, random, lastAction, maxPerKind, Set.of());
+    }
+
+    /**
+     * @param redose punishments that may be put on again although they still run (today only the laxative,
+     *               see {@link LaxDosePlan}): they skip "already in effect" and the per-kind limit and count
+     *               as an extension, so they are only picked when nothing new can be started
+     */
+    public static Decision decide(DisciplineDispatcher.Band band, boolean praiseGrace, boolean pacing,
+                                  Collection<String> running, List<Option> options, IntUnaryOperator random,
+                                  String lastAction, int maxPerKind, Set<String> redose) {
         if (band == null || band == DisciplineDispatcher.Band.NONE) return Decision.NOTHING_OWED;
         if (praiseGrace) return new Decision(null, "she is easing off after kind words");
         if (pacing) return new Decision(null, "she is leaving time between two punishments");
@@ -140,10 +152,11 @@ public final class DisciplinePlan {
             Kind k = kindOf(o.action());
             if (k == null) continue;
             String block = o.blocked();
-            if (block == null) block = stackBlocker(running, o.action());
+            boolean again = redose != null && redose.contains(o.action()) && running != null && running.contains(o.action());
+            if (block == null && !again) block = stackBlocker(running, o.action());
             if (block == null && persistentAction(o.action()) && persistentOk <= 0) block = "too mild a score for it";
             int have = runningKinds.get(k);
-            if (block == null && have >= kindLimit(k, maxPerKind)) {
+            if (block == null && !again && have >= kindLimit(k, maxPerKind)) {
                 block = k == Kind.PLACEMENT ? "she is already holding them somewhere" : "that kind is already running";
             }
             if (block == null && have == 0 && kindsRunning >= kindsAllowed) block = "enough running for this band";

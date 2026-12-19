@@ -44,7 +44,7 @@ public class Laxative implements Listener{
             if (meta != null && meta.getPersistentDataContainer().has(
                 new NamespacedKey(plugin, "laxative_effect"),
                 PersistentDataType.BYTE)) {
-                applyLaxDose(player, 30);
+                applyLaxDose(player, com.storynook.PlayerStatsManagement.LaxMath.DOSE_ITEM);
             }
         }
     }
@@ -58,7 +58,7 @@ public class Laxative implements Listener{
                 || !PotionEffectType.HUNGER.equals(event.getNewEffect().getType())) return;
         if (!(event.getEntity() instanceof Player)) return;
 
-        applyLaxDose((Player) event.getEntity(), 25);
+        applyLaxDose((Player) event.getEntity(), com.storynook.PlayerStatsManagement.LaxMath.DOSE_POISON);
     }
 
     private void applyLaxDose(Player player, int durationBoost) {

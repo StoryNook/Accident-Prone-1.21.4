@@ -37,6 +37,7 @@ public class DisciplineDispatcher {
     private static final String TRAP_ACTION = "TRAP_USE";
     /** A nap in a crib as a discipline (Strict and Warden: they may place a little in a crib). */
     private static final String CRIB_NAP_ACTION = "CRIB_NAP";
+    private static final String LAXATIVE = "FORCE_FEED_LAXATIVE";
     private static final List<String> EVENT_ACTIONS =
             List.of("FORCE_FEED_LAXATIVE", "HYPNOSIS_USE");
 
@@ -189,13 +190,17 @@ public class DisciplineDispatcher {
         boolean pacing = !ignorePacing && SelfChangeRule.within(lastEnacted.get(key), now, gapMs);
         List<DisciplinePlan.Option> options = List.of();
         List<String> running = List.of();
+        java.util.Set<String> redose = java.util.Set.of();
         if (!praise && !pacing) {
             pruneStalePersistent(data, little);
             options = options(data, little);
             running = runningNow(data, little);
+            // The one punishment she may put on top of itself: another laxative while one works, when the
+            // band calls for it (the gap and the cap are checked in preconditionWhy).
+            if (running.contains(LAXATIVE) && LaxDosePlan.bandCalls(band)) redose = java.util.Set.of(LAXATIVE);
         }
         DisciplinePlan.Decision d = DisciplinePlan.decide(band, praise, pacing, running, options, random::nextInt,
-                lastPick.get(key), Math.max(1, configInt("Nanny_Behavior_Discipline_Max_Per_Kind", 1)));
+                lastPick.get(key), Math.max(1, configInt("Nanny_Behavior_Discipline_Max_Per_Kind", 1)), redose);
         if (d.pick() != null) {
             lastWhy.remove(key);
         } else if (d.why() != null && !praise && !pacing && !d.why().equals(lastWhy.put(key, d.why()))) {
@@ -229,7 +234,7 @@ public class DisciplineDispatcher {
         if (st != null) {
             if (st.getContainedInCribId() != null) r.add(CRIB_NAP_ACTION);
             if (st.getLaxEffectDuration() > 0 || st.getLaxEffectDelay() > 0) r.add("FORCE_FEED_LAXATIVE");
-            if (st.hasActiveHypnoTriggers()) r.add("HYPNOSIS_USE");
+            if (hypnoRunning(st, data)) r.add("HYPNOSIS_USE");
             if (st.isDiaperPunishment() && !r.contains("DIAPER_PUNISHMENT")) r.add("DIAPER_PUNISHMENT");
         }
         if (careEngine != null && careEngine.getCribDestination() != null
@@ -245,6 +250,20 @@ public class DisciplineDispatcher {
         return r;
     }
 
+    /**
+     * Her hypnosis counts as running once she has as many words active on this little as the cap allows
+     * (Hypno_Nanny_Max_Active, 2). With no cap of her own any active word counts, as before.
+     */
+    private boolean hypnoRunning(com.storynook.PlayerStatsManagement.PlayerStats st, NannyData data) {
+        int cap = configInt("Hypno_Nanny_Max_Active", HypnoWords.DEFAULT_MAX_ACTIVE);
+        if (cap <= 0) return st.hasActiveHypnoTriggers();
+        return HypnoWords.atCap(st.getHypnoTriggers(), String.valueOf(data.getNannyUUID()), java.time.LocalDateTime.now(), cap);
+    }
+
+    private boolean laxRunning(Player little) {
+        return LaxWiring.running(plugin.getPlayerStats(little.getUniqueId()));
+    }
+
     private List<DisciplinePlan.Option> options(NannyData data, Player little) {
         List<DisciplinePlan.Option> o = new ArrayList<>();
         for (String act : PERSISTENT_ACTIONS) o.add(new DisciplinePlan.Option(act, blockedWhy(data, little, act)));
@@ -258,7 +277,8 @@ public class DisciplineDispatcher {
     /** Why this punishment cannot be carried out now (policy, cooldown, preconditions), or null when it can. */
     private String blockedWhy(NannyData data, Player little, String cap) {
         if (!isAllowed(data, cap)) return "not allowed for " + data.getMoodTier();
-        if (isInCooldown(data, little, cap)) return "cooling down";
+        // A laxative that still works is governed by the re-dose gap and the cap, not by the cooldown.
+        if (isInCooldown(data, little, cap) && !(LAXATIVE.equals(cap) && laxRunning(little))) return "cooling down";
         return preconditionWhy(data, little, cap);
     }
 
@@ -278,6 +298,22 @@ public class DisciplineDispatcher {
             }
             case TRAP_ACTION:
                 return trapAvailable(data, little) ? null : "no trap she knows of";
+            case LAXATIVE:
+                return laxRunning(little) ? LaxWiring.redoseBlocker(plugin, data, little) : null;
+            case "HYPNOSIS_USE": {
+                com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
+                if (st == null) return "no stats loaded";
+                java.time.LocalDateTime now = java.time.LocalDateTime.now();
+                int serverMax = configInt("Hypno_Max_Triggers", 0);
+                if (serverMax > 0 && HypnoWords.activeCount(st.getHypnoTriggers(), now) >= serverMax) {
+                    return "they already have the most hypnosis words the server allows";
+                }
+                int herCap = configInt("Hypno_Nanny_Max_Active", HypnoWords.DEFAULT_MAX_ACTIVE);
+                if (HypnoWords.atCap(st.getHypnoTriggers(), String.valueOf(data.getNannyUUID()), now, herCap)) {
+                    return "she already has " + herCap + " words active on them";
+                }
+                return null;
+            }
             default:
                 return null;
         }
@@ -378,7 +414,8 @@ public class DisciplineDispatcher {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " not carried out: " + cannot);
             return;
         }
-        if (isInCooldown(data, little, capName) && !bypassCooldown(little, capName)) {
+        if (isInCooldown(data, little, capName) && !bypassCooldown(little, capName)
+                && !(LAXATIVE.equals(capName) && laxRunning(little))) {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " on cooldown");
             return;
         }

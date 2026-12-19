@@ -23,6 +23,7 @@ public final class PromptText {
             case STATE: return state(f);
             case DELAY: return f.changeDelay.trim();
             case PUNISH: return punish(f);
+            case LAX: return lax(f);
             case PERMIT: return permit(f);
             case CARE: return care(f);
             case NEEDS: return needs(f);
@@ -102,6 +103,32 @@ public final class PromptText {
         StringBuilder sb = new StringBuilder("Punishments you imposed on them, still in force (they cannot remove them):");
         for (String p : f.punishments) sb.append("\n- ").append(p);
         return sb.toString();
+    }
+
+    private static String minutes(long n) {
+        return n <= 0 ? "less than a minute" : n == 1 ? "1 minute" : n + " minutes";
+    }
+
+    /** What she knows about the laxative she gave, so she can comment on it in her own words. */
+    static String lax(PromptFacts f) {
+        if (f.laxState == LaxTalk.State.NONE) return "";
+        String dose = f.laxDoses > 1 ? " (dose " + f.laxDoses + ")" : "";
+        String how = f.laxPunishment ? "as a punishment" : "with their meal";
+        String base;
+        switch (f.laxState) {
+            case PENDING:
+                base = "You gave them a laxative " + how + " " + minutes(f.laxMinutesAgo) + " ago" + dose
+                     + "; it has not started to work yet, and it should work for about " + minutes(f.laxMinutesLeft) + " once it does.";
+                break;
+            case WORKING:
+                base = "You gave them a laxative " + how + " " + minutes(f.laxMinutesAgo) + " ago" + dose
+                     + "; it should work for about " + minutes(f.laxMinutesLeft) + " more.";
+                break;
+            default:
+                base = "The laxative you gave them " + minutes(f.laxMinutesAgo) + " ago" + dose + " has worn off.";
+                break;
+        }
+        return base + " You may mention it in your own words if it fits what they said; do not add a tag for it.";
     }
 
     static String permitSubject(PermissionLedger.Subject s) {

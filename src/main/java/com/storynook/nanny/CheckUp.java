@@ -28,6 +28,8 @@ public final class CheckUp {
         CRIB_ESCAPED,
         /** Her lock on their protection is on but they wear none. */
         LOCK_WITHOUT_PROTECTION,
+        /** She recorded a laxative as working until a time that has not come, and the real effect is gone. */
+        LAXATIVE_GONE,
         /** The protection type is not what she put them in. */
         PROTECTION_MISMATCH
     }
@@ -42,7 +44,11 @@ public final class CheckUp {
         ACCEPT_NEW_TYPE,
         REEQUIP_PUNISHMENT_GEAR,
         REEQUIP_BINDING,
-        RETURN_TO_CRIB
+        RETURN_TO_CRIB,
+        /** The laxative went early by the little's doing and she may give another (mood, gap, cap). */
+        REDOSE_LAXATIVE,
+        /** Forget the dose record (nothing more to do). */
+        DROP_RECORD
     }
 
     /** Why a state is gone. Only LITTLE earns a signal. */
@@ -61,6 +67,18 @@ public final class CheckUp {
         return Cause.LITTLE;
     }
 
+    /**
+     * Her laxative against the real effect.
+     *
+     * @param expected  her record says it works until a time that has not come yet
+     * @param running   the real effect (the player's stats) is still there
+     * @param early     it is gone before the expected end (with a little slack)
+     * @param mayRedose a re-dose is possible now: it was a punishment, her mood allows it, the gap has passed, the cap leaves room
+     */
+    public record Lax(boolean expected, boolean running, boolean early, boolean mayRedose) {
+        public static final Lax NONE = new Lax(false, false, false, false);
+    }
+
     /** Everything the check-up needs, read from memory by the wiring. */
     public record Inputs(
             MoodTier tier,
@@ -74,7 +92,20 @@ public final class CheckUp {
             boolean diaperPunishment, boolean wearsPunishmentGear,
             boolean bindingOrdered, boolean wearsBinding,
             // placement
-            boolean cribOrdered, boolean inCrib, boolean escapedByTeleport, boolean mayPlaceInCrib) {}
+            boolean cribOrdered, boolean inCrib, boolean escapedByTeleport, boolean mayPlaceInCrib,
+            // laxative
+            Lax lax) {
+        /** Without a laxative to audit. */
+        public Inputs(MoodTier tier, Cause generalCause, int putIn, int typeNow, boolean restorePending, boolean permitted,
+                      boolean underwearEarned, boolean inTrouble, boolean someoneElseChangedIt, boolean alreadyScoredThisMismatch,
+                      boolean lockOn, boolean visibleUnderwear, boolean wearsProtectionItem,
+                      boolean diaperPunishment, boolean wearsPunishmentGear, boolean bindingOrdered, boolean wearsBinding,
+                      boolean cribOrdered, boolean inCrib, boolean escapedByTeleport, boolean mayPlaceInCrib) {
+            this(tier, generalCause, putIn, typeNow, restorePending, permitted, underwearEarned, inTrouble, someoneElseChangedIt,
+                    alreadyScoredThisMismatch, lockOn, visibleUnderwear, wearsProtectionItem, diaperPunishment, wearsPunishmentGear,
+                    bindingOrdered, wearsBinding, cribOrdered, inCrib, escapedByTeleport, mayPlaceInCrib, Lax.NONE);
+        }
+    }
 
     /**
      * @param scored  the little's doing and a signal is due (the wiring applies it)
@@ -115,6 +146,14 @@ public final class CheckUp {
         if (in.lockOn() && in.visibleUnderwear() && !in.wearsProtectionItem() && in.putIn() >= 0 && !in.restorePending()) {
             return d(Finding.LOCK_WITHOUT_PROTECTION, Remedy.ASK_PUT_BACK, false, true,
                     "locked protection but nothing worn");
+        }
+        Lax lax = in.lax() == null ? Lax.NONE : in.lax();
+        if (lax.expected() && !lax.running() && lax.early()) {
+            // Gone before its time. Only the little's own doing is scored (a restart, a death or a caregiver is not);
+            // she doses again only then, and only if mood, gap and cap allow; otherwise the record is just dropped.
+            boolean theirs = blame && mayScore(in.tier());
+            Remedy r = blame && lax.mayRedose() ? Remedy.REDOSE_LAXATIVE : Remedy.DROP_RECORD;
+            return d(Finding.LAXATIVE_GONE, r, theirs, false, "laxative gone before the expected end (" + in.generalCause() + ")");
         }
         if (in.putIn() >= 0 && in.typeNow() != in.putIn() && !in.restorePending()
                 && SelfChangeRule.lessProtective(in.putIn(), in.typeNow())) {

@@ -43,6 +43,13 @@ public final class PromptFacts {
     public String hypnoTriggers = "(none)";
     /** One line per punishment that is really in force on this little. */
     public List<String> punishments = new ArrayList<>();
+    /** The laxative she gave (LaxWiring.fill): NONE when she has no dose to speak of. */
+    public LaxTalk.State laxState = LaxTalk.State.NONE;
+    public int laxDoses;
+    /** Minutes since the first dose of this run, and minutes the effect should still work. */
+    public long laxMinutesAgo;
+    public long laxMinutesLeft;
+    public boolean laxPunishment;
 
     // --- decisions made by code for this turn ---
     /** PottyAnswer's sentence for this turn, "" when the little did not ask for the potty. */

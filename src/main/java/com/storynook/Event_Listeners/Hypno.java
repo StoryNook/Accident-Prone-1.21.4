@@ -286,12 +286,7 @@ public class Hypno implements Listener {
                 PersistentDataType.STRING);
         if (word == null || word.isEmpty() || type == null || type.isEmpty()) return false;
 
-        Object capObj = plugin.getGlobalConfig().get("Hypno_Max_Triggers");
-        int cap = (capObj instanceof Number) ? ((Number) capObj).intValue() : 0;
-        stats.cleanExpiredTriggers();
-        if (cap > 0 && stats.getHypnoTriggers().size() >= cap) {
-            return false;
-        }
+        if (!mayCast(target, caster)) return false;
 
         Object daysObj = plugin.getGlobalConfig().get("Hypno_Duration_Days");
         long days = (daysObj instanceof Number) ? ((Number) daysObj).longValue() : 3L;
@@ -299,6 +294,26 @@ public class Hypno implements Listener {
 
         stats.addHypnoTrigger(new HypnoTrigger(word, type, expiry, caster));
         com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(target);
+        return true;
+    }
+
+    /**
+     * Whether another word may be added to this player: the server's own limit (Hypno_Max_Triggers, 0 = none)
+     * and, for a Nanny ({@code caster} is her id), the number of words she may keep active on one little
+     * (Hypno_Nanny_Max_Active, default 2; 0 = no limit of her own).
+     */
+    public static boolean mayCast(Player target, String caster) {
+        PlayerStats stats = target == null ? null : plugin.getPlayerStats(target.getUniqueId());
+        if (stats == null || stats.getHypnoPermission() <= 0) return false;
+        stats.cleanExpiredTriggers();
+        Object capObj = plugin.getGlobalConfig().get("Hypno_Max_Triggers");
+        int cap = (capObj instanceof Number) ? ((Number) capObj).intValue() : 0;
+        if (cap > 0 && stats.getHypnoTriggers().size() >= cap) return false;
+        if (caster != null) {
+            Object nannyCap = plugin.getGlobalConfig().get("Hypno_Nanny_Max_Active");
+            int max = (nannyCap instanceof Number) ? ((Number) nannyCap).intValue() : com.storynook.nanny.HypnoWords.DEFAULT_MAX_ACTIVE;
+            if (com.storynook.nanny.HypnoWords.atCap(stats.getHypnoTriggers(), caster, LocalDateTime.now(), max)) return false;
+        }
         return true;
     }
 
@@ -343,6 +358,7 @@ public class Hypno implements Listener {
             new NamespacedKey(plugin, "HypnoType"), PersistentDataType.STRING);
 
         if (triggerWord == null) triggerWord = plugin.getRandomHypnoWord();
+        if (triggerWord == null) return;   // no word on the clock and no word list: nothing to set (a null word broke saving)
         if (triggerType == null) triggerType = "wetting";
 
         Object durationObj = plugin.getGlobalConfig().get("Hypno_Duration_Days");

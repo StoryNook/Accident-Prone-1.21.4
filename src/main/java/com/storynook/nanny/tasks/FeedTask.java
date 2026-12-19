@@ -79,7 +79,7 @@ public final class FeedTask implements NannyTask {
             if (conjured != null) FeedingAction.applyFeed(little, conjured);
             if (harsh) {
                 ItemStack lax = engine.conjureLaxative();
-                if (lax != null) FeedingAction.applyFeed(little, lax);
+                if (lax != null) engine.giveLaxative(data, little, lax, com.storynook.nanny.LaxRecord.Why.PUNISHMENT);
             }
             nanny.faceLocation(little.getEyeLocation());
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
@@ -139,7 +139,7 @@ public final class FeedTask implements NannyTask {
                 if (RANDOM.nextDouble() >= chance) return;
                 ItemStack lax = engine.conjureLaxative();
                 if (lax == null) return;
-                FeedingAction.applyFeed(little, lax);
+                engine.giveLaxative(data, little, lax, com.storynook.nanny.LaxRecord.Why.CARE);
                 dosed = true;
             }
             if (com.storynook.nanny.tasks.carry.HighchairDestination.markDosed(id)) {

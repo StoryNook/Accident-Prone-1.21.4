@@ -522,6 +522,11 @@ Nanny:
     # run at once (1 = one of each kind). Only one placement can ever run, and the same punishment is
     # never put on top of itself while it still runs.
     Discipline_Max_Per_Kind: 1
+    # The one punishment that may be put on top of itself: a laxative. While one still works, and the
+    # score is at the moderate band or worse, she may give another; it adds time with the same rule as
+    # any dose (never beyond the 1000-unit cap, about 33 minutes). This is the least number of minutes
+    # between two of her doses, so she does not empty her stock in a minute.
+    Laxative_Redose_Gap_Minutes: 4
     # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
     # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
     # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per
@@ -640,6 +645,9 @@ Secret_Menu:
   Hypnosis: true
   Hypno_Duration_Days: 3
   Hypno_Max_Triggers: 0
+  # How many trigger words one Nanny may keep active on one little at a time (0 = no limit of her own).
+  # She works these words into what she says now and then. Hypno_Max_Triggers above still applies.
+  Hypno_Nanny_Max_Active: 2
   # How hypnosis trigger words are matched in chat.
   # Whole word matching: "pee" no longer fires inside "speed". Set false for the old "anywhere in the text" behaviour.
   Hypno_Whole_Word_Matching: true

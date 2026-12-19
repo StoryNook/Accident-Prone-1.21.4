@@ -258,7 +258,7 @@ public class PlayerStats {
     public void setBowelIncontinence(double amount) { bowelIncontinence = Math.max(1, Math.min(10, amount)); }
 
     public int getLaxEffectDuration() { return LaxEffectDuration; }
-    public void increaseLaxEffectDuration(int amount) { LaxEffectDuration = Math.min(LaxEffectDuration + amount, 1000); }
+    public void increaseLaxEffectDuration(int amount) { LaxEffectDuration = LaxMath.add(LaxEffectDuration, amount); }
     public void decreaseLaxEffectDuration(int amount) { LaxEffectDuration = Math.max(LaxEffectDuration - amount, 0); }
     public void setLaxEffectDuration(int amount) { LaxEffectDuration = Math.max(0, amount); }
 

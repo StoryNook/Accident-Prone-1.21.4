@@ -124,6 +124,8 @@ public class NannyData {
     private Map<UUID, String> petNames = new HashMap<>();
     /** little UUID -> the protection type (0 underwear, 1 pull-up, 2 diaper, 3 thick) she last put them in. Absent = none. */
     private Map<UUID, Integer> putInType = new HashMap<>();
+    /** The laxative she gave each little in the current run (small, capped; see LaxRecord). */
+    private Map<UUID, LaxRecord> laxRecords = new HashMap<>();
     /** little UUID -> until when she wants to put them back in what she chose (not saved). */
     private final transient Map<UUID, Long> restoreUntil = new HashMap<>();
     private List<String> lockedRoomBlocks;
@@ -511,6 +513,12 @@ public class NannyData {
         Map<String, Object> pit = new HashMap<>();
         for (Map.Entry<UUID, Integer> e : getPutInTypeMap().entrySet()) pit.put(e.getKey().toString(), e.getValue());
         config.set("putInType", pit);
+        Map<String, Object> lxOut = new HashMap<>();
+        long lxNow = System.currentTimeMillis();
+        for (Map.Entry<UUID, LaxRecord> e : getLaxRecordMap().entrySet()) {
+            if (!e.getValue().stale(lxNow)) lxOut.put(e.getKey().toString(), e.getValue().toMap());
+        }
+        config.set("laxDoses", lxOut);
         config.set("lockedRoomBlocks", lockedRoomBlocks != null ? lockedRoomBlocks : new ArrayList<String>());
 
         Map<String, Object> cic = new HashMap<>();
@@ -810,6 +818,20 @@ public class NannyData {
             }
         }
         data.putInType = pit;
+        Map<UUID, LaxRecord> lx = new HashMap<>();
+        org.bukkit.configuration.ConfigurationSection lxSec = config.getConfigurationSection("laxDoses");
+        if (lxSec != null) {
+            for (String key : lxSec.getKeys(false)) {
+                try {
+                    org.bukkit.configuration.ConfigurationSection one = lxSec.getConfigurationSection(key);
+                    if (one == null) continue;
+                    LaxRecord rec = LaxRecord.fromValues(one.getList("doses"), one.getString("why", "PUNISHMENT"),
+                            one.getLong("end", 0L), one.getLong("ended", 0L));
+                    if (rec.doseCount() > 0) lx.put(UUID.fromString(key), rec);
+                } catch (IllegalArgumentException e) { /* skip malformed */ }
+            }
+        }
+        data.laxRecords = lx;
 
         data.lockedRoomBlocks = config.getStringList("lockedRoomBlocks");
         if (data.lockedRoomBlocks == null) data.lockedRoomBlocks = new ArrayList<>();
@@ -1158,6 +1180,22 @@ public class NannyData {
         return lockedArmor;
     }
     public void setLockedArmor(Map<UUID, Boolean> v) { this.lockedArmor = v; }
+
+    private Map<UUID, LaxRecord> getLaxRecordMap() {
+        if (laxRecords == null) laxRecords = new HashMap<>();
+        return laxRecords;
+    }
+    /** The laxative she gave this little in the current run, or null. */
+    public LaxRecord getLaxRecord(UUID little) {
+        return little == null ? null : getLaxRecordMap().get(little);
+    }
+    /** The record to write a new dose into (made when she has none). */
+    public LaxRecord laxRecordFor(UUID little) {
+        return getLaxRecordMap().computeIfAbsent(little, k -> new LaxRecord());
+    }
+    public void clearLaxRecord(UUID little) {
+        if (little != null && getLaxRecordMap().remove(little) != null) markDirty();
+    }
 
     private Map<UUID, Integer> getPutInTypeMap() {
         if (putInType == null) putInType = new HashMap<>();

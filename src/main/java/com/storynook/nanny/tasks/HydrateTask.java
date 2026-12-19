@@ -80,7 +80,7 @@ public final class HydrateTask implements NannyTask {
             boolean harsh = source == SupplyPolicy.Source.PROVIDED_HARSH;
             if (harsh) {
                 ItemStack lax = engine.conjureLaxative();
-                if (lax != null) FeedingAction.applyFeed(little, lax);
+                if (lax != null) engine.giveLaxative(data, little, lax, com.storynook.nanny.LaxRecord.Why.PUNISHMENT);
             }
             nanny.faceLocation(little.getEyeLocation());
             NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());

@@ -102,4 +102,28 @@ public class NannyDataBehaviorPersistenceTest {
         assertNotNull(loaded.getDisciplineCooldowns());
         assertEquals(0, loaded.getBehaviorScore().size());
     }
+
+    @Test
+    public void laxativeDoseRecordRoundTripsAndStaleOnesAreNotSaved() {
+        UUID nid = UUID.randomUUID();
+        UUID little = UUID.randomUUID();
+        UUID gone = UUID.randomUUID();
+        NannyData data = new NannyData(nid, UUID.randomUUID(), "TestNanny", null);
+        long now = System.currentTimeMillis();
+        data.laxRecordFor(little).dose(now - 120_000L, LaxRecord.Why.PUNISHMENT, 100, 30);
+        data.laxRecordFor(little).dose(now - 60_000L, LaxRecord.Why.PUNISHMENT, 0, 60);
+        LaxRecord old = data.laxRecordFor(gone);
+        old.dose(now - 3_600_000L, LaxRecord.Why.CARE, 0, 30);
+        old.end(now - 3_000_000L);   // ended long ago: not worth keeping
+        data.save(dataFolder);
+
+        NannyData loaded = NannyData.load(nid, dataFolder, null);
+        LaxRecord got = loaded.getLaxRecord(little);
+        assertNotNull(got);
+        assertEquals(2, got.doseCount());
+        assertEquals(LaxRecord.Why.PUNISHMENT, got.why());
+        assertEquals(data.getLaxRecord(little).expectedEndMs(), got.expectedEndMs());
+        assertEquals(true, got.active());
+        assertEquals(null, loaded.getLaxRecord(gone));
+    }
 }

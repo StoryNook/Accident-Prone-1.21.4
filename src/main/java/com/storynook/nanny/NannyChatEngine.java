@@ -800,6 +800,19 @@ public class NannyChatEngine implements Listener {
                     continue;
                 }
             }
+            // Written tiers: a little who asks about their tummy or the laxative gets an answer from her record (decided in code).
+            if (data.getChatTier() != NannyData.ChatTier.AI && !isSyntheticPrompt(message)
+                    && data.relationshipOf(speaker.getUniqueId()) == SpeakerRelationship.LITTLE && LaxTalk.asks(message)) {
+                String laxCat = LaxWiring.writtenCategory(plugin, data, speaker, true, null, false);
+                String laxLine = laxCat == null ? null : pickBasicLine(laxCat, data);
+                if (laxLine != null) {
+                    long laxNow = System.currentTimeMillis();
+                    lastChatReply.put(nannyUUID, laxNow);
+                    lastResponse.put(nannyUUID, laxNow);
+                    broadcast(nanny, data, applyPlaceholders(laxLine, speaker, data), speaker);
+                    continue;
+                }
+            }
             if (countWords(message) < minWords) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": only " + countWords(message) + " words (need " + minWords + ")"); continue; }
 
             long now = System.currentTimeMillis();
@@ -1243,7 +1256,7 @@ public class NannyChatEngine implements Listener {
             if (decided != null && data.getChatTier() != NannyData.ChatTier.AI) {
                 String line = pickBasicLine(decided.category, data);
                 if (line != null) {
-                    broadcast(nanny, data, applyPlaceholders(line, speaker, data), speaker);
+                    broadcast(nanny, data, withLax(data, speaker, applyPlaceholders(line, speaker, data), null, true, false), speaker);
                     return;
                 }
             }
@@ -1494,7 +1507,10 @@ public class NannyChatEngine implements Listener {
             }
         }
         String line = pickBasicLine(category, data);
-        if (line != null) broadcast(nanny, data, applyPlaceholders(line, speaker, data), speaker);
+        if (line != null) {
+            broadcast(nanny, data, basicExtras(data, speaker, applyPlaceholders(line, speaker, data), category, false,
+                    !isSyntheticPrompt(rawUserMessage) && LaxTalk.asks(userMessage)), speaker);
+        }
     }
 
     private String pickBasicLine(String category, NannyData data) {
@@ -1623,7 +1639,7 @@ public class NannyChatEngine implements Listener {
 
             String line = pickBasicLine(category, data);
             if (line == null) continue;
-            line = applyPlaceholders(line, little, data);
+            line = basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false);
             broadcast(nanny, data, line);
         }
     }
@@ -1697,7 +1713,7 @@ public class NannyChatEngine implements Listener {
 
             String line = pickBasicLine(category, data);
             if (line == null) continue;
-            line = applyPlaceholders(line, little, data);
+            line = basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false);
             broadcast(nanny, data, line);
         }
     }
@@ -2208,6 +2224,7 @@ public class NannyChatEngine implements Listener {
             f.pottyDecision = PermissionWiring.takeDecisionLine(data, little).trim();
             f.changeDelay = ChangeDelayWiring.promptLine(plugin, data, little).trim();
             if (littleSpeaker) f.weaveText = triggerWeaveBlock(data, little).trim();
+            if (littleSpeaker && little != null) LaxWiring.fill(f, plugin, data, little);
             if (little != null) {
                 f.permitLines = new ArrayList<>(data.getPermissionLedger()
                         .describeFor(little.getUniqueId(), System.currentTimeMillis()));
@@ -2364,62 +2381,74 @@ public class NannyChatEngine implements Listener {
     /** When she slips a little's trigger word into what she says (see {@link TriggerWeave}). */
     private final TriggerWeave triggerWeave = new TriggerWeave();
 
-    /** The trigger words on this little that are hers to use: the ones she cast (or with no caster recorded). */
+    /** How many words one Nanny may keep active on one little (Secret_Menu.Hypno_Nanny_Max_Active). */
+    private int nannyMaxActiveWords() {
+        return configInt("Hypno_Nanny_Max_Active", HypnoWords.DEFAULT_MAX_ACTIVE);
+    }
+
+    /** The trigger words on this little that are hers to use: the ones she cast (or with no caster recorded), at most the cap. */
     private List<String> herTriggerWords(NannyData data, Player little) {
-        List<String> out = new ArrayList<>();
-        if (data == null || little == null) return out;
+        if (data == null || little == null) return new ArrayList<>();
         PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
-        if (stats == null || stats.getHypnoPermission() == 0 || stats.getHypnoTriggers() == null) return out;
-        String me = String.valueOf(data.getNannyUUID());
-        for (com.storynook.PlayerStatsManagement.HypnoTrigger t : new ArrayList<>(stats.getHypnoTriggers())) {
-            if (t == null || t.getWord() == null || t.isExpired()) continue;
-            String caster = t.getCasterUUID();
-            if (caster != null && !caster.equals("null") && !caster.equals(me)) continue;
-            out.add(t.getWord());
-        }
-        return out;
+        if (stats == null || stats.getHypnoPermission() == 0 || stats.getHypnoTriggers() == null) return new ArrayList<>();
+        return HypnoWords.herWords(new ArrayList<>(stats.getHypnoTriggers()), String.valueOf(data.getNannyUUID()),
+                java.time.LocalDateTime.now(), nannyMaxActiveWords());
+    }
+
+    /** What the weave policy needs to know about this little right now. */
+    private TriggerWeave.Context weaveContext(NannyData data, Player little) {
+        PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
+        return new TriggerWeave.Context(data.getMoodTier(), DisciplineDispatcher.bandOf(plugin, data, little.getUniqueId()),
+                st != null && st.isDiaperPunishment(), little.isSleeping(), st == null ? 0 : st.getHypnoPermission());
     }
 
     /**
-     * Now and then (the choice is {@link TriggerWeave}'s), the instruction to work her little's trigger
-     * word into this one reply as an ordinary word. Empty the rest of the time.
+     * The word she should work into the next thing she says to this little, or null (the choice is
+     * {@link TriggerWeave}'s: cadence, never twice in a row, not asleep, opt-in, at most two words).
+     * Used by every chat tier.
      */
-    private String triggerWeaveBlock(NannyData data, Player little) {
+    private String dueWeaveWord(NannyData data, Player little) {
         try {
-            if (data == null || little == null) return "";
+            if (data == null || little == null) return null;
             if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)
-                    || !isFeatureGloballyEnabled(Capability.HYPNOSIS_USE)) return "";
+                    || !isFeatureGloballyEnabled(Capability.HYPNOSIS_USE)) return null;
             Long quiet = noWeaveUntil.get(little.getUniqueId());
-            if (quiet != null && System.currentTimeMillis() < quiet) return "";
-            PlayerStats weaveStats = plugin.getPlayerStats(little.getUniqueId());
-            boolean punished = weaveStats != null && weaveStats.isDiaperPunishment();
+            if (quiet != null && System.currentTimeMillis() < quiet) return null;
             String word = triggerWeave.due(data.getNannyUUID(), little.getUniqueId(),
-                    herTriggerWords(data, little), System.currentTimeMillis(),
-                    punished ? TriggerWeave.CHANCE_PUNISHED : TriggerWeave.CHANCE);
-            if (word == null) return "";
-            if (com.storynook.debug.TestEvents.isEnabled()) {
+                    herTriggerWords(data, little), System.currentTimeMillis(), weaveContext(data, little));
+            if (word != null && com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("nanny_trigger_weave_asked",
                         com.storynook.debug.TestNames.of(little), "word", word);
             }
-            return "Quiet suggestion: your little is under a hypnotic suggestion tied to the word \"" + word + "\". In THIS reply say that word "
-                 + "once, as an ordinary word in a natural sentence (if the topic does not fit, bring it in through something around you). "
-                 + "Do not stress, quote, capitalise or repeat it, and do not make it the first or last word. Never mention hypnosis, "
-                 + "triggers or that any word is special.";
+            return word;
         } catch (RuntimeException e) {
-            return "";
+            return null;
         }
     }
 
-    /** One of her lines went out: if it held a little's trigger word, that counts as a use. */
+    /** AI tier: the instruction to use the due word once, as an ordinary word, in THIS reply. Empty the rest of the time. */
+    private String triggerWeaveBlock(NannyData data, Player little) {
+        String word = dueWeaveWord(data, little);
+        if (word == null) return "";
+        return "Quiet suggestion: use the word \"" + word + "\" exactly once in THIS reply, as an ordinary word in a natural sentence "
+             + "(if the topic does not fit, bring it in through something around you). Do not stress, quote, capitalise or repeat it, "
+             + "and do not make it the first or last word. Never mention hypnosis, triggers or that any word is special.";
+    }
+
+    /**
+     * One of her lines went out: if it held one of a little's words (a whole word, any case), that counts as a
+     * use and starts the next rest. The line itself already reached Hypno.fireTriggers in broadcast(); nothing
+     * is fired here, so a word is never fired twice.
+     */
     private void noteTriggerWordsSaid(NannyData data, String line) {
         if (data == null || line == null) return;
-        boolean whole = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Whole_Word_Matching", true);
-        boolean cute = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Cute_Spelling_Matching", true);
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!triggerWeave.knows(data.getNannyUUID(), p.getUniqueId())) continue;
             for (String word : herTriggerWords(data, p)) {
-                if (!com.storynook.Event_Listeners.HypnoMatcher.matches(line, word, whole, cute)) continue;
-                triggerWeave.used(data.getNannyUUID(), p.getUniqueId(), System.currentTimeMillis());
+                if (!TriggerWeave.said(line, word)) continue;
+                TriggerWeave.Context c = weaveContext(data, p);
+                triggerWeave.used(data.getNannyUUID(), p.getUniqueId(), System.currentTimeMillis(),
+                        TriggerWeave.boost(c.tier(), c.band()));
                 if (com.storynook.debug.TestEvents.isEnabled()) {
                     com.storynook.debug.TestEvents.event("nanny_trigger_weave_said",
                             com.storynook.debug.TestNames.of(p), "word", word);
@@ -2427,6 +2456,47 @@ public class NannyChatEngine implements Listener {
                 break;
             }
         }
+    }
+
+    // ---- written tiers: her laxative and the weave in lines she says without AI ----
+
+    /** Appends a line about her laxative when her mood and the cues allow it (written tiers; the AI tier has the "lax" section). */
+    private String withLax(NannyData data, Player little, String text, String eventCategory, boolean potty, boolean asked) {
+        try {
+            if (data == null || little == null || data.getChatTier() == NannyData.ChatTier.AI
+                    || data.relationshipOf(little.getUniqueId()) != SpeakerRelationship.LITTLE) return text;
+            String cat = LaxWiring.writtenCategory(plugin, data, little, asked, eventCategory, potty);
+            if (cat == null) return text;
+            String extra = pickBasicLine(cat, data);
+            return extra == null ? text : text + " " + applyPlaceholders(extra, little, data);
+        } catch (RuntimeException e) {
+            return text;
+        }
+    }
+
+    /** Written tier: when a word is due her line carries it (a small remark that works with any word). */
+    private String withWeave(NannyData data, Player little, String text, boolean replace) {
+        try {
+            if (data == null || little == null || data.getChatTier() == NannyData.ChatTier.AI
+                    || data.relationshipOf(little.getUniqueId()) != SpeakerRelationship.LITTLE) return text;
+            String word = dueWeaveWord(data, little);
+            if (word == null) return text;
+            String carrier = pickBasicLine("weave_carrier", data);
+            if (carrier == null) return text;
+            String line = applyPlaceholders(carrier.replace("{word}", word), little, data);
+            return replace ? line : text + " " + line;
+        } catch (RuntimeException e) {
+            return text;
+        }
+    }
+
+    private String basicExtras(NannyData data, Player little, String text, String category, boolean potty, boolean asked) {
+        boolean idle = category != null && category.startsWith("idle_");
+        if (idle || (category != null && category.startsWith("keyword_"))) {
+            String woven = withWeave(data, little, text, idle);
+            if (!woven.equals(text)) return woven;
+        }
+        return withLax(data, little, text, category, potty, asked);
     }
 
     private boolean isSoiledDiaperIcon(org.bukkit.inventory.ItemStack stack) {

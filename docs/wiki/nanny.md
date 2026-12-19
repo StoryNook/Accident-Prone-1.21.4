@@ -234,6 +234,7 @@ A small local model follows a long prompt badly, and the old prompt was about 3,
 | Sometimes | trigger-word suggestion (`wev`) | `TriggerWeave` says this reply is due |
 | Sometimes | accident guidance (`acc`) | an accident or bedwetting event, or the little's words mention one |
 | Sometimes | change delay (`dly`) / active punishments (`pun`) | one is running (for her own events: only for events about changes, accidents or punishments) |
+| Sometimes | laxative she gave (`lax`, priority 25) | she has a dose on record (working, not yet working, or just worn off) and there is a cue: the little's words mention tummy, cramps, poop, a laxative or what she gave them; or an accident, change or toilet event; or a potty request decided this turn. A dose that has not started yet is only mentioned by a Sweet or Caring Nanny, or when asked (`LaxTalk`) |
 | Sometimes | care tags (`car`) | `CareRequest.detect` finds a drink, food or change request |
 | Sometimes | permit tags (`prm`) | `PermissionLedger.askedAbout` finds a subject other than the potty (plus her earlier decisions) |
 | Sometimes | SCORE guide (`sco`) | a real message from a little; never for her own `*event:` reactions |
@@ -439,7 +440,7 @@ When the punished little misbehaves (punches Nanny, naughty chat), `BehaviorSign
 
 `FeedingAction.applyFeed` previously stacked only the duration (+30 ticks per dose). The `LaxEffectIntensity` field existed and was read by `UpdateStats` (severity `base × (1 + (intensity − 1) × 0.4)`) but nothing ever incremented it. Now each laxative dose:
 
-- Increments `LaxEffectIntensity` by 1 (uncapped). Dose 2 = 1.4× base fill rate, dose 5 = 2.6×, dose 10 = 4.6×.
+- Increments `LaxEffectIntensity` by 1. It is capped at 10 (`PlayerStats.setLaxEffectIntensity` / `increaseLaxEffectIntensity`; the earlier note here said uncapped, which was never true). Dose 2 = 1.4× base fill rate, dose 5 = 2.6×, dose 10 = 4.6×.
 - If lax is already active (not a fresh session), also multiplies `BowelFillRate` by `× 1.4` directly, so the new dose feels stronger live instead of waiting for the next session to apply intensity.
 
 So spam-dosing during punishment now compounds — both longer AND harder each time.
@@ -940,7 +941,7 @@ Code: `nanny/SelfName` (pure, tested).
 | Kind | Punishments | At once |
 |---|---|---|
 | Wear | binding leggings, diaper punishment | `Discipline_Max_Per_Kind` (1) |
-| Dose | laxative, hypnosis | `Discipline_Max_Per_Kind` (1) |
+| Dose | laxative, hypnosis | `Discipline_Max_Per_Kind` (1); the laxative alone may be re-dosed while it works (see "Laxatives" below) |
 | Placement | crib nap, trap hold, leash | always 1 |
 | Delay | delayed change | always 1 |
 
@@ -958,9 +959,35 @@ Every `Check_Up_Seconds` (45, plus up to 50% jitter, 0 = off) per Nanny and litt
 | Binding leggings | still worn | re-equip | no |
 | Crib order (bed, nap, punishment nap) | `stats.containedInCribId` | carry back (`CribDestination.returnToCrib`) | only if they left by teleport (`Check_Up_Escape_Score`, -3, once per order) |
 | Locked protection | diaper item worn (if visible underwear on) | ask for the put-back | no |
+| Laxative (her dose record, `LaxRecord`) | the real effect (`LaxEffectDelay` / `LaxEffectDuration`) still runs until the expected end | the little's doing (cause `LITTLE`): another dose if it was a punishment, she may (mood), the gap has passed and the cap leaves room; otherwise (a restart, a death, somebody else, no room) the record is just dropped. Silent | only when the little did it (`Check_Up_Escape_Score`, -3); never Sweet |
 | Protection she chose (`putInType`) | stats type vs chosen | judged exactly like a caught self-change (`SelfChangeWiring.onSelfChange`); not again while a put-back is pending or once scored for that mismatch | yes, as a self-change |
 
-Never blamed: a state cleared within 2 minutes of login (restart), 5 minutes of a death, while her own change or carry is under way, or by an owner/caregiver change (that becomes the new standing order). A Sweet Nanny does not punish and does not mind what they wear, but fixes crib, lock and gear gently. Her line (`check_up_caught`) is rate-limited. Not audited: laxative and hypnosis (no dose or expiry is recorded by her; the effect lives in the player's stats), leash (already enforced every tick), trap holds (feature switched off, `TrapService.ENABLED`), high chair and changing table (no order survives once released), room lock (only door and lever blocks are stored, no room or side), curfew / stay-in-home (not in code; the `stay_close` rule is inactive).
+Never blamed: a state cleared within 2 minutes of login (restart), 5 minutes of a death, while her own change or carry is under way, or by an owner/caregiver change (that becomes the new standing order). A Sweet Nanny does not punish and does not mind what they wear, but fixes crib, lock and gear gently. Her line (`check_up_caught`) is rate-limited. The laxative is audited since 2026-12-19 (row above). Not audited: hypnosis (nothing real to compare: the words and their expiry live on the player, with her id as caster, and she keeps no copy; if the list is cleared she simply has no word to use, and there is nothing to put right), leash (already enforced every tick), trap holds (feature switched off, `TrapService.ENABLED`), high chair and changing table (no order survives once released), room lock (only door and lever blocks are stored, no room or side), curfew / stay-in-home (not in code; the `stay_close` rule is inactive).
+
+## Laxatives: how they work, what she remembers (2026-12-19)
+
+**How a laxative works.** The effect is three fields on the player's stats (`PlayerStats`; saved in the player file as `LaxEffectDelay`, `LaxEffectDuration`, `LaxEffectIntensity`), counted in units of one `UpdateStats` run (every 40 ticks, 2 seconds, `Plugin.UpdateStats`). All the numbers are in `LaxMath`:
+
+| What | Value | Where |
+|---|---|---|
+| A Laxative item, or lax food, adds | 30 units (60 s) | `Laxative.onPlayerConsume`, `FeedingAction.applyFeed` |
+| Food poisoning, and a 1 in 100 chance from a milk bucket, add | 25 units (50 s) | `Laxative.onFoodPoisoning`, `PlayerEventListener.onPlayerDrink` |
+| The intense perk (`Laxative_Intense_Duration_Multiplier`) | x2 on the item and poison paths only; the Nanny's dose (`applyFeed`) has no intense | `Laxative.applyLaxDose` |
+| Cap on stacked time | 1000 units (2000 s, about 33 min); every dose is `min(current + boost, 1000)` | `PlayerStats.increaseLaxEffectDuration` -> `LaxMath.add` |
+| Wait before it starts (only when nothing was running) | 125-250 units (4-8 min) from an item; 175-300 units from the Nanny's food | `Laxative.applyLaxDose`, `FeedingAction.applyFeed` |
+| Intensity | +1 per dose, capped at 10; severity `base (5-13) x (1 + (intensity - 1) x 0.4)` | `PlayerStats`, `UpdateStats` |
+
+The duration only counts down once the effect has started (the bowel fill rate is raised), so the time left is delay + duration. It does not count down while the player is offline. Only a player who has messing switched on gets any effect. What clears it: only running out. Milk does not clear it (it is a 1 in 100 extra dose), death and relogging do not clear it (the stats are saved), only the admin command `/debug Laxeffectduration` or a reset of the player's stats. A little can be dosed by their own Laxative item, by a caregiver feeding them (`FeedingAction.onPlayerInteractEntity`), by food poisoning, and by a Nanny.
+
+**How a Nanny doses.** Every dose she gives goes through `NannyCareEngine.giveLaxative`, which calls the real `FeedingAction.applyFeed` and then writes the dose into her record: the discipline ladder and the AI `<PUNISH:laxative>` tag (`doForceFeedLaxative`), the extra doses a punished little earns while she waits on a hyper mess (`HyperMessWait`), provided harsh food and drink (`FeedTask`, `HydrateTask`) and the 1 in 10 / 1 in 5 laxative at a high chair meal (`FeedTask.inTheChair`, reason care). She does not dose at the cap (nothing would be added).
+
+**Her record (`LaxRecord`, saved in her file under `laxDoses`).** Per little, for the current run: when each dose was given (at most 10), why (`PUNISHMENT` or `CARE`), the expected end (`LaxMath.endMs` from the stats read right after the dose, so it uses the real add-and-cap rule) and when it ended. A new dose after the run ended starts a new run. It is kept 10 minutes after the end so she can say it has worn off, then forgotten. The time left she quotes comes from the real stats, not from the record.
+
+**Re-dose (the one exception to "never double the same punishment").** While a laxative works and the little's band is Moderate or worse, the ladder may pick the laxative again when no new kind of punishment can be started (`DisciplinePlan.decide`, `redose`). It needs `Laxative_Redose_Gap_Minutes` (default 4) since her last dose and room before the 1000-unit cap (a dose needs 30 units free) (`LaxDosePlan`). The ordinary discipline cooldown does not apply to a laxative that is still working; the gap and the cap do. The AI tag follows the same gap and cap at any band.
+
+**Talking about it.** `LaxTalk` decides in code. AI tier: a short `lax` section ("You gave them a laxative 3 minutes ago (dose 2); it should work for about 5 more minutes.") when there is a cue (above). Written tiers: lines in `nanny_messages.yml` (`lax_pending`, `lax_working`, `lax_ended`) added to her accident, change, toilet and potty answers, or said as the answer to "my tummy ...", at most once every 4 minutes to the same little. A dose that has not started yet: Sweet and Caring tell the little, Strict and Warden say nothing until asked or until it works. `PottyAnswer` already pushes towards "use your diaper" at 75% when `LaxEffectDuration > 0` (Strict, Warden); it reads the real effect, so a laxative from anyone else counts too. Unchanged.
+
+Tests: `LaxDoseTest`, `CheckUpLaxTest`, `LaxWeaveLinesYamlTest`, `NannyDataBehaviorPersistenceTest`. Log lines: `[Lax] ...` per dose, `[CheckUp] ... LAXATIVE_GONE ...`.
 
 ## Bedtime, wake-up and rules lines (2026-12-18)
 

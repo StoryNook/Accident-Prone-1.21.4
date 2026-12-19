@@ -492,8 +492,12 @@ public class NannyCareEngine {
         ItemStack lax = inventoryManager.tryCraftLaxative(data);
         if (lax == null) lax = spawnLaxative();
         if (lax == null) return;
+        // At the cap another dose adds nothing: she keeps it (and the stock) for later.
+        PlayerStats laxStats = plugin.getPlayerStats(little.getUniqueId());
+        if (laxStats != null && com.storynook.PlayerStatsManagement.LaxMath.headroom(laxStats.getLaxEffectDuration())
+                < com.storynook.PlayerStatsManagement.LaxMath.DOSE_ITEM) return;
         if (speak) speakDiscipline(little, "force_fed_lax");
-        FeedingAction.applyFeed(little, lax);
+        giveLaxative(data, little, lax, LaxRecord.Why.PUNISHMENT);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) log.log(NannyEventLog.NannyEventType.FORCE_FED, little.getUniqueId(), "laxative");
     }
@@ -636,6 +640,8 @@ public class NannyCareEngine {
 
     private void doHypnotize(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)) return;
+        // No clock and no spoken line when the word could not be added anyway (the limits, no opt-in).
+        if (!com.storynook.Event_Listeners.Hypno.mayCast(little, String.valueOf(data.getNannyUUID()))) return;
         // Cascade: inventory → ephemeral spawn. The spawned clock is used
         // in-process only and never added back to the Nanny's persistent
         // inventory, so players can't pick it off her.
@@ -647,7 +653,7 @@ public class NannyCareEngine {
                     org.bukkit.persistence.PersistentDataType.BYTE);
         });
         boolean fromInventory = clock != null;
-        if (clock == null) clock = spawnHypnoClock();
+        if (clock == null) clock = spawnHypnoClock(plugin.getPlayerStats(little.getUniqueId()));
         if (clock == null) return;
         speakDiscipline(little, "hypnotized_ward");
         boolean fired = com.storynook.Event_Listeners.Hypno.applyHypnosis(little, clock,
@@ -670,7 +676,7 @@ public class NannyCareEngine {
     // diaper, or laxative. Build, use immediately, let GC collect.
     // ---------------------------------------------------------------
 
-    private ItemStack spawnHypnoClock() {
+    private ItemStack spawnHypnoClock(PlayerStats target) {
         ItemStack clock = new ItemStack(Material.CLOCK, 1);
         ItemMeta meta = clock.getItemMeta();
         if (meta == null) return null;
@@ -678,6 +684,11 @@ public class NannyCareEngine {
         pdc.set(new org.bukkit.NamespacedKey(plugin, "hypnosis"),
                 org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         String word = plugin.getRandomHypnoWord();
+        // Not a word they already have active (a second cast of the same word added nothing).
+        for (int tries = 0; tries < 12 && word != null && target != null
+                && HypnoWords.hasWord(target.getHypnoTriggers(), word, java.time.LocalDateTime.now()); tries++) {
+            word = plugin.getRandomHypnoWord();
+        }
         if (word == null || word.isEmpty()) word = "naptime";
         pdc.set(new org.bukkit.NamespacedKey(plugin, "HypnoTriggerWord"),
                 org.bukkit.persistence.PersistentDataType.STRING, word);
@@ -775,6 +786,16 @@ public class NannyCareEngine {
     }
 
     public ItemStack conjureLaxative() { return spawnLaxative(); }
+
+    /**
+     * Gives the laxative with the real effect (FeedingAction.applyFeed) and writes the dose into her
+     * record of it (see {@link LaxRecord}); every dose she gives goes through here.
+     */
+    public void giveLaxative(NannyData data, Player little, ItemStack lax, LaxRecord.Why why) {
+        boolean was = LaxWiring.wasRunning(plugin, little);
+        FeedingAction.applyFeed(little, lax);
+        LaxWiring.afterDose(plugin, data, little, why, was);
+    }
 
     public ItemStack conjureFood() { return new ItemStack(Material.BREAD, 1); }
 

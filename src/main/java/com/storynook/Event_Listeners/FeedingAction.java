@@ -64,7 +64,7 @@ public class FeedingAction implements Listener {
                     stats.setLaxEffectDelay((int) (Math.random() * (300 - 175 + 1)) + 175);
                     UpdateStats.Startingdelay.put(target.getUniqueId(), stats.getLaxEffectDelay());
                 }
-                stats.increaseLaxEffectDuration(30);
+                stats.increaseLaxEffectDuration(com.storynook.PlayerStatsManagement.LaxMath.DOSE_ITEM);
                 // Each dose also stacks intensity. The severity formula in
                 // UpdateStats is base * (1 + (intensity - 1) * 0.4) — so dose 2
                 // = 1.4×, dose 3 = 1.8×, etc. Uncapped per user preference.

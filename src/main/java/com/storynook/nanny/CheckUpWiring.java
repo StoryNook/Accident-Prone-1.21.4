@@ -123,13 +123,15 @@ public final class CheckUpWiring {
                 && !scoredMismatch.containsKey(cribKey);   // scored once per order
         boolean mayCrib = NannyPolicy.allows(data, Capability.CRIB_PLACEMENT);
 
+        CheckUp.Lax laxAudit = laxAudit(data, stats, lid, now);
+
         String episodeKey = key + ":" + typeNow + ":" + putIn;
         CheckUp.Inputs in = new CheckUp.Inputs(data.getMoodTier(), cause, putIn, typeNow,
                 data.restoreWanted(lid, now) >= 0, permitted, earned, trouble, cause == CheckUp.Cause.SOMEBODY_ELSE,
                 scoredMismatch.containsKey(episodeKey),
                 lockOn, stats.getvisableUnderwear(), wearsItem,
                 punished, gearOk, bindingOrdered, wearsBinding,
-                order != null, inCrib, escaped, mayCrib);
+                order != null, inCrib, escaped, mayCrib, laxAudit);
         CheckUp.Decision d = CheckUp.decide(in);
         if (!d.found()) return;
 
@@ -144,6 +146,28 @@ public final class CheckUpWiring {
                     "nanny", data.getName(), "finding", d.finding().name(), "remedy", d.remedy().name(),
                     "scored", String.valueOf(d.scored()));
         }
+    }
+
+    /**
+     * Her laxative record against the real effect. A record whose effect has simply run its course is ended
+     * here; one whose effect is gone early is handed to the check-up to classify.
+     */
+    private CheckUp.Lax laxAudit(NannyData data, PlayerStats stats, UUID lid, long now) {
+        LaxRecord rec = data.getLaxRecord(lid);
+        if (rec == null) return CheckUp.Lax.NONE;
+        boolean running = LaxWiring.running(stats);
+        boolean expected = rec.active();
+        boolean early = expected && !running && !rec.pastExpectedEnd(now, 60_000L);
+        if (expected && !running && !early) {   // it ended when it was due
+            rec.end(now);
+            data.markDirty();
+        }
+        if (rec.stale(now)) data.clearLaxRecord(lid);
+        boolean mayRedose = early && rec.why() == LaxRecord.Why.PUNISHMENT && stats.getMessing()
+                && NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)
+                && LaxDosePlan.redoseBlocker(now, rec.lastDoseMs(), LaxDosePlan.gapMs(cfg("Nanny_Behavior_Laxative_Redose_Gap_Minutes",
+                        LaxDosePlan.DEFAULT_GAP_MINUTES)), stats.getLaxEffectDuration()) == null;
+        return new CheckUp.Lax(expected, running, early, mayRedose);
     }
 
     /** Carries out the remedy; returns null when it was done, else a short reason it was not. */
@@ -182,6 +206,19 @@ public final class CheckUpWiring {
                     if (o != null) scoredMismatch.put(pairKey + ":crib:" + o.startedMs(), Boolean.TRUE);
                 }
                 return cribs != null && cribs.returnToCrib(data, little) ? null : "no usable crib";
+            }
+            case REDOSE_LAXATIVE:
+            case DROP_RECORD: {
+                if (d.scored() && sb != null) {
+                    sb.record(data, lid, "laxative_cleared", cfg("Nanny_Behavior_Check_Up_Escape_Score", -3));
+                }
+                if (d.remedy() == CheckUp.Remedy.REDOSE_LAXATIVE) care.publicForceFeedLaxativeQuiet(data, little);
+                LaxRecord rec = data.getLaxRecord(lid);
+                if (rec != null && rec.active() && !LaxWiring.running(stats)) {   // no dose was recorded: forget the old one
+                    rec.end(now);
+                    data.markDirty();
+                }
+                return null;
             }
             default:
                 return null;

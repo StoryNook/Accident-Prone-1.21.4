@@ -1219,6 +1219,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
         int hypnoMaxTriggers = config.getInt("Secret_Menu.Hypno_Max_Triggers", 0);
         globalConfig.put("Hypno_Max_Triggers", hypnoMaxTriggers);
+        // How many words one Nanny may keep active on one little (0 = no limit of her own).
+        globalConfig.put("Hypno_Nanny_Max_Active", config.getInt("Secret_Menu.Hypno_Nanny_Max_Active", 2));
 
         // Hypermess: catastrophic-fullness lockdown.
         // - Hypermess_Threshold (int, default 0 = off): fullness value that
@@ -1347,6 +1349,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Serious", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Serious", 2));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Severe", 1));
         globalConfig.put("Nanny_Behavior_Discipline_Max_Per_Kind", config.getInt("Nanny.Behavior.Discipline_Max_Per_Kind", 1));
+        globalConfig.put("Nanny_Behavior_Laxative_Redose_Gap_Minutes", config.getInt("Nanny.Behavior.Laxative_Redose_Gap_Minutes", 4));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Mild", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Mild", 3));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));
         globalConfig.put("Nanny_Behavior_Change_Delay_Duration_Minutes", config.getInt("Nanny.Behavior.Change_Delay_Duration_Minutes", 20));

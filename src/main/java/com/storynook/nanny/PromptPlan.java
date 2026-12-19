@@ -30,6 +30,7 @@ public final class PromptPlan {
         STATE("stt", Tier.SOMETIMES, 31),
         DELAY("dly", Tier.SOMETIMES, 21),
         PUNISH("pun", Tier.SOMETIMES, 22),
+        LAX("lax", Tier.SOMETIMES, 25),
         PERMIT("prm", Tier.SOMETIMES, 24),
         CARE("car", Tier.SOMETIMES, 23),
         NEEDS("nee", Tier.SOMETIMES, 32),
@@ -172,6 +173,7 @@ public final class PromptPlan {
         if (little && isAccidentTalk(f)) out.add(Sec.ACCIDENT);
         if (little && !f.changeDelay.isBlank() && (real || startsWithAny(ev, DELAY_EVENTS))) out.add(Sec.DELAY);
         if (little && punished && (real || startsWithAny(ev, PUNISH_EVENTS))) out.add(Sec.PUNISH);
+        if (little && LaxTalk.speak(f.mood, f.laxState, real && LaxTalk.asks(f.message), ev, !f.pottyDecision.isBlank())) out.add(Sec.LAX);
         if (little && real && care != null) out.add(Sec.CARE);
         if (little && real && asked != null && asked != PermissionLedger.Subject.POTTY) out.add(Sec.PERMIT);
         if (little && real) out.add(Sec.SCORE);
