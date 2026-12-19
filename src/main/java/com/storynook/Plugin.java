@@ -556,11 +556,19 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         new com.storynook.furniture.ContainmentEventListener(this, cribRegistry, knockbackTracker),
         carryManager,
         new com.storynook.nanny.tasks.carry.CarryDamageListener(),
+        new com.storynook.nanny.tasks.carry.HipSeatListener(),
         new com.storynook.furniture.carry.CarryPickupListener(this, carryManager),
         new com.storynook.furniture.carry.CarryDropListener(this, carryManager, cribRegistry, cribPdcKeys),
     };
     for (org.bukkit.event.Listener l : furnitureListeners) {
         getServer().getPluginManager().registerEvents(l, this);
+    }
+    // Hip-carry seats left behind by a crash or reload.
+    try {
+        int swept = com.storynook.nanny.tasks.carry.HipSeat.sweepAllWorlds();
+        if (swept > 0) getLogger().info("[carry] removed " + swept + " leftover carry seat(s).");
+    } catch (RuntimeException e) {
+        getLogger().warning("[carry] seat sweep failed: " + e.getMessage());
     }
 
     // Start the soft-containment task (every 2 ticks)
@@ -942,6 +950,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public void onDisable()
   {
     if (packServer != null) packServer.stop();
+    try { com.storynook.nanny.tasks.carry.HipSeat.removeAll(); } catch (RuntimeException e) { /* shutting down */ }
     if (effects != null) {
         effects.shutdown();
     }
@@ -1335,6 +1344,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         // Carry-to-furniture
         globalConfig.put("Nanny_Carry_enabled",
                 config.getBoolean("Nanny.Carry.enabled", true));
+        globalConfig.put("Nanny_Carry_Hip_Carry",
+                config.getBoolean("Nanny.Carry.Hip_Carry", true));
         globalConfig.put("Nanny_Carry_Re_grab_limit",
                 config.getInt("Nanny.Carry.Re_grab_limit", 3));
         globalConfig.put("Nanny_Carry_Re_grab_cooldown_seconds",

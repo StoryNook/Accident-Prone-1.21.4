@@ -12,6 +12,7 @@ import com.storynook.nanny.tasks.carry.CarryComfort;
 import com.storynook.nanny.tasks.carry.CarryDamageListener;
 import com.storynook.nanny.tasks.carry.CarryDestination;
 import com.storynook.nanny.tasks.carry.CarryPhase;
+import com.storynook.nanny.tasks.carry.HipSeat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,7 +26,7 @@ import org.bukkit.entity.Player;
  * TableDestination, CribDestination, ToiletDestination.
  *
  * <p>Reuses {@link com.storynook.furniture.carry.CarryManager} — after a
- * successful addPassenger, calls {@code recordCarry} so the existing
+ * successful pick-up (hip seat or head), calls {@code recordCarry} so the existing
  * dismount listener fires {@code ActionId.CARRY_DROP} when the little leaves
  * the carrier.
  *
@@ -228,7 +229,8 @@ public final class CarryTask implements NannyTask {
                     active.phase = CarryPhase.SEEKING_WARD;
                     return Result.CONTINUE;
                 }
-                // Keep the carry's damage cover alive while she holds them.
+                // Keep the hip seat (if any) and the carry's damage cover alive while she holds them.
+                HipSeat.touchFor(little.getUniqueId());
                 CarryDamageListener.shield().carried(little.getUniqueId(), System.currentTimeMillis());
                 // Head stuck in a block (doorway, stairs): one cell check per tick, no scanning.
                 // After about 1.5 s she tries her route again once, then sets the little down.
@@ -318,6 +320,7 @@ public final class CarryTask implements NannyTask {
                 try {
                     if (isMounted(nanny, little)) little.leaveVehicle();
                 } catch (Throwable ignored) {}
+                HipSeat.removeFor(little.getUniqueId());
                 CarryDamageListener.shield().released(little.getUniqueId(), System.currentTimeMillis());
                 boolean ok = active.destination.deposit(nanny, little, active.target);
                 if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
@@ -365,7 +368,13 @@ public final class CarryTask implements NannyTask {
         try {
             // Picked up out of bed: the little is awake now (a sleeping player cannot ride anyway).
             if (little.isSleeping()) little.wakeup(false);
-            boolean added = ent.addPassenger(little);
+            // At her hip on a helper seat when the server can do that; otherwise (or if it is
+            // switched off) on her head, the old way.
+            boolean added = false;
+            if (hipCarryOn()) {
+                added = HipSeat.mount(plugin, ent, little, scaleOf(little)) != null;
+            }
+            if (!added) added = ent.addPassenger(little);
             if (added) {
                 // Stop the Nanny craning up to stare at the head-mounted little.
                 nanny.setLookClose(false);
@@ -389,6 +398,23 @@ public final class CarryTask implements NannyTask {
         }
     }
 
+    /** Config Nanny.Carry.Hip_Carry (default on); off in tests that have no plugin. */
+    private boolean hipCarryOn() {
+        return plugin != null && !Boolean.FALSE.equals(
+                plugin.getGlobalConfig().getOrDefault("Nanny_Carry_Hip_Carry", true));
+    }
+
+    /** The little's size (1.0 is normal); 0.75 when it cannot be read. */
+    private static double scaleOf(Player little) {
+        try {
+            org.bukkit.attribute.AttributeInstance a = little.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+            if (a != null) return a.getValue();
+        } catch (Throwable ignored) {
+            // fall through
+        }
+        return 0.75;
+    }
+
     /** True when the cell at the little's eyes is a block that suffocates (one cell, no scan). */
     private static boolean headBlocked(Player little) {
         try {
@@ -401,7 +427,8 @@ public final class CarryTask implements NannyTask {
     private boolean isMounted(NannyEntity nanny, Player little) {
         org.bukkit.entity.Entity ent = nanny.getNpcEntity();
         if (ent == null) return false;
-        return ent.getPassengers().contains(little);
+        // On her head, or on her hip seat: the same answer for every check in the carry.
+        return HipSeat.isCarriedBy(ent, little);
     }
 
     /** Compact "world x,y,z" for diagnostic logs. */
@@ -428,6 +455,7 @@ public final class CarryTask implements NannyTask {
                 + " (dest=" + active.destination.id() + ")");
         if (little != null) {
             try { if (little.isInsideVehicle()) little.leaveVehicle(); } catch (Throwable ignored) {}
+            HipSeat.removeFor(little.getUniqueId());
             CarryDamageListener.shield().released(little.getUniqueId(), System.currentTimeMillis());
         }
         if (plugin != null && plugin.getCarryManager() != null) {

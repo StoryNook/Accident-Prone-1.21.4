@@ -107,6 +107,12 @@ public class NannyEntity {
      */
     public void despawn() {
         if (npc != null && npc.isSpawned()) {
+            try {
+                org.bukkit.entity.Entity body = npc.getEntity();
+                if (body != null) com.storynook.nanny.tasks.carry.HipSeat.removeByCarrier(body.getUniqueId());
+            } catch (RuntimeException e) {
+                // the carry seat has its own clean-up timer
+            }
             npc.despawn(DespawnReason.PLUGIN);
             npc = null;
         }

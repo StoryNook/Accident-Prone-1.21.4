@@ -210,6 +210,7 @@ Nanny:
     Max_carry_seconds: 60           # hard cap from start to deposit
     Recheck_target_ticks: 20        # target availability re-poll cadence during MOUNTED
     Toilet_Sit_Duration_Ticks: 40   # 2-second sit-and-rise delay before restore
+    Hip_Carry: true                 # carry the little at her hip (Paper only); false = on her head like before
   # Potty-help escort: when a little is about to have an accident, the Nanny
   # carries them to a nearby toilet. Requires the little to opt in (/pottyhelp)
   # AND the Nanny owner to enable Potty Escort in the Nanny menu.
