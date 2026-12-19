@@ -1144,6 +1144,18 @@ public class NannyChatEngine implements Listener {
                         }
                     }
 
+                    // She said yes to the potty in words but the model left out its PERMIT tag: record
+                    // the yes anyway, or she would scold the little later for "not asking".
+                    boolean permitTagged = false;
+                    for (ParsedTag tag : parsed.tags) if ("PERMIT".equals(tag.type)) permitTagged = true;
+                    if (!permitTagged && !isSyntheticPrompt(userMessage)
+                            && PermissionLedger.askedAbout(userMessage) == PermissionLedger.Subject.POTTY
+                            && PermissionLedger.replyPlainlyAllows(cleanedText)) {
+                        plugin.getLogger().info("[Permission] " + data.getName()
+                                + " said yes without a tag; recording it.");
+                        PermissionWiring.onModelPermit(plugin, data, speaker, "potty:yes", userMessage);
+                    }
+
                     // An empty promise ("I'll get started on those potions") to a task she has no code
                     // for is swapped for an honest line. A CARE tag means the thing really happens.
                     boolean careTagged = false;

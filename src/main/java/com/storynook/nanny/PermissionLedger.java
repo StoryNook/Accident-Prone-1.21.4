@@ -288,9 +288,67 @@ public final class PermissionLedger {
             kept.append(s).append(" | ");
         }
         String m = kept.toString();
-        if (!POTTY_WORD.matcher(m).find()) return null;
+        if (!POTTY_WORD.matcher(m).find() && !hasMistypedPottyWord(m)) return null;
         if (!ASK_FORM.matcher(m).find()) return null;
         return Subject.POTTY;
+    }
+
+    /** Long potty words a hurried little is likely to mistype ("ptty", "toliet", "bathrom"). */
+    private static final String[] TYPO_WORDS = {"potty", "toilet", "bathroom", "restroom", "washroom"};
+
+    /**
+     * True when a word is one of {@link #TYPO_WORDS} with one letter missing, one letter
+     * doubled, or two neighbouring letters swapped. A swapped-in different letter is not
+     * accepted, so "patty", "putty" and "petty" are not the potty.
+     */
+    static boolean hasMistypedPottyWord(String cleaned) {
+        for (String word : cleaned.split(" ")) {
+            if (word.length() < 4) continue;
+            for (String target : TYPO_WORDS) if (isSmallTypoOf(word, target)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isSmallTypoOf(String word, String target) {
+        int d = word.length() - target.length();
+        if (d == -1 || d == 1) {
+            // one letter missing (d == -1) or one extra: the extra must repeat its neighbour
+            String shorter = d < 0 ? word : target, longer = d < 0 ? target : word;
+            for (int i = 0; i < longer.length(); i++) {
+                if (!(longer.substring(0, i) + longer.substring(i + 1)).equals(shorter)) continue;
+                if (d < 0) return true;
+                boolean doubled = (i > 0 && longer.charAt(i) == longer.charAt(i - 1))
+                        || (i + 1 < longer.length() && longer.charAt(i) == longer.charAt(i + 1));
+                if (doubled) return true;
+            }
+            return false;
+        }
+        if (d != 0 || word.equals(target)) return false;
+        for (int i = 0; i + 1 < word.length(); i++) {
+            if (word.charAt(i) == target.charAt(i)) continue;
+            return word.charAt(i) == target.charAt(i + 1) && word.charAt(i + 1) == target.charAt(i)
+                    && word.substring(i + 2).equals(target.substring(i + 2));
+        }
+        return false;
+    }
+
+    private static final Pattern REPLY_REFUSES = Pattern.compile(
+            "\\b(no|not|cannot|can't|cant|won't|wont|don't|dont|wait|later|hold it|diaper|diapers|pull up|pullup)\\b");
+    private static final Pattern REPLY_ALLOWS = Pattern.compile(
+            "\\b(you may|you can|go ahead|go on|of course|yes|sure|certainly|alright|all right|okay|ok|off you go|permission granted)\\b");
+
+    /**
+     * True when the Nanny's spoken reply plainly allows what was asked ("Of course. You may
+     * use the potty.") and holds no word of refusal. Used when the model said yes in words
+     * but left out its PERMIT tag, so that what she said and what the ledger holds agree.
+     * Anything unclear is not a yes.
+     */
+    public static boolean replyPlainlyAllows(String reply) {
+        if (reply == null) return false;
+        String m = reply.toLowerCase(Locale.ROOT).replaceAll("\u00a7.", " ")
+                .replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
+        if (m.isEmpty() || REPLY_REFUSES.matcher(m).find()) return false;
+        return REPLY_ALLOWS.matcher(m).find();
     }
 
     // ------------------------------------------------------------------

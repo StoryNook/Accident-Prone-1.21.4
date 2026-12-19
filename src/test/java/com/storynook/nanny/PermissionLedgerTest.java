@@ -207,6 +207,27 @@ class PermissionLedgerTest {
     }
 
     @Test
+    void asksForThePottyWithATypo() {
+        for (String s : new String[]{"I need to go ptty, may I?", "can i use the toliet", "may I go to the bathrom",
+                "please can i go pottty"}) {
+            assertEquals(Subject.POTTY, PermissionLedger.askedAbout(s), s);
+        }
+        for (String s : new String[]{"can I have a patty", "may i play with the putty", "can I go to the party"}) {
+            assertNull(PermissionLedger.askedAbout(s), s);
+        }
+    }
+
+    @Test
+    void aSpokenYesCountsOnlyWhenPlain() {
+        assertTrue(PermissionLedger.replyPlainlyAllows("Of course, \u00a74Nook\u00a7r. You may use the potty."));
+        assertTrue(PermissionLedger.replyPlainlyAllows("Go ahead, sweetie."));
+        for (String s : new String[]{"No, not right now.", "You may not.", "You can use your diaper.",
+                "Wait a little longer.", "Hmm, what do you think?", "", null}) {
+            assertFalse(PermissionLedger.replyPlainlyAllows(s), String.valueOf(s));
+        }
+    }
+
+    @Test
     void notAskingForThePotty() {
         for (String s : new String[]{"the potty is over there", "I used the potty", "hello nanny",
                 "can I play outside", "i went pee already", "I did it in the potty",
