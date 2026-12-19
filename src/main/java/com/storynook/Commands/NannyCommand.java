@@ -333,6 +333,9 @@ public class NannyCommand {
             sender.sendMessage(ChatColor.RED + "No permission.");
             return true;
         }
+        // Read config.yml from disk first: the AI providers and the membership unlock are
+        // built from plugin.getConfig(), which loadGlobalConfig() alone does not refresh.
+        plugin.reloadConfig();
         plugin.loadGlobalConfig();
         NannyManager mgr = plugin.getNannyManager();
         if (mgr != null) mgr.reload();

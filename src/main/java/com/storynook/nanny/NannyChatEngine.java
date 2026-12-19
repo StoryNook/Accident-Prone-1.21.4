@@ -164,7 +164,8 @@ public class NannyChatEngine implements Listener {
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
     private final AiRequestQueue aiQueue;
     /** Chooses which AI provider a request goes to. Built in the constructor (needs the plugin's settings). */
-    private final AiProviderChain aiChain;
+    /** Replaced by {@link #reload()} so a changed AI address or model applies without a restart. */
+    private volatile AiProviderChain aiChain;
     private final long backupAfterMs;
     /** Name of the provider that answered the previous request, so a switch is logged once. */
     private final java.util.concurrent.atomic.AtomicReference<String> lastAnswerer = new java.util.concurrent.atomic.AtomicReference<>("");
@@ -255,6 +256,10 @@ public class NannyChatEngine implements Listener {
         loadMessages();
         loadRules();
         loadPersonalities();
+        // The AI address, model and provider list are read once when the chain is built,
+        // so build it again here: otherwise a reload leaves the old (or empty) address in use.
+        this.aiChain = buildAiChain(configInt("Nanny_Chat_AI_Backup_Hold_Seconds", 60));
+        warmupAiModel();
     }
 
     /** The loaded Nanny rules (never null). */
