@@ -97,6 +97,53 @@ public final class DisciplinePlan {
         return Math.max(0, m);
     }
 
+    /**
+     * The punishments that have an end (a timer, a release, a served sentence) and so get a rest after it:
+     * the leash, the crib nap, the trap hold, the delayed change, the diaper punishment, the binding
+     * leggings and a high chair seat. Doses (laxative, hypnosis) are governed by their own re-dose gap.
+     */
+    public static final Set<String> RESTED = Set.of("LEASH_WARD", "CRIB_NAP", "TRAP_USE", "DELAYED_CHANGE",
+            "DIAPER_PUNISHMENT", "BINDING_LEGGINGS", "HIGHCHAIR");
+
+    /** The least rest at any band (minutes), unless the configured base itself is lower. */
+    public static final int MIN_REST_MINUTES = 5;
+
+    /**
+     * How long a punishment that just ended rests before she may pick it again, in minutes. Scaled by band
+     * like the pacing (the worse the score the shorter), but never below {@link #MIN_REST_MINUTES} (or the
+     * base itself when that is lower).
+     */
+    public static int restMinutes(DisciplineDispatcher.Band band, int base, int mild, int moderate, int serious, int severe) {
+        int b = Math.max(0, base);
+        if (b == 0) return 0;
+        int pace = pacingMinutes(band, mild, moderate, serious, severe);
+        int scaled = mild <= 0 ? b : (int) Math.round(b * (double) pace / mild);
+        return Math.min(b, Math.max(Math.min(MIN_REST_MINUTES, b), scaled));
+    }
+
+    /** "resting N min" (N rounded up) while the rest after {@code endedAt} still runs, otherwise null. */
+    public static String restBlocker(Long endedAt, long now, int restMinutes) {
+        if (endedAt == null || restMinutes <= 0) return null;
+        long left = endedAt + restMinutes * 60_000L - now;
+        if (left <= 0) return null;
+        return "resting " + ((left + 59_999L) / 60_000L) + " min";
+    }
+
+    /**
+     * The options with the rest applied: a rested punishment that ended too recently is blocked (unless it
+     * is blocked already, the first reason stays). Other punishments are untouched.
+     */
+    public static List<Option> applyRest(List<Option> options, java.util.function.Function<String, Long> endedAt,
+                                         long now, int restMinutes) {
+        List<Option> out = new ArrayList<>(options.size());
+        for (Option o : options) {
+            String rest = o.blocked() == null && RESTED.contains(o.action())
+                    ? restBlocker(endedAt.apply(o.action()), now, restMinutes) : null;
+            out.add(rest == null ? o : new Option(o.action(), rest));
+        }
+        return out;
+    }
+
     /** Why the same punishment cannot be put on again while it still runs, or null. */
     public static String stackBlocker(Collection<String> running, String action) {
         return running != null && action != null && running.contains(action) ? "already in effect" : null;

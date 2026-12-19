@@ -534,6 +534,13 @@ Nanny:
     Discipline_Cooldown_Minutes_Moderate: 3
     Discipline_Cooldown_Minutes_Serious: 2
     Discipline_Cooldown_Minutes_Severe: 1
+    # A punishment that has just ENDED (leash released or expired, crib nap or trap hold over, delayed
+    # change over, diaper punishment served, binding leggings off) is not started again for this many
+    # minutes, counted from its end (not its start), so a freed little is not put straight back on it.
+    # She picks a different punishment meanwhile, or waits. Scaled by band like the waits above (the
+    # worse the score the shorter) but never under 5 minutes. 0 switches the rest off. Not for the
+    # laxative or hypnosis (they have their own re-dose rules).
+    Discipline_Repeat_Rest_Minutes: 10
     # Punishments stack: a wear (binding leggings, diaper punishment), a dose (laxative, hypnosis) and
     # a placement (crib, trap, leash) can run together. This is how many wears and how many doses may
     # run at once (1 = one of each kind). Only one placement can ever run, and the same punishment is
@@ -682,6 +689,14 @@ Laxative:
   # about a minute and anything beyond this is lost. It used to be fixed at about 33 minutes. A Nanny's own
   # doses stop earlier, at Nanny.Behavior.Laxative_Nanny_Max_Minutes.
   Max_Minutes: 30
+  # Messes in quick succession while a laxative works raise the bowel incontinence faster. The second
+  # mess within the window counts this many times its usual gain, and the third and later the next one
+  # (the usual 0-10 limit still applies, and a locked incontinence still gains nothing). The window is
+  # counted from the previous laxative mess; a longer gap, or the laxative running out, starts again.
+  # Set both multipliers to 1 to switch it off. Messes on the toilet do not count.
+  Rapid_Mess_Window_Minutes: 10
+  Rapid_Mess_Multiplier_Second: 2.0
+  Rapid_Mess_Multiplier_Third: 3.0
 
 Secret_Menu:
   Binding_Diapers: true

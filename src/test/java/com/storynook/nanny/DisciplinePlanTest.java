@@ -176,4 +176,66 @@ public class DisciplinePlanTest {
         assertNull(DisciplinePlan.decide(Band.FLOOR, true, false, Set.of(), opts, n -> 0, null, 1).pick());
         assertNull(DisciplinePlan.decide(Band.FLOOR, false, true, Set.of(), opts, n -> 0, null, 1).pick());
     }
+
+    // ---- the rest after a punishment ended ----
+
+    private static List<Option> rested(Long leashEnded, long now, int rest) {
+        return DisciplinePlan.applyRest(allPossible(), a -> "LEASH_WARD".equals(a) ? leashEnded : null, now, rest);
+    }
+
+    @Test
+    public void justEndedKindIsNotChosen() {
+        long now = 1_000_000_000L;
+        List<Option> opts = rested(now - 2_000L, now, 5);    // freed 2 seconds ago
+        assertEquals("resting 5 min", opts.get(0).blocked());
+        for (int i = 0; i < ALL.size(); i++) {
+            Decision d = decide(Band.FLOOR, Set.of(), opts, i, null, 1);
+            assertNotEquals("LEASH_WARD", d.pick());
+        }
+    }
+
+    @Test
+    public void chosenAgainAfterTheRest() {
+        long now = 1_000_000_000L;
+        List<Option> opts = rested(now - 5 * 60_000L, now, 5);
+        assertNull(opts.get(0).blocked());
+        assertEquals("LEASH_WARD", decide(Band.FLOOR, Set.of(), List.of(opts.get(0)), 0, null, 1).pick());
+    }
+
+    @Test
+    public void otherKindsAreUnaffectedAndNothingElseMeansWaiting() {
+        long now = 1_000_000_000L;
+        List<Option> opts = rested(now - 1_000L, now, 10);
+        for (int i = 1; i < opts.size(); i++) assertNull(opts.get(i).blocked(), opts.get(i).action());
+        Decision only = decide(Band.FLOOR, Set.of(), List.of(opts.get(0)), 0, null, 1);
+        assertNull(only.pick());
+        assertTrue(only.why().contains("LEASH_WARD (resting 10 min)"), only.why());
+    }
+
+    @Test
+    public void restDoesNotHideAnotherReasonAndSkipsDoses() {
+        long now = 1_000_000_000L;
+        List<Option> in = List.of(o("LEASH_WARD", "already leashed"), o("FORCE_FEED_LAXATIVE"));
+        List<Option> out = DisciplinePlan.applyRest(in, a -> now - 1000L, now, 10);
+        assertEquals("already leashed", out.get(0).blocked());
+        assertNull(out.get(1).blocked(), "doses have their own re-dose rule");
+    }
+
+    @Test
+    public void restMinutesAreScaledByBandButNeverUnderFive() {
+        assertEquals(10, DisciplinePlan.restMinutes(Band.WARN, 10, 5, 3, 2, 1));
+        assertEquals(6, DisciplinePlan.restMinutes(Band.MODERATE, 10, 5, 3, 2, 1));
+        assertEquals(5, DisciplinePlan.restMinutes(Band.SERIOUS, 10, 5, 3, 2, 1));
+        assertEquals(5, DisciplinePlan.restMinutes(Band.FLOOR, 10, 5, 3, 2, 1));
+        assertEquals(3, DisciplinePlan.restMinutes(Band.FLOOR, 3, 5, 3, 2, 1), "a base under 5 is kept");
+        assertEquals(0, DisciplinePlan.restMinutes(Band.FLOOR, 0, 5, 3, 2, 1), "0 switches it off");
+        assertNull(DisciplinePlan.restBlocker(1L, 2L, 0));
+    }
+
+    @Test
+    public void restRoundsMinutesUp() {
+        long now = 10_000_000L;
+        assertEquals("resting 1 min", DisciplinePlan.restBlocker(now - 4 * 60_000L - 1000L, now, 5));
+        assertEquals("resting 5 min", DisciplinePlan.restBlocker(now, now, 5));
+    }
 }

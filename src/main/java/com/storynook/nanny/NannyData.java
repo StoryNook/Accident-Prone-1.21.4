@@ -1189,6 +1189,19 @@ public class NannyData {
     public Map<UUID, Long> getBehaviorLastDecay() { return behaviorLastDecay; }
     public Map<UUID, Long> getPendingSummonExpiresAt() { return pendingSummonExpiresAt; }
     public Map<UUID, Map<String, Long>> getDisciplineCooldowns() { return disciplineCooldowns; }
+
+    /** Key prefix in the (saved) discipline stamps for "this punishment ended at"; never an action name. */
+    private static final String ENDED_PREFIX = "ended:";
+    /** When this punishment last ended for this little (ms), or null. Saved with the cooldown stamps. */
+    public Long getPunishmentEndedAt(UUID little, String action) {
+        Map<String, Long> m = little == null ? null : disciplineCooldowns.get(little);
+        return m == null ? null : m.get(ENDED_PREFIX + action);
+    }
+    public void markPunishmentEnded(UUID little, String action, long atMs) {
+        if (little == null || action == null) return;
+        disciplineCooldowns.computeIfAbsent(little, k -> new HashMap<>()).put(ENDED_PREFIX + action, atMs);
+        markDirty();
+    }
     public Map<UUID, Long> getPraiseGraceUntil() { return praiseGraceUntil; }
     public Map<UUID, List<String>> getActivePersistentPunishments() { return activePersistentPunishments; }
 

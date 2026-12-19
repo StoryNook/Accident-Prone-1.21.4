@@ -77,6 +77,8 @@ These are sibling methods with opposite incontinence effects:
 
 `relieveOnToilet` is a `public static` method on `Toilet.java`, callable from `CommandHandler` when `/pee` or `/poop` is run while seated.
 
+Messes from `handleAccident` while a laxative is working in quick succession gain more bowel incontinence (x2 the second, x3 the third within `Laxative.Rapid_Mess_Window_Minutes`); `relieveOnToilet` never counts toward that. See the laxative section of nanny.md.
+
 #### Incontinence scaling by underwear type
 
 The amount changed scales with what the player is wearing. Underwear and pull-ups punish accidents and barely reward toilet use; diapers and thick diapers do the opposite.

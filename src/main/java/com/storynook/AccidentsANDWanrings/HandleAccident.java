@@ -146,9 +146,18 @@ public class HandleAccident {
                         * com.storynook.hypermess.BulgeMath.messShare(stats.getUnderwearType(), sagging));
             }
             triggerStats.setBowels(0);
-            if(!triggerStats.getBowelLockIncon()){
-                triggerStats.increaseBowelIncontinence(accidentInconDelta(triggerStats.getUnderwearType()));
-            }
+            // Messes in quick succession while a laxative works count more (x2, then x3), then the usual clamp to 10.
+            // (The toilet is a different path, Toilet.relieveOnToilet, and lowers the incontinence.)
+            com.storynook.PlayerStatsManagement.LaxInconBoost.Step lax = com.storynook.PlayerStatsManagement.LaxInconBoost.step(
+                    com.storynook.PlayerStatsManagement.LaxInconBoost.working(triggerStats.getLaxEffectDelay(), triggerStats.getLaxEffectDuration()),
+                    triggerStats.getLaxMessCount(), triggerStats.getLaxMessLastAt(), System.currentTimeMillis(),
+                    laxConfigInt("Laxative_Rapid_Mess_Window_Minutes", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_WINDOW_MINUTES) * 60_000L,
+                    laxConfigDouble("Laxative_Rapid_Mess_Multiplier_Second", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_SECOND),
+                    laxConfigDouble("Laxative_Rapid_Mess_Multiplier_Third", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_THIRD));
+            triggerStats.setLaxMess(lax.count(), lax.count() == 0 ? 0L : System.currentTimeMillis());
+            double gain = com.storynook.PlayerStatsManagement.LaxInconBoost.gain(accidentInconDelta(triggerStats.getUnderwearType()),
+                    lax.multiplier(), triggerStats.getBowelLockIncon());
+            if (gain > 0) triggerStats.increaseBowelIncontinence(gain);
         }
         if (PlaySound) {
             PlaySounds.playsounds(targetPlayer,(isBladder ? "pee" : "mess"), 5,1.0,0.2, false);
@@ -282,6 +291,16 @@ public class HandleAccident {
                     com.storynook.Integrations.events.ActionId.ACCIDENT_HANDLED,
                     null, ctx);
         }
+    }
+
+    private static int laxConfigInt(String key, int def) {
+        Object v = plugin.getGlobalConfig() == null ? null : plugin.getGlobalConfig().get(key);
+        return v instanceof Number ? Math.max(0, ((Number) v).intValue()) : def;
+    }
+
+    private static double laxConfigDouble(String key, double def) {
+        Object v = plugin.getGlobalConfig() == null ? null : plugin.getGlobalConfig().get(key);
+        return v instanceof Number ? ((Number) v).doubleValue() : def;
     }
 
     // Incontinence increase per underwear type on accident.

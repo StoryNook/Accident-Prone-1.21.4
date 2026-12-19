@@ -1182,7 +1182,7 @@ public class NannyManager implements Listener {
         if (data == null || littleUUID == null) return;
         Long until = data.getLeashedUntil().remove(littleUUID);
         if (until == null) return;
-        data.markDirty();
+        data.markPunishmentEnded(littleUUID, "LEASH_WARD", System.currentTimeMillis());   // the rest counts from here
         Player little = Bukkit.getPlayer(littleUUID);
         if (little != null && little.isOnline()) {
             little.sendMessage(org.bukkit.ChatColor.GREEN + "["

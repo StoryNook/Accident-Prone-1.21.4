@@ -1360,10 +1360,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Moderate", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Moderate", 3));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Serious", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Serious", 2));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Severe", 1));
+        globalConfig.put("Nanny_Behavior_Discipline_Repeat_Rest_Minutes", config.getInt("Nanny.Behavior.Discipline_Repeat_Rest_Minutes", 10));
         globalConfig.put("Nanny_Behavior_Discipline_Max_Per_Kind", config.getInt("Nanny.Behavior.Discipline_Max_Per_Kind", 1));
         globalConfig.put("Nanny_Behavior_Laxative_Redose_Gap_Minutes", config.getInt("Nanny.Behavior.Laxative_Redose_Gap_Minutes", 4));
         globalConfig.put("Nanny_Behavior_Laxative_Nanny_Max_Minutes", config.getInt("Nanny.Behavior.Laxative_Nanny_Max_Minutes", com.storynook.PlayerStatsManagement.LaxMath.DEFAULT_NANNY_MAX_MINUTES));
         // The most laxative time that can be stacked on a player, from every source.
+        globalConfig.put("Laxative_Rapid_Mess_Window_Minutes", config.getInt("Laxative.Rapid_Mess_Window_Minutes", 10));
+        globalConfig.put("Laxative_Rapid_Mess_Multiplier_Second", config.getDouble("Laxative.Rapid_Mess_Multiplier_Second", 2.0));
+        globalConfig.put("Laxative_Rapid_Mess_Multiplier_Third", config.getDouble("Laxative.Rapid_Mess_Multiplier_Third", 3.0));
         com.storynook.PlayerStatsManagement.LaxMath.setCapMinutes(config.getInt("Laxative.Max_Minutes", com.storynook.PlayerStatsManagement.LaxMath.DEFAULT_MAX_MINUTES));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Mild", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Mild", 3));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));

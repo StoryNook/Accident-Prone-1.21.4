@@ -178,6 +178,7 @@ public class DisciplineDispatcher {
         UUID id = little.getUniqueId();
         String key = data.getNannyUUID() + ":" + id;
         long now = System.currentTimeMillis();
+        observeEnds(data, little, key, now);
         int score = scoreboard.getScore(data, id);
         Band band = computeBand(score, thresholdsFromConfig());
         if (band == Band.NONE) {
@@ -192,8 +193,8 @@ public class DisciplineDispatcher {
         List<String> running = List.of();
         java.util.Set<String> redose = java.util.Set.of();
         if (!praise && !pacing) {
-            pruneStalePersistent(data, little);
-            options = options(data, little);
+            options = DisciplinePlan.applyRest(options(data, little), a -> data.getPunishmentEndedAt(id, a), now,
+                    restMinutes(band));
             running = runningNow(data, little);
             // The one punishment she may put on top of itself: another laxative while one works, when the
             // band calls for it (the gap and the cap are checked in preconditionWhy).
@@ -217,6 +218,41 @@ public class DisciplineDispatcher {
                 configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Moderate", 3),
                 configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Serious", 2),
                 configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", 1));
+    }
+
+    /** The rest after a punishment ended before she may pick it again (minutes), scaled by band, at least 5. */
+    int restMinutes(Band band) {
+        return DisciplinePlan.restMinutes(band,
+                configInt("Nanny_Behavior_Discipline_Repeat_Rest_Minutes", 10),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Moderate", 3),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Serious", 2),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", 1));
+    }
+
+    /** What was running at the last look per (Nanny, little), and when: to see which punishment ended since. */
+    private final Map<String, java.util.Set<String>> lastSeenRunning = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Long> lastSeenAt = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Records the end of every rested punishment that was running at the last look and is not now. The
+     * leash records its own exact end when released (NannyManager.releaseLeash); here an end is stamped
+     * with the time it was noticed, unless an exact stamp from after the last look exists already.
+     * The rest is counted from that stamp, so a punishment that just ended is not started again at once.
+     */
+    private void observeEnds(NannyData data, Player little, String key, long now) {
+        UUID id = little.getUniqueId();
+        pruneStalePersistent(data, little);
+        java.util.Set<String> cur = new java.util.HashSet<>(runningNow(data, little));
+        cur.retainAll(DisciplinePlan.RESTED);
+        java.util.Set<String> prev = lastSeenRunning.put(key, cur);
+        Long prevAt = lastSeenAt.put(key, now);
+        if (prev == null || prevAt == null) return;
+        for (String a : prev) {
+            if (cur.contains(a)) continue;
+            Long known = data.getPunishmentEndedAt(id, a);
+            if (known == null || known < prevAt) data.markPunishmentEnded(id, a, now);
+        }
     }
 
     /** The last punishment picked per (Nanny, little), so she varies what she does. */
@@ -434,6 +470,16 @@ public class DisciplineDispatcher {
                 && !(LAXATIVE.equals(capName) && laxRunning(little))) {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " on cooldown");
             return;
+        }
+        // A punishment that just ended rests first, whatever the tag says (no bypass).
+        if (DisciplinePlan.RESTED.contains(capName)) {
+            String rest = DisciplinePlan.restBlocker(data.getPunishmentEndedAt(little.getUniqueId(), capName),
+                    System.currentTimeMillis(),
+                    restMinutes(computeBand(scoreboard.getScore(data, little.getUniqueId()), thresholdsFromConfig())));
+            if (rest != null) {
+                plugin.getLogger().info("[Discipline] tag " + tagAction + " not carried out: " + rest);
+                return;
+            }
         }
         // AI threats push the little's behavior score down to the band floor of the
         // named capability, so BASIC's threshold ladder stays consistent with what

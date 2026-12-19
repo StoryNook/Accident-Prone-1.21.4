@@ -257,6 +257,12 @@ public class PlayerStats {
     public void setBladderIncontinence(double amount) { bladderIncontinence = Math.max(1, Math.min(10, amount)); }
 
     public double getBowelIncontinence() { return bowelIncontinence; }
+    // Laxative messes in a row (see LaxInconBoost). In memory only.
+    private transient int laxMessCount = 0;
+    private transient long laxMessLastAt = 0L;
+    public int getLaxMessCount() { return laxMessCount; }
+    public long getLaxMessLastAt() { return laxMessLastAt; }
+    public void setLaxMess(int count, long atMs) { laxMessCount = count; laxMessLastAt = atMs; }
     public void increaseBowelIncontinence(double amount) { bowelIncontinence = Math.min(bowelIncontinence + amount, 10); }
     public void decreaseBowelIncontinence(double amount) { bowelIncontinence = Math.max(bowelIncontinence - amount, 1); }
     public void setBowelIncontinence(double amount) { bowelIncontinence = Math.max(1, Math.min(10, amount)); }
