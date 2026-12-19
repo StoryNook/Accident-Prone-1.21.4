@@ -90,6 +90,14 @@ Settings_Menu:
   # AI tier remains locked (AlwaysLockedProvider) and /nanny link is hidden.
   Membership: false
 
+# Furniture from before the display-entity redesign.
+Furniture:
+  # Cribs placed by the old plugin version (1.2.4) were invisible armor stands. When true, each one
+  # is replaced by a current crib in the same spot and facing as its chunk loads (and once at
+  # startup for chunks already loaded). A bed already in the crib is kept. Nothing is dropped.
+  # Set to false to leave old cribs alone.
+  Convert_Old_Furniture: true
+
 #If they are in hardcore, they won't be able to just flip off the plugin and opt-out
 Lock_Optin_with_Hardcore: true
 

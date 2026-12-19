@@ -29,6 +29,20 @@ public final class CribPlacementService {
         return Math.round(n / 90.0f) * 90.0f % 360.0f;
     }
 
+    /** X step from the head cell to the foot cell for a snapped crib yaw (0 south, 90 west, 180 north, 270 east). */
+    public static int footDx(float yaw) {
+        if (yaw == 90.0f) return -1;
+        if (yaw == 270.0f) return 1;
+        return 0;
+    }
+
+    /** Z step from the head cell to the foot cell for a snapped crib yaw. */
+    public static int footDz(float yaw) {
+        if (yaw == 180.0f) return -1;
+        if (yaw == 90.0f || yaw == 270.0f) return 0;
+        return 1;
+    }
+
     /** User-facing message for a rejection result. */
     public static String message(Result r) {
         return switch (r) {

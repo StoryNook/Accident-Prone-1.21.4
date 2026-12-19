@@ -8,9 +8,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
-import org.bukkit.entity.Display;
 import org.bukkit.entity.Interaction;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -19,9 +17,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.util.Transformation;
-import org.joml.AxisAngle4f;
-import org.joml.Vector3f;
 
 import com.storynook.Plugin;
 
@@ -64,7 +59,6 @@ public class CribListener implements Listener {
         float yaw = CribPlacementService.snapYaw(player.getLocation().getYaw());
         int variant = cmd - 627000;
 
-        Block bedHead = origin;
         Block bedFoot = origin.getRelative(yawToFace(yaw));
 
         boolean baseSolid = clicked.getType().isSolid()
@@ -84,96 +78,7 @@ public class CribListener implements Listener {
             return;
         }
 
-        UUID cribId = UUID.randomUUID();
-
-        // Display entity sits at the BED CENTRE (midpoint of head + foot cells)
-        // so the model wraps both cells. The Transformation then adds a small
-        // world-space right-shift to compensate for the model's asymmetric
-        // Z centre. Interaction sits at displayLoc + that same shift so the
-        // hitbox tracks the visible crib's centre of mass.
-        BlockFace footFace = yawToFace(yaw);
-        double placeYawRad = Math.toRadians(yaw);
-        float visualShiftX = (float) (-0.6 * Math.cos(placeYawRad));
-        float visualShiftZ = (float) (-0.6 * Math.sin(placeYawRad));
-        Location displayLoc = new Location(origin.getWorld(),
-            origin.getX() + 0.5 + footFace.getModX() * 0.5,
-            origin.getY(),
-            origin.getZ() + 0.5 + footFace.getModZ() * 0.5);
-        // Hitbox stays at the CLICKED head-cell centre (the "spot the player
-        // placed it down" — to their left, since the visible model expands
-        // to the right via visualShift). 1 block wide and pushed below floor
-        // level so it doesn't intercept right-clicks when placing a bed.
-        Location interactionLoc = new Location(origin.getWorld(),
-            origin.getX() + 0.5,
-            origin.getY() - 0.3,
-            origin.getZ() + 0.5);
-
-        ItemDisplay display = origin.getWorld().spawn(displayLoc, ItemDisplay.class, d -> {
-            ItemStack visual = inHand.clone();
-            visual.setAmount(1);
-            d.setItemStack(visual);
-            d.setBillboard(Display.Billboard.FIXED);
-            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            // Crib model native dimensions (from crib_oak.json elements):
-            //   X: -0.5 to 17.5 model units = 1.125 blocks (longer = bed length axis)
-            //   Y: 0 to 11      model units = 0.6875 blocks
-            //   Z: -0.25 to 9   model units = 0.578 blocks  (shorter = bed width axis)
-            //
-            // ItemDisplay with NONE transform positions the model so that model
-            // coordinate (8, 8, 8) renders at the entity origin (empirically
-            // confirmed via the highchair tuning — see HighchairListener Y
-            // translation note around line 184).
-            //
-            // Scale 2.1 -> exterior ~2.36 x 1.44 x 1.21 blocks; interior ~1.97 x
-            // 0.93 blocks (fits a 2x1 vanilla bed). Uniform scale keeps proportions.
-            //
-            // Y translation +1.05 = (8/16) * 2.1 -- lifts the model up by 8 model
-            // units (the offset from (8,8,8) down to Y=0) so the model bottom
-            // (legs) sits on the floor of the air cell. Decrease to embed lower;
-            // increase to float higher. Keep in sync with scale.
-            //
-            // Rotation (180 - yaw) — tuned empirically against the in-game
-            // render. Matches the pattern used by ChangingTableListener for
-            // the same long-axis-along-the-bed alignment.
-            //
-            // X/Z translation: 0.6-block shift in the placing player's RIGHT
-            // direction (yaw-aware), to compensate for the model's geometric
-            // Z-axis centre being offset from the rotation centre. Player's
-            // right unit vector is (-cos(yaw), 0, -sin(yaw)) in Minecraft's
-            // yaw convention (yaw=0 south, right = west). The interaction
-            // hitbox above uses the same vector so the hitbox tracks the
-            // visible crib.
-            d.setTransformation(new Transformation(
-                new Vector3f(visualShiftX, 1.05f, visualShiftZ),
-                new AxisAngle4f((float) Math.toRadians(180f - yaw), 0, 1, 0),
-                new Vector3f(2.1f, 2.1f, 2.1f),
-                new AxisAngle4f(0, 0, 1, 0)
-            ));
-            d.setInvulnerable(true);
-            d.setPersistent(true);
-        });
-
-        Interaction interaction = origin.getWorld().spawn(interactionLoc, Interaction.class, i -> {
-            i.setInteractionWidth(1.0f);
-            i.setInteractionHeight(0.5f);
-            i.setResponsive(true);
-            i.setInvulnerable(true);
-            i.setPersistent(true);
-        });
-
-        Crib crib = new Crib(
-            cribId,
-            origin.getWorld().getName(),
-            origin.getX(), origin.getY(), origin.getZ(),
-            yaw, variant,
-            clicked.getX(), clicked.getY(), clicked.getZ(),
-            bedHead.getX(), bedHead.getY(), bedHead.getZ(),
-            display.getUniqueId(),
-            interaction.getUniqueId(),
-            player.getUniqueId()
-        );
-        crib.writeToPdc(interaction, keys);
-        registry.register(crib);
+        CribSpawner.spawn(origin, clicked, yaw, variant, inHand, player.getUniqueId(), registry, keys);
 
         if (player.getGameMode() != org.bukkit.GameMode.CREATIVE) {
             inHand.setAmount(inHand.getAmount() - 1);

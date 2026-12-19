@@ -21,6 +21,7 @@ Detailed reference docs that don't need to live in `CLAUDE.md`. Open the relevan
 - [Accident visual effects](particle-effects.md) — leak drops, stink lines and puddles: rules, `Effects:` config keys (off by default), `/debug fx`.
 - [Plugin dependencies](dependencies.md) — Maven dependencies, `plugin.yml` softdepends, and runtime detection logic (VentureChat / Citizens / PlaceholderAPI).
 - [Integrations](integrations.md) — Jobs Reborn / AdvancedJobs / BeautyQuests bridge: `AccidentProneActionEvent`, the 14-action catalog, and how to wire jobs/quests on top.
+- [Crib](crib.md) — display-entity crib, the shared `CribSpawner`, and the automatic conversion of cribs from the old plugin (1.2.4) when a world is brought over (`Furniture.Convert_Old_Furniture`).
 - [Changing Table](changing-table.md) — placeable 2-block furniture: lie-down (packet NPC clone in `Pose.SLEEPING`), 9-slot clean-only storage, recolor, dual-interaction hitbox, placement-transform tuning.
 - [Nanny AI chat allowances](ai-usage.md) — server-host guide: tiers with a dollar allowance and a permission, prices, guest charges, starter credit, purchased credit (`/nanny credit`), `/nanny usage`.
 - [Nanny AI Membership](membership.md) — Permission node / Patreon OAuth / Subscribestar OAuth as a composite OR. Master switch, persistence rules, Campaign_ID lookup with example response, OAuth helper page, and the common-pitfalls list.

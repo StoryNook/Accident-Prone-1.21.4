@@ -77,6 +77,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private NannyManager nannyManager;
   private NannyCommand nannyCommand;
   private com.storynook.furniture.CribRegistry cribRegistry;
+  private com.storynook.furniture.legacy.LegacyFurnitureConverter legacyConverter;
   public com.storynook.furniture.CribRegistry getCribRegistry() { return cribRegistry; }
 
   private com.storynook.hypermess.HypermessManager hypermessManager;
@@ -545,6 +546,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
     org.bukkit.event.Listener[] furnitureListeners = new org.bukkit.event.Listener[] {
         new com.storynook.furniture.CribListener(this, cribRegistry, cribPdcKeys),
+        (legacyConverter = new com.storynook.furniture.legacy.LegacyFurnitureConverter(this, cribRegistry, cribPdcKeys)),
         new com.storynook.furniture.ContainmentEventListener(this, cribRegistry, knockbackTracker),
         carryManager,
         new com.storynook.furniture.carry.CarryPickupListener(this, carryManager),
@@ -654,6 +656,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
             }
         }
     }
+    // Old (1.2.4) armor-stand cribs in those same chunks become current cribs.
+    legacyConverter.scanLoadedChunks();
 
     loadSounds();
     loadMessages();
@@ -1095,6 +1099,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         // Load the Crib New System kill-switch (default true = new system enabled)
         boolean cribNewSystemEnabled = config.getBoolean("Settings_Menu.Crib_New_System", true);
         globalConfig.put("Crib_New_System", cribNewSystemEnabled);
+
+        // Turn furniture from the old plugin version (1.2.4) into the current kind as chunks load.
+        globalConfig.put("Convert_Old_Furniture", config.getBoolean("Furniture.Convert_Old_Furniture", true));
 
         // Load the ShowUndies boolean
         boolean showUndiesEnabled = config.getBoolean("Settings_Menu.Show_Undies", false);
