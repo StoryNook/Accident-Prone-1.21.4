@@ -250,10 +250,6 @@ public class NannyCommand {
         if (mgr == null) { p.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
         NannyData data = mgr.getNannyForOwner(p.getUniqueId());
         if (data == null) { p.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
-        if (mgr.isLittleLeashedAnywhere(p.getUniqueId())) {
-            p.sendMessage(ChatColor.RED + "You can't change your home while on a Nanny's leash.");
-            return true;
-        }
         mgr.setHome(data.getNannyUUID(), p.getLocation());
         p.sendMessage(ChatColor.GREEN + "Nanny home set to your current location.");
         return true;
@@ -269,16 +265,12 @@ public class NannyCommand {
         if (mgr == null) { p.sendMessage(ChatColor.RED + "Nanny system not initialised."); return true; }
         NannyData data = mgr.getNannyForOwner(p.getUniqueId());
         if (data == null) { p.sendMessage(ChatColor.RED + "You don't own a Nanny."); return true; }
-        if (mgr.isLittleLeashedAnywhere(p.getUniqueId())) {
-            p.sendMessage(ChatColor.RED + "You can't clear your home while on a Nanny's leash.");
-            return true;
-        }
         if (!data.isHomeSet()) {
             p.sendMessage(ChatColor.YELLOW + "No home was set.");
             return true;
         }
         mgr.clearHome(data.getNannyUUID());
-        p.sendMessage(ChatColor.GREEN + "Nanny home cleared. Leash discipline is now disabled until you set a new home.");
+        p.sendMessage(ChatColor.GREEN + "Nanny home cleared.");
         return true;
     }
 

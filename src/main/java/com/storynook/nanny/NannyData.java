@@ -49,9 +49,7 @@ public class NannyData {
     /**
      * True if a home was explicitly set by the owner via /nanny sethome (or
      * equivalent menu action). Distinct from the auto-default home set at
-     * spawn time — the leash discipline only fires when this is true, so a
-     * player who hasn't deliberately set a home can't be leashed to "open
-     * world spawn coordinates" by accident.
+     * spawn time. (The leash no longer needs it: it ties the little to the Nanny.)
      */
     private boolean homeSet;
     /** Per-little epoch-millis when the active leash auto-releases. Absent / 0 = not leashed. */

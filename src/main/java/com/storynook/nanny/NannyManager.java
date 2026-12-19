@@ -1175,8 +1175,7 @@ public class NannyManager implements Listener {
 
     /**
      * Releases an active leash on the given little held by the given Nanny.
-     * Clears the Slowness II effect we applied, logs UNLEASHED_WARD, and
-     * persists. No-op if the little isn't currently leashed by this Nanny.
+     * Logs UNLEASHED_WARD and persists. No-op if the little isn't currently leashed by this Nanny.
      */
     public void releaseLeash(UUID nannyUUID, UUID littleUUID) {
         NannyData data = allNannies.get(nannyUUID);
@@ -1186,7 +1185,6 @@ public class NannyManager implements Listener {
         data.markDirty();
         Player little = Bukkit.getPlayer(littleUUID);
         if (little != null && little.isOnline()) {
-            com.storynook.effects.PlayerSlow.clear(little, "leash");
             little.sendMessage(org.bukkit.ChatColor.GREEN + "["
                     + data.getName() + "] You may roam freely again.");
         }

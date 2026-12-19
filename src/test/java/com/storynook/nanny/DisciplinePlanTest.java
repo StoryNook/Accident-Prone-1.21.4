@@ -160,12 +160,12 @@ public class DisciplinePlanTest {
 
     @Test
     public void nothingPossibleSaysWhyWithStableText() {
-        List<Option> opts = List.of(o("LEASH_WARD", "no home set"), o("BINDING_LEGGINGS", "cooling down"),
+        List<Option> opts = List.of(o("LEASH_WARD", "already leashed"), o("BINDING_LEGGINGS", "cooling down"),
                 o("HYPNOSIS_USE", "not allowed for STRICT"));
         Decision a = DisciplinePlan.decide(Band.FLOOR, false, false, Set.of(), opts, n -> 0, null, 1);
         Decision b = DisciplinePlan.decide(Band.FLOOR, false, false, Set.of(), opts, n -> 0, null, 1);
         assertNull(a.pick());
-        assertTrue(a.why().contains("LEASH_WARD (no home set)"));
+        assertTrue(a.why().contains("LEASH_WARD (already leashed)"));
         assertTrue(a.why().contains("HYPNOSIS_USE (not allowed for STRICT)"));
         assertEquals(a.why(), b.why(), "the same state gives the same text, so it is logged once");
     }

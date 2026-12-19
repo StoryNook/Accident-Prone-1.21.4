@@ -2384,38 +2384,23 @@ bound_in_diaper:
 leashed_ward:
   SWEET: []
   CARING:
-    - "Back home with Nanny, {little}. Stay close, dear."
-    - "Nanny needs to know where {you} are, sweetie. Home for now."
+    - "Stay close to Nanny, {little}. Nanny has the lead."
+    - "Nanny needs to know where {you} are, sweetie. Stay by my side."
     - "No more wandering off, little one."
-    - "Don't try to leave — {you}'ll only end up right back here."
-    - "Stay in our yard and there's no problem."
+    - "Don't try to stray — {you}'ll only be tugged right back."
+    - "Keep up with Nanny and there's no problem."
   STRICT:
-    - "Back home. Don't make this difficult, {little}."
+    - "Heel, {little}. Don't make this difficult."
     - "Nanny's tired of chasing {you}. {you} stay where Nanny can see {you}."
-    - "Inside the yard. End of discussion."
-    - "{you} can't be trusted off-leash. Sit here a while."
-    - "Try to leave and Nanny puts {you} right back."
+    - "Stay beside me. End of discussion."
+    - "{you} can't be trusted off-leash. Keep up."
+    - "Try to wander and Nanny pulls {you} right back."
   WARDEN:
-    - "Tethered to home, {little}. Where {you} should be."
+    - "On the lead, {little}. Where {you} should be."
     - "Run if {you} like. The leash always wins."
     - "Heel."
     - "Wandering privileges revoked."
-    - "Nanny owns this radius. So do {you}, until further notice."
-
-no_home_for_leash:
-  SWEET: []
-  CARING:
-    - "Nanny would tether {you} closer, but Nanny doesn't have a home yet, dear."
-    - "{you}'re lucky — Nanny has nowhere to bring {you} back to."
-    - "Set Nanny a home and {you}'ll see what 'close' really means, sweetie."
-  STRICT:
-    - "Nanny would leash {you}, but Nanny has no home base. Set one. Soon."
-    - "No home, no leash. Don't get comfortable."
-    - "{you} get a pass this time. Only this time."
-  WARDEN:
-    - "No home. No tether. A temporary mercy."
-    - "Lucky, {little}. Set Nanny a home and the privilege ends."
-    - "The yard isn't built yet. {you} have minutes, not days."
+    - "Nanny holds the lead. {you} follow, until further notice."
 
 leash_released:
   SWEET: []

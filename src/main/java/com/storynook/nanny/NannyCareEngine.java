@@ -89,6 +89,13 @@ public class NannyCareEngine {
     private final NannyNeedIcon needIcon;
     /** 2-tick task that keeps the need icons glued to their Nannies. */
     private BukkitTask iconTask;
+    /** The fast task that pulls leashed littles (see {@link #leashTick}). */
+    private BukkitTask leashTask;
+    private int leashRun;
+    private final java.util.Map<UUID, LeashPull.Stuck> leashStuck = new java.util.HashMap<>();
+    private final java.util.Map<UUID, Long> leashSnapLogAt = new java.util.HashMap<>();
+    /** Longest gap between two "snapped back" log lines for the same little. */
+    private static final long LEASH_SNAP_LOG_GAP_MS = 30_000L;
     /**
      * Blocks of the home area looked at per tick, shared by every Nanny so a
      * server full of Nannies can never stall the main thread.
@@ -209,12 +216,21 @@ public class NannyCareEngine {
         if (iconTask == null) {
             iconTask = Bukkit.getScheduler().runTaskTimer(plugin, needIcon::follow, 2L, 2L);
         }
+        // The leash is pulled every 2 ticks (the 2 second care tick is far too slow for a lead).
+        // Cheap: a Nanny with nobody leashed costs one empty-map check.
+        if (leashTask == null) {
+            leashTask = Bukkit.getScheduler().runTaskTimer(plugin, this::leashTick, 2L, 2L);
+        }
     }
 
     public void stop() {
         if (task != null) {
             task.cancel();
             task = null;
+        }
+        if (leashTask != null) {
+            leashTask.cancel();
+            leashTask = null;
         }
         cancelIconTask();
     }
@@ -288,14 +304,12 @@ public class NannyCareEngine {
             for (UUID littleUUID : data.getLittles()) {
                 Player little = Bukkit.getPlayer(littleUUID);
                 if (little == null || !little.isOnline()) continue;
-                tickLeashMaintenance(entity, data, little);
                 evaluateAndAct(entity, data, little);
                 checkUp.maybeRun(entity, data, little);
                 evaluated = true;
             }
             Player owner = Bukkit.getPlayer(data.getOwnerUUID());
             if (owner != null && owner.isOnline() && !data.getLittles().contains(owner.getUniqueId())) {
-                tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
                 evaluated = true;
             }
@@ -535,33 +549,16 @@ public class NannyCareEngine {
     }
 
     /**
-     * Leash discipline. Bukkit doesn't allow leashing Players via
-     * {@code Player.setLeashHolder(...)} — it throws {@code
-     * IllegalArgumentException} — so the discipline instead teleports the
-     * little to the Nanny's home, records a leash-until timestamp, and uses
-     * {@link #tickLeashMaintenance} to keep them inside the home radius +
-     * apply Slowness II for the duration.
-     *
-     * <p>Requires the home to have been explicitly set by the owner
-     * ({@link NannyData#isHomeSet()}). Auto-defaulted spawn coordinates do
-     * NOT qualify — refusing here protects players from being snapped to
-     * world-origin if a Nanny is created in unfamiliar territory.
+     * Leash discipline: ties the little to the Nanny like a lead. Bukkit does not allow leashing
+     * Players ({@code Player.setLeashHolder} throws), so this records a leash-until timestamp and
+     * {@link #leashTick} does the pulling: free movement inside {@code Nanny.Leash.Length_Blocks},
+     * a tug toward her past it, a snap back to her side when that cannot work (see {@link LeashPull}).
+     * No home is needed and nothing slows the little; if they are already farther than the length when
+     * it starts, the first pull (or snap) brings them in.
      */
     private void doLeash(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.LEASH_WARD)) return;
         if (data.isLeashed(little.getUniqueId())) return; // already on the leash
-
-        if (!data.isHomeSet()) {
-            speakDiscipline(little, "no_home_for_leash");
-            return;
-        }
-        org.bukkit.World homeWorld = (data.getHomeWorld() != null && !data.getHomeWorld().isEmpty())
-                ? Bukkit.getWorld(data.getHomeWorld()) : null;
-        if (homeWorld == null) {
-            speakDiscipline(little, "no_home_for_leash");
-            return;
-        }
-        Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
 
         // Configurable duration. Default 10 min. Loaded into globalConfig as
         // Nanny_Leash_Duration_Minutes (see Plugin.loadGlobalConfig).
@@ -570,8 +567,6 @@ public class NannyCareEngine {
         long until = System.currentTimeMillis() + Math.max(1L, durationMin) * 60_000L;
 
         speakDiscipline(little, "leashed_ward");
-        little.teleport(home);
-        com.storynook.effects.PlayerSlow.set(little, "leash", 1);   // amplifier 1 = Slowness II
         data.getLeashedUntil().put(little.getUniqueId(), until);
         data.markDirty();
 
@@ -580,61 +575,159 @@ public class NannyCareEngine {
                 "duration_min=" + durationMin);
     }
 
-    /**
-     * Per-tick leash enforcement, called from {@link #tick} for each little.
-     * Cheap: only does work when the little is currently leashed.
-     *
-     * <ul>
-     *   <li>Auto-release when the timer expires.</li>
-     *   <li>If the little strays outside the home radius (or to a different
-     *       world), teleport back to home.</li>
-     *   <li>Re-apply Slowness II if the effect lapsed.</li>
-     *   <li>Visible chain particles between the Nanny and little when in the
-     *       same world, so the leash is legible to nearby observers.</li>
-     * </ul>
-     */
-    private void tickLeashMaintenance(NannyEntity entity, NannyData data, Player little) {
-        UUID littleId = little.getUniqueId();
-        Long until = data.getLeashedUntil().get(littleId);
-        if (until == null || until == 0L) return;
+    /** Leash length in blocks (Nanny.Leash.Length_Blocks, default 6, kept between 2 and 32). */
+    private double leashLength() {
+        Object o = plugin.getGlobalConfig().getOrDefault("Nanny_Leash_Length_Blocks", 6);
+        int n = (o instanceof Number) ? ((Number) o).intValue() : 6;
+        return Math.max(2, Math.min(32, n));
+    }
 
-        if (System.currentTimeMillis() >= until) {
-            manager.releaseLeash(data.getNannyUUID(), littleId);
-            return;
-        }
-        if (!data.isHomeSet() || data.getHomeWorld() == null || data.getHomeWorld().isEmpty()) {
-            // Home was cleared while leash was active — release rather than
-            // strand the little at stale coords.
-            manager.releaseLeash(data.getNannyUUID(), littleId);
-            return;
-        }
-        org.bukkit.World homeWorld = Bukkit.getWorld(data.getHomeWorld());
-        if (homeWorld == null) {
-            manager.releaseLeash(data.getNannyUUID(), littleId);
-            return;
-        }
-        Location home = new Location(homeWorld, data.getHomeX(), data.getHomeY(), data.getHomeZ());
-        boolean wrongWorld = !little.getWorld().equals(homeWorld);
-        boolean outOfRange = !wrongWorld &&
-                little.getLocation().distanceSquared(home) > (double) data.getHomeReach() * data.getHomeReach();
-        if (wrongWorld || outOfRange) {
-            little.teleport(home);
-        }
-        com.storynook.effects.PlayerSlow.set(little, "leash", 1);
-        org.bukkit.entity.Entity npcEntity = entity.getNpcEntity();
-        if (npcEntity != null && npcEntity.isValid()
-                && npcEntity.getWorld().equals(little.getWorld())) {
-            Location a = npcEntity.getLocation().add(0, 1.0, 0);
-            Location b = little.getLocation().add(0, 1.0, 0);
-            org.bukkit.util.Vector delta = b.toVector().subtract(a.toVector());
-            int steps = Math.max(2, (int) Math.ceil(delta.length()));
-            org.bukkit.util.Vector step = delta.clone().multiply(1.0 / steps);
-            Location p = a.clone();
-            for (int i = 0; i < steps; i++) {
-                little.getWorld().spawnParticle(org.bukkit.Particle.CRIT, p, 1, 0, 0, 0, 0);
-                p.add(step);
+    /**
+     * Every 2 ticks: pulls each leashed little toward her Nanny (see {@link LeashPull}), draws the
+     * visible line every 4th run and releases leashes whose timer ran out. Does nothing for a Nanny
+     * with nobody leashed.
+     */
+    private void leashTick() {
+        if (!plugin.citizensEnabled) return;
+        boolean draw = (++leashRun & 1) == 0;
+        double length = -1;
+        long now = System.currentTimeMillis();
+        for (NannyEntity entity : manager.getActiveNannies().values()) {
+            NannyData data = entity.getData();
+            if (data.getLeashedUntil().isEmpty()) continue;
+            if (length < 0) length = leashLength();
+            for (UUID id : new java.util.ArrayList<>(data.getLeashedUntil().keySet())) {
+                try {
+                    leashStep(entity, data, id, length, draw, now);
+                } catch (Throwable t) {
+                    plugin.getLogger().warning("[Discipline] leash step failed: " + t);
+                }
             }
         }
+    }
+
+    private void leashStep(NannyEntity entity, NannyData data, UUID littleId, double length, boolean draw, long now) {
+        Long until = data.getLeashedUntil().get(littleId);
+        if (until == null || until == 0L) return;
+        if (now >= until) {
+            manager.releaseLeash(data.getNannyUUID(), littleId);
+            leashStuck.remove(littleId);
+            leashSnapLogAt.remove(littleId);
+            return;
+        }
+        Player little = Bukkit.getPlayer(littleId);
+        if (little == null || !little.isOnline() || little.isDead()) return;
+        org.bukkit.entity.Entity npc = entity.getNpcEntity();
+        // She is away (despawned or unloaded): pause the pull. The timer keeps running.
+        if (npc == null || !npc.isValid()) return;
+
+        Location a = npc.getLocation();
+        Location b = little.getLocation();
+        boolean held = leashHeld(little, npc);
+        boolean same = a.getWorld() != null && a.getWorld().equals(b.getWorld());
+        double dist = same ? a.distance(b) : 0;
+        LeashPull.Decision d = LeashPull.decide(held, same, dist, length);
+        LeashPull.Stuck stuck = leashStuck.computeIfAbsent(littleId, k -> new LeashPull.Stuck());
+        String why = "too far";
+        if (d.action() == LeashPull.Action.TUG && stuck.tugged(b.getX(), b.getY(), b.getZ(), 2)) {
+            d = LeashPull.Decision.SNAP;
+            why = "stuck";
+        }
+        if (d.action() != LeashPull.Action.TUG) stuck.reset();
+        if (!same && d.action() == LeashPull.Action.SNAP_BACK) why = "other world";
+
+        if (d.action() != LeashPull.Action.NONE && little.isInsideVehicle()) {
+            // A boat, minecart or mount cannot be tugged: put them on their feet and bring them in.
+            little.leaveVehicle();
+            if (d.action() == LeashPull.Action.TUG) { d = LeashPull.Decision.SNAP; why = "in a vehicle"; }
+        }
+
+        if (d.action() == LeashPull.Action.TUG) {
+            double dx = a.getX() - b.getX(), dz = a.getZ() - b.getZ();
+            double h = Math.sqrt(dx * dx + dz * dz);
+            if (h > 0.01) {
+                org.bukkit.util.Vector v = little.getVelocity();
+                double vy = v.getY();
+                // Never push downward (no fall damage from the lead); hop up a step when she is higher.
+                if (a.getY() - b.getY() > 0.5 && little.isOnGround()) vy = Math.max(vy, 0.3);
+                little.setVelocity(new org.bukkit.util.Vector(dx / h * d.strength(), vy, dz / h * d.strength()));
+            }
+        } else if (d.action() == LeashPull.Action.SNAP_BACK) {
+            Location dest = safeSpotBeside(a);
+            dest.setYaw(b.getYaw());
+            dest.setPitch(b.getPitch());
+            little.teleport(dest);
+            little.setFallDistance(0f);
+            little.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+            Long last = leashSnapLogAt.get(littleId);
+            if (last == null || now - last >= LEASH_SNAP_LOG_GAP_MS) {
+                leashSnapLogAt.put(littleId, now);
+                plugin.getLogger().info("[Discipline] " + data.getName() + " snapped " + little.getName()
+                        + " back to her side on the leash (" + why
+                        + (same ? String.format(", %.1f blocks, length %.0f", dist, length) : "") + ")");
+            }
+            return;
+        }
+
+        if (draw && LeashPull.drawLine(held, same, dist, length)) {
+            Location from = a.clone().add(0, 1.0, 0);
+            Location to = b.clone().add(0, 1.0, 0);
+            int steps = LeashPull.linePoints(dist);
+            double sx = (to.getX() - from.getX()) / steps, sy = (to.getY() - from.getY()) / steps,
+                    sz = (to.getZ() - from.getZ()) / steps;
+            org.bukkit.World w = b.getWorld();
+            for (int i = 0; i <= steps; i++) {
+                w.spawnParticle(org.bukkit.Particle.CRIT, from.getX() + sx * i, from.getY() + sy * i,
+                        from.getZ() + sz * i, 1, 0, 0, 0, 0);
+            }
+        }
+    }
+
+    /**
+     * True when the leash must not fight what the little is in: asleep, in a crib, on a changing table,
+     * in a trap, being changed, on a mercy-break carry, carried by a Nanny or seated in one of our
+     * seats (high chair, toilet). A boat, minecart or a mount does NOT count; the leash frees them.
+     */
+    private boolean leashHeld(Player little, org.bukkit.entity.Entity npc) {
+        UUID id = little.getUniqueId();
+        if (little.isSleeping() || little.getGameMode() == org.bukkit.GameMode.SPECTATOR) return true;
+        com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(id);
+        if (st != null && st.getContainedInCribId() != null) return true;
+        if (com.storynook.Event_Listeners.Changing.isNannyChangeInProgress(id) || plugin.isMercyBreakActive(id)) return true;
+        com.storynook.furniture.changingtable.ChangingTableRegistry tables = plugin.getChangingTableRegistry();
+        if (tables != null && tables.tableIdForLittle(id) != null) return true;
+        com.storynook.nanny.house.TrapService trap = manager.getTrapService();
+        if (trap != null && trap.holding(id)) return true;
+        org.bukkit.entity.Entity v = little.getVehicle();
+        if (v == null) return npc.getPassengers().contains(little);
+        if (com.storynook.nanny.tasks.carry.HipSeat.isCarriedBy(npc, little)
+                || com.storynook.nanny.tasks.carry.HipSeat.isSeat(v)) return true;
+        if (v instanceof org.bukkit.entity.Vehicle) return false;                        // boat, minecart
+        if (v instanceof org.bukkit.entity.Mob && !v.hasMetadata("NPC")) return false;   // a mount
+        return true;                                                                      // one of our seats
+    }
+
+    private static final int[][] BESIDE = {
+            {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}};
+
+    /** A spot next to her where a player can stand (feet and head free, solid floor, no liquid); her own spot if none. */
+    private static Location safeSpotBeside(Location her) {
+        org.bukkit.World w = her.getWorld();
+        int bx = her.getBlockX(), by = her.getBlockY(), bz = her.getBlockZ();
+        for (int dy : new int[] {0, 1, -1}) {
+            for (int[] o : BESIDE) {
+                org.bukkit.block.Block feet = w.getBlockAt(bx + o[0], by + dy, bz + o[1]);
+                org.bukkit.block.Block head = feet.getRelative(org.bukkit.block.BlockFace.UP);
+                org.bukkit.block.Block floor = feet.getRelative(org.bukkit.block.BlockFace.DOWN);
+                if (!feet.isPassable() || feet.isLiquid() || !head.isPassable() || head.isLiquid()) continue;
+                if (floor.isPassable() || floor.isLiquid()) continue;
+                Material fm = floor.getType();
+                if (fm == Material.MAGMA_BLOCK || fm == Material.CACTUS || fm == Material.CAMPFIRE
+                        || fm == Material.SOUL_CAMPFIRE) continue;
+                return new Location(w, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+            }
+        }
+        return her.clone();
     }
 
     private void doHypnotize(NannyEntity entity, NannyData data, Player little) {

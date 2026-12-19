@@ -286,7 +286,6 @@ public class DisciplineDispatcher {
     private String preconditionWhy(NannyData data, Player little, String cap) {
         switch (cap) {
             case "LEASH_WARD":
-                if (!data.isHomeSet()) return "no home set";
                 if (data.isLeashed(little.getUniqueId())) return "already leashed";
                 return null;
             case "BINDING_LEGGINGS":

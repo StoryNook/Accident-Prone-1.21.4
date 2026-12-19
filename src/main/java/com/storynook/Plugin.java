@@ -1392,6 +1392,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
         // Leash discipline: how long the leash holds before auto-release.
         globalConfig.put("Nanny_Leash_Duration_Minutes", config.getInt("Nanny.Leash.Duration_Minutes", 10));
+        // Leash length: how far (blocks) the little may be from her before the tug starts.
+        globalConfig.put("Nanny_Leash_Length_Blocks", config.getInt("Nanny.Leash.Length_Blocks", 6));
 
         // Carry-to-furniture
         globalConfig.put("Nanny_Carry_enabled",

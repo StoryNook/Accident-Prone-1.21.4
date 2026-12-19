@@ -51,8 +51,8 @@ capabilities:
     You may equip your little with a binding-cursed diaper that they cannot
     remove on their own.
   LEASH_WARD: |
-    When your little strays too far from home, you may leash them so they
-    cannot wander.
+    When your little strays too far from you, you may put them on a lead so
+    they must stay close beside you.
   HYPNOSIS_USE: |
     You carry a hypnosis clock. The trigger words currently active on your
     little are: {hypno_triggers}. You may casually weave one of these words

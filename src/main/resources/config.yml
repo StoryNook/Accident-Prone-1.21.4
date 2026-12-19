@@ -193,16 +193,19 @@ Nanny:
   # from toilet_reaction_discouraging. Defaults true so existing servers don't
   # suddenly get mocking lines on potty use without explicit admin opt-in.
   Default_Potty_Encouragement: true
-  # Leash discipline — when the Nanny "leashes" a wandering little she
-  # teleports them to her home and keeps them inside the home radius for
-  # this duration, with Slowness II applied. Requires the owner to have
-  # explicitly set the home (/nanny sethome); auto-default spawn coords
-  # do NOT qualify, so a misplaced Nanny can't snap a little to world-origin.
-  # The leash auto-releases on this timer (safety release if home was set
-  # somewhere dangerous by accident). Owner can also force release with
-  # /nanny release [<player>].
+  # Leash discipline — the Nanny puts a lead on a wandering little and keeps
+  # them close to HER (no home needed, works anywhere, no slowness). The little
+  # may move freely within Length_Blocks of her; past that they are tugged
+  # toward her (stronger the farther past), and beyond twice the length, in
+  # another world, in a boat or stuck behind a wall they are brought to her side.
+  # A little who is carried, in a crib, on a changing table or seated is left alone.
+  # A teleport away (ender pearl, chorus fruit, a command) is simply undone on the
+  # next pull. The leash auto-releases after Duration_Minutes. The owner can also
+  # force release with /nanny release [<player>].
   Leash:
     Duration_Minutes: 10
+    # How far (blocks) the little may be from her before the tug starts. 2 to 32.
+    Length_Blocks: 6
   # Carry-to-furniture: the Nanny physically transports a little to a changing
   # table / crib / toilet instead of teleporting them. enabled: false
   # disables the new behaviour entirely (legacy in-place change still works

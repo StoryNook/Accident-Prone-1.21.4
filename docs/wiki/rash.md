@@ -59,9 +59,9 @@ A message is sent each time a player moves up a stage, and once when the rash ha
 
 Rash slowness is a separate reason that the diaper reasons are combined with: the strongest one wins.
 
-**One owner for slowness.** Diaper fullness, rash and the Nanny's leash each register a reason with `PlayerSlow` (pure rules in `SlowHold`). The effect is applied once at the highest level, refreshed at the same level shortly before it runs out (so the view never jumps), and removed only when no reason is left and only if it is the one the plugin put there; a vanilla or other plugin's slowness is never removed. Before 2026-12-19 the diaper code removed and re-added the effect every cycle, which made the view zoom in and out, and it also stripped the leash's slowness.
+**One owner for slowness.** Diaper fullness and rash each register a reason with `PlayerSlow` (the Nanny's leash used to, and no longer slows) (pure rules in `SlowHold`). The effect is applied once at the highest level, refreshed at the same level shortly before it runs out (so the view never jumps), and removed only when no reason is left and only if it is the one the plugin put there; a vanilla or other plugin's slowness is never removed. Before 2026-12-19 the diaper code removed and re-added the effect every cycle, which made the view zoom in and out, and it also stripped the leash's slowness (the leash has no slowness since 2026-12-19).
 
-**The leash line.** A leashed little (Nanny discipline, Nanny_Leash_Duration_Minutes, default 10) has Slowness II and a thin line of crit particles from the Nanny to the little, drawn on purpose so the leash can be seen (NannyCareEngine.tickLeashMaintenance).
+**The leash line.** A leashed little (Nanny discipline, Nanny_Leash_Duration_Minutes, default 10) has a thin line of crit particles from the Nanny to the little, drawn on purpose so the leash can be seen (NannyCareEngine.leashStep; see "The leash" in nanny.md). There is no slowness from it.
 
 ## Config (`config.yml`)
 
@@ -91,7 +91,7 @@ Older versions used "rash points" with a threshold of 250. The saved number is r
 |---|---|
 | The rules (pure, unit tested) | `PlayerStatsManagement/RashModel.java`, `RashModelTest` |
 | Applying it every 2 seconds, messages, effects | `PlayerStatsManagement/UpdateStats.java` |
-| Settings | `Plugin.getRashSettings(NannyCareEngine.tickLeashMaintenance)`, rebuilt on config reload |
+| Settings | `Plugin.getRashSettings(NannyCareEngine.leashStep)`, rebuilt on config reload |
 | Stored value | `PlayerStats.rashPoints` (key `RashPoints` in the player file) |
 | Reset on change | `Event_Listeners/Changing.java` |
 | Messages | `messages.yml`: `Rash_Irritated`, `Rash`, `Rash_Poison`, `Rash_Damage`, `Rash_Health_Reduction`, `Rash_None`, `Rash_Clear` |
