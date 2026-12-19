@@ -9,7 +9,9 @@ import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyEntity;
 import com.storynook.nanny.NannyEventLog;
 import com.storynook.nanny.NannyInventoryManager;
+import com.storynook.nanny.NannyPolicy;
 import com.storynook.nanny.SupplyPolicy;
+import com.storynook.nanny.UnderwearPolicy;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -26,7 +28,6 @@ public final class EquipDiaperTask implements NannyTask {
 
     private final java.util.function.Function<java.util.UUID, PlayerStats> statsLookup;
     private final NannyCareEngine engine;
-    @SuppressWarnings("unused")
     private final Plugin plugin;
 
     public EquipDiaperTask(Plugin plugin, NannyCareEngine engine) {
@@ -52,7 +53,30 @@ public final class EquipDiaperTask implements NannyTask {
         if (stats == null) return null;
         if (stats.getUnderwearType() != 0) return null;
         if (data.isOutOf("diapers")) return null;
+        if (staysInUnderwear(data, little, stats)) return null;
         return new Candidate(65, little, little.getLocation(), "equip");
+    }
+
+    /**
+     * The little has earned plain underwear (see {@link UnderwearPolicy}). Never when a diaper is
+     * being forced: a diaper punishment, or a score low enough that her provided supplies would
+     * be the harsh diaper (Provided_Supplies.Harsh_Below_Score). A Warden who has run out of her
+     * own diapers is not counted as forcing one here, otherwise her threshold could never be met.
+     */
+    private boolean staysInUnderwear(NannyData data, Player little, PlayerStats stats) {
+        UnderwearPolicy.Settings s = UnderwearPolicy.fromConfig(plugin == null ? null : plugin.getGlobalConfig());
+        if (!s.enabled()) return false;
+        int score = data.getBehaviorScore().getOrDefault(little.getUniqueId(), 0);
+        boolean forced = stats.isDiaperPunishment() || harshDiaperForced(data, score);
+        return UnderwearPolicy.mayStayInUnderwear(s, data.getMoodTier(), score, forced);
+    }
+
+    private boolean harshDiaperForced(NannyData data, int score) {
+        if (plugin == null) return false;
+        String mood = data.getMoodTier() == null ? null : data.getMoodTier().name();
+        return SupplyPolicy.choose(mood, plugin.isProvidedSuppliesEnabled(), plugin.getProvidedSuppliesMoods(),
+                true, score, plugin.getProvidedSuppliesHarshBelowScore(),
+                NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) == SupplyPolicy.Source.PROVIDED_HARSH;
     }
 
     @Override

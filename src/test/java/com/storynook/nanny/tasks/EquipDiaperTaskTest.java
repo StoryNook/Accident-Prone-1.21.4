@@ -45,11 +45,49 @@ public class EquipDiaperTaskTest {
         statsMap.put(little.getUniqueId(), stats);
 
         NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
+        data.setMoodTier(NannyData.MoodTier.CARING);
+        // A little below the Caring threshold (0) is diapered.
+        data.getBehaviorScore().put(little.getUniqueId(), -1);
         EquipDiaperTask task = new EquipDiaperTask(statsMap::get, null, null);
 
         Candidate c = task.evaluate(null, data, little);
         assertNotNull(c);
         assertEquals(65, c.priority());
+    }
+
+    @Test
+    public void evaluate_leavesATrustedLittleInUnderwear() {
+        PlayerMock little = server.addPlayer();
+        PlayerStats stats = new PlayerStats();
+        stats.setUnderwearType(0);
+        statsMap.put(little.getUniqueId(), stats);
+
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
+        data.setMoodTier(NannyData.MoodTier.CARING);
+        data.getBehaviorScore().put(little.getUniqueId(), 0);
+        EquipDiaperTask task = new EquipDiaperTask(statsMap::get, null, null);
+        assertNull(task.evaluate(null, data, little));
+
+        // A strict Nanny wants 10 or more.
+        data.setMoodTier(NannyData.MoodTier.STRICT);
+        assertNotNull(task.evaluate(null, data, little));
+        data.getBehaviorScore().put(little.getUniqueId(), 10);
+        assertNull(task.evaluate(null, data, little));
+    }
+
+    @Test
+    public void evaluate_aDiaperPunishmentAlwaysGetsTheDiaper() {
+        PlayerMock little = server.addPlayer();
+        PlayerStats stats = new PlayerStats();
+        stats.setUnderwearType(0);
+        stats.setDiaperPunishment(true);
+        statsMap.put(little.getUniqueId(), stats);
+
+        NannyData data = new NannyData(UUID.randomUUID(), little.getUniqueId(), "TN", null);
+        data.setMoodTier(NannyData.MoodTier.SWEET);
+        data.getBehaviorScore().put(little.getUniqueId(), 100);
+        EquipDiaperTask task = new EquipDiaperTask(statsMap::get, null, null);
+        assertNotNull(task.evaluate(null, data, little));
     }
 
     @Test

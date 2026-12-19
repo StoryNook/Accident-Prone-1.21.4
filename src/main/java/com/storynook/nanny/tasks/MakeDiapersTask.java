@@ -55,6 +55,12 @@ public final class MakeDiapersTask implements NannyTask {
         return "make_diapers";
     }
 
+    /** She keeps looking at the crafting table while she works instead of at the nearest player. */
+    @Override
+    public boolean holdsGaze() {
+        return true;
+    }
+
     @Override
     public double actionRangeBlocks() {
         return 3.0;

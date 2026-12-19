@@ -116,4 +116,15 @@ public class DisciplineDispatcherTest {
         t.put("floor", -100);
         return t;
     }
+
+    @Test
+    public void cribNapIsOfferedOnlyWhenAllowedNotCoolingDownAndACribExists() {
+        org.junit.jupiter.api.Assertions.assertTrue(DisciplineDispatcher.cribNapOffered(true, false, true));
+        // a mood that may not use cribs
+        org.junit.jupiter.api.Assertions.assertFalse(DisciplineDispatcher.cribNapOffered(false, false, true));
+        // she cannot chain naps back to back
+        org.junit.jupiter.api.Assertions.assertFalse(DisciplineDispatcher.cribNapOffered(true, true, true));
+        // no usable crib: she picks another punishment as before
+        org.junit.jupiter.api.Assertions.assertFalse(DisciplineDispatcher.cribNapOffered(true, false, false));
+    }
 }

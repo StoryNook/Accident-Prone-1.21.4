@@ -698,6 +698,42 @@ public class NannyMenu implements Listener {
         if (cribAllowed) glow(cribItem);
         menu.setItem(29, cribItem);
 
+        // Bedtime (slot 30) and Naps (slot 32): both need a crib with a whole bed in her home
+        boolean bedOn = data.isBedtimeEnabled();
+        ItemStack bedItem = new ItemStack(Material.BLUE_BED);
+        ItemMeta bedMeta = bedItem.getItemMeta();
+        if (bedMeta != null) {
+            bedMeta.setDisplayName((bedOn ? ChatColor.GREEN : ChatColor.GRAY) + "Bedtime");
+            bedMeta.setLore(Arrays.asList(
+                bedOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "At night she carries the little to a",
+                ChatColor.GRAY + "free crib with a whole bed in her home",
+                ChatColor.GRAY + "(32 blocks around the little with no home).",
+                ChatColor.GRAY + "Needs a mood that allows crib placement.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            bedItem.setItemMeta(bedMeta);
+        }
+        if (bedOn) glow(bedItem);
+        menu.setItem(30, bedItem);
+
+        boolean napOn = data.isNapsEnabled();
+        ItemStack napItem = new ItemStack(Material.WHITE_BED);
+        ItemMeta napMeta = napItem.getItemMeta();
+        if (napMeta != null) {
+            napMeta.setDisplayName((napOn ? ChatColor.GREEN : ChatColor.GRAY) + "Naps");
+            napMeta.setLore(Arrays.asList(
+                napOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "When the little says they are tired she",
+                ChatColor.GRAY + "carries them to a crib for a nap, day or night.",
+                ChatColor.GRAY + "Needs a mood that allows crib placement.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            napItem.setItemMeta(napMeta);
+        }
+        if (napOn) glow(napItem);
+        menu.setItem(32, napItem);
+
         // Block Other Caregivers (slot 31)
         boolean blockOn = data.isBlockOtherCaregivers();
         NannyData.MoodTier tierMin = com.storynook.nanny.NannyPolicy.minTier(Capability.BLOCK_CAREGIVERS);
@@ -1612,6 +1648,16 @@ public class NannyMenu implements Listener {
             player.sendMessage("Armor lock: " + (newState ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         } else if (type == Material.OAK_FENCE) {
+            openBehavior(player, plugin);
+        } else if (type == Material.BLUE_BED) {
+            data.setBedtimeEnabled(!data.isBedtimeEnabled());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Bedtime: " + (data.isBedtimeEnabled() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+        } else if (type == Material.WHITE_BED) {
+            data.setNapsEnabled(!data.isNapsEnabled());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Naps: " + (data.isNapsEnabled() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
         } else if (type == Material.BARRIER) {
             data.setBlockOtherCaregivers(!data.isBlockOtherCaregivers());

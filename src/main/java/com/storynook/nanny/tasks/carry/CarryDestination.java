@@ -42,6 +42,14 @@ public interface CarryDestination {
     Target findNearest(Location origin, int radius, UUID littleId);
 
     /**
+     * Same as {@link #findNearest(Location, int, UUID)} but with the Nanny and the little, for
+     * destinations whose search depends on her home. The default ignores both.
+     */
+    default Target findNearest(Location origin, int radius, UUID littleId, NannyData data, Player little) {
+        return findNearest(origin, radius, littleId);
+    }
+
+    /**
      * Place the little at the destination. The caller has already dismounted
      * the little from the Nanny. Implementations record occupancy / mark on-
      * toilet / addPassenger as appropriate.

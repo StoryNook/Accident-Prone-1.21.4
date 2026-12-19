@@ -48,6 +48,9 @@ public class NannyCareEngine {
     private final NannyManager manager;
     private final NannyInventoryManager inventoryManager;
     private final NannyTaskArbiter arbiter = new NannyTaskArbiter();
+    /** Which Nannies have had "look at the nearest player" switched off for their work. */
+    private final GazeHold gaze = new GazeHold();
+    private com.storynook.nanny.tasks.carry.CribDestination cribDestination;
     private com.storynook.nanny.tasks.FarmTask farmTask;
     /** Making the diapers a player asked for, one at a time. */
     private com.storynook.nanny.tasks.MakeDiapersTask makeDiapersTask;
@@ -143,9 +146,10 @@ public class NannyCareEngine {
         // changingTableRegistry / cribRegistry / toiletRegistry. The destinations
         // lazy-resolve the registries at each call so they see the live values
         // once onEnable has wired them up.
+        this.cribDestination = new com.storynook.nanny.tasks.carry.CribDestination(plugin);
         java.util.List<com.storynook.nanny.tasks.carry.CarryDestination> carryDests = java.util.List.of(
             new com.storynook.nanny.tasks.carry.TableDestination(plugin),
-            new com.storynook.nanny.tasks.carry.CribDestination(plugin),
+            this.cribDestination,
             new com.storynook.nanny.tasks.carry.HighchairDestination(plugin),
             new com.storynook.nanny.tasks.carry.ToiletDestination(
                 plugin, littleId -> plugin.isOnToilet(littleId)),
@@ -171,9 +175,13 @@ public class NannyCareEngine {
 
     public NannyTaskArbiter getArbiter() { return arbiter; }
 
+    /** The crib destination (bedtime, naps, punishment naps); null before the engine is set up. */
+    public com.storynook.nanny.tasks.carry.CribDestination getCribDestination() { return cribDestination; }
+
     /** Drops the arbiter state (active task, injected tasks, cooldowns) of a despawned Nanny. */
     public void forgetNanny(UUID nannyUUID) {
         arbiter.removeNanny(nannyUUID);
+        gaze.forget(nannyUUID);
         if (makeDiapersTask != null) makeDiapersTask.forget(nannyUUID);
     }
 
@@ -262,17 +270,22 @@ public class NannyCareEngine {
             checkFollowBoundary(entity, data);
             ensureFollowing(entity, data);
 
+            boolean evaluated = false;
             for (UUID littleUUID : data.getLittles()) {
                 Player little = Bukkit.getPlayer(littleUUID);
                 if (little == null || !little.isOnline()) continue;
                 tickLeashMaintenance(entity, data, little);
                 evaluateAndAct(entity, data, little);
+                evaluated = true;
             }
             Player owner = Bukkit.getPlayer(data.getOwnerUUID());
             if (owner != null && owner.isOnline() && !data.getLittles().contains(owner.getUniqueId())) {
                 tickLeashMaintenance(entity, data, owner);
                 evaluateAndAct(entity, data, owner);
+                evaluated = true;
             }
+            // Nobody to care for this tick: she has no work to watch, so her eyes are free again.
+            if (!evaluated) updateGaze(entity, data.getNannyUUID(), false);
         }
     }
 
@@ -378,6 +391,15 @@ public class NannyCareEngine {
         }
     }
 
+    /** Switches her "look at the nearest player" off or on as {@link GazeHold} says. */
+    private void updateGaze(NannyEntity entity, UUID nannyId, boolean wantHold) {
+        switch (gaze.update(nannyId, wantHold)) {
+            case SUPPRESS -> entity.setLookClose(false);
+            case RESTORE -> entity.setLookClose(true);
+            default -> { }
+        }
+    }
+
     private void evaluateAndAct(NannyEntity entity, NannyData data, Player little) {
         PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null) return;
@@ -398,8 +420,12 @@ public class NannyCareEngine {
         arbiter.applyLatch(nannyId, sorted);
 
         NannyTaskArbiter.ActiveTaskRef active = arbiter.getActiveTask(nannyId);
+        // Decided every tick from the task she has now, so LookClose is back the tick that task
+        // ends or is replaced, whatever the reason.
+        boolean inReach = active != null && arbiter.withinActionRange(nannyId, entity);
+        updateGaze(entity, nannyId, inReach && active.task().holdsGaze());
         if (active != null) {
-            if (arbiter.withinActionRange(nannyId, entity)) {
+            if (inReach) {
                 Result r = active.task().act(entity, data, little);
                 arbiter.applyActResult(nannyId, r);
             } else {

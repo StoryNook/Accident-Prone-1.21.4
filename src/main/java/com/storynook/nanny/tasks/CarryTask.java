@@ -73,6 +73,8 @@ public final class CarryTask implements NannyTask {
 
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
+        // Says once, in the log, why a little is not being put to bed (only at night or when asked).
+        if (little != null && data != null) diagnoseBedtime(data, little);
         if (plugin != null && Boolean.FALSE.equals(
                 plugin.getGlobalConfig().getOrDefault("Nanny_Carry_enabled", true))) {
             return null;
@@ -96,6 +98,39 @@ public final class CarryTask implements NannyTask {
         if (inHighchair(little)) return null;
         int p = chosen.priority(stats, data, little);
         return new Candidate(p, little, little.getLocation(), "carry:" + chosen.id());
+    }
+
+    /** The last reason logged for each (Nanny, little), so a reason is logged once and again only when it changes. */
+    private final Map<String, String> lastBedtimeWhy = new ConcurrentHashMap<>();
+
+    /**
+     * "[carry]" log line for bedtime: which condition keeps her from taking the little to a crib.
+     * Cheap when it is day and nobody asked for bed; never logs the same reason twice in a row.
+     */
+    private void diagnoseBedtime(NannyData data, Player little) {
+        if (plugin == null) return;
+        com.storynook.nanny.tasks.carry.CribDestination crib = null;
+        for (CarryDestination d : destinations) {
+            if (d instanceof com.storynook.nanny.tasks.carry.CribDestination cd) crib = cd;
+        }
+        if (crib == null) return;
+        UUID id = little.getUniqueId();
+        String key = data.getNannyUUID() + ":" + id;
+        ActiveCarry active = activeByNanny.get(data.getNannyUUID());
+        String why = null;
+        if (active == null || !active.littleUUID.equals(id)) {
+            boolean stuck = plugin.getHypermessManager() != null && plugin.getHypermessManager().isStuck(little);
+            why = crib.diagnose(data, plugin.getPlayerStats(id), little,
+                    NannyPolicy.allows(data, crib.requiredCapability()),
+                    isOnCooldown(id, crib.id()), inHighchair(little), stuck);
+        }
+        if (why == null) {
+            lastBedtimeWhy.remove(key);
+            return;
+        }
+        if (!why.equals(lastBedtimeWhy.put(key, why))) {
+            plugin.getLogger().info("[carry] " + little.getName() + " not put to bed: " + why);
+        }
     }
 
     /** Seated in a high chair: they are fed and changed where they sit, not carried off. */
@@ -135,7 +170,7 @@ public final class CarryTask implements NannyTask {
             if (inHighchair(little)) return Result.FAIL_GIVEUP;
             int radius = (data.getHomeReach() > 0) ? data.getHomeReach() : 50;
             CarryDestination.Target target = chosen.findNearest(
-                    little.getLocation(), radius, little.getUniqueId());
+                    little.getLocation(), radius, little.getUniqueId(), data, little);
             if (target == null) return Result.FAIL_GIVEUP;
             active = new ActiveCarry(little.getUniqueId(), chosen, target,
                     System.currentTimeMillis());
@@ -197,7 +232,7 @@ public final class CarryTask implements NannyTask {
                 if (now - active.lastTargetRecheckMillis > recheckTicks * 50L) {
                     int radius = (data.getHomeReach() > 0) ? data.getHomeReach() : 50;
                     CarryDestination.Target fresh = active.destination.findNearest(
-                            little.getLocation(), radius, little.getUniqueId());
+                            little.getLocation(), radius, little.getUniqueId(), data, little);
                     if (fresh == null) {
                         cleanup(nannyId, little, "target_unavailable");
                         return Result.FAIL_GIVEUP;

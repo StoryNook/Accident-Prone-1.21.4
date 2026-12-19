@@ -136,6 +136,22 @@ Nanny:
   # mess she leaves them there this many seconds before changing them (10 to 600).
   Hypermess_Hold_Seconds: 90
   Default_Mood: CARING
+  # New Nannies start with these two switches (each Nanny has them in her Behavior menu).
+  # Bedtime: at night she carries the little to a free crib with a whole bed in her home
+  # (32 blocks around the little when she has no home). Naps: she does the same, day or night,
+  # when the little says they are tired. Both need a mood that allows crib placement.
+  Default_Bedtime: true
+  Default_Naps: true
+  # A little in plain underwear is left in it, not put in a diaper, once their behaviour score is
+  # at or above the number for her mood. Below it (or in a diaper punishment, or when a harsh
+  # diaper is forced) she diapers them as before. Enabled: false = always diaper them.
+  Underwear_Allowed:
+    Enabled: true
+    Min_Score:
+      Sweet: 0
+      Caring: 0
+      Strict: 10
+      Warden: 25
   Default_Chest_Mode: INVENTORY_ONLY
   # Honey-block trap she has learned: how long she keeps a little in it (10-600 seconds)
   Trap:
@@ -438,6 +454,10 @@ Nanny:
     Score_Floor: -100
     # Per-(Nanny, little, action) cooldown after enacting any discipline.
     Discipline_Cooldown_Minutes: 5
+    # A nap as punishment (Strict and Warden, any time of day): the little is carried to a crib
+    # and kept in it this many seconds, then let out. She cannot send the same little again until
+    # the nap and the cooldown above are over.
+    Crib_Nap_Seconds: 180
     # Diaper-punishment duration range. AI chooses within these; BASIC
     # picks random within these.
     Diaper_Punishment_Min_Days: 1

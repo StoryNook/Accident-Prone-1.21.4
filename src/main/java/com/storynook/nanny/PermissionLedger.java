@@ -269,20 +269,26 @@ public final class PermissionLedger {
             + "|\\bi (really )?(need|have to|gotta|got to|wanna|want|must)\\b"
             + "|\\blet me\\b|\\bplease\\b");
     private static final Pattern PAST_OR_STATEMENT = Pattern.compile(
-            "\\bi (just |already )?(used|went|did|peed|pooped)\\b");
+            "\\bi (just |already )?(used|went|peed|pooped|did(?! (really )?(need|have|want)\\b))\\b");
 
     /**
      * The subject the little is asking permission for, or null.
      * POTTY when the message names the toilet/peeing AND is phrased as a request
      * ("can I", "may I", "I need", "please"); a past-tense report ("I used the potty")
      * or a plain statement ("the potty is over there") is not a request.
+     * Each sentence is judged on its own, so a report in one sentence does not cancel a
+     * request in the next ("I did need to pee. Can I use the toilet?" is a request).
      */
     public static Subject askedAbout(String message) {
         if (message == null) return null;
-        String m = message.toLowerCase(Locale.ROOT).replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
-        if (m.isEmpty()) return null;
+        StringBuilder kept = new StringBuilder();
+        for (String sentence : message.toLowerCase(Locale.ROOT).split("[.!?\\n]+")) {
+            String s = sentence.replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
+            if (s.isEmpty() || PAST_OR_STATEMENT.matcher(s).find()) continue;
+            kept.append(s).append(" | ");
+        }
+        String m = kept.toString();
         if (!POTTY_WORD.matcher(m).find()) return null;
-        if (PAST_OR_STATEMENT.matcher(m).find()) return null;
         if (!ASK_FORM.matcher(m).find()) return null;
         return Subject.POTTY;
     }

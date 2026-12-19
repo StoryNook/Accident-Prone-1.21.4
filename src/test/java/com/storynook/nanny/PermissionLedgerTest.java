@@ -199,7 +199,9 @@ class PermissionLedgerTest {
     @Test
     void asksForThePotty() {
         for (String s : new String[]{"can I use the potty", "may i go potty please", "nanny i need to pee",
-                "I need the bathroom", "can i go to the toilet?", "Could I PLEASE use the loo"}) {
+                "I need the bathroom", "can i go to the toilet?", "Could I PLEASE use the loo",
+                // a report in one sentence must not cancel the request in the next
+                "I don't need diapers. I did need to pee. Can I use teh toilet?", "I did need to pee, can I go potty"}) {
             assertEquals(Subject.POTTY, PermissionLedger.askedAbout(s), s);
         }
     }
@@ -207,7 +209,8 @@ class PermissionLedgerTest {
     @Test
     void notAskingForThePotty() {
         for (String s : new String[]{"the potty is over there", "I used the potty", "hello nanny",
-                "can I play outside", "i went pee already", "", null}) {
+                "can I play outside", "i went pee already", "I did it in the potty",
+                "I used the potty. Can I play outside?", "", null}) {
             assertNull(PermissionLedger.askedAbout(s), String.valueOf(s));
         }
     }

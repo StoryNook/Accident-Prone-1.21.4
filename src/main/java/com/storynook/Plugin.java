@@ -1195,6 +1195,13 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Default_Crafting_Mode", config.getString("Nanny.Default_Crafting_Mode", "BASIC"));
         globalConfig.put("Nanny_Default_Change_Threshold", config.getInt("Nanny.Default_Change_Threshold", 70));
         globalConfig.put("Nanny_Default_Feed_Threshold", config.getInt("Nanny.Default_Feed_Threshold", 14));
+        globalConfig.put("Nanny_Default_Bedtime", config.getBoolean("Nanny.Default_Bedtime", true));
+        globalConfig.put("Nanny_Default_Naps", config.getBoolean("Nanny.Default_Naps", true));
+        globalConfig.put("Nanny_Underwear_Allowed_Enabled", config.getBoolean("Nanny.Underwear_Allowed.Enabled", true));
+        globalConfig.put("Nanny_Underwear_Allowed_Min_Score_Sweet", config.getInt("Nanny.Underwear_Allowed.Min_Score.Sweet", 0));
+        globalConfig.put("Nanny_Underwear_Allowed_Min_Score_Caring", config.getInt("Nanny.Underwear_Allowed.Min_Score.Caring", 0));
+        globalConfig.put("Nanny_Underwear_Allowed_Min_Score_Strict", config.getInt("Nanny.Underwear_Allowed.Min_Score.Strict", 10));
+        globalConfig.put("Nanny_Underwear_Allowed_Min_Score_Warden", config.getInt("Nanny.Underwear_Allowed.Min_Score.Warden", 25));
         globalConfig.put("Nanny_Default_Hydration_Threshold", config.getInt("Nanny.Default_Hydration_Threshold", 30));
         globalConfig.put("Nanny_Default_Accident_Encouragement", config.getBoolean("Nanny.Default_Accident_Encouragement", false));
         globalConfig.put("Nanny_Default_Potty_Encouragement", config.getBoolean("Nanny.Default_Potty_Encouragement", true));
@@ -1269,6 +1276,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Score_Threshold_Severe", config.getInt("Nanny.Behavior.Score_Threshold_Severe", -90));
         globalConfig.put("Nanny_Behavior_Score_Floor", config.getInt("Nanny.Behavior.Score_Floor", -100));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes", 5));
+        globalConfig.put("Nanny_Behavior_Crib_Nap_Seconds", config.getInt("Nanny.Behavior.Crib_Nap_Seconds", 180));
         globalConfig.put("Nanny_Behavior_Diaper_Punishment_Min_Days", config.getInt("Nanny.Behavior.Diaper_Punishment_Min_Days", 1));
         globalConfig.put("Nanny_Behavior_Diaper_Punishment_Max_Days", config.getInt("Nanny.Behavior.Diaper_Punishment_Max_Days", 30));
         globalConfig.put("Nanny_Behavior_Diaper_Punishment_Violations_Before_Escalation", config.getInt("Nanny.Behavior.Diaper_Punishment_Violations_Before_Escalation", 3));

@@ -115,6 +115,16 @@ public class CribRegistry {
         return byId.size();
     }
 
+    /** A snapshot of every registered crib (cribs in loaded chunks only). */
+    public List<Crib> all() {
+        return new ArrayList<>(byId.values());
+    }
+
+    /** True when a little is currently held in this crib. */
+    public boolean isOccupied(UUID cribId) {
+        return cribId != null && littleToCrib.containsValue(cribId);
+    }
+
     /**
      * Finds the nearest registered new-system crib to the given coordinates,
      * within {@code radius} blocks. Does NOT search legacy armor-stand cribs;

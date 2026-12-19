@@ -110,6 +110,10 @@ public class NannyData {
     private boolean homeAreaSeeded = true;
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
     private boolean handWork;
+    /** She takes the little to bed at night (a crib in her home). */
+    private boolean bedtimeEnabled;
+    /** She puts the little down for a nap when they say they are tired. */
+    private boolean napsEnabled;
     private int changeThreshold;
     private int feedThreshold;
     private int hydrationThreshold;
@@ -246,6 +250,10 @@ public class NannyData {
         this.miningHelp = true;
         this.tidyChests = true;
         this.handWork = true;
+        Object bedtimeObj = globalConfig.getOrDefault("Nanny_Default_Bedtime", true);
+        this.bedtimeEnabled = !Boolean.FALSE.equals(bedtimeObj);
+        Object napsObj = globalConfig.getOrDefault("Nanny_Default_Naps", true);
+        this.napsEnabled = !Boolean.FALSE.equals(napsObj);
         this.skinUrl = "";
 
         Object changeObj = globalConfig.getOrDefault("Nanny_Default_Change_Threshold", 70);
@@ -432,6 +440,8 @@ public class NannyData {
         config.set("miningHelp", miningHelp);
         config.set("tidyChests", tidyChests);
         config.set("handWork", handWork);
+        config.set("bedtimeEnabled", bedtimeEnabled);
+        config.set("napsEnabled", napsEnabled);
         config.set("changeThreshold", changeThreshold);
         config.set("feedThreshold", feedThreshold);
         config.set("hydrationThreshold", hydrationThreshold);
@@ -663,6 +673,8 @@ public class NannyData {
         data.miningHelp = config.getBoolean("miningHelp", true);
         data.tidyChests = config.getBoolean("tidyChests", true);
         data.handWork = config.getBoolean("handWork", true);
+        data.bedtimeEnabled = config.getBoolean("bedtimeEnabled", true);
+        data.napsEnabled = config.getBoolean("napsEnabled", true);
 
         data.changeThreshold = config.getInt("changeThreshold", 70);
         data.feedThreshold = config.getInt("feedThreshold", 14);
@@ -1103,6 +1115,10 @@ public class NannyData {
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
     public boolean isHandWork() { return handWork; }
     public void setHandWork(boolean v) { this.handWork = v; }
+    public boolean isBedtimeEnabled() { return bedtimeEnabled; }
+    public void setBedtimeEnabled(boolean v) { this.bedtimeEnabled = v; }
+    public boolean isNapsEnabled() { return napsEnabled; }
+    public void setNapsEnabled(boolean v) { this.napsEnabled = v; }
 
     public Map<String, Boolean> getCustomSettings() {
         if (customSettings == null) customSettings = new HashMap<>();

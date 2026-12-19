@@ -756,6 +756,14 @@ public class NannyChatEngine implements Listener {
             if (!isAiTier && category == null) continue;
             if (category == null) category = "general";
 
+            // "I'm tired": she treats it as a request for bed. With no crib she can use, she says so
+            // (and that is her answer); otherwise the usual reply follows.
+            if ("keyword_tired".equals(category)
+                    && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
+                    && answerTiredWithNoCrib(speaker, data, nanny)) {
+                continue;
+            }
+
             // Reply gate: decide in code, before any AI request is queued. AI tier only;
             // the written-line tier above is untouched. Mechanical behaviour-word scoring
             // lives in BehaviorSignals (its own chat listener) and is not affected. A
@@ -996,6 +1004,23 @@ public class NannyChatEngine implements Listener {
             default:
                 return true;
         }
+    }
+
+    /** True when the little asked for bed and she had no crib to use, and has said so. */
+    private boolean answerTiredWithNoCrib(Player speaker, NannyData data, NannyEntity nanny) {
+        NannyCareEngine careEngine = manager.getCareEngine();
+        com.storynook.nanny.tasks.carry.CribDestination cribs = careEngine == null ? null : careEngine.getCribDestination();
+        if (cribs == null) return false;
+        if (cribs.askForBed(data, speaker) != com.storynook.nanny.tasks.carry.CribDestination.AskResult.NO_CRIB) {
+            return false;
+        }
+        String line = pickBasicLine("no_crib_for_bed", data);
+        if (line == null) return false;
+        long now = System.currentTimeMillis();
+        lastChatReply.put(data.getNannyUUID(), now);
+        lastResponse.put(data.getNannyUUID(), now);
+        broadcast(nanny, data, applyPlaceholders(line, speaker, data), speaker);
+        return true;
     }
 
     private int countWords(String message) {

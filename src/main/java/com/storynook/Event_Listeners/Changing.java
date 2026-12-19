@@ -535,6 +535,21 @@ public class Changing implements Listener{
     }
 
     /**
+     * What a removed diaper or underwear turns into when it is NOT soiled enough for
+     * {@link #createDirtyDiaperItem}: the plain clean item of its type (the same item the player
+     * flow hands back), so nothing vanishes. Null when the item is a soiled one or unknown.
+     */
+    public static ItemStack createCleanReturnItem(int underwearType, int wetness, int fullness) {
+        switch (com.storynook.nanny.RemovedItemKind.classify(underwearType, wetness, fullness)) {
+            case CLEAN_UNDIES: return com.storynook.items.underwear.Underwear();
+            case CLEAN_PULLUP: return com.storynook.items.underwear.Pullup();
+            case CLEAN_DIAPER: return com.storynook.items.underwear.Diaper();
+            case CLEAN_THICK_DIAPER: return com.storynook.items.underwear.ThickDiaper();
+            default: return null;
+        }
+    }
+
+    /**
      * Tracks littles currently in a Nanny-driven timed change. Keyed by little
      * UUID — at most one Nanny may change a given little at a time. Cleared
      * by the timer on both success and cancellation paths.

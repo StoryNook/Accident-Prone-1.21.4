@@ -34,6 +34,8 @@ public class DisciplineDispatcher {
             List.of("LEASH_WARD", "BINDING_LEGGINGS", "DIAPER_PUNISHMENT");
     /** The trap as a discipline: a time out in a trap she knows. */
     private static final String TRAP_ACTION = "TRAP_USE";
+    /** A nap in a crib as a discipline (Strict and Warden: they may place a little in a crib). */
+    private static final String CRIB_NAP_ACTION = "CRIB_NAP";
     private static final List<String> EVENT_ACTIONS =
             List.of("FORCE_FEED_LAXATIVE", "HYPNOSIS_USE");
 
@@ -104,6 +106,15 @@ public class DisciplineDispatcher {
         }
     }
 
+    /**
+     * Is the crib nap one of the punishments she may pick now? Her mood must allow crib placement,
+     * the nap must not be cooling down (so she cannot chain naps) and a usable crib must exist;
+     * with no crib she simply picks among the others as before.
+     */
+    public static boolean cribNapOffered(boolean moodAllowsCrib, boolean inCooldown, boolean usableCrib) {
+        return moodAllowsCrib && !inCooldown && usableCrib;
+    }
+
     public static String pickLeastSevere(List<String> active) {
         return active.stream()
                 .min((a, b) -> Integer.compare(severityRank(a), severityRank(b)))
@@ -139,6 +150,7 @@ public class DisciplineDispatcher {
             // The trap is not kept in the persistent list (she lets them out by herself),
             // but it is offered here with the same weight as the leash.
             if (trapOffered(data, little)) candidates.add(TRAP_ACTION);
+            if (cribNapOffered(data, little)) candidates.add(CRIB_NAP_ACTION);
             if (!candidates.isEmpty()) {
                 String pick = candidates.get(random.nextInt(candidates.size()));
                 enact(data, little, pick, null);
@@ -154,6 +166,7 @@ public class DisciplineDispatcher {
             events.add(act);
         }
         if (trapOffered(data, little)) events.add(TRAP_ACTION);
+        if (cribNapOffered(data, little)) events.add(CRIB_NAP_ACTION);
         if (!events.isEmpty()) {
             String pick = events.get(random.nextInt(events.size()));
             enact(data, little, pick, null);
@@ -273,6 +286,10 @@ public class DisciplineDispatcher {
             enactTrap(data, little);
             return;
         }
+        if (CRIB_NAP_ACTION.equals(capName)) {
+            enactCribNap(data, little);
+            return;
+        }
         boolean persistent = PERSISTENT_ACTIONS.contains(capName);
 
         // Apply cooldown immediately so concurrent enacts can't double-fire
@@ -316,6 +333,34 @@ public class DisciplineDispatcher {
         } catch (RuntimeException e) {
             // The order stands even if the line could not be said.
         }
+    }
+
+    /**
+     * The nap as a punishment: the little is carried to a crib at any time of day and kept in it
+     * for Nanny.Behavior.Crib_Nap_Seconds. It counts as a discipline (cooldown, line, log) only
+     * when the order was made. Like the trap it is not tied to the little's comfort switches.
+     */
+    private void enactCribNap(NannyData data, Player little) {
+        com.storynook.nanny.tasks.carry.CribDestination cribs = careEngine == null ? null : careEngine.getCribDestination();
+        long napMs = Math.max(10, configInt("Nanny_Behavior_Crib_Nap_Seconds", 180)) * 1000L;
+        if (cribs == null || !cribs.orderPunishmentNap(data, little, napMs)) {
+            plugin.getLogger().info("[Discipline] crib nap for " + little.getName() + " not ordered: no usable crib");
+            return;
+        }
+        long cooldownMs = configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5) * 60_000L;
+        data.getDisciplineCooldowns()
+                .computeIfAbsent(little.getUniqueId(), k -> new HashMap<>())
+                .put(CRIB_NAP_ACTION, System.currentTimeMillis() + napMs + cooldownMs);
+        plugin.getLogger().info("[Discipline] crib nap ordered for " + little.getName() + " ("
+                + (napMs / 1000L) + "s, " + data.getName() + ")");
+        careEngine.speakPostAction(little, "crib_nap_punishment");
+    }
+
+    private boolean cribNapOffered(NannyData data, Player little) {
+        com.storynook.nanny.tasks.carry.CribDestination cribs = careEngine == null ? null : careEngine.getCribDestination();
+        return cribNapOffered(NannyPolicy.allows(data, Capability.CRIB_PLACEMENT),
+                isInCooldown(data, little, CRIB_NAP_ACTION),
+                cribs != null && cribs.canOrderPunishmentNap(data, little));
     }
 
     private com.storynook.nanny.house.TrapService trapService() {

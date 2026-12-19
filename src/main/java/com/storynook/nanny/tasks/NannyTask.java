@@ -31,6 +31,13 @@ public interface NannyTask {
      */
     Result act(NannyEntity nanny, NannyData data, Player little);
 
+    /**
+     * True when her eyes should stay on her work while this task is active and she is within
+     * reach of it (she stops turning her head to the nearest player). Put back automatically
+     * the tick the task ends or is replaced.
+     */
+    default boolean holdsGaze() { return false; }
+
     /** Action range in blocks. Default 3.0 matches the existing isWithinActionRange check. */
     default double actionRangeBlocks() { return 3.0; }
 

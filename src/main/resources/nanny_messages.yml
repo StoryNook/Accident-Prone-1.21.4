@@ -2437,6 +2437,40 @@ carried_to_crib:
     - "Sleep. Whether {you} want to or not."
     - "Nanny carries. {you} sleep."
 
+# She is asked for bed ("I'm tired") but has no crib she can use.
+no_crib_for_bed:
+  SWEET:
+    - "Oh, sleepy {little}? Nanny can't find a free crib with a bed nearby, but come and cuddle up."
+    - "I would tuck {you} in, sweetheart, but there is no free crib for {you} right now."
+    - "No crib is free, {little}. Let's find somewhere cozy to rest."
+  CARING:
+    - "{little}, there is no free crib with a whole bed that I can use right now."
+    - "I can't find a crib for {you} to nap in, dear. Rest somewhere quiet for now."
+    - "No crib is ready, {little}. We'll sort one out."
+  STRICT:
+    - "There's no crib I can put {you} in right now, {little}. Rest where {you} are."
+    - "No free crib. {you} will have to manage until there is one."
+    - "I would put {you} down, {little}, but there is no crib to use."
+  WARDEN:
+    - "No crib is free, {little}. {you} get a reprieve this time."
+    - "There is nowhere to put {you} down just now. Don't get used to it."
+    - "No crib, no nap. Count yourself lucky, {little}."
+
+# She sends a little to the crib for a nap as a punishment.
+crib_nap_punishment:
+  SWEET:
+    - "Oh dear, {little}, time for a little nap in the crib to think about it."
+    - "Come along, sweetheart. A quiet nap will help {you} settle."
+  CARING:
+    - "That's enough, {little}. A nap in the crib will do {you} good."
+    - "Into the crib for a rest, {little}, and think about what happened."
+  STRICT:
+    - "Crib. A nap will give {you} time to think, {little}."
+    - "That's enough. Into the crib, {little}, and stay there."
+  WARDEN:
+    - "Nap time, {little}. {you} stay in the crib until Nanny says."
+    - "Into the crib. {you} will rest and think about what {you} did."
+
 carried_to_toilet:
   SWEET: []
   CARING:

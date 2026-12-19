@@ -571,11 +571,29 @@ Code: `tasks/carry/HighchairDestination`, `HighchairRegistry.findNearestFree`. T
 
 ## Bedtime
 
-A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a bed in it, when one is within 32 blocks. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). A crib counts as having a bed when a whole bed starts in the crib's cell, whichever way the bed lies (it need not line up with the way the crib was turned). She tucks them in: they are laid in the crib's bed asleep, so the night can pass as usual. A bed's "occupied" mark left behind by her own lying down is cleared when she gets up and before a little is put to bed (`furniture/BedState`).
+A Nanny who may place littles in cribs (the Crib Placement permission) also keeps bedtime. During the hours a player can sleep, a little who is awake and not already in a bed is carried to a free crib with a whole bed in it. With a home set, the little must be inside her home and any free crib in the home will do (she carries them the whole way); with no home, a crib within 32 blocks of the little. Cribs only count while their chunk is loaded, and only the current display-entity cribs: old armor-stand cribs from earlier versions are not used for bedtime. It ranks below every care need. A little who gets out is put back. In the morning she lets them out again ("Good morning"). A crib counts as having a bed when a whole bed starts in the crib's cell, whichever way the bed lies (it need not line up with the way the crib was turned). She tucks them in: they are laid in the crib's bed asleep, so the night can pass as usual. A bed's "occupied" mark left behind by her own lying down is cleared when she gets up and before a little is put to bed (`furniture/BedState`).
 
 A little in a crib stays there. Round the bed stands an unseen wall, three blocks high: barrier blocks shown to that player alone, and only where there is no real block. Their own game stops them at it; nobody else sees or touches it and nothing is placed in the world, so others can walk right up to the crib. Should they still end up outside (standing up from the bed on the far side, say) they are put back on the bed. Being hit, a teleport command, or someone else breaking the bed still frees them. Whom she put to bed is marked on the player, so she still lets them out in the morning after a server restart. A little she laid down for a rest in the daytime is let out once they have eaten, or after three minutes at most.
 
-Code: `tasks/carry/CribDestination`. Test event: `nanny_bedtime` (`crib`, `wake`).
+Each Nanny has two switches on the Behavior tab (new Nannies start with `Nanny.Default_Bedtime` and `Nanny.Default_Naps`, both true): **Bedtime** (the night trip above) and **Naps**. With Naps on, a little who says they are tired (the "tired" chat keyword, any time of day) gets a two minute request for bed: she carries them to a crib by the same rules, whatever the clock says, and lets them out after three minutes. If no crib can be used (none in range or home, all taken, no whole bed) she says so in one line (`no_crib_for_bed` in `nanny_messages.yml`).
+
+**Nap as punishment.** Strict and Warden (any mood that may place cribs) can pick a nap in the crib as a discipline, like the trap, at any time of day, with the same crib rules. The little stays in the crib `Nanny.Behavior.Crib_Nap_Seconds` (default 180), then is let out. It is not tied to the Bedtime or Naps switches (the other punishments are not tied to comfort switches either), has its own cooldown (the nap plus `Discipline_Cooldown_Minutes`) so naps cannot be chained, and is left out of the choice when no crib is usable. It logs `[Discipline] crib nap ordered ...`.
+
+When it is night (or a little asked for bed) and she does not take the little to bed, the log says once, with the prefix `[carry]`, which condition is in the way: carrying off, Bedtime/Naps switch off, mood, cooldown, high chair, stuck on a hyper mess, riding something, asleep, outside home, no crib, all cribs taken, no whole bed. It repeats only if the reason changes.
+
+Code: `tasks/carry/CribDestination`, rules in `tasks/carry/BedtimePlan` (tested). Test event: `nanny_bedtime` (`crib`, `nap`, `punishment_nap`, `wake`).
+
+## Underwear instead of a diaper
+
+With `Nanny.Underwear_Allowed.Enabled` (default true), a little in plain underwear whose behaviour score is at or above the number for her mood (`Min_Score`: Sweet 0, Caring 0, Strict 10, Warden 25) is left in it; below it she puts a diaper on as before. A diaper punishment, or a score below `Provided_Supplies.Harsh_Below_Score`, always means a diaper. Wet or messy underwear is still changed into a diaper by the normal change. Code: `nanny/UnderwearPolicy` (tested), used by `EquipDiaperTask`.
+
+## What comes off is never lost
+
+When she changes a little, the removed item goes where it did before if it is properly soiled (her inventory, then a pail). A clean item of any type, or underwear only a little wet, goes back into the little's inventory (dropped at their feet if it is full), as when a player changes them. Code: `RemovedItemKind` (tested), `Changing.createCleanReturnItem`.
+
+## Eyes on the crafting table
+
+While she makes diapers at the crafting table she no longer turns her head to the nearest player: her "look at players" switch is held off while the task is active and she is at the table, and put back the tick it ends or another task takes over (`GazeHold`, `NannyTask.holdsGaze`).
 
 ## Her home area
 

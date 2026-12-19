@@ -183,6 +183,17 @@ public final class ChangeTask implements NannyTask {
                     }
                 }
             }
+            if (soiled == null) {
+                // Clean or only lightly used: nothing for a pail. It goes back to the little (at their
+                // feet if their inventory is full), as when a player changes them.
+                ItemStack back = Changing.createCleanReturnItem(preType, preWet, preMess);
+                if (back != null) {
+                    java.util.Map<Integer, ItemStack> left = little.getInventory().addItem(back);
+                    for (ItemStack drop : left.values()) {
+                        little.getWorld().dropItemNaturally(little.getLocation(), drop);
+                    }
+                }
+            }
             nanny.faceLocation(little.getEyeLocation());
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
