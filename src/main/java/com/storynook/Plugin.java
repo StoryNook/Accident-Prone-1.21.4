@@ -569,6 +569,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         new com.storynook.furniture.ContainmentEventListener(this, cribRegistry, knockbackTracker),
         carryManager,
         new com.storynook.nanny.tasks.carry.CarryDamageListener(),
+        new com.storynook.nanny.LeashFallListener(),
         new com.storynook.nanny.DangerListener(),
         new com.storynook.nanny.tasks.carry.HipSeatListener(),
         new com.storynook.furniture.carry.CarryPickupListener(this, carryManager),

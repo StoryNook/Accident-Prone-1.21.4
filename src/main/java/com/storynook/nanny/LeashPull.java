@@ -52,6 +52,28 @@ public final class LeashPull {
         return new Decision(Action.TUG, tugStrength(distance - length));
     }
 
+    /** Beyond this many lengths of walking path (round a corner, through a doorway) she snaps the little back. */
+    public static final double PATH_SNAP_FACTOR = 3.0;
+
+    /**
+     * Like {@link #decide(boolean, boolean, double, double)} but with the distance measured along her
+     * trail when she is out of sight. The rule: {@code straight} is the straight-line distance and
+     * {@code effective} is what counts as "how far": the straight line when she is in view, the walking
+     * path (little to a trail point, then along her footsteps to her) when she is not. The tug starts
+     * when {@code effective} passes the length (so a wall between them never counts as close, and a
+     * bend in the path only counts for the extra walking it really is). The snap uses the straight
+     * line beyond twice the length, or the path beyond three lengths.
+     */
+    public static Decision decide(boolean held, boolean sameWorld, double straight, double effective, double length) {
+        if (held) return Decision.NONE;
+        if (length < 1) length = 1;
+        if (!sameWorld) return Decision.SNAP;
+        if (effective < straight) effective = straight;
+        if (effective <= length) return Decision.NONE;
+        if (straight > length * SNAP_FACTOR || effective > length * PATH_SNAP_FACTOR) return Decision.SNAP;
+        return new Decision(Action.TUG, tugStrength(effective - length));
+    }
+
     /** Tug speed for this many blocks past the length, capped. */
     public static double tugStrength(double excess) {
         if (excess <= 0) return 0;
@@ -75,10 +97,25 @@ public final class LeashPull {
      */
     public static final class Stuck {
         private int ticks;
+        private int dropTicks;
         private double ax, ay, az;
 
         /** Call when the decision was not a TUG (or after a snap). */
-        public void reset() { ticks = 0; }
+        public void reset() { ticks = 0; dropTicks = 0; }
+
+        /**
+         * The tug was held back at an edge with a big drop. Returns true once that has gone on for
+         * {@link LeashGround#DROP_HOLD_TICKS}: the little should be placed beside her now.
+         */
+        public boolean heldAtEdge(int dtTicks) {
+            dropTicks += Math.max(1, dtTicks);
+            if (dropTicks < LeashGround.DROP_HOLD_TICKS) return false;
+            dropTicks = 0;
+            return true;
+        }
+
+        /** The tug is going ahead again (no edge in the way). */
+        public void edgeClear() { dropTicks = 0; }
 
         /**
          * @param dtTicks ticks since the last call

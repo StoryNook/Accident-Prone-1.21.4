@@ -94,6 +94,9 @@ public class NannyCareEngine {
     private int leashRun;
     private final java.util.Map<UUID, LeashPull.Stuck> leashStuck = new java.util.HashMap<>();
     private final java.util.Map<UUID, Long> leashSnapLogAt = new java.util.HashMap<>();
+    /** Each Nanny's footsteps while someone is leashed to her (by Nanny id), and each little's progress along them. */
+    private final java.util.Map<UUID, LeashTrailState> leashTrails = new java.util.HashMap<>();
+    private final java.util.Map<UUID, Integer> leashProgress = new java.util.HashMap<>();
     /** Longest gap between two "snapped back" log lines for the same little. */
     private static final long LEASH_SNAP_LOG_GAP_MS = 30_000L;
     /**
@@ -585,7 +588,7 @@ public class NannyCareEngine {
     /**
      * Every 2 ticks: pulls each leashed little toward her Nanny (see {@link LeashPull}), draws the
      * visible line every 4th run and releases leashes whose timer ran out. Does nothing for a Nanny
-     * with nobody leashed.
+     * with nobody leashed (her trail is dropped too).
      */
     private void leashTick() {
         if (!plugin.citizensEnabled) return;
@@ -594,11 +597,23 @@ public class NannyCareEngine {
         long now = System.currentTimeMillis();
         for (NannyEntity entity : manager.getActiveNannies().values()) {
             NannyData data = entity.getData();
-            if (data.getLeashedUntil().isEmpty()) continue;
+            if (data.getLeashedUntil().isEmpty()) {
+                if (!leashTrails.isEmpty()) leashTrails.remove(data.getNannyUUID());
+                continue;
+            }
             if (length < 0) length = leashLength();
+            // Her footsteps, for leading the little through doorways (one position read per Nanny).
+            LeashTrailState trail = null;
+            org.bukkit.entity.Entity npc = entity.getNpcEntity();
+            if (npc != null && npc.isValid()) {
+                Location l = npc.getLocation();
+                trail = leashTrails.computeIfAbsent(data.getNannyUUID(), k -> new LeashTrailState());
+                if (trail.world != l.getWorld()) { trail.trail.clear(); trail.world = l.getWorld(); }
+                trail.trail.offer(l.getX(), l.getY(), l.getZ());
+            }
             for (UUID id : new java.util.ArrayList<>(data.getLeashedUntil().keySet())) {
                 try {
-                    leashStep(entity, data, id, length, draw, now);
+                    leashStep(entity, data, id, length, draw, now, trail);
                 } catch (Throwable t) {
                     plugin.getLogger().warning("[Discipline] leash step failed: " + t);
                 }
@@ -606,13 +621,21 @@ public class NannyCareEngine {
         }
     }
 
-    private void leashStep(NannyEntity entity, NannyData data, UUID littleId, double length, boolean draw, long now) {
+    /** One Nanny's footsteps and the world they were taken in. */
+    private static final class LeashTrailState {
+        org.bukkit.World world;
+        final LeashTrail trail = new LeashTrail();
+    }
+
+    private void leashStep(NannyEntity entity, NannyData data, UUID littleId, double length, boolean draw, long now,
+                           LeashTrailState ts) {
         Long until = data.getLeashedUntil().get(littleId);
         if (until == null || until == 0L) return;
         if (now >= until) {
             manager.releaseLeash(data.getNannyUUID(), littleId);
             leashStuck.remove(littleId);
             leashSnapLogAt.remove(littleId);
+            leashProgress.remove(littleId);
             return;
         }
         Player little = Bukkit.getPlayer(littleId);
@@ -626,14 +649,35 @@ public class NannyCareEngine {
         boolean held = leashHeld(little, npc);
         boolean same = a.getWorld() != null && a.getWorld().equals(b.getWorld());
         double dist = same ? a.distance(b) : 0;
-        LeashPull.Decision d = LeashPull.decide(held, same, dist, length);
-        LeashPull.Stuck stuck = leashStuck.computeIfAbsent(littleId, k -> new LeashPull.Stuck());
-        String why = "too far";
-        if (d.action() == LeashPull.Action.TUG && stuck.tugged(b.getX(), b.getY(), b.getZ(), 2)) {
-            d = LeashPull.Decision.SNAP;
-            why = "stuck";
+
+        // Where to pull: straight at her when she is in view, else toward her trail (see LeashRoute).
+        // Costs one ray trace when she is more than 2.5 blocks away, up to three more when she is out of view.
+        double effective = dist;
+        double tx = a.getX(), tz = a.getZ();
+        boolean routed = false;
+        LeashTrail trail = ts != null && same && ts.world == a.getWorld() ? ts.trail : null;
+        if (!held && same && trail != null && !trail.isEmpty() && dist > 2.5) {
+            org.bukkit.World w = b.getWorld();
+            double lx = b.getX(), ly = b.getY(), lz = b.getZ();
+            int cached = leashProgress.getOrDefault(littleId, trail.oldest());
+            LeashRoute.Choice c = LeashRoute.choose(trail, cached, lx, ly, lz,
+                    () -> clearLine(w, lx, ly + 1.2, lz, a.getX(), a.getY() + 1.2, a.getZ()),
+                    seq -> clearLine(w, lx, ly + 1.2, lz, trail.x(seq), trail.y(seq) + 1.2, trail.z(seq)));
+            if (c.kind() == LeashRoute.Kind.HER) {
+                leashProgress.put(littleId, trail.newest());
+            } else {
+                routed = true;
+                leashProgress.put(littleId, c.seq());
+                tx = trail.x(c.seq());
+                tz = trail.z(c.seq());
+                effective = LeashTrail.dist(lx, ly, lz, trail.x(c.seq()), trail.y(c.seq()), trail.z(c.seq()))
+                        + trail.pathLengthFrom(c.seq(), a.getX(), a.getY(), a.getZ(), lx, ly, lz);
+            }
         }
-        if (d.action() != LeashPull.Action.TUG) stuck.reset();
+
+        LeashPull.Decision d = LeashPull.decide(held, same, dist, effective, length);
+        LeashPull.Stuck stuck = leashStuck.computeIfAbsent(littleId, k -> new LeashPull.Stuck());
+        String why = routed ? "too far along her path" : "too far";
         if (!same && d.action() == LeashPull.Action.SNAP_BACK) why = "other world";
 
         if (d.action() != LeashPull.Action.NONE && little.isInsideVehicle()) {
@@ -642,23 +686,62 @@ public class NannyCareEngine {
             if (d.action() == LeashPull.Action.TUG) { d = LeashPull.Decision.SNAP; why = "in a vehicle"; }
         }
 
+        double ux = 0, uz = 0;
+        boolean step = false;
         if (d.action() == LeashPull.Action.TUG) {
-            double dx = a.getX() - b.getX(), dz = a.getZ() - b.getZ();
+            double dx = tx - b.getX(), dz = tz - b.getZ();
             double h = Math.sqrt(dx * dx + dz * dz);
+            boolean hold = false;
             if (h > 0.01) {
-                org.bukkit.util.Vector v = little.getVelocity();
-                double vy = v.getY();
-                // Never push downward (no fall damage from the lead); hop up a step when she is higher.
-                if (a.getY() - b.getY() > 0.5 && little.isOnGround()) vy = Math.max(vy, 0.3);
-                little.setVelocity(new org.bukkit.util.Vector(dx / h * d.strength(), vy, dz / h * d.strength()));
+                ux = dx / h;
+                uz = dz / h;
+                // Never lead them off an edge: look at the ground a step ahead.
+                org.bukkit.World w = b.getWorld();
+                int fy = (int) Math.floor(b.getY() + 0.01);
+                boolean[] hazard = new boolean[1];
+                int drop = dropColumn(w, (int) Math.floor(b.getX() + ux * 1.2), fy, (int) Math.floor(b.getZ() + uz * 1.2), hazard);
+                if (hazardAt(w, (int) Math.floor(b.getX() + ux * 1.2), fy, (int) Math.floor(b.getZ() + uz * 1.2))) hazard[0] = true;
+                hold = LeashGround.holdAtEdge(drop, hazard[0]);
+                if (!hold) {
+                    // A one-block step right in front of the little is hopped; anything lower is walked.
+                    org.bukkit.block.Block st = w.getBlockAt((int) Math.floor(b.getX() + ux * 0.7), fy,
+                            (int) Math.floor(b.getZ() + uz * 0.7));
+                    if (!st.isPassable()) {
+                        step = LeashGround.isStep(st.getBoundingBox().getMaxY() - b.getY(),
+                                st.getRelative(org.bukkit.block.BlockFace.UP).isPassable()
+                                        && st.getRelative(org.bukkit.block.BlockFace.UP, 2).isPassable());
+                    }
+                }
             }
+            if (hold) {
+                // Held at the edge: no push; after about 2 seconds she has them placed beside her instead.
+                if (stuck.heldAtEdge(2)) { d = LeashPull.Decision.SNAP; why = "big drop ahead"; }
+            } else {
+                stuck.edgeClear();
+                if (stuck.tugged(b.getX(), b.getY(), b.getZ(), 2)) { d = LeashPull.Decision.SNAP; why = "stuck"; }
+            }
+            if (hold && d.action() == LeashPull.Action.TUG) { ux = 0; uz = 0; }
+        }
+        if (d.action() != LeashPull.Action.TUG) stuck.reset();
+
+        if (d.action() == LeashPull.Action.TUG) {
+            if (ux != 0 || uz != 0) {
+                double s = LeashGround.strength(d.strength(), a.getY(), b.getY());
+                org.bukkit.util.Vector v = little.getVelocity();
+                // No downward push and no launch: only the step hop ever adds upward speed.
+                double vy = LeashGround.vertical(v.getY(), little.isOnGround(), step);
+                little.setVelocity(new org.bukkit.util.Vector(ux * s, vy, uz * s));
+            }
+            LeashFallListener.guard().pulled(littleId, now);
         } else if (d.action() == LeashPull.Action.SNAP_BACK) {
-            Location dest = safeSpotBeside(a);
+            Location dest = snapSpot(a, trail);
             dest.setYaw(b.getYaw());
             dest.setPitch(b.getPitch());
+            LeashFallListener.guard().pulled(littleId, now);
             little.teleport(dest);
             little.setFallDistance(0f);
             little.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+            leashProgress.remove(littleId);
             Long last = leashSnapLogAt.get(littleId);
             if (last == null || now - last >= LEASH_SNAP_LOG_GAP_MS) {
                 leashSnapLogAt.put(littleId, now);
@@ -683,6 +766,98 @@ public class NannyCareEngine {
         }
     }
 
+    /** True when no solid block lies on the straight line between the two points (one ray trace). */
+    private static boolean clearLine(org.bukkit.World w, double fx, double fy, double fz, double tx, double ty, double tz) {
+        double dx = tx - fx, dy = ty - fy, dz = tz - fz;
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (len < 0.5) return true;
+        return w.rayTraceBlocks(new Location(w, fx, fy, fz), new org.bukkit.util.Vector(dx / len, dy / len, dz / len),
+                len, org.bukkit.FluidCollisionMode.NEVER, true) == null;
+    }
+
+    private static boolean hazardType(Material m) {
+        return m == Material.LAVA || m == Material.FIRE || m == Material.SOUL_FIRE || m == Material.MAGMA_BLOCK
+                || m == Material.CACTUS || m == Material.CAMPFIRE || m == Material.SOUL_CAMPFIRE;
+    }
+
+    /** Fire or lava where the little would stand or have their head. */
+    private static boolean hazardAt(org.bukkit.World w, int x, int feetY, int z) {
+        return hazardType(w.getBlockAt(x, feetY, z).getType()) || hazardType(w.getBlockAt(x, feetY + 1, z).getType());
+    }
+
+    /**
+     * How far one would fall in this column from a floor at feetY-1: open blocks below it until ground
+     * (a scan of 6 reaching nothing counts as 6). Water counts as ground; a hazard or the void sets {@code hazard}.
+     */
+    private static int dropColumn(org.bukkit.World w, int x, int feetY, int z, boolean[] hazard) {
+        int minY = w.getMinHeight();
+        for (int i = 1; i <= 6; i++) {
+            int y = feetY - i;
+            if (y < minY) { hazard[0] = true; return 6; }
+            org.bukkit.block.Block bl = w.getBlockAt(x, y, z);
+            if (hazardType(bl.getType())) { hazard[0] = true; return i - 1; }
+            if (bl.isLiquid() || !bl.isPassable()) return i - 1;
+        }
+        return 6;
+    }
+
+    private static final int[][] BESIDE = {
+            {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}};
+
+    /**
+     * Where a snapped-back little is placed: a safe spot BEHIND her on the path she just walked (about
+     * 2 blocks back, then the points around it), else beside her; her own spot if nothing is usable.
+     * Safe means solid ground, two blocks of headroom, not in a door/trapdoor/gate, no lava or fire,
+     * and preferably no drop of more than 3 blocks right next to it (see {@link LeashSpot}).
+     */
+    private static Location snapSpot(Location her, LeashTrail trail) {
+        org.bukkit.World w = her.getWorld();
+        int hy = her.getBlockY();
+        // Candidate list, best first: trail points (each as is, then one block up for slabs/stairs), then beside her.
+        java.util.List<int[]> cands = new java.util.ArrayList<>();
+        if (trail != null && !trail.isEmpty()) {
+            int s0 = trail.seqBehind(2.0, her.getX(), her.getY(), her.getZ());
+            for (int s : new int[] {s0, s0 + 1, s0 - 1}) {
+                if (s < trail.oldest() || s > trail.newest()) continue;
+                int bx = (int) Math.floor(trail.x(s)), by = (int) Math.floor(trail.y(s)), bz = (int) Math.floor(trail.z(s));
+                cands.add(new int[] {bx, by, bz});
+                cands.add(new int[] {bx, by + 1, bz});
+            }
+        }
+        int bx = her.getBlockX(), bz = her.getBlockZ();
+        for (int dy : new int[] {0, 1, -1}) for (int[] o : BESIDE) cands.add(new int[] {bx + o[0], hy + dy, bz + o[1]});
+        int pick = LeashSpot.choose(cands.size(), i -> {
+            int[] c = cands.get(i);
+            // Never somewhere far above or below her, or far off: it would only be tugged again.
+            if (Math.abs(c[1] - her.getY()) > 3 || Math.abs(c[0] + 0.5 - her.getX()) > 6 || Math.abs(c[2] + 0.5 - her.getZ()) > 6)
+                return LeashSpot.Quality.BAD;
+            return spotQuality(w, c[0], c[1], c[2]);
+        });
+        if (pick < 0) return her.clone();
+        int[] c = cands.get(pick);
+        return new Location(w, c[0] + 0.5, c[1], c[2] + 0.5);
+    }
+
+    private static LeashSpot.Quality spotQuality(org.bukkit.World w, int x, int y, int z) {
+        org.bukkit.block.Block feet = w.getBlockAt(x, y, z);
+        org.bukkit.block.Block head = feet.getRelative(org.bukkit.block.BlockFace.UP);
+        org.bukkit.block.Block floor = feet.getRelative(org.bukkit.block.BlockFace.DOWN);
+        if (!feet.isPassable() || feet.isLiquid() || !head.isPassable() || head.isLiquid()) return LeashSpot.Quality.BAD;
+        if (floor.isPassable() || floor.isLiquid() || hazardType(floor.getType())) return LeashSpot.Quality.BAD;
+        if (hazardType(feet.getType()) || hazardType(head.getType())) return LeashSpot.Quality.BAD;
+        if (isDoorway(feet.getType()) || isDoorway(head.getType())) return LeashSpot.Quality.BAD;
+        boolean[] hazard = new boolean[1];
+        for (int[] o : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            hazard[0] = false;
+            if (LeashGround.holdAtEdge(dropColumn(w, x + o[0], y, z + o[1], hazard), hazard[0])) return LeashSpot.Quality.EDGE;
+        }
+        return LeashSpot.Quality.GOOD;
+    }
+
+    private static boolean isDoorway(Material m) {
+        return org.bukkit.Tag.DOORS.isTagged(m) || org.bukkit.Tag.TRAPDOORS.isTagged(m) || org.bukkit.Tag.FENCE_GATES.isTagged(m);
+    }
+
     /**
      * True when the leash must not fight what the little is in: asleep, in a crib, on a changing table,
      * in a trap, being changed, on a mercy-break carry, carried by a Nanny or seated in one of our
@@ -705,29 +880,6 @@ public class NannyCareEngine {
         if (v instanceof org.bukkit.entity.Vehicle) return false;                        // boat, minecart
         if (v instanceof org.bukkit.entity.Mob && !v.hasMetadata("NPC")) return false;   // a mount
         return true;                                                                      // one of our seats
-    }
-
-    private static final int[][] BESIDE = {
-            {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}};
-
-    /** A spot next to her where a player can stand (feet and head free, solid floor, no liquid); her own spot if none. */
-    private static Location safeSpotBeside(Location her) {
-        org.bukkit.World w = her.getWorld();
-        int bx = her.getBlockX(), by = her.getBlockY(), bz = her.getBlockZ();
-        for (int dy : new int[] {0, 1, -1}) {
-            for (int[] o : BESIDE) {
-                org.bukkit.block.Block feet = w.getBlockAt(bx + o[0], by + dy, bz + o[1]);
-                org.bukkit.block.Block head = feet.getRelative(org.bukkit.block.BlockFace.UP);
-                org.bukkit.block.Block floor = feet.getRelative(org.bukkit.block.BlockFace.DOWN);
-                if (!feet.isPassable() || feet.isLiquid() || !head.isPassable() || head.isLiquid()) continue;
-                if (floor.isPassable() || floor.isLiquid()) continue;
-                Material fm = floor.getType();
-                if (fm == Material.MAGMA_BLOCK || fm == Material.CACTUS || fm == Material.CAMPFIRE
-                        || fm == Material.SOUL_CAMPFIRE) continue;
-                return new Location(w, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
-            }
-        }
-        return her.clone();
     }
 
     private void doHypnotize(NannyEntity entity, NannyData data, Player little) {
