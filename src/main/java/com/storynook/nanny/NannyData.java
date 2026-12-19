@@ -1193,6 +1193,16 @@ public class NannyData {
         return getPutInType(little);
     }
     /** Stop wanting to put the little back (done, or nothing to put back). */
+    // Runtime only: the lock a repeated self change sets on the protection she puts on.
+    private final transient Map<UUID, Long> selfChangeLockUntil = new HashMap<>();
+    public void lockSelfChange(UUID little, long untilMs) { if (little != null) selfChangeLockUntil.put(little, untilMs); }
+    public boolean selfChangeLocked(UUID little, long nowMs) {
+        Long until = little == null ? null : selfChangeLockUntil.get(little);
+        if (until == null) return false;
+        if (until <= nowMs) { selfChangeLockUntil.remove(little); return false; }
+        return true;
+    }
+
     public void clearRestore(UUID little) {
         if (little != null) restoreUntil.remove(little);
     }

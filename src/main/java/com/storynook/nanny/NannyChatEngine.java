@@ -2478,6 +2478,8 @@ public class NannyChatEngine implements Listener {
         // Active persistent punishments — framed as actions YOU took, with state details
         // so the AI doesn't generic-reply ("what punishment?") when asked about them.
         if (little != null) {
+            // Only what is really still in effect (a stale entry used to make her say "you are restrained").
+            if (manager.getDisciplineDispatcher() != null) manager.getDisciplineDispatcher().pruneStalePersistent(data, little);
             java.util.List<String> active = data.getActivePersistentPunishments()
                     .getOrDefault(little.getUniqueId(), java.util.List.of());
             if (!active.isEmpty()) {

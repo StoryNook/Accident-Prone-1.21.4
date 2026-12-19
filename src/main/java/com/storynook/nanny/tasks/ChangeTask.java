@@ -11,6 +11,7 @@ import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyEntity;
 import com.storynook.nanny.NannyEventLog;
 import com.storynook.nanny.NannyPolicy;
+import com.storynook.nanny.SelfChangeRule;
 import com.storynook.nanny.SupplyPolicy;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -92,16 +93,27 @@ public final class ChangeTask implements NannyTask {
         // during a diaper punishment, which otherwise wants the diaper wet AND messy first).
         // Strict and Warden: a laxative at work is left to fill the diaper, and a little who has
         // just got stuck is left sitting there for a while (see HyperMessWait).
-        if (waitingOnHyperMess(data, stats, little)) return null;
-        if (!needsChange && stuck(little)) needsChange = true;
         // A little who swapped what she chose for something lighter is put back in it (see SelfChangeRule).
         boolean putBack = restoreWanted(data, little, stats) >= 0;
-        if (!needsChange && !putBack) return null;
+        if (waitingOnHyperMess(data, stats, little)) {
+            notePutBack(data, little, putBack ? SelfChangeRule.putBackBlocker(true, false, false) : null);
+            return null;
+        }
+        if (!needsChange && stuck(little)) needsChange = true;
+        if (!needsChange && !putBack) {
+            notePutBack(data, little, null);
+            return null;
+        }
 
-        if (data.isOutOf("diapers")) return null;
+        // A mood with provided supplies never runs out: she conjures one (see act()).
+        if (data.isOutOf("diapers") && !canProvide(data)) {
+            notePutBack(data, little, putBack ? SelfChangeRule.putBackBlocker(false, true, false) : null);
+            return null;
+        }
+        notePutBack(data, little, null);
         int priority = 90;
         if (stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100) priority += 20;
-        if (!needsChange) priority = PUT_BACK_PRIORITY;
+        if (!needsChange) priority = SelfChangeRule.putBackPriority(data.getMoodTier());
 
         return new Candidate(priority, little, little.getLocation(), "change");
     }
@@ -120,14 +132,21 @@ public final class ChangeTask implements NannyTask {
         com.storynook.nanny.NannyInventoryManager inv = engine.getInventoryManager();
         // Provided supplies (stricter moods): decide before anything is taken from her.
         // Crafting from her own materials counts as an own diaper.
+        // The type she wants the little put back in (-1: an ordinary change). Her own diapers count
+        // only when one is at least that type; otherwise a mood with provided supplies conjures the
+        // exact type rather than put the little in something lighter than she chose.
+        final int wantedType = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
         boolean hasOwn = inv.countAvailable(data, com.storynook.nanny.NannyInventoryManager::isCleanDiaper) > 0;
+        boolean ownFits = hasOwn && (wantedType < 0 || inv.countAvailable(data,
+                com.storynook.nanny.NannyInventoryManager.cleanDiaperAtLeast(wantedType)) > 0);
         ItemStack craftedOwn = null;
         if (!hasOwn) {
             craftedOwn = inv.tryCraftDiaper(data);
             hasOwn = craftedOwn != null;
+            ownFits = hasOwn && (wantedType < 0 || wantedType <= 2);   // a crafted diaper is a plain diaper
         }
         SupplyPolicy.Source source = NannyCareEngine.supplySourceOrDefault(
-                engine, data, little, hasOwn, Capability.BINDING_LEGGINGS);
+                engine, data, little, ownFits, Capability.BINDING_LEGGINGS);
         final boolean provided = source == SupplyPolicy.Source.PROVIDED
                 || source == SupplyPolicy.Source.PROVIDED_HARSH;
         final boolean harsh = source == SupplyPolicy.Source.PROVIDED_HARSH;
@@ -135,10 +154,9 @@ public final class ChangeTask implements NannyTask {
         String harshKind = "";
         if (provided) {
             if (craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
-            cleanDiaper = engine.conjureDiaper(harsh, little, data);
+            cleanDiaper = engine.conjureDiaper(harsh, little, data, wantedType);
             if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(cleanDiaper));
         } else {
-            int wantedType = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
             ItemStack preferred = wantedType >= 0
                     ? inv.takeOne(data, com.storynook.nanny.NannyInventoryManager.cleanDiaperAtLeast(wantedType)) : null;
             if (preferred != null && craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
@@ -163,6 +181,7 @@ public final class ChangeTask implements NannyTask {
             }
         }
         if (cleanDiaper == null) {
+            if (wantedType >= 0) notePutBack(data, little, "she has no clean diaper to put on and no provided supplies");
             engine.warnLowSupplies(data, little, "diapers");
             return Result.FAIL_RETRY;
         }
@@ -257,6 +276,27 @@ public final class ChangeTask implements NannyTask {
             }
         }
         return Result.CONTINUE;
+    }
+
+    /** The last put-back reason logged per (Nanny, little): logged once, again only when it changes; null clears. */
+    private static final java.util.Map<String, String> lastPutBackWhy = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void notePutBack(NannyData data, Player little, String why) {
+        String key = data.getNannyUUID() + ":" + little.getUniqueId();
+        if (why == null) {
+            lastPutBackWhy.remove(key);
+            return;
+        }
+        if (why.equals(lastPutBackWhy.put(key, why))) return;
+        if (plugin != null) {
+            plugin.getLogger().info("[Discipline] " + little.getName() + " (" + data.getName()
+                    + ") cannot put them back: " + why);
+        }
+    }
+
+    private boolean canProvide(NannyData data) {
+        return plugin != null && plugin.isProvidedSuppliesEnabled() && data.getMoodTier() != null
+                && plugin.getProvidedSuppliesMoods().contains(data.getMoodTier().name());
     }
 
     private static boolean stuck(Player little) {

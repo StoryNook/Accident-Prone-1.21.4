@@ -486,6 +486,12 @@ Nanny:
     # and kept in it this many seconds, then let out. She cannot send the same little again until
     # the nap and the cooldown above are over.
     Crib_Nap_Seconds: 180
+    # A little who changes themselves to something lighter than what she put them in is always put
+    # back. A second time within this many minutes, a Strict or Warden Nanny also locks the
+    # protection she puts on: the little cannot change themselves for Self_Change_Lock_Minutes
+    # (a yes for change_self lets one change pass). The "locked armour" flag in her menu does the same, with no timer.
+    Self_Change_Escalate_Minutes: 10
+    Self_Change_Lock_Minutes: 30
     # Diaper-punishment duration range. AI chooses within these; BASIC
     # picks random within these.
     Diaper_Punishment_Min_Days: 1

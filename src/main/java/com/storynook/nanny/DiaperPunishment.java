@@ -79,7 +79,7 @@ public class DiaperPunishment {
             little.getWorld().dropItemNaturally(little.getLocation(), existing);
         }
         little.getInventory().setLeggings(dia);
-        stats.setUnderwearType(3);
+        SelfChangeGuard.exempt(() -> stats.setUnderwearType(3));
         stats.setLayers(4);
         com.storynook.PlayerStatsManagement.SavePlayerStats.savePlayerStats(little);
 
@@ -147,7 +147,7 @@ public class DiaperPunishment {
             little.getWorld().dropItemNaturally(little.getLocation(), current);
         }
         little.getInventory().setLeggings(pants);
-        stats.setUnderwearType(0);
+        SelfChangeGuard.exempt(() -> stats.setUnderwearType(0));
         stats.setLayers(0);
         stats.setDiaperPunishmentEscalated(true);
 
@@ -469,7 +469,8 @@ public class DiaperPunishment {
                 if (stats.getUnderwearType() != def.category) {
                     int resolved = com.storynook.DesignGate.resolveDesignOnEquip(
                             plugin, little, def.category, def.designId, def.giveKey);
-                    stats.applyUnderwear(def.category, resolved);
+                    final int resolvedDesign = resolved;
+                    SelfChangeGuard.exempt(() -> stats.applyUnderwear(def.category, resolvedDesign));
                 }
                 ItemStack worn = com.storynook.Event_Listeners.PantsCrafting.buildWornLeggings(stats);
                 if (worn != null) return worn;

@@ -75,7 +75,7 @@ public final class ReactiveDisciplineTask implements NannyTask {
         // The dispatcher uses the cumulative behavior score the originating
         // event already recorded; severity here is metadata, used by future
         // enactReactive(...) overrides but not by today's score-based pick.
-        dispatcher.pickAndEnactFromScore(data, little);
+        dispatcher.pickAndEnactFromScore(data, little, true);   // a reaction does not wait for the pacing
         return Result.DONE;
     }
 

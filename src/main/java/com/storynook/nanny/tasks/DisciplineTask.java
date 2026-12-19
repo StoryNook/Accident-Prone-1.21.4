@@ -24,6 +24,8 @@ import org.bukkit.entity.Player;
  */
 public final class DisciplineTask implements NannyTask {
 
+    static final int PRIORITY = 55;
+
     private final NannyCareEngine engine;
     @SuppressWarnings("unused")
     private final Plugin plugin;
@@ -41,20 +43,16 @@ public final class DisciplineTask implements NannyTask {
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (engine == null) return null;
-        // AI tier handles discipline directly in chat replies via <PUNISH:...>
-        // tags — skip the Java cascade.
-        if (data.getChatTier() == NannyData.ChatTier.AI) return null;
-
+        // Discipline is decided in code for every chat tier (BASIC and AI): not everyone uses the
+        // AI, and a local model may never send a <PUNISH:...> tag. The tags are only an extra.
         DisciplineDispatcher dispatcher = engine.getManager().getDisciplineDispatcher();
         if (dispatcher == null) return null;
 
-        // Per the task brief, this is the cheapest passive gate that mirrors
-        // the pre-extraction guards. The dispatcher's pickAndEnactFromScore
-        // is a no-op when the score band is NONE, praise grace is active, or
-        // every action is in cooldown — so it is safe to return a low-priority
-        // Candidate here and let act() defer the final decision. The Candidate
-        // sits at priority 10 so it never preempts a real care task.
-        return new Candidate(10, little, little.getLocation(), "discipline");
+        // Only a candidate when a punishment is owed AND one can be carried out now (the plan also
+        // logs why not, once per change). Above house work and farming, below every real need, so
+        // a little at the floor is no longer left unpunished while she tidies.
+        if (dispatcher.plan(data, little, false).pick() == null) return null;
+        return new Candidate(PRIORITY, little, little.getLocation(), "discipline");
     }
 
     @Override

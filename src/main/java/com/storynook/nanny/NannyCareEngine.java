@@ -789,11 +789,23 @@ public class NannyCareEngine {
      * {@code data}, or nobody in the circle online, a harsh diaper is binding.
      */
     public ItemStack conjureDiaper(boolean harsh, Player wearer, NannyData data) {
+        return conjureDiaper(harsh, wearer, data, -1);
+    }
+
+    /**
+     * As above; a plain (not harsh) diaper is of the type she wants to put the little back in
+     * ({@code wantedType} 1 pull-up, 2 diaper, 3 thick), else a plain diaper. A harsh one is thick (3),
+     * never less protective than anything she could have chosen.
+     */
+    public ItemStack conjureDiaper(boolean harsh, Player wearer, NannyData data, int wantedType) {
         // A real, registered diaper item (plain: Diaper, harsh: Thick Diaper). The old
         // spawnDefaultDiaper() item (CMD 626006) is not a registered design, so a change
         // with it left the little counted as wearing nothing and she re-equipped for ever.
+        int plainType = SelfChangeRule.providedType(wantedType);
         ItemStack diaper = harsh ? com.storynook.items.underwear.ThickDiaper()
-                                 : com.storynook.items.underwear.Diaper();
+                : plainType == 3 ? com.storynook.items.underwear.ThickDiaper()
+                : plainType == 1 ? com.storynook.items.underwear.Pullup()
+                : com.storynook.items.underwear.Diaper();
         if (diaper == null || !harsh) return diaper;
         ItemMeta meta = diaper.getItemMeta();
         if (meta == null) return diaper;

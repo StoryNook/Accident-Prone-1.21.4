@@ -302,8 +302,11 @@ public class PlayerStats {
     public int getUnderwearDesign() { return UnderwearDesign; }
     public void setUnderwearType(int type) { applyUnderwear(type, 0); }
     public void applyUnderwear(int type, int designId) {
+        int before = UnderwearType;
         UnderwearType = Math.max(0, Math.min(type, 3));
         UnderwearDesign = Math.max(0, designId);
+        // The one place the protection type changes: the Nanny's self-change rule listens here.
+        if (before != UnderwearType) com.storynook.nanny.SelfChangeGuard.notifyChange(this, before, UnderwearType);
     }
 
     public int getLayers() { return layers; }

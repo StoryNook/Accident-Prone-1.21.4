@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 
 import org.bukkit.entity.Player;
 
@@ -15,12 +16,12 @@ import com.storynook.Plugin;
  *
  * <p>Two entry points:
  * <ul>
- *   <li>{@link #pickAndEnactFromScore} — BASIC tier. Computes the score band,
- *       picks one eligible action (persistent vs event, respecting stacking
- *       cap), enacts via the existing care-engine methods.</li>
- *   <li>{@link #enactFromTag} — AI tier. Tag from AI reply (e.g.
+ *   <li>{@link #pickAndEnactFromScore} — every chat tier (BASIC and AI). Computes the
+ *       score band, picks one punishment she can really carry out ({@link DisciplinePlan}),
+ *       enacts via the existing care-engine methods and logs why not when none is possible.</li>
+ *   <li>{@link #enactFromTag} — AI tier, an extra. Tag from AI reply (e.g.
  *       {@code <PUNISH:laxative>}) routes to the same per-action enact methods.
- *       Validates capability allowed + cooldown + stacking cap.</li>
+ *       Validates capability allowed + cooldown + preconditions.</li>
  * </ul>
  *
  * <p>Both share the same per-action enact methods, which delegate to public
@@ -125,52 +126,134 @@ public class DisciplineDispatcher {
     // BASIC entry point
     // -------------------------------------------------------------------------
 
+    /**
+     * The score ladder, for every chat tier (the AI tier's {@code <PUNISH:...>} tags are only an extra).
+     * Leaves a little time between two ladder punishments; a reaction to a punch skips that wait.
+     */
     public void pickAndEnactFromScore(NannyData data, Player little) {
-        int score = scoreboard.getScore(data, little.getUniqueId());
+        pickAndEnactFromScore(data, little, false);
+    }
+
+    public void pickAndEnactFromScore(NannyData data, Player little, boolean ignorePacing) {
+        DisciplinePlan.Decision d = plan(data, little, ignorePacing);
+        if (d.pick() == null) return;
+        enact(data, little, d.pick(), null);
+    }
+
+    /** Last time a punishment was enacted per (Nanny, little), for the pacing between ladder picks. */
+    private final Map<String, Long> lastEnacted = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The last "why not" logged per (Nanny, little): logged once, again only when the reason changes. */
+    private final Map<String, String> lastWhy = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Decides, in code, which punishment she carries out now from the score band: only ones she can
+     * really do (policy, cooldown, preconditions), within the band's slot cap. Logs why nothing is
+     * done, once per change of reason ("[Discipline]"). Cheap when no discipline is owed.
+     */
+    public DisciplinePlan.Decision plan(NannyData data, Player little, boolean ignorePacing) {
+        if (Boolean.FALSE.equals(plugin.getGlobalConfig().get("Nanny_Behavior_enabled"))) {
+            return DisciplinePlan.Decision.NOTHING_OWED;
+        }
+        UUID id = little.getUniqueId();
+        String key = data.getNannyUUID() + ":" + id;
+        long now = System.currentTimeMillis();
+        int score = scoreboard.getScore(data, id);
         Band band = computeBand(score, thresholdsFromConfig());
-        if (band == Band.NONE) return;
-
-        // Praise grace check — recent AI <REWARD:praise> suppresses Java picks
-        Long graceUntil = data.getPraiseGraceUntil().get(little.getUniqueId());
-        if (graceUntil != null && graceUntil > System.currentTimeMillis()) return;
-
-        int slotCap = persistentSlotCap(band);
-        List<String> activePersistent = data.getActivePersistentPunishments()
-                .getOrDefault(little.getUniqueId(), List.of());
-
-        // Persistent path
-        if (activePersistent.size() < slotCap) {
-            List<String> candidates = new ArrayList<>();
-            for (String act : PERSISTENT_ACTIONS) {
-                if (activePersistent.contains(act)) continue;
-                if (!isAllowed(data, act)) continue;
-                if (isInCooldown(data, little, act)) continue;
-                candidates.add(act);
-            }
-            // The trap is not kept in the persistent list (she lets them out by herself),
-            // but it is offered here with the same weight as the leash.
-            if (trapOffered(data, little)) candidates.add(TRAP_ACTION);
-            if (cribNapOffered(data, little)) candidates.add(CRIB_NAP_ACTION);
-            if (!candidates.isEmpty()) {
-                String pick = candidates.get(random.nextInt(candidates.size()));
-                enact(data, little, pick, null);
-                return;
-            }
+        if (band == Band.NONE) {
+            lastWhy.remove(key);
+            return DisciplinePlan.Decision.NOTHING_OWED;
         }
+        Long graceUntil = data.getPraiseGraceUntil().get(id);
+        boolean praise = graceUntil != null && graceUntil > now;
+        long gapMs = configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5) * 60_000L;
+        boolean pacing = !ignorePacing && SelfChangeRule.within(lastEnacted.get(key), now, gapMs);
+        List<DisciplinePlan.Option> options = List.of();
+        if (!praise && !pacing) {
+            pruneStalePersistent(data, little);
+            options = options(data, little);
+        }
+        int active = data.getActivePersistentPunishments().getOrDefault(id, List.of()).size();
+        DisciplinePlan.Decision d = DisciplinePlan.decide(band, praise, pacing, active, options, random::nextInt);
+        if (d.pick() != null) {
+            lastWhy.remove(key);
+        } else if (d.why() != null && !praise && !pacing && !d.why().equals(lastWhy.put(key, d.why()))) {
+            plugin.getLogger().info("[Discipline] " + little.getName() + " not punished (" + data.getName() + ", "
+                    + data.getMoodTier() + ", score " + score + "): " + d.why());
+        }
+        return d;
+    }
 
-        // Event path
-        List<String> events = new ArrayList<>();
+    private List<DisciplinePlan.Option> options(NannyData data, Player little) {
+        List<String> active = data.getActivePersistentPunishments().getOrDefault(little.getUniqueId(), List.of());
+        List<DisciplinePlan.Option> o = new ArrayList<>();
+        for (String act : PERSISTENT_ACTIONS) {
+            o.add(new DisciplinePlan.Option(act, true, false,
+                    active.contains(act) ? "already in effect" : blockedWhy(data, little, act)));
+        }
         for (String act : EVENT_ACTIONS) {
-            if (!isAllowed(data, act)) continue;
-            if (isInCooldown(data, little, act)) continue;
-            events.add(act);
+            o.add(new DisciplinePlan.Option(act, false, true, blockedWhy(data, little, act)));
         }
-        if (trapOffered(data, little)) events.add(TRAP_ACTION);
-        if (cribNapOffered(data, little)) events.add(CRIB_NAP_ACTION);
-        if (!events.isEmpty()) {
-            String pick = events.get(random.nextInt(events.size()));
-            enact(data, little, pick, null);
+        o.add(new DisciplinePlan.Option(TRAP_ACTION, true, true, blockedWhy(data, little, TRAP_ACTION)));
+        o.add(new DisciplinePlan.Option(CRIB_NAP_ACTION, true, true, cribBlockedWhy(data, little)));
+        return o;
+    }
+
+    /** Why this punishment cannot be carried out now (policy, cooldown, preconditions), or null when it can. */
+    private String blockedWhy(NannyData data, Player little, String cap) {
+        if (!isAllowed(data, cap)) return "not allowed for " + data.getMoodTier();
+        if (isInCooldown(data, little, cap)) return "cooling down";
+        return preconditionWhy(data, little, cap);
+    }
+
+    /** What must hold for the act to have an effect (things the care engine would otherwise silently skip). */
+    private String preconditionWhy(NannyData data, Player little, String cap) {
+        switch (cap) {
+            case "LEASH_WARD":
+                if (!data.isHomeSet()) return "no home set";
+                if (data.isLeashed(little.getUniqueId())) return "already leashed";
+                return null;
+            case "BINDING_LEGGINGS":
+                return wearsBindingLeggings(little) ? "already in binding leggings" : null;
+            case "DIAPER_PUNISHMENT": {
+                com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
+                if (st == null) return "no stats loaded";
+                return st.isDiaperPunishment() ? "already serving a diaper punishment" : null;
+            }
+            case TRAP_ACTION:
+                return trapAvailable(data, little) ? null : "no trap she knows of";
+            default:
+                return null;
         }
+    }
+
+    private String cribBlockedWhy(NannyData data, Player little) {
+        if (!NannyPolicy.allows(data, Capability.CRIB_PLACEMENT)) return "not allowed for " + data.getMoodTier();
+        if (isInCooldown(data, little, CRIB_NAP_ACTION)) return "cooling down";
+        return cribNapOffered(data, little) ? null : "no usable crib";
+    }
+
+    private static boolean wearsBindingLeggings(Player little) {
+        org.bukkit.inventory.ItemStack current = little.getInventory().getLeggings();
+        return current != null && current.getItemMeta() != null
+                && current.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE);
+    }
+
+    /** Drops persistent entries whose effect is over, so they do not fill the band's slots for ever. */
+    public void pruneStalePersistent(NannyData data, Player little) {
+        UUID id = little.getUniqueId();
+        List<String> active = data.getActivePersistentPunishments().get(id);
+        if (active == null || active.isEmpty()) return;
+        com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(id);
+        boolean changed = active.removeIf(act -> {
+            switch (act) {
+                case "LEASH_WARD": return !data.isLeashed(id);
+                case "BINDING_LEGGINGS": return !wearsBindingLeggings(little) && (st == null || st.getDiaperBondedTo() == null);
+                case "DIAPER_PUNISHMENT": return st == null || !st.isDiaperPunishment();
+                default: return false;
+            }
+        });
+        if (active.isEmpty()) data.getActivePersistentPunishments().remove(id);
+        if (changed) data.markDirty();
     }
 
     // -------------------------------------------------------------------------
@@ -231,8 +314,9 @@ public class DisciplineDispatcher {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " disallowed by policy");
             return;
         }
-        if (TRAP_ACTION.equals(capName) && !trapAvailable(data, little)) {
-            plugin.getLogger().info("[Discipline] tag " + tagAction + " has no trap to use");
+        String cannot = preconditionWhy(data, little, capName);
+        if (cannot != null) {
+            plugin.getLogger().info("[Discipline] tag " + tagAction + " not carried out: " + cannot);
             return;
         }
         if (isInCooldown(data, little, capName) && !bypassCooldown(little, capName)) {
@@ -282,6 +366,7 @@ public class DisciplineDispatcher {
     // -------------------------------------------------------------------------
 
     private void enact(NannyData data, Player little, String capName, Integer duration) {
+        lastEnacted.put(data.getNannyUUID() + ":" + little.getUniqueId(), System.currentTimeMillis());
         if (TRAP_ACTION.equals(capName)) {
             enactTrap(data, little);
             return;

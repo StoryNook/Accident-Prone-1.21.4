@@ -426,6 +426,10 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         diaperPunishment = new com.storynook.nanny.DiaperPunishment(this);
         diaperPunishment.start();
         BehaviorScoreboard behaviorScoreboard = new BehaviorScoreboard();
+        behaviorScoreboard.setDriftPerMcDay(getConfig().getInt("Nanny.Behavior.Score_Decay_Per_MCDay", 1));
+        // Every change of a player's protection type (whatever the entry point) reaches the Nanny's self-change rule.
+        com.storynook.nanny.SelfChangeGuard.setHook((stats, from, to) ->
+                com.storynook.nanny.SelfChangeWiring.onTypeChanged(this, stats, from, to));
         BehaviorSignals behaviorSignals = new BehaviorSignals(this, behaviorScoreboard, nannyManager);
         getServer().getPluginManager().registerEvents(behaviorSignals, this);
         nannyManager.setBehaviorScoreboard(behaviorScoreboard);
@@ -1327,6 +1331,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Score_Floor", config.getInt("Nanny.Behavior.Score_Floor", -100));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes", 5));
         globalConfig.put("Nanny_Behavior_Crib_Nap_Seconds", config.getInt("Nanny.Behavior.Crib_Nap_Seconds", 180));
+        globalConfig.put("Nanny_Behavior_Self_Change_Escalate_Minutes", config.getInt("Nanny.Behavior.Self_Change_Escalate_Minutes", 10));
+        globalConfig.put("Nanny_Behavior_Self_Change_Lock_Minutes", config.getInt("Nanny.Behavior.Self_Change_Lock_Minutes", 30));
         globalConfig.put("Nanny_Behavior_Diaper_Punishment_Min_Days", config.getInt("Nanny.Behavior.Diaper_Punishment_Min_Days", 1));
         globalConfig.put("Nanny_Behavior_Diaper_Punishment_Max_Days", config.getInt("Nanny.Behavior.Diaper_Punishment_Max_Days", 30));
         globalConfig.put("Nanny_Behavior_Diaper_Punishment_Violations_Before_Escalation", config.getInt("Nanny.Behavior.Diaper_Punishment_Violations_Before_Escalation", 3));

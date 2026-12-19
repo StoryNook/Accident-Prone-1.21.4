@@ -85,14 +85,18 @@ public final class EquipDiaperTask implements NannyTask {
     public Result act(NannyEntity nanny, NannyData data, Player little) {
         NannyInventoryManager inv = engine.getInventoryManager();
         // Provided supplies (stricter moods): decide before anything is taken from her.
+        final int wantedType = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
         boolean hasOwn = inv.countAvailable(data, NannyInventoryManager::isCleanDiaper) > 0;
+        boolean ownFits = hasOwn && (wantedType < 0
+                || inv.countAvailable(data, NannyInventoryManager.cleanDiaperAtLeast(wantedType)) > 0);
         ItemStack craftedOwn = null;
         if (!hasOwn) {
             craftedOwn = inv.tryCraftDiaper(data);
             hasOwn = craftedOwn != null;
+            ownFits = hasOwn && (wantedType < 0 || wantedType <= 2);
         }
         SupplyPolicy.Source source = NannyCareEngine.supplySourceOrDefault(
-                engine, data, little, hasOwn, Capability.BINDING_LEGGINGS);
+                engine, data, little, ownFits, Capability.BINDING_LEGGINGS);
         boolean provided = source == SupplyPolicy.Source.PROVIDED
                 || source == SupplyPolicy.Source.PROVIDED_HARSH;
         boolean harsh = source == SupplyPolicy.Source.PROVIDED_HARSH;
@@ -100,10 +104,9 @@ public final class EquipDiaperTask implements NannyTask {
         String harshKind = "";
         if (provided) {
             if (craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
-            diaper = engine.conjureDiaper(harsh, little, data);
+            diaper = engine.conjureDiaper(harsh, little, data, wantedType);
             if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(diaper));
         } else {
-            int wantedType = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
             ItemStack preferred = wantedType >= 0
                     ? inv.takeOne(data, NannyInventoryManager.cleanDiaperAtLeast(wantedType)) : null;
             if (preferred != null && craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);

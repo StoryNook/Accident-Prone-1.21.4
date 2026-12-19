@@ -1085,7 +1085,7 @@ public class CommandHandler implements CommandExecutor, TabCompleter{
                     sender.sendMessage("Set both bladder and bowel to: " + value);
                     break;
                 case "type":
-                    targetStats.setUnderwearType((int)value);
+                    com.storynook.nanny.SelfChangeGuard.exempt(() -> targetStats.setUnderwearType((int) value));
                     break;
                 case "wetness":
                     targetStats.setDiaperWetness(value);

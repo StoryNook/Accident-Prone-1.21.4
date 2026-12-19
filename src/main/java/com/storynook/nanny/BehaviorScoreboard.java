@@ -43,6 +43,13 @@ public class BehaviorScoreboard {
 
     private final LongSupplier nowSupplier;
 
+    /** Drift cadence in use (Score_Decay_Per_MCDay: N points per Minecraft day; 0 switches the drift off). */
+    private volatile long driftIntervalMs = SCORE_DRIFT_INTERVAL_MS;
+
+    public void setDriftPerMcDay(int perDay) {
+        driftIntervalMs = perDay <= 0 ? Long.MAX_VALUE : Math.max(1L, SCORE_DRIFT_INTERVAL_MS / perDay);
+    }
+
     public BehaviorScoreboard(LongSupplier nowSupplier) {
         this.nowSupplier = nowSupplier;
     }
@@ -155,9 +162,9 @@ public class BehaviorScoreboard {
             return;
         }
         long elapsed = now - last;
-        if (elapsed < SCORE_DRIFT_INTERVAL_MS) return;
+        if (elapsed < driftIntervalMs) return;
 
-        int ticks = (int) (elapsed / SCORE_DRIFT_INTERVAL_MS);
+        int ticks = (int) (elapsed / driftIntervalMs);
         int score = data.getBehaviorScore().getOrDefault(little, 0);
         int sign = Integer.signum(score);
         int magnitude = Math.abs(score);
@@ -166,7 +173,7 @@ public class BehaviorScoreboard {
         if (newScore != score) {
             data.getBehaviorScore().put(little, newScore);
         }
-        scoreDriftLastTs.put(little, last + (long) ticks * SCORE_DRIFT_INTERVAL_MS);
+        scoreDriftLastTs.put(little, last + (long) ticks * driftIntervalMs);
     }
 
     /**

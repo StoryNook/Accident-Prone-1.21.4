@@ -295,6 +295,11 @@ public class Changing implements Listener{
         } catch (Throwable t) {
             // never break the change pipeline on a policy lookup failure
         }
+        if (!isCaregiverInteraction && refuseSelfChange(actor)) {
+            plugin.rightclickCount.put(actor.getUniqueId(), 0);
+            plugin.firstimeran.put(actor.getUniqueId(), false);
+            return;
+        }
         playAudio(actor, totype, fromtype);
         if (plugin.rightclickCount.get(actor.getUniqueId()) > 0 && plugin.firstimeran.get(actor.getUniqueId())) {
             plugin.firstimeran.put(actor.getUniqueId(), false);
@@ -406,7 +411,7 @@ public class Changing implements Listener{
                     equip.setModel(NamespacedKey.minecraft("pull-up"));
                     meta.setEquippable(equip);
                     diaper.setItemMeta(meta);
-                    resetAndUpdateStats(stats, diaper, target, target);
+                    com.storynook.nanny.SelfChangeGuard.exempt(() -> resetAndUpdateStats(stats, diaper, target, target));   // console command
                     if (plugin != null && plugin.getHypermessManager() != null) {
                         plugin.getHypermessManager().unstick(target);
                     }
@@ -431,9 +436,41 @@ public class Changing implements Listener{
             PlaySounds.stopSounds(player);
         }
     }
+    private static final java.util.Map<UUID, Long> lockedNotified = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * A little cannot change their own protection while it is locked (the "Armor Lock" flag in her
+     * menu, the timed lock a repeated self change sets) or while they serve a diaper punishment,
+     * unless she has said yes (change_self). Checked where a self change starts and where it
+     * completes; told to the little once per 15 seconds. Returns true when refused.
+     */
+    private static boolean refuseSelfChange(Player actor) {
+        String why = null;
+        try {
+            PlayerStats st = plugin.getPlayerStats(actor.getUniqueId());
+            com.storynook.nanny.NannyData locker = com.storynook.nanny.SelfChangeWiring.refusingNanny(plugin, actor);
+            if (st != null && st.isDiaperPunishment()) {
+                why = "You are serving a diaper punishment, so you cannot change yourself.";
+            } else if (locker != null) {
+                why = "[" + locker.getName() + "] Your protection is locked. Ask " + locker.getName() + " to change you.";
+            }
+        } catch (Throwable t) {
+            return false;   // never break the change pipeline on a lookup failure
+        }
+        if (why == null) return false;
+        long now = System.currentTimeMillis();
+        Long last = lockedNotified.get(actor.getUniqueId());
+        if (last == null || now - last > 15_000L) {
+            lockedNotified.put(actor.getUniqueId(), now);
+            actor.sendMessage(ChatColor.RED + why);
+        }
+        return true;
+    }
+
     private static void handleInteraction(Player actor, Player target, boolean isCaregiverInteraction) {
         if (!isCaregiverInteraction) {
             target = actor;
+            if (refuseSelfChange(actor)) return;   // locked while the timer ran
         }
         PlayerStats stats = plugin.getPlayerStats(target.getUniqueId());
         ItemStack item = actor.getInventory().getItemInMainHand();
@@ -454,14 +491,10 @@ public class Changing implements Listener{
             // Logic to provide items based on wetness and fullness
             distributeUsedItems(actor, target, stats);
 
-            // A little changing themselves to something less protective than what their Nanny
-            // chose breaks her rule (checked after the change, from the type before it).
-            final int typeBefore = stats.getUnderwearType();
-            // Reset and update target-side stats (delegates to applyChange)
-            applyChange(target, item);
-            if (actor == target) {
-                com.storynook.nanny.SelfChangeWiring.onSelfChange(plugin, target, typeBefore, stats.getUnderwearType());
-            }
+            // Reset and update target-side stats. A little changing themselves is reported to their
+            // Nanny's rule by PlayerStats.applyUnderwear (SelfChangeGuard); a caregiver's change is exempt.
+            if (actor == target) applyChangeAsOwn(target, item);
+            else applyChange(target, item);
             if (com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("change",
                         com.storynook.debug.TestNames.of(target),
@@ -701,6 +734,11 @@ public class Changing implements Listener{
      * clean diaper has no CustomModelData.
      */
     public static void applyChange(Player target, ItemStack cleanDiaper) {
+        com.storynook.nanny.SelfChangeGuard.exempt(() -> applyChangeAsOwn(target, cleanDiaper));
+    }
+
+    /** The change itself; counted as the little's own doing (SelfChangeGuard) unless the caller is exempt. */
+    private static void applyChangeAsOwn(Player target, ItemStack cleanDiaper) {
         if (target == null || cleanDiaper == null) return;
         PlayerStats stats = plugin.getPlayerStats(target.getUniqueId());
         if (stats == null) return;

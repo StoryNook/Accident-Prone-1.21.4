@@ -36,7 +36,9 @@ public class ArmorLockListener implements Listener {
         if (event.getView().getType() != InventoryType.CRAFTING
                 && event.getView().getType() != InventoryType.PLAYER) return;
 
-        boolean leggingsSlot = event.getRawSlot() == 38;
+        // Leggings slot of the player's own inventory (index 37; raw slot 7 in the crafting view).
+        // It used to compare the raw slot with 38, which is a hotbar slot, so nothing was locked.
+        boolean leggingsSlot = event.getSlotType() == InventoryType.SlotType.ARMOR && event.getSlot() == 37;
         boolean shiftIntoLeggings = event.getAction() == InventoryAction.MOVE_TO_OTHER_INVENTORY
                 && event.getCurrentItem() != null
                 && isLeggings(event.getCurrentItem());
@@ -47,18 +49,16 @@ public class ArmorLockListener implements Listener {
         event.setCancelled(true);
     }
 
+    /** A dispenser cannot put leggings on a locked little either. */
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onDispenseArmor(org.bukkit.event.block.BlockDispenseArmorEvent event) {
+        if (!(event.getTargetEntity() instanceof Player)) return;
+        if (!isLeggings(event.getItem())) return;
+        if (isArmorLocked(event.getTargetEntity().getUniqueId())) event.setCancelled(true);
+    }
+
     private boolean isArmorLocked(UUID littleUUID) {
-        NannyManager mgr = plugin.getNannyManager();
-        if (mgr == null) return false;
-        for (NannyData data : mgr.getAllNannies().values()) {
-            boolean isLittle = data.getOwnerUUID().equals(littleUUID)
-                    || data.getLittles().contains(littleUUID);
-            if (!isLittle) continue;
-            if (!NannyPolicy.allows(data, Capability.ARMOR_LOCK)) continue;
-            Boolean locked = data.getLockedArmor().get(littleUUID);
-            if (locked != null && locked) return true;
-        }
-        return false;
+        return SelfChangeWiring.lockingNanny(plugin, littleUUID) != null;
     }
 
     private boolean isLeggings(ItemStack item) {

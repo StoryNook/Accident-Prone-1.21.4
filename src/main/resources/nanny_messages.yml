@@ -2929,6 +2929,19 @@ ore_spot_rare:
     - "Focus, {pet}, {ore} is {where}."
     - "Stay focused and get the {ore} {where}."
 
+# A little swapped what she put on them for something less protective a second time soon after
+# (Strict and Warden): she locks the protection. Sweet and Caring never lock.
+changed_self_locked:
+  SWEET: []
+  CARING: []
+  STRICT:
+    - "Twice in a row, {little}. Now you stay in what I put on you, and you do not touch it."
+    - "That is the second time, {little}. It stays on until I say otherwise."
+  WARDEN:
+    - "Again, {little}? Then it is locked. You will not change yourself until I allow it."
+    - "I warned you, {little}. What I put on you stays on you now."
+    - "Twice is a habit, {little}. I am locking it, and you can ask me when you need a change."
+
 # A little swapped what she put on them for something less protective (rule nanny_changes).
 # Sweet never says this; Caring only while the little is in trouble.
 changed_self_less:
