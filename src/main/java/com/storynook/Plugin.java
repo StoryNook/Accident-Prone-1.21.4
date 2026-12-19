@@ -1368,6 +1368,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Laxative_Rapid_Mess_Window_Minutes", config.getInt("Laxative.Rapid_Mess_Window_Minutes", 10));
         globalConfig.put("Laxative_Rapid_Mess_Multiplier_Second", config.getDouble("Laxative.Rapid_Mess_Multiplier_Second", 2.0));
         globalConfig.put("Laxative_Rapid_Mess_Multiplier_Third", config.getDouble("Laxative.Rapid_Mess_Multiplier_Third", 3.0));
+        globalConfig.put("Laxative_Punishment_Mess_Multiplier", config.getDouble("Laxative.Punishment_Mess_Multiplier", 2.0));
         com.storynook.PlayerStatsManagement.LaxMath.setCapMinutes(config.getInt("Laxative.Max_Minutes", com.storynook.PlayerStatsManagement.LaxMath.DEFAULT_MAX_MINUTES));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Mild", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Mild", 3));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));

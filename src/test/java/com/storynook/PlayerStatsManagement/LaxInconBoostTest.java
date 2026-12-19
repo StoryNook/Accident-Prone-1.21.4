@@ -65,6 +65,40 @@ public class LaxInconBoostTest {
         assertEquals(1.0, LaxInconBoost.step(true, 5, 1000, 2000, W, 1.0, 1.0).multiplier());
     }
 
+    private static double punished(boolean lax, int c, boolean pun, double f) {
+        return LaxInconBoost.step(lax, c, 1000, 2000, W, 2.0, 3.0, pun, f).multiplier();
+    }
+
+    @Test
+    public void punishmentDoublesAgain() {
+        assertEquals(2.0, punished(true, 0, true, 2.0), "first mess");
+        assertEquals(4.0, punished(true, 1, true, 2.0));
+        assertEquals(6.0, punished(true, 2, true, 2.0));
+        assertEquals(6.0, punished(true, 9, true, 2.0));
+    }
+
+    @Test
+    public void notPunishedIsUnchangedAndOneSwitchesOff() {
+        assertEquals(1.0, punished(true, 0, false, 2.0));
+        assertEquals(3.0, punished(true, 2, false, 2.0));
+        assertEquals(1.0, punished(true, 0, true, 1.0));
+        assertEquals(3.0, punished(true, 2, true, 1.0));
+    }
+
+    @Test
+    public void noLaxativeMeansNoBoostEvenIfPunished() {
+        Step n = LaxInconBoost.step(false, 2, 1000, 2000, W, 2.0, 3.0, true, 2.0);
+        assertEquals(0, n.count());
+        assertEquals(1.0, n.multiplier());
+    }
+
+    @Test
+    public void punishedGainStillLockedAndClamped() {
+        assertEquals(0.0, LaxInconBoost.gain(1.0, 6.0, true));
+        double inc = Math.min(8.0 + LaxInconBoost.gain(1.0, 6.0, false), 10);
+        assertEquals(10.0, inc, 1e-9);
+    }
+
     @Test
     public void thickDiaperExampleClampsAtTen() {
         // thick diaper base 0.1: x1, x2, x3 = 0.1, 0.2, 0.3 per mess; the stat itself clamps to 10 (PlayerStats).

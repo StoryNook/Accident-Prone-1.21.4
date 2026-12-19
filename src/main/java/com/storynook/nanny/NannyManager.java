@@ -1012,6 +1012,17 @@ public class NannyManager implements Listener {
         }
     }
 
+    /** True when any of this little's Nannies has a punishment running on them (see DisciplineDispatcher.punishmentRunning). Cheap; in memory. */
+    public boolean underPunishment(UUID little) {
+        if (little == null || disciplineDispatcher == null) return false;
+        Player p = org.bukkit.Bukkit.getPlayer(little);
+        if (p == null) return false;
+        for (NannyData data : allNannies.values()) {
+            if (data.getLittles().contains(little) && disciplineDispatcher.punishmentRunning(data, p)) return true;
+        }
+        return false;
+    }
+
     /**
      * Returns the {@link NannyData} whose owner UUID matches, or {@code null}.
      */

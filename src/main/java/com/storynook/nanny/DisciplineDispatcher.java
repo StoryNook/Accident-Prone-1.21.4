@@ -287,6 +287,20 @@ public class DisciplineDispatcher {
     }
 
     /**
+     * Is a punishment of hers running on this little: leash, crib nap, trap hold, delayed change, diaper
+     * punishment, her binding mark, or a PUNISHMENT-reason laxative dose in her record for the current run.
+     * (Hypnosis, a high chair and a care-reason laxative do not count.)
+     */
+    public boolean punishmentRunning(NannyData data, Player little) {
+        for (String a : runningNow(data, little)) {
+            if (!"HIGHCHAIR".equals(a) && !"HYPNOSIS_USE".equals(a) && !LAXATIVE.equals(a)) return true;
+        }
+        LaxRecord rec = data.laxRecordFor(little.getUniqueId());
+        return rec != null && rec.active() && rec.why() == LaxRecord.Why.PUNISHMENT
+                && LaxWiring.running(plugin.getPlayerStats(little.getUniqueId()));
+    }
+
+    /**
      * Her hypnosis counts as running once she has as many words active on this little as the cap allows
      * (Hypno_Nanny_Max_Active, 2). With no cap of her own any active word counts, as before.
      */

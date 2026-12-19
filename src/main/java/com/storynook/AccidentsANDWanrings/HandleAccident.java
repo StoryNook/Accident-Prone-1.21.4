@@ -153,7 +153,9 @@ public class HandleAccident {
                     triggerStats.getLaxMessCount(), triggerStats.getLaxMessLastAt(), System.currentTimeMillis(),
                     laxConfigInt("Laxative_Rapid_Mess_Window_Minutes", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_WINDOW_MINUTES) * 60_000L,
                     laxConfigDouble("Laxative_Rapid_Mess_Multiplier_Second", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_SECOND),
-                    laxConfigDouble("Laxative_Rapid_Mess_Multiplier_Third", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_THIRD));
+                    laxConfigDouble("Laxative_Rapid_Mess_Multiplier_Third", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_THIRD),
+                    punishedWhileLax(player),
+                    laxConfigDouble("Laxative_Punishment_Mess_Multiplier", com.storynook.PlayerStatsManagement.LaxInconBoost.DEFAULT_PUNISHED));
             triggerStats.setLaxMess(lax.count(), lax.count() == 0 ? 0L : System.currentTimeMillis());
             double gain = com.storynook.PlayerStatsManagement.LaxInconBoost.gain(accidentInconDelta(triggerStats.getUnderwearType()),
                     lax.multiplier(), triggerStats.getBowelLockIncon());
@@ -290,6 +292,16 @@ public class HandleAccident {
             bus.fire(targetPlayer,
                     com.storynook.Integrations.events.ActionId.ACCIDENT_HANDLED,
                     null, ctx);
+        }
+    }
+
+    /** Under a Nanny punishment (only asked while a laxative works). False with no Nanny system. */
+    private static boolean punishedWhileLax(Player p) {
+        try {
+            com.storynook.nanny.NannyManager nm = plugin.getNannyManager();
+            return nm != null && nm.underPunishment(p.getUniqueId());
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 

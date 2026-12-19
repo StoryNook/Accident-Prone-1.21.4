@@ -697,6 +697,10 @@ Laxative:
   Rapid_Mess_Window_Minutes: 10
   Rapid_Mess_Multiplier_Second: 2.0
   Rapid_Mess_Multiplier_Third: 3.0
+  # While a laxative works AND a Nanny punishment is running on the player (leash, crib nap, trap hold,
+  # delayed change, diaper punishment, binding mark, or a laxative she gave as punishment), the gain is
+  # multiplied by this once more, also for the first mess (so x2, x4, x6 with the defaults). 1 = off.
+  Punishment_Mess_Multiplier: 2.0
 
 Secret_Menu:
   Binding_Diapers: true
