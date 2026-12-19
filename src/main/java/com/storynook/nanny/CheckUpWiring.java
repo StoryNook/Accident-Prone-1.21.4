@@ -112,8 +112,9 @@ public final class CheckUpWiring {
         boolean gearOk = dp == null || dp.gearWorn(little, stats);
         boolean bindingOrdered = data.getActivePersistentPunishments().getOrDefault(lid, java.util.List.of())
                 .contains("BINDING_LEGGINGS");
-        boolean wearsBinding = legs != null && legs.getItemMeta() != null
-                && legs.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE);
+        // Her mark on the worn item, not the Curse of Binding every worn diaper has. With no visible underwear
+        // there is no item to carry it, so nothing can be missing.
+        boolean wearsBinding = BindingMark.isMarked(plugin, legs) || !stats.getvisableUnderwear();
 
         com.storynook.nanny.tasks.carry.CribDestination cribs = care.getCribDestination();
         com.storynook.nanny.tasks.carry.CribDestination.CribOrder order = cribs == null ? null : cribs.standingOrder(little);
@@ -195,7 +196,15 @@ public final class CheckUpWiring {
                 plugin.getDiaperPunishment().reequipGear(little);
                 return null;
             case REEQUIP_BINDING:
-                if (!NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) return "not allowed for this mood";
+                if (!NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) {
+                    java.util.List<String> act = data.getActivePersistentPunishments().get(lid);
+                    if (act != null) {   // she may not bind any more: forget the order instead of claiming it
+                        act.remove("BINDING_LEGGINGS");
+                        if (act.isEmpty()) data.getActivePersistentPunishments().remove(lid);
+                        data.markDirty();
+                    }
+                    return "not allowed for this mood";
+                }
                 care.publicEquipBindingLeggings(data, little);
                 return null;
             case RETURN_TO_CRIB: {

@@ -1262,6 +1262,11 @@ public class NannyData {
 
     private final transient Map<UUID, Long> selfChangeLockUntil = new HashMap<>();
     public void lockSelfChange(UUID little, long untilMs) { if (little != null) selfChangeLockUntil.put(little, untilMs); }
+    /** Milliseconds left of the timed self-change lock, 0 when none. */
+    public long selfChangeLockMsLeft(UUID little, long nowMs) {
+        Long until = little == null ? null : selfChangeLockUntil.get(little);
+        return until == null ? 0L : Math.max(0L, until - nowMs);
+    }
     public boolean selfChangeLocked(UUID little, long nowMs) {
         Long until = little == null ? null : selfChangeLockUntil.get(little);
         if (until == null) return false;

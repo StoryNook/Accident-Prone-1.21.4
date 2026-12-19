@@ -143,10 +143,9 @@ public final class PantsStashService {
         if (little == null || plugin == null) return false;
         ItemStack legs = little.getInventory().getLeggings();
         if (legs == null || legs.getType() != org.bukkit.Material.LEATHER_LEGGINGS) return false;
-        if (legs.getItemMeta() == null
-                || !legs.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) {
-            return false;
-        }
+        // Her binding mark, not the Curse of Binding every worn diaper carries (that would free, and so
+        // delete, an ordinary diaper).
+        if (!com.storynook.nanny.BindingMark.isMarked(plugin, legs)) return false;
         com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         return stats != null && !stats.isDiaperPunishment();
     }
@@ -163,7 +162,20 @@ public final class PantsStashService {
     public void freeFromBinding(Player little, NannyData nanny,
                                 com.storynook.Plugin plugin, boolean announce) {
         if (little == null || plugin == null) return;
-        little.getInventory().setLeggings(null);
+        // Free: the diaper stays on, only her lock comes off; the remembered order goes too.
+        org.bukkit.inventory.ItemStack worn = little.getInventory().getLeggings();
+        if (worn != null) {
+            com.storynook.nanny.BindingMark.unmark(plugin, worn);
+            little.getInventory().setLeggings(worn);
+        }
+        if (nanny != null) {
+            java.util.List<String> act = nanny.getActivePersistentPunishments().get(little.getUniqueId());
+            if (act != null) {
+                act.remove("BINDING_LEGGINGS");
+                if (act.isEmpty()) nanny.getActivePersistentPunishments().remove(little.getUniqueId());
+                nanny.markDirty();
+            }
+        }
 
         if (plugin.getIntegrationsBus() != null) {
             plugin.getIntegrationsBus().fire(little,

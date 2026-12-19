@@ -2482,7 +2482,15 @@ public class NannyChatEngine implements Listener {
         // Only what is really still in effect (a stale entry used to make her say "you are restrained").
         if (manager.getDisciplineDispatcher() != null) manager.getDisciplineDispatcher().pruneStalePersistent(data, little);
         for (String a : data.getActivePersistentPunishments().getOrDefault(little.getUniqueId(), java.util.List.of())) {
+            if ("BINDING_LEGGINGS".equals(a)) continue;   // said only when the marked diaper is really worn (below)
             f.punishments.add(punishmentLine(a, stats, little));
+        }
+        // The locks that are really on, each under its own name (never "leggings" for a lock that is not pants).
+        boolean punishLine = false;
+        for (String p : f.punishments) if (p.startsWith("DIAPER_PUNISHMENT")) punishLine = true;
+        for (LockReport.Lock l : LockReport.locks(SelfChangeWiring.lockInputs(plugin, little, data, false))) {
+            if (l.kind() == LockReport.Kind.DIAPER_PUNISHMENT && punishLine) continue;
+            f.punishments.add(l.forNanny());
         }
     }
 

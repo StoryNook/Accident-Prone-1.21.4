@@ -1019,7 +1019,7 @@ Every `Check_Up_Seconds` (45, plus up to 50% jitter, 0 = off) per Nanny and litt
 | Standing order | Check | Remedy | Scored |
 |---|---|---|---|
 | Diaper punishment | punishment gear worn | re-equip (`DiaperPunishment.reequipGear`) | no |
-| Binding leggings | still worn | re-equip | no |
+| Binding leggings | the worn diaper carries her mark (`BindingMark`) | re-equip (and the mark is kept through her own changes) | no |
 | Crib order (bed, nap, punishment nap) | `stats.containedInCribId` | carry back (`CribDestination.returnToCrib`) | only if they left by teleport (`Check_Up_Escape_Score`, -3, once per order) |
 | Locked protection | diaper item worn (if visible underwear on) | ask for the put-back | no |
 | Laxative (her dose record, `LaxRecord`) | the real effect (`LaxEffectDelay` / `LaxEffectDuration`) still runs until the expected end | the little's doing (cause `LITTLE`): another dose if it was a punishment, she may (mood), the gap has passed and the cap leaves room; otherwise (a restart, a death, somebody else, no room) the record is just dropped. Silent | only when the little did it (`Check_Up_Escape_Score`, -3); never Sweet |
@@ -1105,3 +1105,10 @@ The leash punishment ties the little to the **Nanny**, like a real lead (changed
 - **Release.** The timer (`Nanny.Leash.Duration_Minutes`, default 10) or `/nanny release`. Setting or clearing the home is no longer blocked while leashed.
 
 Code: `nanny/LeashPull` (decision, tug strength, line, stuck and edge-hold timers), `LeashTrail` (breadcrumbs, path length), `LeashRoute` (where to pull), `LeashGround` (drop, stairs and step rules), `LeashSpot` (snap spot preference), `LeashFallGuard` + `LeashFallListener` (fall damage), all pure and tested (`LeashPullTest`, `LeashRouteTest`, `LeashTrailTest`, `LeashGroundTest`), and `NannyCareEngine.leashTick` / `leashStep` / `leashHeld` / `snapSpot`. The fast task only does work for a Nanny that has someone leashed.
+
+
+## Locks, named for what they are (2026-12-19)
+
+**Bug found in play.** "Binding leggings" was decided from the Curse of Binding on the leggings item, but every worn diaper item (`PantsCrafting.buildWornLeggings`) carries that curse (and Vanishing) hidden. So a little in any ordinary diaper was always "already in binding leggings": the punishment was never really put on, the check-up never found it gone, yet the order was remembered and the prompt told her it was on. What actually stopped the diaper change was something else: the Armor Lock setting (`lockedArmor`) or the timed self-change lock.
+
+**Now.** The binding is a mark on the worn item (`nanny/BindingMark`: persistent-data key `nanny_binding` holding her id, plus a lore line "Locked on by <name>"). It is set on the item that ends up worn after her equip (the equip rebuilds the item from the stats), carried onto the new item by her own change (`NannyCareEngine.carryBinding`, called from `ChangeTask`), and removed (the diaper stays on) by the unbind paths, which also forget the order. `LockReport` (pure, tested) decides which locks are really on and how each is named: BINDING (marked item worn), DIAPER_PUNISHMENT, SELF_CHANGE (timed, minutes left), ARMOR_LOCK (setting, no item). Reconcile: a remembered order whose marked item is gone is put back by the check-up (`BINDING_GONE`); it is forgotten only when she may no longer bind (mood/feature) or the check-up is off. A little with no visible underwear has no item to lock, so the binding is not offered. The prompt lists only real locks (a remembered binding order is not said unless worn); the little who tries to change (right-click or the leggings slot, which used to fail silently) is told what is locked, by whom and for how long (`SelfChangeWiring.refusalText`). The toilet-carry "free from binding" coin flip now acts only on a marked diaper (it used to delete an ordinary one).

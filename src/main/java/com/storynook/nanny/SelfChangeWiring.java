@@ -155,6 +155,63 @@ public final class SelfChangeWiring {
         return null;
     }
 
+    /**
+     * The locks really on this little as {@code nanny} sees them (what she may say, what the little is told).
+     * {@code permitted}: a yes for change_self is on her ledger, so the locks that yield to it are left out.
+     */
+    public static LockReport.Inputs lockInputs(Plugin plugin, Player little, NannyData nanny, boolean permitted) {
+        long now = System.currentTimeMillis();
+        UUID id = little.getUniqueId();
+        PlayerStats st = plugin.getPlayerStats(id);
+        boolean armorAllowed = NannyPolicy.allows(nanny, Capability.ARMOR_LOCK);
+        Boolean flag = nanny.getLockedArmor().get(id);
+        boolean armor = !permitted && armorAllowed && flag != null && flag;
+        long timed = permitted || !armorAllowed ? 0L : nanny.selfChangeLockMsLeft(id, now);
+        boolean worn = !permitted && BindingMark.isMarked(plugin, little.getInventory().getLeggings());
+        boolean punished = st != null && st.isDiaperPunishment();
+        long days = punished ? Math.max(0, (st.getDiaperPunishmentExpiresAtTick() - little.getWorld().getFullTime()) / 24000L) : 0;
+        return new LockReport.Inputs(nanny.getName(), worn, punished, punished && st.isDiaperPunishmentEscalated(), days, armor, timed);
+    }
+
+    /**
+     * What the little is told when a self change is refused (what is locked, by whom, about how long), or null
+     * when nothing stops them. Covers the binding on the worn diaper, a diaper punishment, the Armor Lock
+     * setting and the timed lock.
+     */
+    public static String refusalText(Plugin plugin, Player little) {
+        try {
+            UUID id = little.getUniqueId();
+            NannyData nanny = lockingNanny(plugin, id);
+            if (nanny == null) {
+                PlayerStats st = plugin.getPlayerStats(id);
+                if (st != null && st.isDiaperPunishment() && st.getDiaperPunishmentNannyUUID() != null) {
+                    nanny = plugin.getNannyManager().getAllNannies().get(st.getDiaperPunishmentNannyUUID());
+                }
+                if (nanny == null) {
+                    UUID by = BindingMark.markedBy(plugin, little.getInventory().getLeggings());
+                    if (by != null) nanny = plugin.getNannyManager().getAllNannies().get(by);
+                }
+            }
+            if (nanny == null) {
+                PlayerStats st = plugin.getPlayerStats(id);
+                return st != null && st.isDiaperPunishment()
+                        ? "You are serving a diaper punishment, so you cannot change yourself." : null;
+            }
+            boolean permitted = PermissionWiring.ledgerFor(plugin, nanny)
+                    .check(id, PermissionLedger.Subject.CHANGE_SELF, System.currentTimeMillis())
+                    == PermissionLedger.State.ALLOWED;
+            LockReport.Inputs in = lockInputs(plugin, little, nanny, permitted);
+            String text = LockReport.refusal(in);
+            PlayerStats st = plugin.getPlayerStats(id);
+            if (text == null && st != null && st.isDiaperPunishment()) {   // punishment yields to nothing
+                return "You are serving a diaper punishment, so you cannot change yourself.";
+            }
+            return text;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** The Nanny who refuses this self change right now (locked, and no yes on the ledger), or null. */
     public static NannyData refusingNanny(Plugin plugin, Player little) {
         try {

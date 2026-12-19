@@ -529,26 +529,44 @@ public class NannyCareEngine {
     private void doEquipBindingLeggings(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) return;
         ItemStack current = little.getInventory().getLeggings();
-        if (current != null && current.getItemMeta() != null
-                && current.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE)) {
-            return; // already cursed
-        }
+        if (BindingMark.isMarked(plugin, current)) return;   // already in her binding (the mark, not the vanilla curse)
+        PlayerStats bindStats = plugin.getPlayerStats(little.getUniqueId());
+        if (bindStats != null && !bindStats.getvisableUnderwear()) return;   // no leggings item to lock
 
         // Cascade: inventory → craft → ephemeral spawn (never enters inventory).
         ItemStack diaper = inventoryManager.takeOne(data, NannyInventoryManager::isCleanDiaper);
         if (diaper == null) diaper = inventoryManager.tryCraftDiaper(data);
         if (diaper == null) diaper = spawnDefaultDiaper();
         if (diaper == null) return;
-        // Force the curse onto the equipped item even if takeOne returned an uncursed one
-        ItemMeta meta = diaper.getItemMeta();
-        if (meta != null) {
-            meta.addEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE, 1, true);
-            diaper.setItemMeta(meta);
-        }
         speakDiscipline(little, "bound_in_diaper");
         equipReturningWorn(data, little, diaper);
+        // The worn item is rebuilt from the stats by the equip, so the lock goes on the item that ended up worn.
+        ItemStack worn = little.getInventory().getLeggings();
+        boolean locked = worn != null;
+        if (locked) {
+            BindingMark.mark(plugin, worn, data.getNannyUUID(), data.getName());
+            little.getInventory().setLeggings(worn);
+        } else {
+            plugin.getLogger().warning("[Discipline] binding: " + little.getName() + " wears no leggings item after the equip, nothing to lock");
+        }
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-        if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(), "binding");
+        if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(), locked ? "binding" : "binding_failed");
+        plugin.getLogger().info("[Discipline] " + little.getName() + " bound in a locked diaper by " + data.getName()
+                + (locked ? "" : " (failed: no leggings item)"));
+    }
+
+    /**
+     * After her own change the item is rebuilt from the stats without her mark: carries the binding over to the
+     * new item when it was on before (or she has it ordered), so a change never silently frees the little.
+     */
+    public void carryBinding(NannyData data, Player little, boolean wasBound) {
+        java.util.List<String> ordered = data.getActivePersistentPunishments().get(little.getUniqueId());
+        if (!wasBound && (ordered == null || !ordered.contains("BINDING_LEGGINGS"))) return;
+        ItemStack worn = little.getInventory().getLeggings();
+        if (worn == null || BindingMark.isMarked(plugin, worn)) return;
+        BindingMark.mark(plugin, worn, data.getNannyUUID(), data.getName());
+        little.getInventory().setLeggings(worn);
+        plugin.getLogger().info("[Discipline] " + little.getName() + ": " + data.getName() + " kept the binding on the fresh diaper");
     }
 
     /**

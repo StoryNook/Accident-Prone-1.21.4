@@ -447,13 +447,7 @@ public class Changing implements Listener{
     private static boolean refuseSelfChange(Player actor) {
         String why = null;
         try {
-            PlayerStats st = plugin.getPlayerStats(actor.getUniqueId());
-            com.storynook.nanny.NannyData locker = com.storynook.nanny.SelfChangeWiring.refusingNanny(plugin, actor);
-            if (st != null && st.isDiaperPunishment()) {
-                why = "You are serving a diaper punishment, so you cannot change yourself.";
-            } else if (locker != null) {
-                why = "[" + locker.getName() + "] Your protection is locked. Ask " + locker.getName() + " to change you.";
-            }
+            why = com.storynook.nanny.SelfChangeWiring.refusalText(plugin, actor);
         } catch (Throwable t) {
             return false;   // never break the change pipeline on a lookup failure
         }

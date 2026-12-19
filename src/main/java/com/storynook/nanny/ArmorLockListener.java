@@ -47,7 +47,18 @@ public class ArmorLockListener implements Listener {
         if (!isArmorLocked(player.getUniqueId())) return;
 
         event.setCancelled(true);
+        long now = System.currentTimeMillis();
+        Long last = told.get(player.getUniqueId());
+        if (last == null || now - last > 15_000L) {   // the click used to fail without a word
+            String why = SelfChangeWiring.refusalText(plugin, player);
+            if (why != null) {
+                told.put(player.getUniqueId(), now);
+                player.sendMessage(org.bukkit.ChatColor.RED + why);
+            }
+        }
     }
+
+    private final java.util.Map<UUID, Long> told = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** A dispenser cannot put leggings on a locked little either. */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

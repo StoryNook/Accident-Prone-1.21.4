@@ -289,7 +289,11 @@ public class DisciplineDispatcher {
                 if (data.isLeashed(little.getUniqueId())) return "already leashed";
                 return null;
             case "BINDING_LEGGINGS":
+            {
+                com.storynook.PlayerStatsManagement.PlayerStats bst = plugin.getPlayerStats(little.getUniqueId());
+                if (bst != null && !bst.getvisableUnderwear()) return "they wear no visible diaper to lock";
                 return wearsBindingLeggings(little) ? "already in binding leggings" : null;
+            }
             case "DIAPER_PUNISHMENT": {
                 com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
                 if (st == null) return "no stats loaded";
@@ -329,10 +333,13 @@ public class DisciplineDispatcher {
         return cribNapOffered(data, little) ? null : "no usable crib";
     }
 
-    private static boolean wearsBindingLeggings(Player little) {
-        org.bukkit.inventory.ItemStack current = little.getInventory().getLeggings();
-        return current != null && current.getItemMeta() != null
-                && current.getItemMeta().hasEnchant(org.bukkit.enchantments.Enchantment.BINDING_CURSE);
+    /**
+     * True only when the diaper in the leggings slot carries her binding mark ({@link BindingMark}). The Curse of
+     * Binding alone proves nothing: every worn diaper item has it, which once made this "true" for every little
+     * in a diaper, so the punishment was never put on while she still said it was.
+     */
+    private boolean wearsBindingLeggings(Player little) {
+        return BindingMark.isMarked(plugin, little.getInventory().getLeggings());
     }
 
     /** Drops persistent entries whose effect is over, so they do not fill the band's slots for ever. */
@@ -344,7 +351,14 @@ public class DisciplineDispatcher {
         boolean changed = active.removeIf(act -> {
             switch (act) {
                 case "LEASH_WARD": return !data.isLeashed(id);
-                case "BINDING_LEGGINGS": return !wearsBindingLeggings(little) && (st == null || st.getDiaperBondedTo() == null);
+                case "BINDING_LEGGINGS": {
+                    // The worn item is the truth. Missing: the check-up puts it back (so the order stays) unless she
+                    // may no longer bind or the check-up is off, then the order is forgotten.
+                    LockReport.Reconcile rc = LockReport.reconcile(true, wearsBindingLeggings(little),
+                            isAllowed(data, "BINDING_LEGGINGS"), st == null || st.getvisableUnderwear());
+                    return rc == LockReport.Reconcile.DROP_ORDER
+                            || (rc == LockReport.Reconcile.PUT_BACK && configInt("Nanny_Behavior_Check_Up_Seconds", 45) <= 0);
+                }
                 case "DIAPER_PUNISHMENT": return st == null || !st.isDiaperPunishment();
                 default: return false;
             }
