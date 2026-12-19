@@ -29,8 +29,11 @@ public final class WasherRules {
     public static final float DISPLAY_FORWARD_SHIFT = 0.034f;
     /** Blocks the model's centre sits above the entity's position (the entity stands on the cell floor). */
     public static final float DISPLAY_LIFT = 0.5f;
-    /** Extra turn, in degrees, if the model's front shows to the wrong side in game. */
-    public static final float DISPLAY_YAW_OFFSET_DEGREES = 0f;
+    /**
+     * Extra turn, in degrees. An item display draws its model turned half a circle compared with the
+     * block it was modelled on, so the front needs 180 to face the placer.
+     */
+    public static final float DISPLAY_YAW_OFFSET_DEGREES = 180f;
     /** Click box (width and height) of the Interaction entity: exactly the barrier cell. */
     public static final float HITBOX_WIDTH = 1.0f;
     public static final float HITBOX_HEIGHT = 1.0f;

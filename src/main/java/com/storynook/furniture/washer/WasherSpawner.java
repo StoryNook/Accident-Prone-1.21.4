@@ -86,6 +86,11 @@ public final class WasherSpawner {
         return disp.getUniqueId();
     }
 
+    /** Re-apply the model's turn and position to a display that already exists (a rule change reaches old washers). */
+    public void refreshDisplay(ItemDisplay d, float yaw) {
+        configureDisplay(d, yaw);
+    }
+
     private static void configureDisplay(ItemDisplay d, float yaw) {
         d.setItemStack(WasherItem.displayStack());
         d.setBillboard(Billboard.FIXED);

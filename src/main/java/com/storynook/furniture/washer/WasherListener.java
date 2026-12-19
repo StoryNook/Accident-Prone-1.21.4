@@ -256,6 +256,7 @@ public final class WasherListener implements Listener {
             if (checkDisplays && w.displayUuid() != null) {
                 for (Entity other : entities) {
                     if (other instanceof ItemDisplay && other.getUniqueId().equals(w.displayUuid())) {
+                        spawner.refreshDisplay((ItemDisplay) other, w.yaw());
                         hasDisplay = true;
                         break;
                     }
