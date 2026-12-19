@@ -35,7 +35,10 @@ public final class LegacyCribRules {
      */
     public static boolean isOldCrib(String name, boolean invisible, boolean helmetIsSlime,
                                     Integer helmetModel, boolean otherSlotsEmpty, boolean hasNewMarker) {
-        if (hasNewMarker || !OLD_NAME.equals(name) || !invisible || !helmetIsSlime || !otherSlotsEmpty) return false;
+        // Some old cribs lost their name over the years; the crib model on the head is the real
+        // marker, so a stand with no name at all also counts. Any other name does not.
+        boolean nameOk = name == null || name.isEmpty() || OLD_NAME.equals(name);
+        if (hasNewMarker || !nameOk || !invisible || !helmetIsSlime || !otherSlotsEmpty) return false;
         return helmetModel != null && helmetModel >= FIRST_MODEL && helmetModel <= LAST_MODEL;
     }
 

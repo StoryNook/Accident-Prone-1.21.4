@@ -69,7 +69,10 @@ public final class LegacyFurnitureConverter implements Listener {
 
     /** Cheap pre-filter: only stands named exactly "Crib" are looked at any further. */
     private static boolean looksOld(Entity e) {
-        return e instanceof ArmorStand as && LegacyCribRules.OLD_NAME.equals(as.getCustomName());
+        if (!(e instanceof ArmorStand as)) return false;
+        String name = as.getCustomName();
+        // Cheap first filter only; convert() checks the crib model on the head before touching it.
+        return name == null ? !as.isVisible() : LegacyCribRules.OLD_NAME.equals(name);
     }
 
     @EventHandler

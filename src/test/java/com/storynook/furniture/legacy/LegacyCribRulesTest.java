@@ -21,6 +21,8 @@ public class LegacyCribRulesTest {
         assertTrue(old("Crib", true, true, 627002, true, false));
         assertTrue(old("Crib", true, true, 627000, true, false));
         assertTrue(old("Crib", true, true, 627009, true, false));
+        assertTrue(old(null, true, true, 627008, true, false));        // lost its name; the model still marks it
+        assertTrue(old("", true, true, 627008, true, false));
     }
 
     @Test
@@ -33,7 +35,6 @@ public class LegacyCribRulesTest {
         assertFalse(old("Crib", true, true, 627002, false, false));    // holds other items: would lose them
         assertFalse(old("Crib", true, true, 627002, true, true));      // already carries a current marker
         assertFalse(old("crib", true, true, 627002, true, false));
-        assertFalse(old(null, true, true, 627002, true, false));       // unnamed (1 in the test world)
         assertFalse(old("Pail_" + java.util.UUID.randomUUID(), true, true, 628000, true, false));
     }
 
