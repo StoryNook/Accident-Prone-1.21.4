@@ -130,6 +130,14 @@ Nanny:
   enabled: true
   # A floating icon above her head when she has run out of something she needs.
   Need_Icon: true
+  # Tidy Chests (her Behavior page): when she has nothing else to do she sorts the chests in her home,
+  # in runs of moves like a player carrying armfuls: up to Tidy_Moves_Per_Run moves (1 to 50), then she
+  # rests Tidy_Pause_Seconds (1 to 600) before the next run.
+  Tidy_Moves_Per_Run: 6
+  Tidy_Pause_Seconds: 15
+  # While she uses a chest or barrel its lid opens (with the sound) for at least a second, so you can see
+  # she is in it. It is never opened under a player who has it open. false = chests stay shut.
+  Chest_Lids: true
   # She asks claim/protection plugins first, as her owner (or the little if the owner is offline). false = never ask.
   Respect_Protection: true
   Owner_Timeout_Days: 14

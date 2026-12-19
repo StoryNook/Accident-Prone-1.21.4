@@ -41,8 +41,12 @@ import org.bukkit.inventory.ItemStack;
 public final class HouseWorkTask implements NannyTask {
 
     private static final long REST_MS = 10_000L;
-    /** How long she waits between two slow tidy moves. */
-    private static final long TIDY_GAP_MS = 45_000L;
+    /** Config {@code Nanny.Tidy_Pause_Seconds}: how long she rests between two runs of tidy moves. */
+    static final int DEFAULT_TIDY_PAUSE_SECONDS = 15;
+    /** Config {@code Nanny.Tidy_Moves_Per_Run}: how many tidy moves she makes before she rests. */
+    static final int DEFAULT_TIDY_MOVES_PER_RUN = 6;
+    /** How many moves ahead she counts for the log line. */
+    private static final int REMAINING_CAP = 40;
 
     private final Plugin plugin;
     private final NannyCareEngine engine;
@@ -55,8 +59,22 @@ public final class HouseWorkTask implements NannyTask {
     private final Map<UUID, String> tidyKey = new ConcurrentHashMap<>();
     /** The chest ({@code {x, y, z}}) the tidy item must go to, per Nanny. */
     private final Map<UUID, int[]> tidyDest = new ConcurrentHashMap<>();
-    /** No new tidy move before this time, per Nanny. */
+    /** No new run of tidy moves before this time, per Nanny. */
     private final Map<UUID, Long> tidyNextMs = new ConcurrentHashMap<>();
+    /** Moves left in the run she is on, per Nanny (a run is take, walk, put, take, walk, put ... like an armful). */
+    private final Map<UUID, Integer> tidyRunLeft = new ConcurrentHashMap<>();
+
+    private long tidyPauseMs() {
+        int s = plugin == null ? DEFAULT_TIDY_PAUSE_SECONDS
+                : plugin.getConfig().getInt("Nanny.Tidy_Pause_Seconds", DEFAULT_TIDY_PAUSE_SECONDS);
+        return Math.max(1, Math.min(600, s)) * 1000L;
+    }
+
+    private int tidyMovesPerRun() {
+        int n = plugin == null ? DEFAULT_TIDY_MOVES_PER_RUN
+                : plugin.getConfig().getInt("Nanny.Tidy_Moves_Per_Run", DEFAULT_TIDY_MOVES_PER_RUN);
+        return Math.max(1, Math.min(50, n));
+    }
 
     /** One chosen step. {@code hasPos} is false for "hand it to herself". */
     private record Pending(String action, int x, int y, int z, boolean hasPos, String item,
@@ -227,22 +245,34 @@ public final class HouseWorkTask implements NannyTask {
                 noteWhy(data, blocked);
                 return null;
             }
-            Long next = tidyNextMs.get(id);
-            if (next != null && System.currentTimeMillis() < next) return null;
             long now = System.currentTimeMillis();
+            int runLeft = tidyRunLeft.getOrDefault(id, 0);
+            if (runLeft <= 0) {
+                // Between runs she rests; a run is several moves in a row, like carrying an armful.
+                Long next = tidyNextMs.get(id);
+                if (next != null && now < next) return null;
+                runLeft = tidyMovesPerRun();
+            }
             List<TidyPolicy.Chest> chests = chests(hw, map, data, nannyLoc);
             TidyPolicy.Move move = TidyPolicy.nextMove(chests);
             if (move == null) {
-                tidyNextMs.put(id, now + TIDY_GAP_MS);
-                noteWhy(data, TidyPolicy.whyNoMove(chests));
+                tidyRunLeft.remove(id);
+                tidyNextMs.put(id, now + tidyPauseMs());
+                noteWhy(data, TidyPolicy.whyNoMove(chests), () -> chestCounts(chests, false));
                 return null;
             }
-            noteWhy(data, TidyPolicy.Why.TIDYING);
+            noteWhy(data, TidyPolicy.Why.TIDYING, () -> chestCounts(chests, true));
             TidyPolicy.Chest from = chests.get(move.from());
             TidyPolicy.Chest to = chests.get(move.to());
             tidyKey.put(id, move.itemKey());
             tidyDest.put(id, new int[] {to.x(), to.y(), to.z()});
-            tidyNextMs.put(id, now + TIDY_GAP_MS);
+            runLeft--;
+            if (runLeft > 0) {
+                tidyRunLeft.put(id, runLeft);
+            } else {
+                tidyRunLeft.remove(id);
+                tidyNextMs.put(id, now + tidyPauseMs());
+            }
             pending.put(id, new Pending("TIDY_TAKE", from.x(), from.y(), from.z(), true,
                     move.itemKey(), 0, null, 0, false, false));
             return new Candidate(8, little, centre(world, from.x(), from.y(), from.z()), this.id());
@@ -257,12 +287,38 @@ public final class HouseWorkTask implements NannyTask {
      * the owner and the server log can then tell why she is not sorting the chests.
      */
     private void noteWhy(NannyData data, TidyPolicy.Why why) {
+        noteWhy(data, why, null);
+    }
+
+    /** How many chests she knows, has looked into, and (when asked) how many moves she thinks are left. */
+    private static String chestCounts(List<TidyPolicy.Chest> chests, boolean withMoves) {
+        int known = chests == null ? 0 : chests.size();
+        String text = "she knows " + known + " chest" + (known == 1 ? "" : "s") + ", has looked into "
+                + TidyPolicy.lookedInto(chests);
+        if (withMoves) {
+            int left = TidyPolicy.remainingMoves(chests, REMAINING_CAP);
+            text += ", about " + left + (left >= REMAINING_CAP ? "+" : "") + " move" + (left == 1 ? "" : "s")
+                    + " to go";
+        }
+        return text;
+    }
+
+    private void noteWhy(NannyData data, TidyPolicy.Why why, java.util.function.Supplier<String> detail) {
         if (data == null || why == null) return;
         if (!data.isTidyChests() && why != TidyPolicy.Why.SWITCHED_OFF) why = TidyPolicy.Why.SWITCHED_OFF;
         if (why == lastWhy.put(data.getNannyUUID(), why)) return;
         if (plugin == null) return;
-        plugin.getLogger().info("[House] " + data.getName() + (why.isBlocked() ? " not tidying: " : " ")
-                + why.text());
+        String extra = "";
+        if (detail != null) {
+            try {
+                extra = " (" + detail.get() + ")";
+            } catch (RuntimeException e) {
+                extra = "";
+            }
+        }
+        plugin.getLogger().info("[House] " + data.getName()
+                + (why.isBlocked() && why != TidyPolicy.Why.ALL_TIDY ? " not tidying: " : " ")
+                + why.text() + extra);
     }
 
     /** Her mining kit: not put away with the rest of the bag. */
@@ -283,8 +339,9 @@ public final class HouseWorkTask implements NannyTask {
 
     /**
      * Tidies the inside of one chest: split stacks of the same thing are merged, and everything is
-     * laid out in order, one kind of thing after another (food, diaper supplies, farm things, tools,
-     * building blocks, the rest) and the same item side by side. Left alone while a player has it open.
+     * laid out in order, one group of things after another (diaper supplies, plugin items, food, farm
+     * things, mob drops, wood, stone, ores, redstone, tools and gear, decoration, the rest) and the same
+     * item side by side. Left alone while a player has it open.
      */
     static void tidyInside(Inventory inv) {
         try {
@@ -304,7 +361,7 @@ public final class HouseWorkTask implements NannyTask {
             }
             if (stacks.size() > inv.getSize()) return;   // cannot happen, but never lose an item
             stacks.sort(java.util.Comparator
-                    .comparingInt((ItemStack st) -> TidyPolicy.kindOf(HomeScanner.itemKey(st)).ordinal())
+                    .comparingInt((ItemStack st) -> TidyPolicy.groupOf(HomeScanner.itemKey(st)).ordinal())
                     .thenComparing(st -> String.valueOf(HomeScanner.itemKey(st)))
                     .thenComparing(st -> -st.getAmount()));
             ItemStack[] laid = new ItemStack[inv.getSize()];
@@ -416,6 +473,20 @@ public final class HouseWorkTask implements NannyTask {
                 }
             }
             HomeMap map = scanner.mapFor(id);
+            if (block != null && p.hasPos() && changesChest(p.action())
+                    && block.getState() instanceof InventoryHolder watched
+                    && watched.getInventory() != null && !watched.getInventory().getViewers().isEmpty()) {
+                // A player has it open: leave it alone, and try another chest for a minute.
+                noRoomUntil.computeIfAbsent(id, k -> new java.util.concurrent.ConcurrentHashMap<>())
+                        .put(p.x() + "," + p.y() + "," + p.z(), now + 60_000L);
+                if ("TIDY_TAKE".equals(p.action()) || "PUT_AWAY".equals(p.action())) {
+                    tidyKey.remove(id);
+                    tidyDest.remove(id);
+                }
+                restUntilMs.put(id, now + REST_MS);
+                pending.remove(id);
+                return Result.DONE;
+            }
             int moved = 0;
             switch (p.action()) {
                 case "LOOK" -> {
@@ -596,6 +667,12 @@ public final class HouseWorkTask implements NannyTask {
             pending.remove(id);
             return Result.DONE;
         }
+    }
+
+    /** True for the steps that take things out of, or put things into, a chest. */
+    private static boolean changesChest(String action) {
+        return "FETCH_INPUT".equals(action) || "FETCH_FUEL".equals(action) || "TIDY_TAKE".equals(action)
+                || "PUT_AWAY".equals(action) || "DELIVER".equals(action);
     }
 
     /** Move up to {@code count} plain items of the type from the container into her work bag. */

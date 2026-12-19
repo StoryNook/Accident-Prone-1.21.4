@@ -1,81 +1,191 @@
 package com.storynook.nanny.house;
 
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeSet;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
- * Where a thing in her work bag belongs: with the same thing if a chest already
- * holds it, otherwise with the same KIND of thing, otherwise in the nearest chest
- * with room.
+ * Where a thing belongs, the way a tidy player sorts a storage room: similar things together
+ * (all the wood things, all the stone, farm produce with seeds, mob drops, tools and armour,
+ * redstone, diaper supplies, the plugin's own items), the same item in as few chests as possible,
+ * and a stable arrangement that she reaches and then leaves alone.
  *
  * <p>Pure Java (no Bukkit) so it is unit-testable; the task that uses it lives in
  * {@code com.storynook.nanny.tasks.HouseWorkTask}.
+ *
+ * <h2>The rules</h2>
+ * <ul>
+ *   <li>Every item key has one {@link Group}, worked out from the material name
+ *       ({@link #groupOf}); a key with a custom model data tag ({@code NAME#id}) is one of the
+ *       plugin's own items and is a {@link Group#CUSTOM} item, unless it is a diaper supply.</li>
+ *   <li>Every chest she has looked into has a <em>home group</em>: the group that takes the most
+ *       slots in it right now ({@link #homeGroup}). The owner's arrangement is therefore respected:
+ *       a chest that is mostly food is the food chest.</li>
+ *   <li>An item of another group than the home group of the chest it sits in is "misplaced". It is
+ *       moved to the chest of its own group when one has room, otherwise to an empty chest;
+ *       with neither it stays where it is.</li>
+ *   <li>An item split over several chests is gathered into the chest holding most of it, and
+ *       a small chest of a group is drained into a fuller chest of the same group (so a group
+ *       ends in as few chests as it needs), but never the last of a chest the owner clearly
+ *       dedicated to it ({@link #DEDICATED_SLOTS}).</li>
+ *   <li><b>Convergence.</b> A move is made only when it makes a four-part score strictly smaller
+ *       (compared in order: slots in the wrong group chest, extra chests an item is split over,
+ *       extra partial stacks across chests, and less free room spread over many chests). The score
+ *       is a function of the layout alone and each part is a whole number that cannot drop below
+ *       zero (the last one is bounded too), so no sequence of moves can repeat a layout.</li>
+ * </ul>
+ * What she remembers of a chest is a count per item (no stack boundaries), so stacks are
+ * counted as {@code ceil(count / 64)}; merging the partial stacks <em>inside</em> a chest is done
+ * for real by {@code HouseWorkTask.tidyInside} whenever she opens one.
  */
 public final class TidyPolicy {
 
-    /** The kinds of thing she puts away, in the order she thinks about them. */
-    public enum Kind { FOOD, DIAPER_SUPPLIES, FARM, BUILDING, TOOLS, OTHER }
+    /** The groups she sorts into, in the order she lays them out. */
+    public enum Group {
+        DIAPER_SUPPLIES("diaper supplies"), CUSTOM("plugin items"), FOOD("food"), FARM("farm things"),
+        MOB_DROPS("mob drops"), WOOD("wood"), STONE("stone and earth"), ORES("ores and metals"),
+        REDSTONE("redstone"), TOOLS_GEAR("tools and gear"), DECOR("decoration"), OTHER("odds and ends");
+
+        private final String label;
+
+        Group(String label) {
+            this.label = label;
+        }
+
+        /** Plain words. */
+        public String label() {
+            return label;
+        }
+    }
+
+    /** A chest that holds at least this many slots of its home group counts as one the owner dedicated. */
+    public static final int DEDICATED_SLOTS = 10;
+    /** What a full stack is, for counting stacks from a count of items. */
+    static final int STACK = 64;
 
     private TidyPolicy() {
     }
 
-    /**
-     * The kind of thing an item key names. Item keys may carry a suffix
-     * ({@code WHEAT|x}, {@code SLIME_BALL#626009}); everything from the first
-     * {@code |}, {@code #} or {@code @} is dropped before the name is looked at.
-     * Null or blank is {@link Kind#OTHER}.
-     */
-    public static Kind kindOf(String itemKey) {
-        String name = bare(itemKey);
-        if (name == null) return Kind.OTHER;
+    // ------------------------------------------------------------------
+    // groups
+    // ------------------------------------------------------------------
 
-        // Diaper supplies first: WHITE_WOOL is a diaper, not a building block.
-        if (name.equals("WHITE_WOOL") || name.equals("PAPER") || name.equals("SUGAR_CANE")
-                || name.equals("SLIME_BALL") || name.equals("HONEY_BOTTLE")
-                || name.equals("GLASS_BOTTLE") || name.equals("SHEARS")
-                || name.contains("DIAPER") || name.contains("STUFFER") || name.contains("TAPE")) {
-            return Kind.DIAPER_SUPPLIES;
+    private static final Set<String> DIAPER_BASES = Set.of("WHITE_WOOL", "PAPER", "SUGAR_CANE", "SLIME_BALL",
+            "HONEY_BOTTLE", "GLASS_BOTTLE", "SHEARS");
+    private static final String[] TREES = {"OAK_", "SPRUCE_", "BIRCH_", "JUNGLE_", "ACACIA_", "DARK_OAK_",
+            "MANGROVE_", "CHERRY_", "PALE_OAK_", "BAMBOO_", "CRIMSON_", "WARPED_"};
+    private static final String[] WOOD_PARTS = {"LOG", "WOOD", "PLANKS", "SLAB", "STAIRS", "FENCE", "FENCE_GATE",
+            "DOOR", "TRAPDOOR", "BUTTON", "PRESSURE_PLATE", "SIGN", "HANGING_SIGN", "BOAT", "CHEST_BOAT",
+            "STEM", "HYPHAE", "MOSAIC"};
+    private static final Set<String> FOOD_NAMES = Set.of("BREAD", "APPLE", "GOLDEN_APPLE", "ENCHANTED_GOLDEN_APPLE",
+            "GOLDEN_CARROT", "BEEF", "PORKCHOP", "CHICKEN", "MUTTON", "RABBIT", "COD", "SALMON", "TROPICAL_FISH",
+            "PUFFERFISH", "COOKIE", "PUMPKIN_PIE", "CAKE", "DRIED_KELP", "GLOW_BERRIES", "CHORUS_FRUIT", "POTION",
+            "MILK_BUCKET", "EGG", "SUGAR", "HONEYCOMB", "BEETROOT_SOUP", "SUSPICIOUS_STEW");
+    private static final Set<String> FARM_NAMES = Set.of("WHEAT", "CARROT", "POTATO", "POISONOUS_POTATO",
+            "BEETROOT", "SWEET_BERRIES", "MELON_SLICE", "PUMPKIN", "MELON", "HAY_BLOCK", "BONE_MEAL", "COCOA_BEANS",
+            "NETHER_WART", "BAMBOO", "CACTUS", "KELP", "SEA_PICKLE", "VINE", "LILY_PAD", "FERN", "TALL_GRASS",
+            "SHORT_GRASS", "DANDELION", "POPPY", "AZALEA", "MOSS_BLOCK", "MOSS_CARPET", "BROWN_MUSHROOM",
+            "RED_MUSHROOM");
+    private static final Set<String> MOB_NAMES = Set.of("ROTTEN_FLESH", "BONE", "STRING", "SPIDER_EYE",
+            "FERMENTED_SPIDER_EYE", "GUNPOWDER", "ENDER_PEARL", "ENDER_EYE", "BLAZE_ROD", "BLAZE_POWDER",
+            "GHAST_TEAR", "FEATHER", "LEATHER", "RABBIT_HIDE", "RABBIT_FOOT", "INK_SAC", "GLOW_INK_SAC",
+            "PHANTOM_MEMBRANE", "SCUTE", "ARMADILLO_SCUTE", "TURTLE_SCUTE", "PRISMARINE_SHARD",
+            "PRISMARINE_CRYSTALS", "NAUTILUS_SHELL", "MAGMA_CREAM", "SHULKER_SHELL", "BREEZE_ROD",
+            "WIND_CHARGE", "FIRE_CHARGE", "HEART_OF_THE_SEA", "TOTEM_OF_UNDYING");
+    private static final Set<String> STONE_NAMES = Set.of("DIRT", "GRASS_BLOCK", "COARSE_DIRT", "PODZOL", "MUD",
+            "SAND", "RED_SAND", "GRAVEL", "CLAY", "CLAY_BALL", "BRICK", "OBSIDIAN", "NETHERRACK", "END_STONE",
+            "BASALT", "TUFF", "CALCITE", "ANDESITE", "DIORITE", "GRANITE", "SNOW_BLOCK", "SNOWBALL", "ICE",
+            "PACKED_ICE", "MAGMA_BLOCK", "SOUL_SAND", "SOUL_SOIL", "GLOWSTONE", "AMETHYST_BLOCK");
+    private static final Set<String> ORE_NAMES = Set.of("COAL", "CHARCOAL", "DIAMOND", "EMERALD", "LAPIS_LAZULI",
+            "QUARTZ", "NETHERITE_SCRAP", "AMETHYST_SHARD", "ANCIENT_DEBRIS", "COAL_BLOCK", "IRON_BLOCK",
+            "GOLD_BLOCK", "DIAMOND_BLOCK", "EMERALD_BLOCK", "LAPIS_BLOCK", "COPPER_BLOCK", "NETHERITE_BLOCK",
+            "QUARTZ_BLOCK", "RESIN_CLUMP");
+    private static final Set<String> REDSTONE_NAMES = Set.of("REDSTONE", "REDSTONE_BLOCK", "REDSTONE_TORCH",
+            "REDSTONE_LAMP", "REPEATER", "COMPARATOR", "PISTON", "STICKY_PISTON", "OBSERVER", "HOPPER", "DROPPER",
+            "DISPENSER", "LEVER", "TARGET", "DAYLIGHT_DETECTOR", "TNT", "TRIPWIRE_HOOK", "NOTE_BLOCK", "RAIL",
+            "POWERED_RAIL", "DETECTOR_RAIL", "ACTIVATOR_RAIL", "GLOWSTONE_DUST", "SCULK_SENSOR", "LIGHTNING_ROD",
+            "CRAFTER", "MINECART", "CHEST_MINECART", "HOPPER_MINECART", "TNT_MINECART", "FURNACE_MINECART");
+    private static final Set<String> TOOL_NAMES = Set.of("BOW", "CROSSBOW", "ARROW", "SPECTRAL_ARROW", "TIPPED_ARROW",
+            "TRIDENT", "SHIELD", "MACE", "FISHING_ROD", "FLINT_AND_STEEL", "CARROT_ON_A_STICK", "WARPED_FUNGUS_ON_A_STICK",
+            "COMPASS", "CLOCK", "SPYGLASS", "ELYTRA", "BUCKET", "WATER_BUCKET", "LAVA_BUCKET", "POWDER_SNOW_BUCKET",
+            "TORCH", "SOUL_TORCH", "LANTERN", "SOUL_LANTERN", "LEAD", "NAME_TAG", "SADDLE", "BRUSH", "RECOVERY_COMPASS");
+    private static final Set<String> DECOR_NAMES = Set.of("PAINTING", "ITEM_FRAME", "GLOW_ITEM_FRAME", "FLOWER_POT",
+            "ARMOR_STAND", "BOOKSHELF", "LECTERN", "JUKEBOX", "BEACON", "END_ROD", "LADDER", "SCAFFOLDING");
+
+    /**
+     * The group of an item key. Keys may carry a suffix ({@code WHEAT|x}, {@code SLIME_BALL#626009});
+     * everything from the first {@code |}, {@code #} or {@code @} is dropped before the name is looked at.
+     * A key with a {@code #} (custom model data) is one of the plugin's own items: a diaper supply
+     * when its name says so, otherwise {@link Group#CUSTOM}. Null or blank is {@link Group#OTHER}.
+     */
+    public static Group groupOf(String itemKey) {
+        String name = bare(itemKey);
+        if (name == null) return Group.OTHER;
+        boolean custom = itemKey.indexOf('#') >= 0;
+
+        // Diaper supplies first: WHITE_WOOL is a diaper, not a decoration.
+        if (DIAPER_BASES.contains(name) || name.contains("DIAPER") || name.contains("STUFFER")
+                || name.contains("TAPE")) {
+            return Group.DIAPER_SUPPLIES;
         }
-        if (name.equals("BREAD") || name.equals("WHEAT") || name.equals("SWEET_BERRIES") || name.equals("CARROT")
-                || name.equals("POTATO") || name.equals("BAKED_POTATO") || name.equals("BEETROOT")
-                || name.equals("APPLE") || name.equals("MELON_SLICE") || name.equals("POTION")
-                || name.equals("MILK_BUCKET") || name.equals("COOKIE") || name.equals("PUMPKIN_PIE")
-                || name.equals("CAKE") || name.equals("EGG") || name.equals("SUGAR")
-                || name.equals("HONEYCOMB") || name.equals("BEEF") || name.equals("PORKCHOP")
-                || name.equals("CHICKEN") || name.equals("MUTTON") || name.equals("RABBIT")
-                || name.equals("COD") || name.equals("SALMON")
-                || name.startsWith("COOKED_") || name.endsWith("_STEW") || name.endsWith("_SOUP")) {
-            return Kind.FOOD;
+        if (custom) return Group.CUSTOM;
+
+        if (isWood(name)) return Group.WOOD;
+        if (name.endsWith("_ORE") || name.startsWith("RAW_") || name.endsWith("_INGOT") || name.endsWith("_NUGGET")
+                || ORE_NAMES.contains(name)) {
+            return Group.ORES;
         }
-        if (name.endsWith("_SEEDS") || name.endsWith("_SAPLING")
-                || name.equals("BONE_MEAL") || name.equals("PUMPKIN") || name.equals("MELON")
-                || name.equals("COCOA_BEANS") || name.equals("NETHER_WART") || name.equals("BAMBOO")
-                || name.equals("CACTUS") || name.equals("KELP")
-                || (name.endsWith("_WOOL") && !name.equals("WHITE_WOOL"))) {
-            return Kind.FARM;
+        if (REDSTONE_NAMES.contains(name) || name.startsWith("REDSTONE") || name.endsWith("_BUTTON")
+                || name.endsWith("_PRESSURE_PLATE")) {
+            return Group.REDSTONE;
         }
-        if (name.endsWith("_PICKAXE") || name.endsWith("_AXE") || name.endsWith("_SHOVEL")
-                || name.endsWith("_HOE") || name.endsWith("_SWORD")
-                || name.equals("TORCH") || name.equals("BUCKET") || name.equals("WATER_BUCKET")
-                || name.equals("FLINT_AND_STEEL") || name.equals("FISHING_ROD")
-                || name.equals("LEAD") || name.equals("CLOCK") || name.equals("COMPASS")) {
-            return Kind.TOOLS;
+        if (name.endsWith("_PICKAXE") || name.endsWith("_AXE") || name.endsWith("_SHOVEL") || name.endsWith("_HOE")
+                || name.endsWith("_SWORD") || name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE")
+                || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS") || name.endsWith("_HORSE_ARMOR")
+                || (name.endsWith("_BUCKET") && !name.equals("MILK_BUCKET")) || TOOL_NAMES.contains(name)) {
+            return Group.TOOLS_GEAR;
         }
-        if (name.endsWith("_PLANKS") || name.endsWith("_LOG") || name.endsWith("_WOOD")
-                || name.endsWith("_SLAB") || name.endsWith("_STAIRS") || name.endsWith("_FENCE")
-                || name.endsWith("_FENCE_GATE") || name.endsWith("_DOOR") || name.endsWith("_TRAPDOOR")
-                || name.endsWith("_GLASS") || name.endsWith("_BRICKS")
-                || name.equals("COBBLESTONE") || name.equals("STONE") || name.equals("DIRT")
-                || name.equals("SAND") || name.equals("GRAVEL") || name.equals("GLASS")
-                || name.equals("DEEPSLATE") || name.equals("COBBLED_DEEPSLATE")
-                || name.equals("CLAY") || name.equals("BRICKS")) {
-            return Kind.BUILDING;
+        if (MOB_NAMES.contains(name) || name.endsWith("_SKULL") || name.endsWith("_HEAD")) return Group.MOB_DROPS;
+        if (FOOD_NAMES.contains(name) || name.startsWith("COOKED_") || name.endsWith("_STEW")
+                || name.endsWith("_SOUP")) {
+            return Group.FOOD;
         }
-        return Kind.OTHER;
+        if (name.endsWith("_SEEDS") || name.endsWith("_SAPLING") || name.endsWith("_LEAVES")
+                || name.endsWith("_TULIP") || name.endsWith("_ORCHID") || name.endsWith("_BUSH")
+                || name.endsWith("_MUSHROOM") || name.endsWith("_FUNGUS") || name.endsWith("_ROOTS")
+                || name.endsWith("_PROPAGULE") || FARM_NAMES.contains(name)) {
+            return Group.FARM;
+        }
+        if (name.endsWith("_WOOL") || name.endsWith("_CARPET") || name.endsWith("_BED") || name.endsWith("_BANNER")
+                || name.endsWith("_DYE") || name.endsWith("_CANDLE") || name.equals("CANDLE")
+                || name.endsWith("_BANNER_PATTERN") || name.endsWith("_SHERD") || name.endsWith("_TEMPLATE")
+                || name.startsWith("MUSIC_DISC") || DECOR_NAMES.contains(name)) {
+            return Group.DECOR;
+        }
+        if (name.contains("STONE") || name.contains("COBBLE") || name.contains("DEEPSLATE")
+                || name.contains("BRICK") || name.contains("TERRACOTTA") || name.contains("CONCRETE")
+                || name.contains("GLASS") || name.contains("SANDSTONE") || name.contains("BLACKSTONE")
+                || STONE_NAMES.contains(name)) {
+            return Group.STONE;
+        }
+        return Group.OTHER;
+    }
+
+    private static boolean isWood(String name) {
+        if (name.equals("STICK") || name.equals("BAMBOO_BLOCK") || name.equals("STRIPPED_BAMBOO_BLOCK")) return true;
+        String base = name.startsWith("STRIPPED_") ? name.substring("STRIPPED_".length()) : name;
+        for (String tree : TREES) {
+            if (!base.startsWith(tree)) continue;
+            String rest = base.substring(tree.length());
+            for (String part : WOOD_PARTS) {
+                if (rest.equals(part)) return true;
+            }
+        }
+        return false;
     }
 
     /** The upper-cased name of a key, with any {@code |}, {@code #} or {@code @} suffix gone. */
@@ -92,6 +202,10 @@ public final class TidyPolicy {
         return name.toUpperCase(Locale.ROOT);
     }
 
+    // ------------------------------------------------------------------
+    // chests
+    // ------------------------------------------------------------------
+
     /**
      * One chest she may put things in. {@code contents} is what she remembers in
      * it (item key -&gt; count, plus {@code @free} for the empty slots); it may be
@@ -107,35 +221,87 @@ public final class TidyPolicy {
             return n == null ? 0 : n;
         }
 
-        /** How many items of the same kind as {@code itemKey} this chest holds. */
-        public int countOfKind(Kind kind) {
+        /** How many items of the given group this chest holds. */
+        public int countOfGroup(Group group) {
             if (contents == null) return 0;
             int total = 0;
             for (Map.Entry<String, Integer> e : contents.entrySet()) {
                 String key = e.getKey();
                 if (key == null || key.startsWith("@")) continue;
                 if (e.getValue() == null) continue;
-                if (kindOf(key) == kind) total += e.getValue();
+                if (groupOf(key) == group) total += e.getValue();
             }
             return total;
         }
+
+        /** True when she has looked inside (even an empty chest has an {@code @free} entry). */
+        public boolean looked() {
+            return contents != null && !contents.isEmpty();
+        }
+
+        /** True when she has looked inside and found no item. */
+        public boolean isEmpty() {
+            if (!looked()) return false;
+            for (Map.Entry<String, Integer> e : contents.entrySet()) {
+                if (e.getKey() != null && !e.getKey().startsWith("@") && e.getValue() != null && e.getValue() > 0) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private static int slots(int count) {
+        return count <= 0 ? 0 : (count + STACK - 1) / STACK;
     }
 
     /**
-     * The index in {@code chests} of the chest this item belongs in, or -1 when
-     * there is none: a chest qualifies when it has free slots or already holds
-     * this exact item. Same item beats same kind beats nearest.
+     * The group that takes the most slots in this chest (ties go to the group listed first in
+     * {@link Group}); null when the chest is null or holds no item.
+     */
+    public static Group homeGroup(Chest chest) {
+        if (chest == null || chest.contents() == null) return null;
+        int[] slots = new int[Group.values().length];
+        boolean any = false;
+        for (Map.Entry<String, Integer> e : chest.contents().entrySet()) {
+            String key = e.getKey();
+            if (key == null || key.startsWith("@") || e.getValue() == null || e.getValue() <= 0) continue;
+            slots[groupOf(key).ordinal()] += slots(e.getValue());
+            any = true;
+        }
+        return any ? best(slots) : null;
+    }
+
+    private static Group best(int[] slots) {
+        int bi = -1;
+        for (int i = 0; i < slots.length; i++) {
+            if (slots[i] > 0 && (bi < 0 || slots[i] > slots[bi])) bi = i;
+        }
+        return bi < 0 ? null : Group.values()[bi];
+    }
+
+    /**
+     * The index in {@code chests} of the chest a thing in her bag goes to, or -1 when there is
+     * none. A chest qualifies when it has free slots or already holds this exact item.
+     * In order: the chest holding most of the same item; a chest with room whose home group is
+     * the item's group; a chest with room holding anything of that group; an empty chest;
+     * the nearest chest with room.
      */
     public static int choose(String itemKey, List<Chest> chests) {
         if (chests == null || chests.isEmpty()) return -1;
-        Kind kind = kindOf(itemKey);
+        Group group = groupOf(itemKey);
 
         int sameItem = -1;
         int sameItemCount = 0;
         double sameItemDist = Double.MAX_VALUE;
-        int sameKind = -1;
-        int sameKindCount = 0;
-        double sameKindDist = Double.MAX_VALUE;
+        int homeChest = -1;
+        int homeCount = 0;
+        double homeDist = Double.MAX_VALUE;
+        int sameGroup = -1;
+        int sameGroupCount = 0;
+        double sameGroupDist = Double.MAX_VALUE;
+        int emptyChest = -1;
+        double emptyDist = Double.MAX_VALUE;
         int nearestRoom = -1;
         double nearestRoomDist = Double.MAX_VALUE;
 
@@ -145,37 +311,49 @@ public final class TidyPolicy {
             int held = chest.countOf(itemKey);
             int free = chest.freeSlots;
             if (held <= 0 && free <= 0) continue; // no room and nothing of this kind here
+            double dist = chest.distanceSquared();
 
-            // a. a chest that already holds this exact item: the one with the most.
-            if (held > 0 && better(held, chest.distanceSquared(), sameItemCount, sameItemDist)) {
-                sameItem = i;
-                sameItemCount = held;
-                sameItemDist = chest.distanceSquared();
+            if (held > 0) {
+                if (better(held, dist, sameItemCount, sameItemDist)) {
+                    sameItem = i;
+                    sameItemCount = held;
+                    sameItemDist = dist;
+                }
                 continue;
             }
-            // b. a chest with room that holds things of the same kind.
-            if (free > 0) {
-                int ofKind = chest.countOfKind(kind);
-                if (ofKind > 0 && better(ofKind, chest.distanceSquared(), sameKindCount, sameKindDist)) {
-                    sameKind = i;
-                    sameKindCount = ofKind;
-                    sameKindDist = chest.distanceSquared();
+            // free > 0 from here on
+            int ofGroup = chest.countOfGroup(group);
+            if (ofGroup > 0) {
+                if (homeGroup(chest) == group && better(ofGroup, dist, homeCount, homeDist)) {
+                    homeChest = i;
+                    homeCount = ofGroup;
+                    homeDist = dist;
                 }
-                // c. otherwise the nearest chest with room.
-                if (chest.distanceSquared() < nearestRoomDist) {
-                    nearestRoomDist = chest.distanceSquared();
-                    nearestRoom = i;
+                if (better(ofGroup, dist, sameGroupCount, sameGroupDist)) {
+                    sameGroup = i;
+                    sameGroupCount = ofGroup;
+                    sameGroupDist = dist;
                 }
+            }
+            if ((chest.contents() == null || chest.isEmpty()) && dist < emptyDist) {
+                emptyDist = dist;
+                emptyChest = i;
+            }
+            if (dist < nearestRoomDist) {
+                nearestRoomDist = dist;
+                nearestRoom = i;
             }
         }
         if (sameItem >= 0) return sameItem;
-        if (sameKind >= 0) return sameKind;
+        if (homeChest >= 0) return homeChest;
+        if (sameGroup >= 0) return sameGroup;
+        if (emptyChest >= 0) return emptyChest;
         return nearestRoom;
     }
 
     /** True when {@code count} beats what is held so far, ties going to the nearer chest. */
     private static boolean better(int count, double dist, int bestCount, double bestDist) {
-        if (bestCount < 0) return true;
+        if (bestCount <= 0) return true;
         if (count != bestCount) return count > bestCount;
         return dist < bestDist;
     }
@@ -186,34 +364,230 @@ public final class TidyPolicy {
      */
     public record Move(int from, int to, String itemKey) {}
 
-    /**
-     * The kind with the most items in this chest, ignoring keys that start with
-     * {@code @} and items of kind {@link Kind#OTHER}; null when the chest is
-     * null, holds nothing, or holds nothing but {@code @} keys and OTHER items.
-     * Ties go to the kind that comes first in {@link Kind} order.
-     */
-    public static Kind mainKind(Chest chest) {
-        if (chest == null || chest.contents() == null || chest.contents().isEmpty()) return null;
-        Map<Kind, Integer> totals = new EnumMap<>(Kind.class);
-        for (Map.Entry<String, Integer> e : chest.contents().entrySet()) {
-            String key = e.getKey();
-            if (key == null || key.startsWith("@")) continue;
-            if (e.getValue() == null) continue;
-            Kind kind = kindOf(key);
-            if (kind == Kind.OTHER) continue;
-            totals.merge(kind, e.getValue(), Integer::sum);
-        }
-        Kind best = null;
-        int bestCount = 0;
-        for (Kind kind : Kind.values()) {
-            Integer n = totals.get(kind);
-            if (n != null && n > bestCount) {
-                best = kind;
-                bestCount = n;
+    // ------------------------------------------------------------------
+    // the plan
+    // ------------------------------------------------------------------
+
+    /** The layout the plan works on: a copy of what she remembers, only the chests she has looked into. */
+    private static final class Layout {
+        final int n;
+        final boolean[] seen;
+        final double[] dist;
+        final List<TreeMap<String, Integer>> items = new ArrayList<>();
+        final int[] free;
+        final Map<String, Group> groups = new HashMap<>();
+
+        Layout(List<Chest> chests) {
+            n = chests.size();
+            seen = new boolean[n];
+            dist = new double[n];
+            free = new int[n];
+            for (int i = 0; i < n; i++) {
+                Chest c = chests.get(i);
+                TreeMap<String, Integer> m = new TreeMap<>();
+                if (c != null && c.looked()) {
+                    seen[i] = true;
+                    dist[i] = c.distanceSquared();
+                    free[i] = Math.max(0, c.freeSlots());
+                    for (Map.Entry<String, Integer> e : c.contents().entrySet()) {
+                        String key = e.getKey();
+                        if (key == null || key.startsWith("@") || e.getValue() == null || e.getValue() <= 0) continue;
+                        m.merge(key, e.getValue(), Integer::sum);
+                    }
+                }
+                items.add(m);
             }
         }
-        return best;
+
+        Group group(String key) {
+            return groups.computeIfAbsent(key, TidyPolicy::groupOf);
+        }
+
+        int[] groupSlots(int i) {
+            int[] s = new int[Group.values().length];
+            for (Map.Entry<String, Integer> e : items.get(i).entrySet()) {
+                s[group(e.getKey()).ordinal()] += slots(e.getValue());
+            }
+            return s;
+        }
+
+        Group home(int i) {
+            return best(groupSlots(i));
+        }
+
+        /** The score: smaller is tidier; compared part by part in order. */
+        long[] score() {
+            long misplaced = 0;
+            long extraHolders = 0;
+            long partial = 0;
+            long spread = 0;
+            Map<String, int[]> holders = new HashMap<>(); // key -> {holders, sum of slots, total count}
+            for (int i = 0; i < n; i++) {
+                if (!seen[i]) continue;
+                Group home = home(i);
+                for (Map.Entry<String, Integer> e : items.get(i).entrySet()) {
+                    int s = slots(e.getValue());
+                    if (group(e.getKey()) != home) misplaced += s;
+                    int[] h = holders.computeIfAbsent(e.getKey(), k -> new int[3]);
+                    h[0]++;
+                    h[1] += s;
+                    h[2] += e.getValue();
+                }
+                spread -= (long) free[i] * free[i];
+            }
+            for (int[] h : holders.values()) {
+                extraHolders += h[0] - 1;
+                partial += h[1] - slots(h[2]);
+            }
+            return new long[] {misplaced, extraHolders, partial, spread};
+        }
+
+        /** Does the item (all of its count in chest {@code from}) fit in chest {@code to}? */
+        boolean fits(int from, int to, String key) {
+            return need(from, to, key) <= free[to];
+        }
+
+        int need(int from, int to, String key) {
+            int add = items.get(from).get(key);
+            int have = items.get(to).getOrDefault(key, 0);
+            return slots(have + add) - slots(have);
+        }
+
+        /** Moves the whole item; returns what is needed to undo it. */
+        int[] apply(int from, int to, String key) {
+            int add = items.get(from).remove(key);
+            int have = items.get(to).getOrDefault(key, 0);
+            int fromSlots = slots(add);
+            int toNeed = slots(have + add) - slots(have);
+            items.get(to).put(key, have + add);
+            free[from] += fromSlots;
+            free[to] -= toNeed;
+            return new int[] {add, fromSlots, toNeed, have};
+        }
+
+        void undo(int from, int to, String key, int[] u) {
+            if (u[3] == 0) items.get(to).remove(key);
+            else items.get(to).put(key, u[3]);
+            items.get(from).put(key, u[0]);
+            free[from] -= u[1];
+            free[to] += u[2];
+        }
     }
+
+    private static boolean smaller(long[] a, long[] b) {
+        for (int i = 0; i < a.length; i++) {
+            if (a[i] != b[i]) return a[i] < b[i];
+        }
+        return false;
+    }
+
+    /** Best move for this layout, or null. */
+    private static Move best(Layout l) {
+        long[] base = l.score();
+        long[] bestScore = base;
+        Move bestMove = null;
+        for (int a = 0; a < l.n; a++) {
+            if (!l.seen[a] || l.items.get(a).isEmpty()) continue;
+            int[] aSlots = l.groupSlots(a);
+            Group aHome = best(aSlots);
+            for (String key : new ArrayList<>(l.items.get(a).keySet())) {
+                Group g = l.group(key);
+                int count = l.items.get(a).get(key);
+                // Never take the last of a chest the owner dedicated to this group.
+                if (g == aHome && aSlots[g.ordinal()] >= DEDICATED_SLOTS
+                        && aSlots[g.ordinal()] - slots(count) <= 0) {
+                    continue;
+                }
+                for (int b : destinations(l, a, key, g)) {
+                    int[] undo = l.apply(a, b, key);
+                    long[] s = l.score();
+                    l.undo(a, b, key, undo);
+                    if (smaller(s, bestScore)) {
+                        bestScore = s;
+                        bestMove = new Move(a, b, key);
+                    }
+                }
+            }
+        }
+        return bestMove;
+    }
+
+    /** The few chests worth trying for this item, deduplicated, in a fixed order. */
+    private static List<Integer> destinations(Layout l, int from, String key, Group g) {
+        int home = -1;
+        int homeHeld = -1;
+        int homeGroupSlots = -1;
+        int holder = -1;
+        int holderHeld = 0;
+        int empty = -1;
+        double emptyDist = Double.MAX_VALUE;
+        int fullest = -1;
+        for (int b = 0; b < l.n; b++) {
+            if (b == from || !l.seen[b] || !l.fits(from, b, key)) continue;
+            int held = l.items.get(b).getOrDefault(key, 0);
+            if (held > holderHeld) {
+                holder = b;
+                holderHeld = held;
+            }
+            if (l.items.get(b).isEmpty()) {
+                if (l.dist[b] < emptyDist) {
+                    empty = b;
+                    emptyDist = l.dist[b];
+                }
+                continue;
+            }
+            int[] s = l.groupSlots(b);
+            if (best(s) != g) continue;
+            if (held > homeHeld || (held == homeHeld && s[g.ordinal()] > homeGroupSlots)) {
+                home = b;
+                homeHeld = held;
+                homeGroupSlots = s[g.ordinal()];
+            }
+            if (fullest < 0 || l.free[b] < l.free[fullest]) fullest = b;
+        }
+        List<Integer> out = new ArrayList<>(4);
+        for (int b : new int[] {home, holder, fullest, empty}) {
+            if (b >= 0 && !out.contains(b)) out.add(b);
+        }
+        return out;
+    }
+
+    /**
+     * The moves she would make to get everything tidy, in order, at most {@code max} of them.
+     * Each one is a whole item taken out of one chest and put into another that has room; each
+     * strictly lowers the score, so this always ends. Chests she has not looked into are left
+     * out of it (their indexes stay as in {@code chests}).
+     */
+    public static List<Move> plan(List<Chest> chests, int max) {
+        List<Move> out = new ArrayList<>();
+        if (chests == null || chests.size() < 2 || max <= 0) return out;
+        Layout l = new Layout(chests);
+        int looked = 0;
+        for (boolean s : l.seen) if (s) looked++;
+        if (looked < 2) return out;
+        while (out.size() < max) {
+            Move m = best(l);
+            if (m == null) break;
+            l.apply(m.from(), m.to(), m.itemKey());
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** The one move to make now, or null when everything is tidy (also for a null list or fewer than two chests she knows inside). */
+    public static Move nextMove(List<Chest> chests) {
+        List<Move> p = plan(chests, 1);
+        return p.isEmpty() ? null : p.get(0);
+    }
+
+    /** How many moves she thinks are left, counted up to {@code cap}. */
+    public static int remainingMoves(List<Chest> chests, int cap) {
+        return plan(chests, cap).size();
+    }
+
+    // ------------------------------------------------------------------
+    // why she is not tidying
+    // ------------------------------------------------------------------
 
     /**
      * Why she is, or is not, tidying the chests right now. Only a change of this is ever
@@ -231,7 +605,7 @@ public final class TidyPolicy {
         BAG_FULL("her work bag is full", true),
         FEW_CHESTS("she knows fewer than two chests she may use", true),
         NOT_LOOKED_IN("she has not looked into two chests yet", true),
-        ALL_TIDY("everything is already where it belongs", true);
+        ALL_TIDY("finished tidying: everything is where it belongs", true);
 
         private final String text;
         private final boolean blocked;
@@ -267,11 +641,18 @@ public final class TidyPolicy {
     /** Why {@link #nextMove} found nothing to do for this list of chests. */
     public static Why whyNoMove(List<Chest> chests) {
         if (chests == null || chests.size() < 2) return Why.FEW_CHESTS;
+        return lookedInto(chests) < 2 ? Why.NOT_LOOKED_IN : Why.ALL_TIDY;
+    }
+
+    /** How many of these chests she has looked inside. */
+    public static int lookedInto(List<Chest> chests) {
         int looked = 0;
-        for (Chest c : chests) {
-            if (c != null && c.contents() != null && !c.contents().isEmpty()) looked++;
+        if (chests != null) {
+            for (Chest c : chests) {
+                if (c != null && c.looked()) looked++;
+            }
         }
-        return looked < 2 ? Why.NOT_LOOKED_IN : Why.ALL_TIDY;
+        return looked;
     }
 
     /**
@@ -279,7 +660,8 @@ public final class TidyPolicy {
      * double chest, so she remembers the same contents for both. Left as two, every item in it looks
      * "split over two chests" and she would shuffle it from one half to the other for ever, never
      * reaching a real tidy move. This keeps one of two touching chests (same height, side by side)
-     * that she remembers with exactly the same contents, so a double chest counts once.
+     * that she remembers with exactly the same contents, so a double chest counts once. (Two
+     * double chests stacked on top of each other are not touching sideways and stay two.)
      */
     public static List<Chest> mergeDoubleChests(List<Chest> chests) {
         List<Chest> out = new ArrayList<>();
@@ -299,88 +681,5 @@ public final class TidyPolicy {
             if (!twin) out.add(c);
         }
         return out;
-    }
-
-    /**
-     * The one move to make now, or null when everything is tidy (also for a null
-     * list or fewer than two chests). Keys are looked at in sorted order, so the
-     * same input always gives the same answer.
-     *
-     * <p>Rule 1: an item split over two or more chests goes to the chest that
-     * holds the most of it (ties: the lowest index), taken from the first other
-     * chest that holds it, when that chest has room. Rule 2 (only when Rule 1
-     * found nothing): an item held by exactly one chest whose main kind is not
-     * its own kind moves to the chest of its own kind with the most of that kind.
-     */
-    public static Move nextMove(List<Chest> chests) {
-        if (chests == null || chests.size() < 2) return null;
-        List<Chest> live = new ArrayList<>();
-        for (Chest c : chests) {
-            if (c != null && c.contents() != null && !c.contents().isEmpty()) live.add(c);
-        }
-        if (live.size() < 2) return null;
-
-        TreeSet<String> keys = new TreeSet<>();
-        for (Chest c : live) {
-            for (String key : c.contents().keySet()) {
-                if (key != null && !key.startsWith("@")) keys.add(key);
-            }
-        }
-
-        // Rule 1: an item split over chests.
-        for (String key : keys) {
-            int home = -1;
-            int most = 0;
-            int holders = 0;
-            for (int i = 0; i < live.size(); i++) {
-                int held = live.get(i).countOf(key);
-                if (held <= 0) continue;
-                holders++;
-                if (held > most) {
-                    most = held;
-                    home = i;
-                }
-            }
-            if (holders < 2) continue;
-            for (int i = 0; i < live.size(); i++) {
-                if (i == home) continue;
-                if (live.get(i).countOf(key) <= 0) continue;
-                if (live.get(home).freeSlots > 0) return new Move(i, home, key);
-                break; // the first other chest holding it; its home is full
-            }
-        }
-
-        // Rule 2: an item among the wrong kind.
-        for (String key : keys) {
-            Kind k = kindOf(key);
-            if (k == Kind.OTHER) continue;
-            int holder = -1;
-            int holders = 0;
-            for (int i = 0; i < live.size(); i++) {
-                if (live.get(i).countOf(key) > 0) {
-                    holders++;
-                    holder = i;
-                }
-            }
-            if (holders != 1) continue;
-            Chest c = live.get(holder);
-            Kind main = mainKind(c);
-            if (main == null || main == k) continue;
-            int dest = -1;
-            int most = 0;
-            for (int i = 0; i < live.size(); i++) {
-                if (i == holder) continue;
-                Chest d = live.get(i);
-                if (d.freeSlots <= 0) continue;
-                if (mainKind(d) != k) continue;
-                int ofKind = d.countOfKind(k);
-                if (ofKind > most) {
-                    most = ofKind;
-                    dest = i;
-                }
-            }
-            if (dest >= 0) return new Move(holder, dest, key);
-        }
-        return null;
     }
 }

@@ -141,6 +141,20 @@ public final class HomeScanner {
         }
     }
 
+    /** Opens a chest's lid while she is in it (null in tests and when not wired). */
+    private volatile ChestLids lids;
+
+    /** Install the lid animator. Null switches it off. */
+    public void setLids(ChestLids lids) {
+        this.lids = lids;
+    }
+
+    /** She is at this container: show it (lid open for a moment). */
+    private void showLid(Block block) {
+        ChestLids l = lids;
+        if (l != null && block != null) l.touch(block);
+    }
+
     private final Logger logger;
     private final Map<UUID, HomeMap> maps = new ConcurrentHashMap<>();
     private final Map<UUID, HomeScanCursor> cursors = new ConcurrentHashMap<>();
@@ -479,6 +493,7 @@ public final class HomeScanner {
         World world = nannyLocation.getWorld();
         Block block = world.getBlockAt(pos.x, pos.y, pos.z);
         if (block.getState() instanceof InventoryHolder holder) {
+            showLid(block);
             rememberContentsOf(holder, pos.x, pos.y, pos.z, map, nowMs);
             rememberFurnaceState(block, map, nowMs);
             return true;
@@ -498,6 +513,7 @@ public final class HomeScanner {
         if (data == null || block == null) return;
         HomeMap map = mapFor(data.getNannyUUID());
         if (block.getState() instanceof InventoryHolder holder) {
+            showLid(block);
             rememberContentsOf(holder, block.getX(), block.getY(), block.getZ(), map, nowMs);
             rememberFurnaceState(block, map, nowMs);
         } else {

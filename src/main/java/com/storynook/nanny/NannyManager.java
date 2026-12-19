@@ -81,6 +81,8 @@ public class NannyManager implements Listener {
 
     /** What the Nannies know about their home areas (chests, furnaces, beds, ...). */
     private final com.storynook.nanny.home.HomeScanner homeScanner;
+    /** Chest lids she has opened; closed again on shutdown and reload. */
+    private final com.storynook.nanny.home.ChestLids chestLids;
 
     /** Furnace work: jobs, work bag and the planner inputs (one for the server). */
     private final com.storynook.nanny.house.HouseWork houseWork;
@@ -115,6 +117,8 @@ public class NannyManager implements Listener {
         this.littleToNannies = new HashMap<>();
         this.pendingNannyCreations = new HashMap<>();
         this.homeScanner = new com.storynook.nanny.home.HomeScanner(plugin.getLogger());
+        this.chestLids = new com.storynook.nanny.home.ChestLids(plugin);
+        this.homeScanner.setLids(chestLids);
         com.storynook.nanny.home.HomeScanner.shrinkAfterDays =
                 Math.max(1, plugin.getConfig().getInt("Nanny.Home_Shrink_After_Days", 7));
         // Teach the scanner what counts as a diaper, a drink or food, so her
@@ -300,6 +304,7 @@ public class NannyManager implements Listener {
 
     /** Plugin disable: stop the save task, then flush everything pending synchronously. */
     public void shutdown() {
+        chestLids.closeAll();
         stopSaveTask();
         int n = flushPendingSync();
         if (n > 0) plugin.getLogger().info("[NannyManager] shutdown: flushed " + n + " nanny file(s)");
@@ -325,6 +330,7 @@ public class NannyManager implements Listener {
      * </ol>
      */
     public void reload() {
+        chestLids.closeAll(); // no lid stays open across a reload
         // (a) Persist everything currently in memory first.
         int saved = 0;
         for (NannyData data : allNannies.values()) {
