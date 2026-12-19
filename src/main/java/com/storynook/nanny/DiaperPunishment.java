@@ -331,34 +331,8 @@ public class DiaperPunishment {
         // binding diaper off briefly. The carry's rise step puts it back.
         if (plugin.isMercyBreakActive(little.getUniqueId())) return;
         ItemStack current = little.getInventory().getLeggings();
-        // Cursed pants progress through CMDs 626015..626018 as wetness/fullness
-        // climb (HandleAccident.changeLeggingsModel preserves meta on the swap).
-        // We accept the full range so overflow visuals aren't reset by this tick.
-        boolean wearingCursedPants = false;
-        if (current != null
-                && current.getType() == Material.LEATHER_LEGGINGS
-                && current.getItemMeta() != null
-                && current.getItemMeta().hasCustomModelData()) {
-            int cmd = current.getItemMeta().getCustomModelData();
-            boolean cmdInRange = cmd >= CURSED_PANTS_CMD && cmd <= CURSED_PANTS_CMD + 3;
-            // Also require the armor=0 modifier — old (pre-fix) cursed pants lacked it
-            // and would still be considered "valid" by CMD alone, blocking re-equip.
-            boolean hasArmorOverride = false;
-            try {
-                java.util.Collection<org.bukkit.attribute.AttributeModifier> mods =
-                        current.getItemMeta().getAttributeModifiers(org.bukkit.attribute.Attribute.ARMOR);
-                if (mods != null) {
-                    for (org.bukkit.attribute.AttributeModifier am : mods) {
-                        if (am.getAmount() == 0.0) { hasArmorOverride = true; break; }
-                    }
-                }
-            } catch (Throwable ignored) {}
-            wearingCursedPants = cmdInRange && hasArmorOverride;
-        }
-        boolean wearingBindingDiaper = current != null
-                && current.getType() == Material.LEATHER_LEGGINGS
-                && current.getItemMeta() != null
-                && current.getItemMeta().hasEnchant(Enchantment.BINDING_CURSE);
+        boolean wearingCursedPants = isCursedPants(current);
+        boolean wearingBindingDiaper = isBindingDiaper(current);
 
         if (stats.isDiaperPunishmentEscalated()) {
             if (!wearingCursedPants) {
@@ -377,6 +351,53 @@ public class DiaperPunishment {
                 plugin.getLogger().info("[DiaperPunishment] re-equipped binding diaper for " + little.getName());
             }
         }
+    }
+
+    /** True when the little wears the gear this punishment needs right now (cursed pants once escalated, else the binding diaper). */
+    public boolean gearWorn(Player little, PlayerStats stats) {
+        if (little == null || stats == null || !stats.isDiaperPunishment()) return true;
+        ItemStack current = little.getInventory().getLeggings();
+        return stats.isDiaperPunishmentEscalated() ? isCursedPants(current) : isBindingDiaper(current);
+    }
+
+    /** The check-up's remedy: put the punishment gear back if it is missing (the same step the minute tick takes). */
+    public void reequipGear(Player little) {
+        PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
+        if (stats != null && stats.isDiaperPunishment()) ensurePunishmentGearEquipped(little, stats);
+    }
+
+    /**
+     * Cursed pants progress through CMDs 626015..626018 as wetness/fullness climb
+     * (HandleAccident.changeLeggingsModel preserves meta on the swap). The full range is accepted so
+     * overflow visuals aren't reset by the tick; the armor=0 modifier is required too (old pants lacked it).
+     */
+    private static boolean isCursedPants(ItemStack current) {
+        if (current != null
+                && current.getType() == Material.LEATHER_LEGGINGS
+                && current.getItemMeta() != null
+                && current.getItemMeta().hasCustomModelData()) {
+            int cmd = current.getItemMeta().getCustomModelData();
+            boolean cmdInRange = cmd >= CURSED_PANTS_CMD && cmd <= CURSED_PANTS_CMD + 3;
+            boolean hasArmorOverride = false;
+            try {
+                java.util.Collection<org.bukkit.attribute.AttributeModifier> mods =
+                        current.getItemMeta().getAttributeModifiers(org.bukkit.attribute.Attribute.ARMOR);
+                if (mods != null) {
+                    for (org.bukkit.attribute.AttributeModifier am : mods) {
+                        if (am.getAmount() == 0.0) { hasArmorOverride = true; break; }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            return cmdInRange && hasArmorOverride;
+        }
+        return false;
+    }
+
+    private static boolean isBindingDiaper(ItemStack current) {
+        return current != null
+                && current.getType() == Material.LEATHER_LEGGINGS
+                && current.getItemMeta() != null
+                && current.getItemMeta().hasEnchant(Enchantment.BINDING_CURSE);
     }
 
     public void start() {

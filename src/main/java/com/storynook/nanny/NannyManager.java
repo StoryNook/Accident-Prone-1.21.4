@@ -1044,6 +1044,7 @@ public class NannyManager implements Listener {
             return;
         }
         data.getLittles().remove(littleUUID);
+        PermissionWiring.clearHerNos(plugin, data, littleUUID);   // released: her no's end with it
 
         List<UUID> nannyList = littleToNannies.get(littleUUID);
         if (nannyList != null) {

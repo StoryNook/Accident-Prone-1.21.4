@@ -1568,6 +1568,7 @@ public class NannyMenu implements Listener {
         for (NannyData.MoodTier tier : NannyData.MoodTier.values()) {
             if (displayName.equals(tier.name())) {
                 data.setMoodTier(tier);
+                com.storynook.nanny.PermissionWiring.clearHerNos(plugin, data, null);   // a new mood starts without her old no's
                 data.save(plugin.getDataFolder());
                 player.sendMessage("Mood tier: " + ChatColor.YELLOW + tier.name());
                 openBehavior(player, plugin);

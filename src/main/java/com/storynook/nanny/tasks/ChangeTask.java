@@ -1,5 +1,6 @@
 package com.storynook.nanny.tasks;
 
+import com.storynook.nanny.ChangeDelayWiring;
 import com.storynook.Plugin;
 import com.storynook.PlayerStatsManagement.PlayerStats;
 import com.storynook.Event_Listeners.Changing;
@@ -100,6 +101,12 @@ public final class ChangeTask implements NannyTask {
             return null;
         }
         if (!needsChange && stuck(little)) needsChange = true;
+        // The delayed change (a punishment): she waits an extra while before the change; a hyper mess,
+        // a formed rash and a change by hand are not held back (see ChangeDelay). A put-back is not delayed.
+        if (plugin != null && engine != null
+                && ChangeDelayWiring.waitMs(plugin, data, stats, little, needsChange, stuck(little)) > 0) {
+            needsChange = false;
+        }
         if (!needsChange && !putBack) {
             notePutBack(data, little, null);
             return null;

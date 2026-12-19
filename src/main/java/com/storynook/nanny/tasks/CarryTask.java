@@ -508,6 +508,9 @@ public final class CarryTask implements NannyTask {
             case "toilet" -> "carried_to_toilet";
             default       -> null;
         };
+        // The crib has its own written line (bedtime / nap time, or the punishment nap line when it
+        // was ordered): the AI "carried_to_crib" reaction on top made her speak twice for one moment.
+        if ("carried_to_crib".equals(category)) return;
         if (category != null) engine.speakPostAction(little, category);
     }
 

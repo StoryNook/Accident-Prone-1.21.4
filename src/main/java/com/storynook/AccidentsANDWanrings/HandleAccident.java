@@ -240,6 +240,8 @@ public class HandleAccident {
                     boolean isLittle = data.getOwnerUUID().equals(playerUUID)
                             || data.getLittles().contains(playerUUID);
                     if (!isLittle) continue;
+                    // An accident (any cause) ends a "use your diaper" no of hers.
+                    com.storynook.nanny.PermissionWiring.onAccident(plugin, data, playerUUID);
                     NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                     if (log != null) {
                         log.log(NannyEventLog.NannyEventType.WARD_HAD_ACCIDENT,

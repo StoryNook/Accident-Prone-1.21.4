@@ -150,4 +150,31 @@ public class NannyRulesTest {
         assertFalse(NannyRules.asksAboutRules("ok"));
         assertFalse(NannyRules.asksAboutRules(null));
     }
+
+    @Test
+    public void realQuestionsAboutTheRules() {
+        assertTrue(NannyRules.asksAboutRules("What are your rules, Nanny?"));
+        assertTrue(NannyRules.asksAboutRules("what's the rules again"));
+        assertTrue(NannyRules.asksAboutRules("Which rules do I have to follow"));
+        assertTrue(NannyRules.asksAboutRules("can you tell me the rules"));
+        assertTrue(NannyRules.asksAboutRules("Remind me about the rules please"));
+        assertTrue(NannyRules.asksAboutRules("list the rules"));
+        assertTrue(NannyRules.asksAboutRules("explain your rules"));
+        assertTrue(NannyRules.asksAboutRules("do you have rules?"));
+        assertTrue(NannyRules.asksAboutRules("the rules?"));
+    }
+
+    @Test
+    public void nearMissesDoNotTrigger() {
+        assertFalse(NannyRules.asksAboutRules("what? I broke no rules"));
+        assertFalse(NannyRules.asksAboutRules("I follow the rules, what else do you want?"));
+        assertFalse(NannyRules.asksAboutRules("no rules? fine, I am leaving"));
+        assertFalse(NannyRules.asksAboutRules("which rule did I break?"));
+        assertFalse(NannyRules.asksAboutRules("these rules are silly, why?"));
+        assertFalse(NannyRules.asksAboutRules("tell me a story, rules are boring"));
+        assertFalse(NannyRules.asksAboutRules("remind me later, the rules can wait"));
+        assertFalse(NannyRules.asksAboutRules("list my diapers, rules or not"));
+        assertFalse(NannyRules.asksAboutRules("explain why you are mean, you and your rules"));
+        assertFalse(NannyRules.asksAboutRules("I already know the rules?"));
+    }
 }

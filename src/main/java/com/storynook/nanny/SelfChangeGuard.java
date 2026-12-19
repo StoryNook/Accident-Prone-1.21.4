@@ -28,8 +28,20 @@ public final class SelfChangeGuard {
 
     public static boolean isExempt() { return depth > 0; }
 
+    /** When each player's type was last changed by somebody else (an exempt change), for the check-up. */
+    private static final java.util.Map<java.util.UUID, Long> EXEMPT_AT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The last time something exempt (her, a caregiver, a command) changed this player's protection type; 0 if never. */
+    public static long lastExemptChangeAt(java.util.UUID player) {
+        Long t = player == null ? null : EXEMPT_AT.get(player);
+        return t == null ? 0L : t;
+    }
+
     /** Called by PlayerStats when the type really changed. Never throws. */
     public static void notifyChange(PlayerStats stats, int oldType, int newType) {
+        if (depth > 0 && oldType != newType && stats != null && stats.getPlayerUUID() != null) {
+            EXEMPT_AT.put(stats.getPlayerUUID(), System.currentTimeMillis());
+        }
         Hook h = hook;
         if (h == null || depth > 0 || oldType == newType) return;
         try { h.typeChanged(stats, oldType, newType); } catch (Throwable ignored) { /* never break a stat change */ }

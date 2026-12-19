@@ -22,5 +22,7 @@ public enum Capability {
     ROOM_LOCKDOWN,
     EVIL_CRAFTING,
     DIAPER_PUNISHMENT,
-    TRAP_USE
+    TRAP_USE,
+    /** The delayed change as a punishment (she waits extra before changing the little). */
+    DELAYED_CHANGE
 }

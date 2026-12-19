@@ -73,6 +73,32 @@ public final class RuleTalkGuard {
         return result.isEmpty() ? reply : result;
     }
 
+    private static final Pattern NUMBERED = Pattern.compile("(?:^|\\s)\\(?\\d{1,2}[.)]\\s+\\S");
+    private static final String FALLBACK = "Behave yourself, little one.";
+
+    /**
+     * A reply that lists numbered items (a rulebook read out) is cut at the first item: the list is
+     * only ever given by the scripted recital when the little asks. Replies with fewer than two
+     * numbered items, or that do not mention rules at all, are left alone. When nothing is left
+     * before the list a short line stands in, so she is never silent mid-conversation.
+     */
+    public static String stripRuleList(String reply) {
+        if (reply == null || !mentionsRule(reply)) return reply;
+        Matcher m = NUMBERED.matcher(reply);
+        int first = -1;
+        int count = 0;
+        while (m.find()) {
+            if (count == 0) first = m.start();
+            count++;
+        }
+        if (count < 2) return reply;
+        String before = reply.substring(0, first).trim();
+        // A lead-in like "These are my rules:" goes with the list.
+        int cut = Math.max(before.lastIndexOf(". "), Math.max(before.lastIndexOf("! "), before.lastIndexOf("? ")));
+        if (mentionsRule(before) && before.endsWith(":")) before = cut >= 0 ? before.substring(0, cut + 1).trim() : "";
+        return before.isEmpty() ? FALLBACK : before;
+    }
+
     private static String capitalise(String s) {
         String t = s.trim();
         if (t.isEmpty()) return t;

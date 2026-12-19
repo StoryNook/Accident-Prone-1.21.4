@@ -97,9 +97,13 @@ public class NannyCareEngine {
     /** Rotating start index so every Nanny gets a turn with the scan budget. */
     private int homeScanStart = 0;
 
+    /** The periodic double check of what she has set up (see CheckUp). */
+    private final CheckUpWiring checkUp;
+
     public NannyCareEngine(Plugin plugin, NannyManager manager, NannyInventoryManager inventoryManager) {
         this.plugin = plugin;
         this.manager = manager;
+        this.checkUp = new CheckUpWiring(plugin, manager);
         this.inventoryManager = inventoryManager;
         this.needIcon = new NannyNeedIcon(plugin);
         // Phase B Tasks 13–16: route all four care behaviors through the arbiter.
@@ -180,6 +184,7 @@ public class NannyCareEngine {
 
     /** Drops the arbiter state (active task, injected tasks, cooldowns) of a despawned Nanny. */
     public void forgetNanny(UUID nannyUUID) {
+        checkUp.forget(nannyUUID);
         arbiter.removeNanny(nannyUUID);
         gaze.forget(nannyUUID);
         if (makeDiapersTask != null) makeDiapersTask.forget(nannyUUID);
@@ -276,6 +281,7 @@ public class NannyCareEngine {
                 if (little == null || !little.isOnline()) continue;
                 tickLeashMaintenance(entity, data, little);
                 evaluateAndAct(entity, data, little);
+                checkUp.maybeRun(entity, data, little);
                 evaluated = true;
             }
             Player owner = Bukkit.getPlayer(data.getOwnerUUID());
@@ -743,6 +749,8 @@ public class NannyCareEngine {
     public boolean requestCare(NannyData data, Player little, CareRequest.Kind kind) {
         if (data == null || little == null || kind == null) return false;
         long now = System.currentTimeMillis();
+        // During a delayed change (punishment) a request for a change is "not yet", never a promise.
+        if (kind == CareRequest.Kind.CHANGE && ChangeDelayWiring.notYetLine(plugin, data, little) != null) return false;
         recentCareRequests.values().removeIf(t -> now - t > CARE_REQUEST_KEEP_MS);
         String key = data.getNannyUUID() + ":" + little.getUniqueId() + ":" + kind;
         Long last = recentCareRequests.get(key);

@@ -2957,3 +2957,112 @@ changed_self_less:
     - "You swapped what I put on you, {little}. That will cost you, and I will put you right back."
     - "I decide what you wear, {little}. Not you."
     - "You touched what is mine to manage, {little}. Hold still."
+
+# --- Potty answers (decided in code; see PottyAnswer) ---
+# She says yes to a request for the potty.
+potty_answer_yes:
+  SWEET:
+    - "Of course, sweetheart. Off you go."
+    - "Yes, lovebug. Go on, Nanny is right here."
+  CARING:
+    - "Yes, {little}, you may go."
+    - "Go on, dear. Quickly now."
+  STRICT:
+    - "Very well, {little}. Go. And come straight back."
+    - "You may. Be quick about it."
+  WARDEN:
+    - "I will allow it this once, {little}. Do not dawdle."
+    - "Go. Do not make me regret it."
+
+# A temporary no: hold it. They may ask again after a short wait.
+potty_answer_hold:
+  SWEET: []
+  CARING:
+    - "Not just yet, {little}. Hold it a little longer, dear."
+    - "Hold it for now, sweetie. Ask me again in a bit."
+  STRICT:
+    - "No. Hold it, {little}. Ask again later."
+    - "Not now. You can wait, {little}."
+  WARDEN:
+    - "No. Hold it, {little}. I will tell you when."
+    - "You will hold it until I say otherwise. Do not ask again soon."
+
+# A no that stays until the next accident: just use the diaper.
+potty_answer_diaper:
+  SWEET: []
+  CARING:
+    - "Just use your diaper, {little}. That is what it is for."
+    - "No potty trip, dear. Your diaper will take care of it."
+  STRICT:
+    - "No. Use your diaper, {little}. That is what you are wearing it for."
+    - "Just go in your diaper. The potty is not for you right now."
+  WARDEN:
+    - "Use your diaper, {little}. It stays that way until you have had an accident."
+    - "No potty. You wear that diaper to use it, so use it."
+
+# She is asked again while the hold-it wait is still running.
+potty_remind_hold:
+  SWEET: []
+  CARING:
+    - "I said hold it, {little}. A little longer."
+    - "Still no, dear. Hold it for now."
+  STRICT:
+    - "I said hold it, {little}. Do not ask me again yet."
+    - "Asking again will not change it. Hold it."
+  WARDEN:
+    - "I said hold it. Ask again and it gets longer."
+    - "Hold it, {little}. I am not repeating myself."
+
+# She is asked again while "use your diaper" is in force.
+potty_remind_diaper:
+  SWEET: []
+  CARING:
+    - "Your diaper, {little}. That is the answer for now."
+    - "Just use your diaper, dear. I told you."
+  STRICT:
+    - "I told you: use your diaper, {little}."
+    - "The answer is the same. Your diaper, until you have had an accident."
+  WARDEN:
+    - "Diaper. Not the potty. Do not ask me again, {little}."
+    - "I have told you once, {little}. Use your diaper."
+
+# The little used the toilet against her no (hold it / use your diaper). No cursing.
+potty_disobeyed:
+  SWEET:
+    - "Oh, {little}. Nanny said not yet, and you went anyway."
+  CARING:
+    - "I am disappointed, {little}. I told you to hold it, and you went anyway."
+    - "That was not what I asked of you, {little}. I thought you would listen."
+  STRICT:
+    - "I told you no, {little}, and you went anyway. That was disobedience."
+    - "You went after I said no. You will answer for that, {little}."
+  WARDEN:
+    - "I said no, {little}, and you did it anyway. You will regret that."
+    - "You defied me, {little}. Every single time that costs you more."
+
+# --- The double check (see CheckUp): she catches something that no longer holds ---
+check_up_caught:
+  SWEET:
+    - "Oh, {little}, that came undone. Nanny will put it right."
+    - "Let me fix that for you, sweetheart."
+  CARING:
+    - "Hold on, {little}. That is not how I left it. Let me sort it out."
+    - "I checked on you, dear, and something is off. Back it goes."
+  STRICT:
+    - "I checked on you, {little}. That is not how I left you. It goes back."
+    - "I do not leave things half done, {little}. Hold still."
+  WARDEN:
+    - "I checked, {little}. You are not as I left you. That ends now."
+    - "Nothing escapes my check, {little}. Back where you belong."
+
+# --- The delayed change (a punishment, see ChangeDelay); Strict and Warden only ---
+# She tells the little once, when it starts.
+change_delay_started:
+  SWEET: []
+  CARING: []
+  STRICT:
+    - "From now on, {little}, you wait longer for a change. Think about why."
+    - "Your changes will take their time now, {little}. That is what you earned."
+  WARDEN:
+    - "You will sit in it a while before I change you, {little}. That is the price."
+    - "Changes come when I say, {little}, and I will take my time."

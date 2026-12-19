@@ -56,6 +56,36 @@ public final class CribDestination implements CarryDestination {
     /** "I'd like to go to bed", per little, for about two minutes. */
     private final BedtimePlan.Requests requests = new BedtimePlan.Requests();
     private final Map<UUID, Scan> scans = new ConcurrentHashMap<>();
+    /** Which bedtime, nap and wake-up lines may be said now (one per event, none repeated within minutes). */
+    private final com.storynook.nanny.BedLines bedLines = new com.storynook.nanny.BedLines();
+
+    /** A crib order she carried out: what the check-up compares with where the little really is. */
+    public record CribOrder(boolean bed, boolean punishment, long startedMs, long endsMs) {}
+    private final Map<UUID, CribOrder> orders = new ConcurrentHashMap<>();
+
+    /**
+     * The standing crib order for this little while it still holds: a night's bedtime until it is day,
+     * a nap or punishment nap until its time is up. Null when none (or it has ended).
+     */
+    public CribOrder standingOrder(Player little) {
+        if (little == null) return null;
+        CribOrder o = orders.get(little.getUniqueId());
+        if (o == null) return null;
+        boolean over = o.bed() ? !isNight(little.getWorld()) : System.currentTimeMillis() > o.endsMs();
+        if (over) { orders.remove(little.getUniqueId()); return null; }
+        return o;
+    }
+
+    /** The check-up's remedy: send the little back to the crib they left (the normal carry does it). False when she cannot. */
+    public boolean returnToCrib(NannyData data, Player little) {
+        CribOrder o = standingOrder(little);
+        if (o == null || !canOrderPunishmentNap(data, little)) return false;
+        UUID id = little.getUniqueId();
+        long left = Math.max(10_000L, o.endsMs() - System.currentTimeMillis());
+        if (o.punishment()) punishPending.put(id, left);
+        requests.ask(id, System.currentTimeMillis());
+        return true;
+    }
 
     /** The mark on a little she put in a crib: {@link #BEDTIME} for the night, else when the rest began. */
     private static final long BEDTIME = -1L;
@@ -89,6 +119,11 @@ public final class CribDestination implements CarryDestination {
         return AskResult.ACCEPTED;
     }
 
+    /** True while a punishment nap is ordered but the little has not been put in the crib yet. */
+    public boolean napPending(UUID little) {
+        return little != null && punishPending.containsKey(little);
+    }
+
     /** True when a punishment nap could start now: a usable crib exists (the caller checks mood and cooldown). */
     public boolean canOrderPunishmentNap(NannyData data, Player little) {
         if (data == null || little == null || !carryEnabled()) return false;
@@ -96,6 +131,7 @@ public final class CribDestination implements CarryDestination {
         UUID id = little.getUniqueId();
         PlayerStats stats = plugin != null ? plugin.getPlayerStats(id) : null;
         if (stats != null && stats.getContainedInCribId() != null) return false;
+        if (punishPending.containsKey(id)) return false;   // already on its way: never ordered twice
         Scan s = scan(data, little, true);
         return !s.outsideHome() && s.crib() == Blocker.NONE;
     }
@@ -128,11 +164,11 @@ public final class CribDestination implements CarryDestination {
             boolean toBed = bedtime.contains(id) || (tag != null && tag == BEDTIME);
             if (toBed) {
                 // Morning: a little she put to bed is let out again.
-                if (!night) wake(data, stats, little, "Good morning, " + little.getName() + ". Up you get.");
+                if (!night) wake(data, stats, little, "Good morning, " + little.getName() + ". Up you get.", true);
             } else if (tag != null && BedtimePlan.restEnds(askedNap.contains(id), little.getFoodLevel(), tag, now,
                     restMs.getOrDefault(id, NAP_MILLIS))) {
                 // A rest she put them down for is over.
-                wake(data, stats, little, "There. Up you get, " + little.getName() + ".");
+                wake(data, stats, little, "There. Up you get, " + little.getName() + ".", false);
             }
             return -1;
         }
@@ -320,11 +356,12 @@ public final class CribDestination implements CarryDestination {
         }
     }
 
-    private void wake(NannyData data, PlayerStats stats, Player little, String line) {
+    private void wake(NannyData data, PlayerStats stats, Player little, String line, boolean morning) {
         UUID id = little.getUniqueId();
         bedtime.remove(id);
         askedNap.remove(id);
         restMs.remove(id);
+        orders.remove(id);   // she let them out herself: nothing is owed any more
         untag(little);
         CribRegistry r = registry();
         if (r != null) r.releaseLittle(id);
@@ -334,7 +371,8 @@ public final class CribDestination implements CarryDestination {
         } catch (RuntimeException e) {
             // they get up by themselves
         }
-        say(data, little, line);
+        // One line per wake-up; none when the night was skipped moments after they were put down.
+        if (bedLines.sayWake(id, morning, System.currentTimeMillis())) say(data, little, line);
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("nanny_bedtime", little.getName(), "action", "wake");
         }
@@ -367,10 +405,16 @@ public final class CribDestination implements CarryDestination {
         // A punishment nap is never the night's sleep, so it is let out when its time is up.
         boolean toBed = isNight(little.getWorld()) && little.getFoodLevel() > 6 && punishMs == null;
         tag(little, toBed ? BEDTIME : System.currentTimeMillis());
+        long nowMs = System.currentTimeMillis();
+        bedLines.putDown(id, nowMs);
+        orders.put(id, new CribOrder(toBed, punishMs != null, nowMs,
+                toBed ? 0L : nowMs + (punishMs != null ? punishMs : NAP_MILLIS)));
         if (!toBed && (asked || punishMs != null)) {
             askedNap.add(id);
             restMs.put(id, punishMs != null ? punishMs : NAP_MILLIS);
-            if (punishMs == null) say(nanny.getData(), little, "Nap time, " + little.getName() + ". In you go.");
+            if (punishMs == null && bedLines.sayPutDown(id, false, nowMs)) {
+                say(nanny.getData(), little, "Nap time, " + little.getName() + ". In you go.");
+            }
             if (com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("nanny_bedtime", little.getName(),
                         "action", punishMs != null ? "punishment_nap" : "nap");
@@ -389,7 +433,9 @@ public final class CribDestination implements CarryDestination {
                     // they are in the crib either way
                 }
             }, 3L);
-            say(nanny.getData(), little, "Bedtime, " + little.getName() + ". In you go.");
+            if (bedLines.sayPutDown(id, true, nowMs)) {
+                say(nanny.getData(), little, "Bedtime, " + little.getName() + ". In you go.");
+            }
             if (com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("nanny_bedtime", little.getName(), "action", "crib");
             }

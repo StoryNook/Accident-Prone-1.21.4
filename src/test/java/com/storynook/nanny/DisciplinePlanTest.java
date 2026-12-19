@@ -1,70 +1,169 @@
 package com.storynook.nanny;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import com.storynook.nanny.DisciplineDispatcher.Band;
 import com.storynook.nanny.DisciplinePlan.Decision;
+import com.storynook.nanny.DisciplinePlan.Kind;
 import com.storynook.nanny.DisciplinePlan.Option;
 
 public class DisciplinePlanTest {
 
-    private static Option p(String a, String blocked) { return new Option(a, true, false, blocked); }
-    private static Option e(String a, String blocked) { return new Option(a, false, true, blocked); }
+    private static Option o(String a) { return new Option(a, null); }
+    private static Option o(String a, String blocked) { return new Option(a, blocked); }
+    private static final List<String> ALL = List.of("LEASH_WARD", "BINDING_LEGGINGS", "DIAPER_PUNISHMENT",
+            "FORCE_FEED_LAXATIVE", "HYPNOSIS_USE", "TRAP_USE", "CRIB_NAP", "DELAYED_CHANGE");
+
+    private static List<Option> allPossible() {
+        List<Option> l = new ArrayList<>();
+        for (String a : ALL) l.add(o(a));
+        return l;
+    }
+
+    private static Decision decide(Band b, Set<String> running, List<Option> opts, int idx, String last, int per) {
+        return DisciplinePlan.decide(b, false, false, running, opts, n -> idx, last, per);
+    }
 
     @Test
     public void nothingOwedAboveWarn() {
-        Decision d = DisciplinePlan.decide(Band.NONE, false, false, 0, List.of(p("LEASH_WARD", null)), n -> 0);
+        Decision d = decide(Band.NONE, Set.of(), allPossible(), 0, null, 1);
         assertNull(d.pick());
         assertNull(d.why(), "no reason is logged when nothing is owed");
     }
 
     @Test
-    public void floorPicksAPossiblePersistentOne() {
-        Decision d = DisciplinePlan.decide(Band.FLOOR, false, false, 0,
-                List.of(p("LEASH_WARD", "no home set"), p("BINDING_LEGGINGS", null), e("HYPNOSIS_USE", null)), n -> 0);
+    public void pacingFollowsTheBand() {
+        assertEquals(5, DisciplinePlan.pacingMinutes(Band.WARN, 5, 3, 2, 1));
+        assertEquals(3, DisciplinePlan.pacingMinutes(Band.MODERATE, 5, 3, 2, 1));
+        assertEquals(2, DisciplinePlan.pacingMinutes(Band.SERIOUS, 5, 3, 2, 1));
+        assertEquals(1, DisciplinePlan.pacingMinutes(Band.SEVERE, 5, 3, 2, 1));
+        assertEquals(1, DisciplinePlan.pacingMinutes(Band.FLOOR, 5, 3, 2, 1), "the floor is the worst band: shortest wait");
+        assertEquals(0, DisciplinePlan.pacingMinutes(Band.FLOOR, 5, 3, 2, -4), "never negative");
+    }
+
+    @Test
+    public void kindsAreWearDoseAndPlacement() {
+        assertEquals(Kind.WEAR, DisciplinePlan.kindOf("DIAPER_PUNISHMENT"));
+        assertEquals(Kind.WEAR, DisciplinePlan.kindOf("BINDING_LEGGINGS"));
+        assertEquals(Kind.DOSE, DisciplinePlan.kindOf("FORCE_FEED_LAXATIVE"));
+        assertEquals(Kind.DOSE, DisciplinePlan.kindOf("HYPNOSIS_USE"));
+        for (String p : List.of("LEASH_WARD", "CRIB_NAP", "TRAP_USE")) assertEquals(Kind.PLACEMENT, DisciplinePlan.kindOf(p));
+        assertEquals(Kind.DELAY, DisciplinePlan.kindOf("DELAYED_CHANGE"));
+        assertNull(DisciplinePlan.kindOf("NOPE"));
+    }
+
+    @Test
+    public void aDifferentKindStacksOnARunningOne() {
+        // Locked pants (a wear) are on: she adds a dose or a placement, never another wear.
+        for (int i = 0; i < 6; i++) {
+            Decision d = decide(Band.SEVERE, Set.of("BINDING_LEGGINGS"), allPossible(), i, null, 1);
+            assertTrue(Set.of("FORCE_FEED_LAXATIVE", "HYPNOSIS_USE", "LEASH_WARD", "CRIB_NAP", "TRAP_USE", "DELAYED_CHANGE").contains(d.pick()),
+                    "picked " + d.pick());
+        }
+    }
+
+    @Test
+    public void laxativeWithALockAndACribAllRunTogether() {
+        Set<String> running = Set.of("BINDING_LEGGINGS", "FORCE_FEED_LAXATIVE", "CRIB_NAP", "DELAYED_CHANGE");
+        Decision d = decide(Band.SEVERE, running, allPossible(), 0, null, 1);
+        assertNull(d.pick(), "a full stack: one of each kind, so she waits");
+        assertTrue(d.why().contains("DIAPER_PUNISHMENT"));
+    }
+
+    @Test
+    public void theSamePunishmentIsNeverDoubled() {
+        List<Option> only = List.of(o("FORCE_FEED_LAXATIVE"));
+        assertNull(decide(Band.SEVERE, Set.of("FORCE_FEED_LAXATIVE"), only, 0, null, 1).pick());
+        assertNull(decide(Band.SEVERE, Set.of("FORCE_FEED_LAXATIVE"), only, 0, null, 3).pick(), "not even with a higher per-kind limit");
+        assertEquals("already in effect", DisciplinePlan.stackBlocker(Set.of("LEASH_WARD"), "LEASH_WARD"));
+        assertNull(DisciplinePlan.stackBlocker(Set.of("LEASH_WARD"), "CRIB_NAP"));
+    }
+
+    @Test
+    public void placementsExcludeEachOther() {
+        // In the crib: no trap, no leash, whatever the limit.
+        for (int per : new int[] {1, 5}) {
+            Decision d = decide(Band.SEVERE, Set.of("CRIB_NAP"),
+                    List.of(o("TRAP_USE"), o("LEASH_WARD")), 0, null, per);
+            assertNull(d.pick());
+        }
+        assertNull(decide(Band.SEVERE, Set.of("LEASH_WARD"), List.of(o("CRIB_NAP"), o("TRAP_USE")), 0, null, 1).pick());
+        assertNull(decide(Band.SEVERE, Set.of("TRAP_USE"), List.of(o("CRIB_NAP"), o("LEASH_WARD")), 0, null, 1).pick());
+    }
+
+    @Test
+    public void higherPerKindLimitLetsTwoWearsRun() {
+        List<Option> opts = List.of(o("BINDING_LEGGINGS"), o("DIAPER_PUNISHMENT"));
+        assertNull(decide(Band.SEVERE, Set.of("BINDING_LEGGINGS"), opts, 0, null, 1).pick());
+        assertEquals("DIAPER_PUNISHMENT", decide(Band.SEVERE, Set.of("BINDING_LEGGINGS"), opts, 0, null, 2).pick());
+    }
+
+    @Test
+    public void prefersAKindNotRunningYet() {
+        // A dose is running and the limit is 2: she still adds a wear or a placement first.
+        List<Option> opts = List.of(o("FORCE_FEED_LAXATIVE"), o("HYPNOSIS_USE"), o("BINDING_LEGGINGS"));
+        Decision d = decide(Band.SEVERE, Set.of("FORCE_FEED_LAXATIVE"), opts, 0, null, 2);
         assertEquals("BINDING_LEGGINGS", d.pick());
+        // Once the other kinds cannot be added she extends the dose kind.
+        List<Option> onlyDose = List.of(o("FORCE_FEED_LAXATIVE"), o("HYPNOSIS_USE"), o("BINDING_LEGGINGS", "already in binding leggings"));
+        assertEquals("HYPNOSIS_USE", decide(Band.SEVERE, Set.of("FORCE_FEED_LAXATIVE"), onlyDose, 0, null, 2).pick());
     }
 
     @Test
-    public void fullSlotsFallToEventPool() {
-        Decision d = DisciplinePlan.decide(Band.MODERATE, false, false, 1,
-                List.of(p("LEASH_WARD", null), e("FORCE_FEED_LAXATIVE", null)), n -> 0);
-        assertEquals("FORCE_FEED_LAXATIVE", d.pick());
+    public void bandLimitsHowManyKindsRunTogether() {
+        assertEquals(1, DisciplinePlan.maxKinds(Band.WARN));
+        assertEquals(2, DisciplinePlan.maxKinds(Band.MODERATE));
+        assertEquals(3, DisciplinePlan.maxKinds(Band.SERIOUS));
+        assertEquals(4, DisciplinePlan.maxKinds(Band.SEVERE));
+        assertEquals(4, DisciplinePlan.maxKinds(Band.FLOOR));
+        List<Option> opts = List.of(o("FORCE_FEED_LAXATIVE"), o("CRIB_NAP"));
     }
 
     @Test
-    public void persistentPoolEmptyFallsToEventPool() {
-        Decision d = DisciplinePlan.decide(Band.SEVERE, false, false, 0,
-                List.of(p("LEASH_WARD", "already in effect"), e("HYPNOSIS_USE", null)), n -> 0);
+    public void mildBandAddsNothingOnTopOfARunningKindOfAnother() {
+        List<Option> opts = List.of(o("CRIB_NAP"));
+        assertNull(decide(Band.WARN, Set.of("HYPNOSIS_USE"), opts, 0, null, 1).pick(), "one kind at a time at the mildest band");
+        assertEquals("CRIB_NAP", decide(Band.MODERATE, Set.of("HYPNOSIS_USE"), opts, 0, null, 1).pick());
+    }
+
+    @Test
+    public void persistentOnesAreHeldBackAtTheMildestBand() {
+        Decision d = decide(Band.WARN, Set.of(), List.of(o("LEASH_WARD"), o("BINDING_LEGGINGS"), o("HYPNOSIS_USE")), 0, null, 1);
         assertEquals("HYPNOSIS_USE", d.pick());
     }
 
     @Test
-    public void trapAndCribAreInBothPools() {
-        Option trap = new Option("TRAP_USE", true, true, null);
-        assertEquals("TRAP_USE", DisciplinePlan.decide(Band.SEVERE, false, false, 0, List.of(trap), n -> 0).pick());
-        assertEquals("TRAP_USE", DisciplinePlan.decide(Band.SEVERE, false, false, 3, List.of(trap), n -> 0).pick());
+    public void variesWhatSheDoes() {
+        List<Option> opts = List.of(o("HYPNOSIS_USE"), o("BINDING_LEGGINGS"));
+        // Both are fresh kinds; the one used last time is left out so she does not repeat it.
+        assertEquals("BINDING_LEGGINGS", decide(Band.SEVERE, Set.of(), opts, 0, "HYPNOSIS_USE", 1).pick());
+        assertEquals("HYPNOSIS_USE", decide(Band.SEVERE, Set.of(), opts, 0, "BINDING_LEGGINGS", 1).pick());
+        // With only one possible she still does it.
+        assertEquals("HYPNOSIS_USE", decide(Band.SEVERE, Set.of(), List.of(o("HYPNOSIS_USE")), 0, "HYPNOSIS_USE", 1).pick());
+        assertNotEquals(decide(Band.SEVERE, Set.of(), allPossible(), 0, "FORCE_FEED_LAXATIVE", 1).pick(), "FORCE_FEED_LAXATIVE");
     }
 
     @Test
     public void randomIndexIsClamped() {
-        Decision d = DisciplinePlan.decide(Band.SEVERE, false, false, 0,
-                List.of(p("A", null), p("B", null)), n -> 99);
-        assertEquals("B", d.pick());
+        Decision d = decide(Band.SEVERE, Set.of(), List.of(o("BINDING_LEGGINGS"), o("HYPNOSIS_USE")), 99, null, 1);
+        assertEquals("HYPNOSIS_USE", d.pick());
     }
 
     @Test
     public void nothingPossibleSaysWhyWithStableText() {
-        List<Option> opts = List.of(p("LEASH_WARD", "no home set"), p("BINDING_LEGGINGS", "cooling down"),
-                e("HYPNOSIS_USE", "not allowed for STRICT"));
-        Decision a = DisciplinePlan.decide(Band.FLOOR, false, false, 0, opts, n -> 0);
-        Decision b = DisciplinePlan.decide(Band.FLOOR, false, false, 0, opts, n -> 0);
+        List<Option> opts = List.of(o("LEASH_WARD", "no home set"), o("BINDING_LEGGINGS", "cooling down"),
+                o("HYPNOSIS_USE", "not allowed for STRICT"));
+        Decision a = DisciplinePlan.decide(Band.FLOOR, false, false, Set.of(), opts, n -> 0, null, 1);
+        Decision b = DisciplinePlan.decide(Band.FLOOR, false, false, Set.of(), opts, n -> 0, null, 1);
         assertNull(a.pick());
         assertTrue(a.why().contains("LEASH_WARD (no home set)"));
         assertTrue(a.why().contains("HYPNOSIS_USE (not allowed for STRICT)"));
@@ -73,8 +172,8 @@ public class DisciplinePlanTest {
 
     @Test
     public void praiseAndPacingHoldHerBackWithoutBlame() {
-        List<Option> opts = List.of(p("LEASH_WARD", null));
-        assertNull(DisciplinePlan.decide(Band.FLOOR, true, false, 0, opts, n -> 0).pick());
-        assertNull(DisciplinePlan.decide(Band.FLOOR, false, true, 0, opts, n -> 0).pick());
+        List<Option> opts = List.of(o("LEASH_WARD"));
+        assertNull(DisciplinePlan.decide(Band.FLOOR, true, false, Set.of(), opts, n -> 0, null, 1).pick());
+        assertNull(DisciplinePlan.decide(Band.FLOOR, false, true, Set.of(), opts, n -> 0, null, 1).pick());
     }
 }

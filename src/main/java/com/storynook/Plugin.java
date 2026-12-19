@@ -449,6 +449,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
                 new com.storynook.nanny.ArmorLockListener(this), this);
         getServer().getPluginManager().registerEvents(
                 new com.storynook.nanny.RoomLockListener(this), this);
+        getServer().getPluginManager().registerEvents(new com.storynook.nanny.CheckUpEvents(), this);
         com.storynook.nanny.NannyReactiveListener reactiveListener =
                 new com.storynook.nanny.NannyReactiveListener(this);
         getServer().getPluginManager().registerEvents(reactiveListener, this);
@@ -1282,6 +1283,17 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Backup_Hold_Seconds", config.getInt("Nanny.Chat.AI.Backup_Hold_Seconds", 60));
         globalConfig.put("Nanny_Permissions_Wait_After_No_Seconds", Math.max(0, config.getInt("Nanny.Permissions.Wait_After_No_Seconds", 120)));
         globalConfig.put("Nanny_Permissions_Yes_Lasts_Seconds", Math.max(0, config.getInt("Nanny.Permissions.Yes_Lasts_Seconds", 300)));
+        globalConfig.put("Nanny_Permissions_Hold_It_Seconds", config.getInt("Nanny.Permissions.Hold_It_Seconds", 120));
+        globalConfig.put("Nanny_Permissions_Strict_Yes_Percent_Good", config.getInt("Nanny.Permissions.Strict_Yes_Percent_Good", 70));
+        globalConfig.put("Nanny_Permissions_Strict_Yes_Percent_Worst", config.getInt("Nanny.Permissions.Strict_Yes_Percent_Worst", 30));
+        globalConfig.put("Nanny_Permissions_Warden_Yes_Percent_Good", config.getInt("Nanny.Permissions.Warden_Yes_Percent_Good", 50));
+        globalConfig.put("Nanny_Permissions_Warden_Yes_Percent_Worst", config.getInt("Nanny.Permissions.Warden_Yes_Percent_Worst", 10));
+        globalConfig.put("Nanny_Permissions_Caring_Hold_Percent_Worst", config.getInt("Nanny.Permissions.Caring_Hold_Percent_Worst", 30));
+        globalConfig.put("Nanny_Permissions_Diaper_Share_Percent", config.getInt("Nanny.Permissions.Diaper_Share_Percent", 50));
+        globalConfig.put("Nanny_Permissions_Diaper_Share_Percent_Accident_Encouragement", config.getInt("Nanny.Permissions.Diaper_Share_Percent_Accident_Encouragement", 75));
+        globalConfig.put("Nanny_Permissions_Potty_Encouragement_Yes_Bonus", config.getInt("Nanny.Permissions.Potty_Encouragement_Yes_Bonus", 20));
+        globalConfig.put("Nanny_Permissions_After_Hold_Yes_Bonus", config.getInt("Nanny.Permissions.After_Hold_Yes_Bonus", 25));
+        globalConfig.put("Nanny_Permissions_Disobey_Score", config.getInt("Nanny.Permissions.Disobey_Score", -8));
         globalConfig.put("Nanny_Provided_Supplies_Enabled", config.getBoolean("Nanny.Provided_Supplies.Enabled", true));
         {
             java.util.Set<String> psMoods = new java.util.HashSet<>();
@@ -1330,6 +1342,16 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Score_Threshold_Severe", config.getInt("Nanny.Behavior.Score_Threshold_Severe", -90));
         globalConfig.put("Nanny_Behavior_Score_Floor", config.getInt("Nanny.Behavior.Score_Floor", -100));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes", 5));
+        globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Moderate", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Moderate", 3));
+        globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Serious", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Serious", 2));
+        globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Severe", 1));
+        globalConfig.put("Nanny_Behavior_Discipline_Max_Per_Kind", config.getInt("Nanny.Behavior.Discipline_Max_Per_Kind", 1));
+        globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Mild", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Mild", 3));
+        globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));
+        globalConfig.put("Nanny_Behavior_Change_Delay_Duration_Minutes", config.getInt("Nanny.Behavior.Change_Delay_Duration_Minutes", 20));
+        globalConfig.put("Nanny_Behavior_Change_Delay_Allow_Rash", config.getBoolean("Nanny.Behavior.Change_Delay_Allow_Rash", false));
+        globalConfig.put("Nanny_Behavior_Check_Up_Seconds", config.getInt("Nanny.Behavior.Check_Up_Seconds", 45));
+        globalConfig.put("Nanny_Behavior_Check_Up_Escape_Score", config.getInt("Nanny.Behavior.Check_Up_Escape_Score", -3));
         globalConfig.put("Nanny_Behavior_Crib_Nap_Seconds", config.getInt("Nanny.Behavior.Crib_Nap_Seconds", 180));
         globalConfig.put("Nanny_Behavior_Self_Change_Escalate_Minutes", config.getInt("Nanny.Behavior.Self_Change_Escalate_Minutes", 10));
         globalConfig.put("Nanny_Behavior_Self_Change_Lock_Minutes", config.getInt("Nanny.Behavior.Self_Change_Lock_Minutes", 30));

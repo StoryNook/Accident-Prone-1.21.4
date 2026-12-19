@@ -278,6 +278,11 @@ public final class TrapService {
         data.markDirty();
     }
 
+    /** True while the little is held in a trap or an order for it is waiting. */
+    public boolean holding(UUID little) {
+        return little != null && (holds.containsKey(little) || orderFor(little) != null);
+    }
+
     /** True when she knows a trap with a known cell and the little is not held or ordered already. */
     public boolean canOrderHold(NannyData data, Player little) {
         if (data == null || little == null) return false;

@@ -891,3 +891,51 @@ Her written lines say "Nanny" ("Tell Nanny what's wrong"). About half the time a
 A skin is copied from a Minecraft player name. Text that cannot be a player name (3 to 16 letters, digits or underscores) is refused, so a chat message typed while the skin question is open no longer becomes the skin.
 
 Code: `nanny/SelfName` (pure, tested).
+
+## Punishment pacing and stacking (2026-12-18)
+
+**Pacing.** The wait between two ladder punishments depends on the score band: `Discipline_Cooldown_Minutes` (5) at the mildest band (`Score_Threshold_Warn`, -20), then `Discipline_Cooldown_Minutes_Moderate` (3, -40), `_Serious` (2, -65) and `_Severe` (1, -90 and the floor). The per-punishment cooldowns stay, and she does not pick the punishment she picked last when another is possible (`DisciplinePlan`, pure and tested).
+
+**Stacking.** Punishments come in four kinds and can run together; only the same punishment is never put on top of itself, and only one placement can run (crib, trap, high chair and leash exclude each other).
+
+| Kind | Punishments | At once |
+|---|---|---|
+| Wear | binding leggings, diaper punishment | `Discipline_Max_Per_Kind` (1) |
+| Dose | laxative, hypnosis | `Discipline_Max_Per_Kind` (1) |
+| Placement | crib nap, trap hold, leash | always 1 |
+| Delay | delayed change | always 1 |
+
+How many kinds may run together grows with the band: 1 at the mildest, 2 at moderate, 3 at serious, all 4 at severe and the floor. She prefers adding a kind that is not running yet; when all possible kinds run she waits. Leash, binding leggings and the diaper punishment are held back at the mildest band as before.
+
+**Delayed change** (Strict and Warden, capability `DELAYED_CHANGE`). While it runs (`Change_Delay_Duration_Minutes`, 20; a restart ends it) she waits an extra `Change_Delay_Minutes_Mild` (3) to `Change_Delay_Minutes_Worst` (8) minutes before the change that is needed, by band. Valves: a little stuck on a hyper mess is released by `Hypermess_Hold_Seconds` as before; the delay ends once the rash meter reaches `Rash.Rash_At` unless `Change_Delay_Allow_Rash` is true; an owner or caregiver changing the little by hand is never blocked. A request for a change gets "not yet" with the time left, and the AI is told she will not change them.
+
+## The double check (2026-12-18)
+
+Every `Check_Up_Seconds` (45, plus up to 50% jitter, 0 = off) per Nanny and little, `CheckUpWiring` reads what is in memory and `CheckUp` (pure, tested) picks at most one finding. Log: `[CheckUp] <nanny>: <finding> (...) -> <remedy>`, only on findings.
+
+| Standing order | Check | Remedy | Scored |
+|---|---|---|---|
+| Diaper punishment | punishment gear worn | re-equip (`DiaperPunishment.reequipGear`) | no |
+| Binding leggings | still worn | re-equip | no |
+| Crib order (bed, nap, punishment nap) | `stats.containedInCribId` | carry back (`CribDestination.returnToCrib`) | only if they left by teleport (`Check_Up_Escape_Score`, -3, once per order) |
+| Locked protection | diaper item worn (if visible underwear on) | ask for the put-back | no |
+| Protection she chose (`putInType`) | stats type vs chosen | judged exactly like a caught self-change (`SelfChangeWiring.onSelfChange`); not again while a put-back is pending or once scored for that mismatch | yes, as a self-change |
+
+Never blamed: a state cleared within 2 minutes of login (restart), 5 minutes of a death, while her own change or carry is under way, or by an owner/caregiver change (that becomes the new standing order). A Sweet Nanny does not punish and does not mind what they wear, but fixes crib, lock and gear gently. Her line (`check_up_caught`) is rate-limited. Not audited: laxative and hypnosis (no dose or expiry is recorded by her; the effect lives in the player's stats), leash (already enforced every tick), trap holds (feature switched off, `TrapService.ENABLED`), high chair and changing table (no order survives once released), room lock (only door and lever blocks are stored, no room or side), curfew / stay-in-home (not in code; the `stay_close` rule is inactive).
+
+## Bedtime, wake-up and rules lines (2026-12-18)
+
+One bedtime (or nap) line per put-down and one wake-up line per wake-up, never the same kind to the same little within 5 minutes, and no good-morning line when the night ended within 20 seconds of being put down (`BedLines`, on the reusable `LineGate`). The crib has its written line only: the AI `carried_to_crib` reaction is no longer fired on top. The list of rules is only given when asked for (`NannyRules.asksAboutRules`, now limited to real questions about the rules, or `/nanny rules`); her own prompts never trigger it, and a numbered rule list in an AI reply is cut.
+
+## Potty requests: she may say no (2026-12-18)
+
+When a little asks for the potty, `PottyAnswer` (pure, tested) decides in code for every chat tier; the AI is told the decision and a `PERMIT:potty` tag is ignored. Answers: yes; hold it (a temporary no for `Hold_It_Seconds`, asking again gets a reminder, the next ask after the wait has `After_Hold_Yes_Bonus` more chance of yes); use your diaper (a no that stays until the little has an accident, only when they wear type 1 to 3). Using the toilet against either no is disobeying: signal `potty_disobeyed` (`Disobey_Score`, -8), an angry line, and the discipline ladder follows the score. Her no's end when her mood changes or the little is released. The owner's `/nanny permit` still overrides.
+
+| Mood | Yes chance | The rest |
+|---|---|---|
+| Sweet | 100% | - |
+| Caring | 100% (70% in the two worst bands) | hold it (`Caring_Hold_Percent_Worst`, 30%) |
+| Strict | `Strict_Yes_Percent_Good` 70% falling to `_Worst` 30% (even steps over the bands) | split hold it / use your diaper (`Diaper_Share_Percent` 50%) |
+| Warden | `Warden_Yes_Percent_Good` 50% falling to `_Worst` 10%; in a diaper punishment or with locked protection always "use your diaper" | same split |
+
+Accident encouragement raises the diaper share to `Diaper_Share_Percent_Accident_Encouragement` (75); potty encouragement adds `Potty_Encouragement_Yes_Bonus` (20) to the yes chance. All keys are `Nanny.Permissions.*`.

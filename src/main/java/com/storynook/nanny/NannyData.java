@@ -1194,6 +1194,17 @@ public class NannyData {
     }
     /** Stop wanting to put the little back (done, or nothing to put back). */
     // Runtime only: the lock a repeated self change sets on the protection she puts on.
+    /** The delayed-change punishment per little: until when it runs. Kept in memory only (a restart ends it). */
+    private final transient Map<UUID, Long> changeDelayUntil = new HashMap<>();
+    public void startChangeDelay(UUID little, long untilMs) { if (little != null) changeDelayUntil.put(little, untilMs); }
+    public boolean changeDelayActive(UUID little, long nowMs) {
+        Long until = little == null ? null : changeDelayUntil.get(little);
+        if (until == null) return false;
+        if (until <= nowMs) { changeDelayUntil.remove(little); return false; }
+        return true;
+    }
+    public void clearChangeDelay(UUID little) { if (little != null) changeDelayUntil.remove(little); }
+
     private final transient Map<UUID, Long> selfChangeLockUntil = new HashMap<>();
     public void lockSelfChange(UUID little, long untilMs) { if (little != null) selfChangeLockUntil.put(little, untilMs); }
     public boolean selfChangeLocked(UUID little, long nowMs) {

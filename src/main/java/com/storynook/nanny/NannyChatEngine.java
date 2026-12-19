@@ -488,7 +488,8 @@ public class NannyChatEngine implements Listener {
                         System.currentTimeMillis(), replyGateSettings());
             }
             // Asked about the rules: she recites them (no AI request, no score change).
-            if (NannyRules.asksAboutRules(message)
+            // Only a real player message: her own prompts ("*event: ...", greetings) never ask for the list.
+            if (!isSyntheticPrompt(message) && NannyRules.asksAboutRules(message)
                     && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR) {
                 // Its own short cooldown per speaker; it must not use up her reply cooldown,
                 // or one player asking for the rules would keep her quiet for everyone else.
@@ -497,6 +498,8 @@ public class NannyChatEngine implements Listener {
                 Long lastRecital = lastRulesRecital.get(recitalKey);
                 if (lastRecital == null || recitedAt - lastRecital >= 30_000L) {
                     lastRulesRecital.put(recitalKey, recitedAt);
+                    plugin.getLogger().info("[NannyChat] rules recited to " + speaker.getName() + " by " + data.getName()
+                            + ", asked: '" + truncate(message, 60) + "'");
                     if (lastRulesRecital.size() > 2000) lastRulesRecital.clear();
                     recitRules(speaker, data);
                 }
@@ -760,7 +763,12 @@ public class NannyChatEngine implements Listener {
                     String careMood = data.getMoodTier() == null ? null : data.getMoodTier().name();
                     long careNow = System.currentTimeMillis();
                     Long careLast = lastChatReply.get(nannyUUID);
-                    if (careLast == null || careNow - careLast >= 3000L) {
+                    String notYet = asked == CareRequest.Kind.CHANGE ? ChangeDelayWiring.notYetLine(plugin, data, speaker) : null;
+                    if (notYet != null && (careLast == null || careNow - careLast >= 3000L)) {
+                        lastChatReply.put(nannyUUID, careNow);
+                        lastResponse.put(nannyUUID, careNow);
+                        broadcast(nanny, data, notYet, speaker);
+                    } else if (careLast == null || careNow - careLast >= 3000L) {
                         boolean grant = CareRequest.grantsWithoutAi(careMood, careScore);
                         boolean ok = true;
                         if (grant) ok = careEngine != null && careEngine.requestCare(data, speaker, asked);
@@ -808,6 +816,12 @@ public class NannyChatEngine implements Listener {
             // which returns null for the "general" sentinel — i.e. silent fallback.
             String category = pickCategory(message, data, ambientPct);
             boolean isAiTier = data.getChatTier() == NannyData.ChatTier.AI;
+            // A potty request is always answered (decided in code), whatever words the keyword table knows.
+            if (!isAiTier && category == null && !isSyntheticPrompt(message)
+                    && data.relationshipOf(speaker.getUniqueId()) == SpeakerRelationship.LITTLE
+                    && PermissionLedger.askedAbout(message) == PermissionLedger.Subject.POTTY) {
+                category = "general";
+            }
             if (!isAiTier && category == null) continue;
             if (category == null) category = "general";
 
@@ -1205,6 +1219,24 @@ public class NannyChatEngine implements Listener {
 
     private void respond(Player speaker, NannyData data, NannyEntity nanny,
                          String category, String rawUserMessage) {
+        // A little asks for the potty: the answer is decided in code (PottyAnswer) for every tier.
+        // The AI tier is told the decision for this turn; the written tier says its line for it.
+        if (!isSyntheticPrompt(rawUserMessage) && data.relationshipOf(speaker.getUniqueId()) == SpeakerRelationship.LITTLE
+                && PermissionLedger.askedAbout(cleanPlayerText(rawUserMessage)) == PermissionLedger.Subject.POTTY) {
+            PottyAnswer.Answer decided = PermissionWiring.answerPotty(plugin, data, speaker);
+            if (decided != null && data.getChatTier() != NannyData.ChatTier.AI) {
+                String line = pickBasicLine(decided.category, data);
+                if (line != null) {
+                    broadcast(nanny, data, applyPlaceholders(line, speaker, data), speaker);
+                    return;
+                }
+            }
+        }
+        respondInner(speaker, data, nanny, category, rawUserMessage);
+    }
+
+    private void respondInner(Player speaker, NannyData data, NannyEntity nanny,
+                         String category, String rawUserMessage) {
         // With AI usage tracking on, a player's message is cut to Max_Message_Length
         // before it goes anywhere (history, model). Automatic prompts are never cut.
         // Bracket/angle tags typed by a player are removed so the model never sees one to copy.
@@ -1290,7 +1322,12 @@ public class NannyChatEngine implements Listener {
                             // delivered through Bukkit.getScheduler().runTask.
                             CareRequest.Kind careKind = CareRequest.fromTag(tag.action);
                             NannyCareEngine careEngine = manager.getCareEngine();
-                            if (careKind != null && careEngine != null) {
+                            if (careKind == CareRequest.Kind.CHANGE
+                                    && ChangeDelayWiring.notYetLine(plugin, data, speaker) != null) {
+                                // Delayed change: no promise reaches the little; she says "not yet" with the time left.
+                                cleanedText = ChangeDelayWiring.notYetLine(plugin, data, speaker);
+                                plugin.getLogger().info("[Discipline] change request answered 'not yet' (delayed change) for " + speaker.getName());
+                            } else if (careKind != null && careEngine != null) {
                                 careEngine.requestCare(data, speaker, careKind);
                             }
                         }
@@ -1302,9 +1339,10 @@ public class NannyChatEngine implements Listener {
                     for (ParsedTag tag : parsed.tags) if ("PERMIT".equals(tag.type)) permitTagged = true;
                     PermissionLedger.Subject askedSubject = permitTagged || isSyntheticPrompt(userMessage)
                             ? null : PermissionLedger.askedAbout(userMessage);
+                    // (Only for changing themselves: the potty answer is decided in code and the ledger
+                    // already holds it, so a spoken yes never writes one.)
                     if (askedSubject != null
-                            && (askedSubject == PermissionLedger.Subject.POTTY
-                                || askedSubject == PermissionLedger.Subject.CHANGE_SELF)
+                            && askedSubject == PermissionLedger.Subject.CHANGE_SELF
                             && PermissionLedger.replyPlainlyAllows(cleanedText)) {
                         plugin.getLogger().info("[Permission] " + data.getName()
                                 + " said yes without a tag; recording it.");
@@ -1347,6 +1385,12 @@ public class NannyChatEngine implements Listener {
                         boolean askedRules = !isSyntheticPrompt(userMessage) && NannyRules.asksAboutRules(userMessage);
                         boolean guardOn = !askedRules
                                 && (isSyntheticPrompt(userMessage) || Boolean.TRUE.equals(ruleTalkLast.get(ruleKey)));
+                        // The numbered list is only ever given when asked for (the scripted recital), never by the model.
+                        String noList = askedRules ? cleanedText : RuleTalkGuard.stripRuleList(cleanedText);
+                        if (!noList.equals(cleanedText)) {
+                            plugin.getLogger().info("[NannyChat] numbered rule list cut from a reply: '" + truncate(cleanedText, 60) + "'");
+                            cleanedText = noList;
+                        }
                         String trimmedRules = RuleTalkGuard.strip(cleanedText, guardOn);
                         if (!trimmedRules.equals(cleanedText)) {
                             plugin.getLogger().info("[NannyChat] rule boilerplate cut: '" + truncate(cleanedText, 60) + "'");
@@ -2250,6 +2294,8 @@ public class NannyChatEngine implements Listener {
             sb.append(summarizeTools(data, little));
             sb.append(tagInstructions());
             sb.append(PermissionWiring.promptBlock(data, little));
+            sb.append(PermissionWiring.takeDecisionLine(data, little));
+            sb.append(ChangeDelayWiring.promptLine(plugin, data, little));
             if (speakerRel == SpeakerRelationship.LITTLE) sb.append(triggerWeaveBlock(data, little));
         }
 
@@ -2562,8 +2608,7 @@ public class NannyChatEngine implements Listener {
              + "  <CARE:change>               - actually change the little now\n"
              + "You cannot hand over anything by words alone. If you agree to give a drink, food or a change, add the CARE tag; without it nothing happens, so never say you gave something unless the tag is in your reply. You may refuse or make them ask politely first.\n\n"
              + "Permission tag (only when the little ASKED you for it; the system checks it):\n"
-             + "  <PERMIT:potty:yes>          - you allow the little to use the potty now\n"
-             + "  <PERMIT:potty:no>           - you forbid the potty for now\n"
+             + "  (The potty answer is decided for you each time the little asks; you are told it, you say it, and you do not tag it.)\n"
              + "  <PERMIT:change_self:yes>    - you let the little change their own diaper or underwear this once\n"
              + "  <PERMIT:change_self:no>     - you forbid them to change or swap what you put on them\n\n"
              + "Examples of properly tagged replies:\n"

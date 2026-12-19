@@ -55,6 +55,7 @@ public class ContainmentEventListener implements Listener {
         var to = event.getTo();
         boolean inside = box.contains(to.getX(), to.getY(), to.getZ());
         if (!inside) {
+            com.storynook.nanny.CheckUpEvents.noteEscape(p.getUniqueId());   // the check-up may blame the little
             registry.releaseLittle(p.getUniqueId());
             var stats = plugin.getPlayerStats(p.getUniqueId());
             if (stats != null) stats.setContainedInCribId(null);

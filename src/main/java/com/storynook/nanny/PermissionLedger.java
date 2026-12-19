@@ -166,6 +166,25 @@ public final class PermissionLedger {
         put(little, s, new Entry(State.ALLOWED, nowMs, nowMs + secs * 1000L, false, BY_OWNER));
     }
 
+    /**
+     * Drops her own denials of this subject that carry one of these marks (for one little, or for
+     * all when null). Returns how many went.
+     */
+    public synchronized int clearDenials(UUID littleOrNull, Subject s, String... marks) {
+        int n = 0;
+        for (java.util.Iterator<Map.Entry<UUID, EnumMap<Subject, Entry>>> it = entries.entrySet().iterator(); it.hasNext();) {
+            Map.Entry<UUID, EnumMap<Subject, Entry>> le = it.next();
+            if (littleOrNull != null && !littleOrNull.equals(le.getKey())) continue;
+            Entry e = le.getValue().get(s);
+            if (e == null || e.state != State.DENIED) continue;
+            for (String m : marks) {
+                if (m.equals(e.setBy)) { le.getValue().remove(s); n++; break; }
+            }
+            if (le.getValue().isEmpty()) it.remove();
+        }
+        return n;
+    }
+
     /** Back to UNSET (e.g. a grant that has been used up). */
     public synchronized void clear(UUID little, Subject s) {
         EnumMap<Subject, Entry> m = entries.get(little);

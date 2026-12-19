@@ -55,6 +55,7 @@ public final class NannyPolicy {
             case CRIB_PLACEMENT:
             case BLOCK_CAREGIVERS:
             case TRAP_USE:
+            case DELAYED_CHANGE:
                 return NannyData.MoodTier.STRICT;
             default:
                 return NannyData.MoodTier.WARDEN;
@@ -66,13 +67,13 @@ public final class NannyPolicy {
         m.put("SWEET", set(Capability.BASIC_CARE));
         m.put("CARING", set(Capability.BASIC_CARE, Capability.POTTY_REMINDERS));
         m.put("STRICT", set(Capability.BASIC_CARE, Capability.POTTY_REMINDERS,
-                Capability.ARMOR_LOCK, Capability.CRIB_PLACEMENT, Capability.TRAP_USE));
+                Capability.ARMOR_LOCK, Capability.CRIB_PLACEMENT, Capability.TRAP_USE, Capability.DELAYED_CHANGE));
         m.put("WARDEN", set(Capability.BASIC_CARE, Capability.POTTY_REMINDERS,
                 Capability.ARMOR_LOCK, Capability.CRIB_PLACEMENT,
                 Capability.FORCE_FEED_LAXATIVE, Capability.BINDING_LEGGINGS,
                 Capability.LEASH_WARD, Capability.HYPNOSIS_USE,
                 Capability.ROOM_LOCKDOWN, Capability.EVIL_CRAFTING,
-                Capability.DIAPER_PUNISHMENT, Capability.TRAP_USE));
+                Capability.DIAPER_PUNISHMENT, Capability.TRAP_USE, Capability.DELAYED_CHANGE));
         return m;
     }
 

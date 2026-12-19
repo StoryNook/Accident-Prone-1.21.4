@@ -55,4 +55,19 @@ public class RuleTalkGuardTest {
         String r = "You hit me, Sam. That breaks my rule about gentle hands.";
         assertEquals(r, RuleTalkGuard.strip(r, true));
     }
+
+    @Test
+    public void numberedRuleListIsCutAtTheFirstItem() {
+        assertEquals("Good job.", RuleTalkGuard.stripRuleList("Good job. These are my rules: 1. Be gentle. 2. Ask first."));
+        assertEquals("Behave yourself, little one.", RuleTalkGuard.stripRuleList("My rules:\n1. Be gentle.\n2. Ask first."));
+    }
+
+    @Test
+    public void ordinaryRepliesKeepTheirNumbers() {
+        String one = "Rule number 1. Be gentle.";
+        assertEquals(one, RuleTalkGuard.stripRuleList(one));
+        String noRules = "You have 2 minutes. Then 3. Go.";
+        assertEquals(noRules, RuleTalkGuard.stripRuleList(noRules));
+        assertEquals(null, RuleTalkGuard.stripRuleList(null));
+    }
 }

@@ -45,7 +45,18 @@ public final class NannyRules {
     }
 
     private static final Pattern RULE_WORD = Pattern.compile("\\brules?\\b");
-    private static final String[] ASK_WORDS = {"what", "which", "tell me", "remind", "list", "explain"};
+    private static final String THE = "(?:the|your|nanny'?s|my|these|our|all(?: of)? the|all your|all)?\\s*(?:house\\s+)?";
+    /** The question has to be about the rules themselves, not any message that mentions them. */
+    private static final Pattern[] ASKS = {
+        Pattern.compile("\\bwhat(?:'?s|\\s+(?:are|is|were))\\s+" + THE + "rules?\\b"),
+        Pattern.compile("\\bwhich\\s+rules\\b"),
+        Pattern.compile("\\bwhat\\s+rules\\s+(?:do|are|apply|should|must|does)\\b"),
+        Pattern.compile("^\\W*(?:and\\s+)?what\\s+rules\\s*\\?+\\W*$"),
+        Pattern.compile("\\b(?:tell|remind|show|teach)\\s+me\\s+(?:of\\s+|about\\s+)?" + THE + "rules\\b"),
+        Pattern.compile("\\b(?:list|explain|repeat|recite|state|go over|read)\\s+" + THE + "rules\\b"),
+        Pattern.compile("\\b(?:do|does)\\s+(?:you|nanny)\\s+have\\s+(?:any\\s+)?rules\\b"),
+        Pattern.compile("^\\W*(?:the|your|nanny'?s)?\\s*rules\\s*\\?+\\W*$"),
+    };
 
     private final List<Rule> rules;
 
@@ -136,14 +147,17 @@ public final class NannyRules {
         return line == null ? rule.text : line;
     }
 
-    /** True when the message asks about the rules ("what are the rules?"). */
+    /**
+     * True when the message asks about the rules themselves: "what are the rules", "which rules",
+     * "tell me / remind me (of) the rules", "list / explain the rules", "rules?". A message that only
+     * mentions them ("what? I broke no rules") is not a question about them.
+     */
     public static boolean asksAboutRules(String message) {
         if (message == null) return false;
-        String lower = message.toLowerCase(Locale.ROOT);
+        String lower = message.toLowerCase(Locale.ROOT).replace('\u2019', '\'').trim();
         if (!RULE_WORD.matcher(lower).find()) return false;
-        if (lower.indexOf('?') >= 0) return true;
-        for (String w : ASK_WORDS) {
-            if (lower.contains(w)) return true;
+        for (Pattern p : ASKS) {
+            if (p.matcher(lower).find()) return true;
         }
         return false;
     }

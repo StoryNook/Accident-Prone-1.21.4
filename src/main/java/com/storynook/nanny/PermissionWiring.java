@@ -12,6 +12,7 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import com.storynook.Plugin;
+import com.storynook.PlayerStatsManagement.PlayerStats;
 
 /**
  * Glue between {@link PermissionLedger} and the running game: the model's
@@ -80,6 +81,14 @@ public final class PermissionWiring {
         if (colon < 0) return;
         PermissionLedger.Subject subject = PermissionLedger.Subject.fromWord(action.substring(0, colon));
         if (subject == null) return;
+        if (subject == PermissionLedger.Subject.POTTY) {
+            // The answer to a potty request is decided in code (PottyAnswer); the model only says it.
+            if (plugin != null) {
+                plugin.getLogger().info("[Permission] " + data.getName() + " tagged " + action + " for " + little.getName()
+                        + ": ignored, the potty answer is decided in code");
+            }
+            return;
+        }
         boolean allow = "yes".equalsIgnoreCase(action.substring(colon + 1));
         boolean asked = PermissionLedger.askedAbout(repliedTo) == subject;
         long now = System.currentTimeMillis();
@@ -102,6 +111,125 @@ public final class PermissionWiring {
             data.save(plugin.getDataFolder());
         }
     }
+
+    // ------------------------------------------------------------------
+    // The potty answer: decided here in code, for every chat tier
+    // ------------------------------------------------------------------
+
+    /** Nanny:little -> the end of the last hold-it wait (ms), so the ask after it gets the better chance. */
+    private static final Map<String, Long> holdEnded = new ConcurrentHashMap<>();
+    private static final long AFTER_HOLD_WINDOW_MS = 10L * 60_000L;
+    /** Nanny:little -> the sentence for the model's next turn with this little (taken once). */
+    private static final Map<String, String> decisionLine = new ConcurrentHashMap<>();
+
+    /** The decision for this turn as one prompt sentence ("" when none); read once. */
+    public static String takeDecisionLine(NannyData data, Player little) {
+        if (data == null || little == null) return "";
+        String l = decisionLine.remove(data.getNannyUUID() + ":" + little.getUniqueId());
+        return l == null ? "" : "\n\n" + l;
+    }
+
+    /** Removes her "use your diaper" no from the ledger. True when there was one. */
+    static boolean clearDiaperDenial(PermissionLedger ledger, UUID little, long now) {
+        PermissionLedger.Entry e = ledger.entry(little, PermissionLedger.Subject.POTTY, now);
+        if (e == null || e.state != PermissionLedger.State.DENIED
+                || !PottyAnswer.accidentClears(PottyAnswer.denialOf(e.setBy))) return false;
+        ledger.clear(little, PermissionLedger.Subject.POTTY);
+        return true;
+    }
+
+    private static PottyAnswer.Denial denialNow(PermissionLedger ledger, UUID little, long now) {
+        PermissionLedger.Entry e = ledger.entry(little, PermissionLedger.Subject.POTTY, now);
+        return e != null && e.state == PermissionLedger.State.DENIED ? PottyAnswer.denialOf(e.setBy) : PottyAnswer.Denial.NONE;
+    }
+
+    /**
+     * The little asked for the potty: decide, write it on the ledger and remember the sentence for
+     * the model. Returns the answer (the caller says the written line for the BASIC tier). An owner's
+     * or rule's no that is in force stays as it is and is answered with a reminder.
+     */
+    public static PottyAnswer.Answer answerPotty(Plugin plugin, NannyData data, Player little) {
+        if (plugin == null || data == null || little == null) return null;
+        long now = System.currentTimeMillis();
+        UUID lid = little.getUniqueId();
+        PermissionLedger ledger = ledgerFor(plugin, data);
+        PermissionLedger.Entry cur = ledger.entry(lid, PermissionLedger.Subject.POTTY, now);
+        PottyAnswer.Denial denial = denialNow(ledger, lid, now);
+        PottyAnswer.Answer answer;
+        PlayerStats st = plugin.getPlayerStats(lid);
+        String key = data.getNannyUUID() + ":" + lid;
+        if (cur != null && cur.state == PermissionLedger.State.DENIED && denial == PottyAnswer.Denial.NONE) {
+            answer = PottyAnswer.Answer.REMIND_HOLD;   // the owner's (or a rule's) no stands
+        } else {
+            Long ended = holdEnded.get(key);
+            boolean afterHold = ended != null && now >= ended && now - ended < AFTER_HOLD_WINDOW_MS;
+            NannyManager mgr = plugin.getNannyManager();
+            int score = mgr == null || mgr.getBehaviorScoreboard() == null ? 0 : mgr.getBehaviorScoreboard().getScore(data, lid);
+            java.util.Map<String, Integer> th = new java.util.HashMap<>();
+            th.put("warn", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Warn", -20));
+            th.put("moderate", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Moderate", -40));
+            th.put("serious", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Serious", -65));
+            th.put("severe", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Severe", -90));
+            th.put("floor", cfgInt(plugin, "Nanny_Behavior_Score_Floor", -100));
+            DisciplineDispatcher.Band band = DisciplineDispatcher.computeBand(score, th);
+            boolean wears = st != null && st.getUnderwearType() >= 1;
+            PottyAnswer.Inputs in = new PottyAnswer.Inputs(data.getMoodTier(), band, denial,
+                    cur != null && cur.state == PermissionLedger.State.ALLOWED, wears,
+                    st != null && st.isDiaperPunishment(), SelfChangeWiring.lockingNanny(plugin, lid) != null,
+                    st != null && st.getLaxEffectDuration() > 0, data.isAccidentEncouragement(), data.isPottyEncouragement(),
+                    afterHold, ThreadLocalRandom.current().nextDouble());
+            PottyAnswer.Settings s = PottyAnswer.Settings.fromConfig(plugin.getGlobalConfig());
+            answer = PottyAnswer.decide(in, s);
+            switch (answer) {
+                case YES:
+                    ledger.proposeFromModel(lid, PermissionLedger.Subject.POTTY, true, true, now);
+                    holdEnded.remove(key);
+                    break;
+                case HOLD_IT:
+                    ledger.deny(lid, PermissionLedger.Subject.POTTY, PottyAnswer.SET_BY_HOLD, false,
+                            now + s.holdSeconds() * 1000L, now);
+                    holdEnded.put(key, now + s.holdSeconds() * 1000L);
+                    break;
+                case USE_DIAPER:
+                    ledger.deny(lid, PermissionLedger.Subject.POTTY, PottyAnswer.SET_BY_DIAPER, true, 0, now);
+                    break;
+                default:
+                    break;
+            }
+            plugin.getLogger().info("[Permission] " + data.getName() + " answers " + little.getName() + "'s potty request: "
+                    + answer + " (" + data.getMoodTier() + ", " + band + ", score " + score + ")");
+            data.save(plugin.getDataFolder());
+        }
+        decisionLine.put(key, PottyAnswer.promptLine(answer));
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("potty_answer", com.storynook.debug.TestNames.of(little),
+                    "nanny", data.getName(), "answer", answer.name());
+        }
+        return answer;
+    }
+
+    /** The little had an accident (any cause): a "use your diaper" no of hers is over. */
+    public static void onAccident(Plugin plugin, NannyData data, UUID little) {
+        if (data == null || little == null) return;
+        long now = System.currentTimeMillis();
+        PermissionLedger ledger = data.getPermissionLedger();
+        if (clearDiaperDenial(ledger, little, now)) {
+            if (plugin != null) {
+                plugin.getLogger().info("[Permission] " + data.getName() + ": accident, so \"use your diaper\" is over for " + little);
+                data.save(plugin.getDataFolder());
+            }
+        }
+    }
+
+    /** Her own no's (hold it, use your diaper) end: she changed mood, or the little left her. */
+    public static void clearHerNos(Plugin plugin, NannyData data, UUID littleOrNull) {
+        if (data == null) return;
+        int n = data.getPermissionLedger().clearDenials(littleOrNull, PermissionLedger.Subject.POTTY,
+                PottyAnswer.SET_BY_HOLD, PottyAnswer.SET_BY_DIAPER);
+        if (n > 0 && plugin != null) data.save(plugin.getDataFolder());
+    }
+
+    private static final String DISOBEYED_CATEGORY = "potty_disobeyed";
 
     /** Prompt block, or "" when nothing has been decided for this little. */
     public static String promptBlock(NannyData data, Player little) {
@@ -145,9 +273,34 @@ public final class PermissionWiring {
                 Location here = ent.getLocation();
                 if (here == null || here.getWorld() == null || !here.getWorld().equals(loc.getWorld())) continue;
                 if (here.distanceSquared(loc) > radSq) continue;
+                String key = data.getNannyUUID() + ":" + lid;
+                // Against a no of hers (hold it / use your diaper): disobeying, worse than not asking.
+                PermissionLedger dLedger = ledgerFor(plugin, data);
+                PottyAnswer.Denial denial = denialNow(dLedger, lid, now);
+                if (PottyAnswer.isDisobedience(denial)) {
+                    Long lastD = lastJudged.get(key);
+                    if (lastD != null && now - lastD < JUDGE_WINDOW_MS) { scolded.add(data.getNannyUUID()); continue; }
+                    lastJudged.put(key, now);
+                    int dDelta = PottyAnswer.Settings.fromConfig(plugin.getGlobalConfig()).disobeyScore();
+                    BehaviorScoreboard dsb = mgr.getBehaviorScoreboard();
+                    if (dsb != null) dsb.record(data, lid, PottyAnswer.SIGNAL_DISOBEYED, dDelta);
+                    ce.speakCategory(ent, data, little, DISOBEYED_CATEGORY);
+                    scolded.add(data.getNannyUUID());
+                    lastScolded.put(key, now);
+                    plugin.getLogger().info("[Permission] " + little.getName() + " used the toilet against " + data.getName()
+                            + "'s no (" + denial + "): " + dDelta + "; the discipline ladder follows the score");
+                    DisciplineDispatcher dd = mgr.getDisciplineDispatcher();
+                    if (dd != null) dd.pickAndEnactFromScore(data, little);
+                    if (com.storynook.debug.TestEvents.isEnabled()) {
+                        com.storynook.debug.TestEvents.event("permission_check", com.storynook.debug.TestNames.of(little),
+                                "nanny", data.getName(), "subject", "potty", "state", "DENIED",
+                                "result", PottyAnswer.SIGNAL_DISOBEYED);
+                    }
+                    data.save(plugin.getDataFolder());
+                    continue;
+                }
                 NannyRules.Rule rule = findRule(ce.rulesFor(data), RULE_ASK_POTTY);
                 if (rule == null) continue; // mood not STRICT/WARDEN, or rule inactive
-                String key = data.getNannyUUID() + ":" + lid;
                 Long last = lastJudged.get(key);
                 if (last != null && now - last < JUDGE_WINDOW_MS) continue;
                 lastJudged.put(key, now);
@@ -179,6 +332,11 @@ public final class PermissionWiring {
             if (plugin != null) plugin.getLogger().warning("[Permission] toilet check failed: " + t);
         }
         return scolded;
+    }
+
+    private static int cfgInt(Plugin plugin, String key, int def) {
+        Object v = plugin.getGlobalConfig().get(key);
+        return v instanceof Number ? ((Number) v).intValue() : def;
     }
 
     private static NannyRules.Rule findRule(List<NannyRules.Rule> rules, String id) {

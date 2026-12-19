@@ -277,6 +277,27 @@ Nanny:
     Wait_After_No_Seconds: 120
     # How many seconds a yes holds before the little has to ask again.
     Yes_Lasts_Seconds: 300
+    # When a little asks for the potty, she decides in code: yes, "hold it" (a temporary no) or
+    # "use your diaper" (a no until the little has an accident, only if they wear a pull-up or diaper).
+    # Sweet always says yes. Caring says yes, except in the two worst score bands.
+    # How long "hold it" lasts before the little may ask again (seconds):
+    Hold_It_Seconds: 120
+    # Chance of yes (percent) for Strict and Warden: good standing, falling in even steps to the worst band.
+    Strict_Yes_Percent_Good: 70
+    Strict_Yes_Percent_Worst: 30
+    Warden_Yes_Percent_Good: 50
+    Warden_Yes_Percent_Worst: 10
+    # Caring in the two worst bands: chance of "hold it" (percent).
+    Caring_Hold_Percent_Worst: 30
+    # When it is not a yes: how often it is "use your diaper" rather than "hold it" (percent), and the
+    # same for a Nanny with accident encouragement on.
+    Diaper_Share_Percent: 50
+    Diaper_Share_Percent_Accident_Encouragement: 75
+    # Extra yes chance (percent) with potty encouragement on, and for the first ask after a hold it ended.
+    Potty_Encouragement_Yes_Bonus: 20
+    After_Hold_Yes_Bonus: 25
+    # Score for using the toilet against her no (worse than not asking).
+    Disobey_Score: -8
   # Stricter Nannies never run out. When she has no water, food or diapers of her own she
   # uses generated ones. These never appear in her inventory, so they cannot be taken.
   # Items players give her are always used first, unless she decides to punish.
@@ -482,6 +503,36 @@ Nanny:
     Score_Floor: -100
     # Per-(Nanny, little, action) cooldown after enacting any discipline.
     Discipline_Cooldown_Minutes: 5
+    # How long she waits between two punishments depends on how bad the score is. The line above is
+    # the wait at the mildest band (score at or below Score_Threshold_Warn); these are the waits at
+    # the Moderate, Serious and Severe thresholds (the Severe wait also applies at the score floor).
+    Discipline_Cooldown_Minutes_Moderate: 3
+    Discipline_Cooldown_Minutes_Serious: 2
+    Discipline_Cooldown_Minutes_Severe: 1
+    # Punishments stack: a wear (binding leggings, diaper punishment), a dose (laxative, hypnosis) and
+    # a placement (crib, trap, leash) can run together. This is how many wears and how many doses may
+    # run at once (1 = one of each kind). Only one placement can ever run, and the same punishment is
+    # never put on top of itself while it still runs.
+    Discipline_Max_Per_Kind: 1
+    # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
+    # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
+    # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per
+    # check, with what she already does (a put-back, re-equipping, carrying back). 0 turns it off.
+    Check_Up_Seconds: 45
+    # The score when the little left the crib she ordered by teleporting out. Only the little's own
+    # doing counts: not a restart, a death, a knock or her own action.
+    Check_Up_Escape_Score: -3
+    # The delayed change (a punishment for Strict and Warden): while it runs she does not change the
+    # little the moment a change is needed; she waits this many extra minutes first. Mild is the wait
+    # at the mildest band, Worst the wait at the Severe band and the floor, in even steps between.
+    # It combines with a wear punishment, a dose and a placement. A little stuck on a hyper mess is
+    # still released by Hypermess_Hold_Seconds, and an owner or caregiver can always change them by
+    # hand. The delay also ends once a rash has formed (Rash.Rash_At) unless Allow_Rash is true.
+    Change_Delay_Minutes_Mild: 3
+    Change_Delay_Minutes_Worst: 8
+    # How long the punishment itself runs once she has started it (minutes). A restart ends it.
+    Change_Delay_Duration_Minutes: 20
+    Change_Delay_Allow_Rash: false
     # A nap as punishment (Strict and Warden, any time of day): the little is carried to a crib
     # and kept in it this many seconds, then let out. She cannot send the same little again until
     # the nap and the cooldown above are over.

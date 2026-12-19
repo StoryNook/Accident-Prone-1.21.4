@@ -55,6 +55,25 @@ public class DisciplineDispatcher {
     // Static decision helpers — pure functions for unit testing
     // -------------------------------------------------------------------------
 
+    /** The band of this little's behaviour score for this Nanny, from the configured thresholds. */
+    public static Band bandOf(Plugin plugin, NannyData data, UUID little) {
+        Map<String, Integer> t = new HashMap<>();
+        Map<String, Object> g = plugin.getGlobalConfig();
+        t.put("warn", num(g, "Nanny_Behavior_Score_Threshold_Warn", -20));
+        t.put("moderate", num(g, "Nanny_Behavior_Score_Threshold_Moderate", -40));
+        t.put("serious", num(g, "Nanny_Behavior_Score_Threshold_Serious", -65));
+        t.put("severe", num(g, "Nanny_Behavior_Score_Threshold_Severe", -90));
+        t.put("floor", num(g, "Nanny_Behavior_Score_Floor", -100));
+        com.storynook.nanny.NannyManager mgr = plugin.getNannyManager();
+        BehaviorScoreboard sb = mgr == null ? null : mgr.getBehaviorScoreboard();
+        return computeBand(sb == null ? 0 : sb.getScore(data, little), t);
+    }
+
+    private static int num(Map<String, Object> g, String key, int def) {
+        Object v = g.get(key);
+        return v instanceof Number ? ((Number) v).intValue() : def;
+    }
+
     public static Band computeBand(int score, Map<String, Integer> thresholds) {
         int warn     = thresholds.getOrDefault("warn", -20);
         int moderate = thresholds.getOrDefault("moderate", -40);
@@ -103,6 +122,7 @@ public class DisciplineDispatcher {
             case "BINDING_LEGGINGS":    return -65;
             case "DIAPER_PUNISHMENT":   return -90;
             case "TRAP_USE":            return -40;
+            case "DELAYED_CHANGE":      return -20;
             default:                    return 0;
         }
     }
@@ -165,15 +185,17 @@ public class DisciplineDispatcher {
         }
         Long graceUntil = data.getPraiseGraceUntil().get(id);
         boolean praise = graceUntil != null && graceUntil > now;
-        long gapMs = configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5) * 60_000L;
+        long gapMs = pacingMinutes(band) * 60_000L;
         boolean pacing = !ignorePacing && SelfChangeRule.within(lastEnacted.get(key), now, gapMs);
         List<DisciplinePlan.Option> options = List.of();
+        List<String> running = List.of();
         if (!praise && !pacing) {
             pruneStalePersistent(data, little);
             options = options(data, little);
+            running = runningNow(data, little);
         }
-        int active = data.getActivePersistentPunishments().getOrDefault(id, List.of()).size();
-        DisciplinePlan.Decision d = DisciplinePlan.decide(band, praise, pacing, active, options, random::nextInt);
+        DisciplinePlan.Decision d = DisciplinePlan.decide(band, praise, pacing, running, options, random::nextInt,
+                lastPick.get(key), Math.max(1, configInt("Nanny_Behavior_Discipline_Max_Per_Kind", 1)));
         if (d.pick() != null) {
             lastWhy.remove(key);
         } else if (d.why() != null && !praise && !pacing && !d.why().equals(lastWhy.put(key, d.why()))) {
@@ -183,18 +205,53 @@ public class DisciplineDispatcher {
         return d;
     }
 
+    /** The wait before the next ladder punishment at this band (minutes): shorter the worse the score. */
+    int pacingMinutes(Band band) {
+        return DisciplinePlan.pacingMinutes(band,
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Moderate", 3),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Serious", 2),
+                configInt("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", 1));
+    }
+
+    /** The last punishment picked per (Nanny, little), so she varies what she does. */
+    private final Map<String, String> lastPick = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * What is in effect on this little now (so it is never put on top of itself and conflicting
+     * placements are never combined): the persistent ones, a trap hold, a crib (any reason), a high
+     * chair, a laxative or hypnosis still working.
+     */
+    private List<String> runningNow(NannyData data, Player little) {
+        UUID id = little.getUniqueId();
+        List<String> r = new ArrayList<>(data.getActivePersistentPunishments().getOrDefault(id, List.of()));
+        com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(id);
+        if (st != null) {
+            if (st.getContainedInCribId() != null) r.add(CRIB_NAP_ACTION);
+            if (st.getLaxEffectDuration() > 0 || st.getLaxEffectDelay() > 0) r.add("FORCE_FEED_LAXATIVE");
+            if (st.hasActiveHypnoTriggers()) r.add("HYPNOSIS_USE");
+            if (st.isDiaperPunishment() && !r.contains("DIAPER_PUNISHMENT")) r.add("DIAPER_PUNISHMENT");
+        }
+        if (careEngine != null && careEngine.getCribDestination() != null
+                && careEngine.getCribDestination().napPending(id) && !r.contains(CRIB_NAP_ACTION)) r.add(CRIB_NAP_ACTION);
+        if (data.changeDelayActive(id, System.currentTimeMillis())) r.add(ChangeDelay.ACTION);
+        com.storynook.nanny.house.TrapService ts = trapService();
+        if (ts != null && ts.holding(id)) r.add(TRAP_ACTION);
+        try {
+            if (com.storynook.nanny.tasks.carry.HighchairDestination.seatedBy(plugin, data, little)) r.add("HIGHCHAIR");
+        } catch (RuntimeException e) {
+            // a missing registry means no chair
+        }
+        return r;
+    }
+
     private List<DisciplinePlan.Option> options(NannyData data, Player little) {
-        List<String> active = data.getActivePersistentPunishments().getOrDefault(little.getUniqueId(), List.of());
         List<DisciplinePlan.Option> o = new ArrayList<>();
-        for (String act : PERSISTENT_ACTIONS) {
-            o.add(new DisciplinePlan.Option(act, true, false,
-                    active.contains(act) ? "already in effect" : blockedWhy(data, little, act)));
-        }
-        for (String act : EVENT_ACTIONS) {
-            o.add(new DisciplinePlan.Option(act, false, true, blockedWhy(data, little, act)));
-        }
-        o.add(new DisciplinePlan.Option(TRAP_ACTION, true, true, blockedWhy(data, little, TRAP_ACTION)));
-        o.add(new DisciplinePlan.Option(CRIB_NAP_ACTION, true, true, cribBlockedWhy(data, little)));
+        for (String act : PERSISTENT_ACTIONS) o.add(new DisciplinePlan.Option(act, blockedWhy(data, little, act)));
+        for (String act : EVENT_ACTIONS) o.add(new DisciplinePlan.Option(act, blockedWhy(data, little, act)));
+        o.add(new DisciplinePlan.Option(TRAP_ACTION, blockedWhy(data, little, TRAP_ACTION)));
+        o.add(new DisciplinePlan.Option(CRIB_NAP_ACTION, cribBlockedWhy(data, little)));
+        o.add(new DisciplinePlan.Option(ChangeDelay.ACTION, blockedWhy(data, little, ChangeDelay.ACTION)));
         return o;
     }
 
@@ -229,6 +286,8 @@ public class DisciplineDispatcher {
     private String cribBlockedWhy(NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.CRIB_PLACEMENT)) return "not allowed for " + data.getMoodTier();
         if (isInCooldown(data, little, CRIB_NAP_ACTION)) return "cooling down";
+        com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
+        if (st != null && st.getContainedInCribId() != null) return "already in a crib";
         return cribNapOffered(data, little) ? null : "no usable crib";
     }
 
@@ -367,12 +426,17 @@ public class DisciplineDispatcher {
 
     private void enact(NannyData data, Player little, String capName, Integer duration) {
         lastEnacted.put(data.getNannyUUID() + ":" + little.getUniqueId(), System.currentTimeMillis());
+        lastPick.put(data.getNannyUUID() + ":" + little.getUniqueId(), capName);
         if (TRAP_ACTION.equals(capName)) {
             enactTrap(data, little);
             return;
         }
         if (CRIB_NAP_ACTION.equals(capName)) {
             enactCribNap(data, little);
+            return;
+        }
+        if (ChangeDelay.ACTION.equals(capName)) {
+            enactChangeDelay(data, little);
             return;
         }
         boolean persistent = PERSISTENT_ACTIONS.contains(capName);
@@ -402,6 +466,25 @@ public class DisciplineDispatcher {
                 plugin.getDiaperPunishment().start(data, little, days);
                 break;
         }
+    }
+
+    /**
+     * The delayed change: for the punishment's length she waits an extra while (longer the worse
+     * the score) before changing the little. She says so once now. Not tied to a held item, so it
+     * only needs the Strict/Warden capability.
+     */
+    private void enactChangeDelay(NannyData data, Player little) {
+        long now = System.currentTimeMillis();
+        int minutes = Math.max(1, configInt("Nanny_Behavior_Change_Delay_Duration_Minutes", 20));
+        data.startChangeDelay(little.getUniqueId(), now + minutes * 60_000L);
+        long cooldownMs = configInt("Nanny_Behavior_Discipline_Cooldown_Minutes", 5) * 60_000L;
+        data.getDisciplineCooldowns()
+                .computeIfAbsent(little.getUniqueId(), k -> new HashMap<>())
+                .put(ChangeDelay.ACTION, now + minutes * 60_000L + cooldownMs);
+        plugin.getLogger().info("[Discipline] delayed change started for " + little.getName() + " (" + data.getName()
+                + ", " + minutes + " min; each needed change waits "
+                + ChangeDelayWiring.delayMinutes(plugin, data, little.getUniqueId()) + " min extra at this score)");
+        careEngine.speakPostAction(little, "change_delay_started");
     }
 
     /** The time out: only counts as a discipline (cooldown, saying it) when an order was made. */
@@ -494,6 +577,7 @@ public class DisciplineDispatcher {
             case "hypno":    return "HYPNOSIS_USE";
             case "diaper":   return "DIAPER_PUNISHMENT";
             case "trap":     return "TRAP_USE";
+            case "delay":    return "DELAYED_CHANGE";
             default:         return null;
         }
     }
