@@ -555,6 +555,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         (legacyConverter = new com.storynook.furniture.legacy.LegacyFurnitureConverter(this, cribRegistry, cribPdcKeys)),
         new com.storynook.furniture.ContainmentEventListener(this, cribRegistry, knockbackTracker),
         carryManager,
+        new com.storynook.nanny.tasks.carry.CarryDamageListener(),
         new com.storynook.furniture.carry.CarryPickupListener(this, carryManager),
         new com.storynook.furniture.carry.CarryDropListener(this, carryManager, cribRegistry, cribPdcKeys),
     };

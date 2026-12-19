@@ -8,6 +8,8 @@ import com.storynook.nanny.NannyEventLog;
 import com.storynook.nanny.NannyManager;
 import com.storynook.nanny.NannyPolicy;
 import com.storynook.nanny.tasks.carry.ActiveCarry;
+import com.storynook.nanny.tasks.carry.CarryComfort;
+import com.storynook.nanny.tasks.carry.CarryDamageListener;
 import com.storynook.nanny.tasks.carry.CarryDestination;
 import com.storynook.nanny.tasks.carry.CarryPhase;
 import java.util.List;
@@ -226,6 +228,32 @@ public final class CarryTask implements NannyTask {
                     active.phase = CarryPhase.SEEKING_WARD;
                     return Result.CONTINUE;
                 }
+                // Keep the carry's damage cover alive while she holds them.
+                CarryDamageListener.shield().carried(little.getUniqueId(), System.currentTimeMillis());
+                // Head stuck in a block (doorway, stairs): one cell check per tick, no scanning.
+                // After about 1.5 s she tries her route again once, then sets the little down.
+                long nowHead = System.currentTimeMillis();
+                active.headBlockedSince = CarryComfort.blockedSince(
+                        active.headBlockedSince, headBlocked(little), nowHead);
+                switch (CarryComfort.decide(active.headBlockedSince, nowHead, active.repaths)) {
+                    case REPATH: {
+                        active.repaths++;
+                        active.headBlockedSince = 0L;
+                        com.storynook.nanny.NannyNavigator navStuck =
+                                (plugin != null && plugin.getNannyManager() != null)
+                                        ? plugin.getNannyManager().getNavigator(nannyId) : null;
+                        if (navStuck != null) navStuck.cancelNavigation();   // the code below plans again
+                        if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
+                                + " head in a block, trying the route again");
+                        break;
+                    }
+                    case SET_DOWN:
+                        cleanup(nannyId, little, "head_blocked");
+                        putCooldown(little.getUniqueId(), active.destination.id(), 30);
+                        return Result.FAIL_GIVEUP;
+                    default:
+                        break;
+                }
                 // Periodic target availability re-check
                 int recheckTicks = configInt("Nanny_Carry_Recheck_target_ticks", 20);
                 long now = System.currentTimeMillis();
@@ -290,6 +318,7 @@ public final class CarryTask implements NannyTask {
                 try {
                     if (isMounted(nanny, little)) little.leaveVehicle();
                 } catch (Throwable ignored) {}
+                CarryDamageListener.shield().released(little.getUniqueId(), System.currentTimeMillis());
                 boolean ok = active.destination.deposit(nanny, little, active.target);
                 if (plugin != null) plugin.getLogger().fine("[carry] " + little.getName()
                         + " deposit " + active.destination.id() + " -> " + ok);
@@ -341,6 +370,8 @@ public final class CarryTask implements NannyTask {
                 // Stop the Nanny craning up to stare at the head-mounted little.
                 nanny.setLookClose(false);
                 HOLD_UNTIL.put(little.getUniqueId(), System.currentTimeMillis() + HOLD_MS);
+                // The carry itself must not hurt them (head in a doorway, the bump when set down).
+                CarryDamageListener.shield().carried(little.getUniqueId(), System.currentTimeMillis());
             }
             if (added && plugin != null && plugin.getCarryManager() != null) {
                 plugin.getCarryManager().recordCarry(nanny.getData().getNannyUUID(),
@@ -354,6 +385,15 @@ public final class CarryTask implements NannyTask {
             }
             return added;
         } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** True when the cell at the little's eyes is a block that suffocates (one cell, no scan). */
+    private static boolean headBlocked(Player little) {
+        try {
+            return little.getEyeLocation().getBlock().getType().isOccluding();
+        } catch (RuntimeException e) {
             return false;
         }
     }
@@ -388,6 +428,7 @@ public final class CarryTask implements NannyTask {
                 + " (dest=" + active.destination.id() + ")");
         if (little != null) {
             try { if (little.isInsideVehicle()) little.leaveVehicle(); } catch (Throwable ignored) {}
+            CarryDamageListener.shield().released(little.getUniqueId(), System.currentTimeMillis());
         }
         if (plugin != null && plugin.getCarryManager() != null) {
             plugin.getCarryManager().clearCarry(nannyId);

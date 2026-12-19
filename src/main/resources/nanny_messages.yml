@@ -2928,3 +2928,19 @@ ore_spot_rare:
     - "Did you see the {ore} {where}, or are you blind?"
     - "Focus, {pet}, {ore} is {where}."
     - "Stay focused and get the {ore} {where}."
+
+# A little swapped what she put on them for something less protective (rule nanny_changes).
+# Sweet never says this; Caring only while the little is in trouble.
+changed_self_less:
+  SWEET: []
+  CARING:
+    - "Nanny chose that for you, {little}. Ask me before you swap it, dear."
+    - "{little}, I put you in that for a reason. Back you go."
+  STRICT:
+    - "I did not say you could change that, {little}. You go back in what I chose."
+    - "You do not pick what you wear, {little}. I will put you back."
+    - "That is not what I put you in. Stand still, {little}."
+  WARDEN:
+    - "You swapped what I put on you, {little}. That will cost you, and I will put you right back."
+    - "I decide what you wear, {little}. Not you."
+    - "You touched what is mine to manage, {little}. Hold still."

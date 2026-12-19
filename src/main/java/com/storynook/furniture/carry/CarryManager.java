@@ -99,6 +99,9 @@ public class CarryManager implements Listener {
         if (!(event.getEntity() instanceof Player little)) return;
         UUID caregiverUuid = littleToCaregiver.get(little.getUniqueId());
         if (caregiverUuid == null) return;
+        // Off the carrier (set down, shift, pushed): damage cover from the carry ends in about 2 s.
+        com.storynook.nanny.tasks.carry.CarryDamageListener.shield()
+                .released(little.getUniqueId(), System.currentTimeMillis());
 
         Player caregiver = Bukkit.getPlayer(caregiverUuid);
         clearCarryByLittle(little.getUniqueId());

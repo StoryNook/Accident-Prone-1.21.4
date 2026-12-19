@@ -67,7 +67,10 @@ public final class EquipDiaperTask implements NannyTask {
         if (!s.enabled()) return false;
         int score = data.getBehaviorScore().getOrDefault(little.getUniqueId(), 0);
         boolean forced = stats.isDiaperPunishment() || harshDiaperForced(data, score);
-        return UnderwearPolicy.mayStayInUnderwear(s, data.getMoodTier(), score, forced);
+        boolean stays = UnderwearPolicy.mayStayInUnderwear(s, data.getMoodTier(), score, forced);
+        // She lets them stay in underwear: she no longer holds them to the type she last chose.
+        if (stays && data.getPutInType(little.getUniqueId()) >= 0) data.clearPutInType(little.getUniqueId());
+        return stays;
     }
 
     private boolean harshDiaperForced(NannyData data, int score) {
@@ -100,7 +103,11 @@ public final class EquipDiaperTask implements NannyTask {
             diaper = engine.conjureDiaper(harsh, little, data);
             if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(diaper));
         } else {
-            diaper = craftedOwn != null ? craftedOwn
+            int wantedType = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
+            ItemStack preferred = wantedType >= 0
+                    ? inv.takeOne(data, NannyInventoryManager.cleanDiaperAtLeast(wantedType)) : null;
+            if (preferred != null && craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
+            diaper = preferred != null ? preferred : craftedOwn != null ? craftedOwn
                     : inv.takeOne(data, NannyInventoryManager::isCleanDiaper);
         }
         if (com.storynook.debug.TestEvents.isEnabled()) {
@@ -117,6 +124,8 @@ public final class EquipDiaperTask implements NannyTask {
             return Result.FAIL_RETRY;
         }
         engine.equipReturningWorn(data, little, diaper);
+        PlayerStats nowWearing = statsLookup.apply(little.getUniqueId());
+        if (nowWearing != null) data.setPutInType(little.getUniqueId(), nowWearing.getUnderwearType());
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("change",
                     com.storynook.debug.TestNames.of(little),

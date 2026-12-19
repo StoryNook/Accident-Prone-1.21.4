@@ -454,8 +454,14 @@ public class Changing implements Listener{
             // Logic to provide items based on wetness and fullness
             distributeUsedItems(actor, target, stats);
 
+            // A little changing themselves to something less protective than what their Nanny
+            // chose breaks her rule (checked after the change, from the type before it).
+            final int typeBefore = stats.getUnderwearType();
             // Reset and update target-side stats (delegates to applyChange)
             applyChange(target, item);
+            if (actor == target) {
+                com.storynook.nanny.SelfChangeWiring.onSelfChange(plugin, target, typeBefore, stats.getUnderwearType());
+            }
             if (com.storynook.debug.TestEvents.isEnabled()) {
                 com.storynook.debug.TestEvents.event("change",
                         com.storynook.debug.TestNames.of(target),

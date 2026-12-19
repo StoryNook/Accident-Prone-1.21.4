@@ -107,6 +107,20 @@ public class NannyInventoryManager {
         return CLEAN_DIAPER_MODEL_DATA.contains(cmd) || DesignRegistry.isAnyCleanCmd(cmd);
     }
 
+    /** The protection type (0 underwear .. 3 thick) of a clean registered item, or -1 when unknown. */
+    public static int cleanItemType(ItemStack item) {
+        if (item == null) return -1;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null || !meta.hasCustomModelData()) return -1;
+        DesignRegistry.DesignDef def = DesignRegistry.findByCleanCmd(meta.getCustomModelData());
+        return def == null ? -1 : def.category;
+    }
+
+    /** A clean item that protects at least as much as this type (used to put a little back in what she chose). */
+    public static java.util.function.Predicate<ItemStack> cleanDiaperAtLeast(int type) {
+        return item -> isCleanDiaper(item) && cleanItemType(item) >= type;
+    }
+
     /**
      * Detects a soiled diaper item — the SLIME_BALL stand-ins that the change
      * flow ({@link com.storynook.Event_Listeners.Changing#createDirtyDiaperItem})

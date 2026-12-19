@@ -101,11 +101,12 @@ rules:
       STRICT: "You are home before dark."
       WARDEN: "At nightfall you are inside. No exceptions."
   - id: nanny_changes
-    moods: [STRICT, WARDEN]
-    active: false
-    text: "Only Nanny changes you. Don't change yourself."
+    moods: [CARING, STRICT, WARDEN]
+    active: true
+    text: "Only Nanny decides what you wear. Don't swap what she put on you for something lighter (thick to diaper, diaper to pull-up, pull-up to underwear) or take it off, unless she says yes. (Caring: only while you are in trouble.)"
     score: "-5"
     say:
+      CARING: "Nanny chooses what you wear, dear. Ask me before you swap it."
       STRICT: "I change you. You do not change yourself."
       WARDEN: "Your diaper is mine to manage. You do not touch it."
   - id: address

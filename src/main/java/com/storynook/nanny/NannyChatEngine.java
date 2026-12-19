@@ -1300,12 +1300,16 @@ public class NannyChatEngine implements Listener {
                     // the yes anyway, or she would scold the little later for "not asking".
                     boolean permitTagged = false;
                     for (ParsedTag tag : parsed.tags) if ("PERMIT".equals(tag.type)) permitTagged = true;
-                    if (!permitTagged && !isSyntheticPrompt(userMessage)
-                            && PermissionLedger.askedAbout(userMessage) == PermissionLedger.Subject.POTTY
+                    PermissionLedger.Subject askedSubject = permitTagged || isSyntheticPrompt(userMessage)
+                            ? null : PermissionLedger.askedAbout(userMessage);
+                    if (askedSubject != null
+                            && (askedSubject == PermissionLedger.Subject.POTTY
+                                || askedSubject == PermissionLedger.Subject.CHANGE_SELF)
                             && PermissionLedger.replyPlainlyAllows(cleanedText)) {
                         plugin.getLogger().info("[Permission] " + data.getName()
                                 + " said yes without a tag; recording it.");
-                        PermissionWiring.onModelPermit(plugin, data, speaker, "potty:yes", userMessage);
+                        PermissionWiring.onModelPermit(plugin, data, speaker,
+                                askedSubject.name().toLowerCase(java.util.Locale.ROOT) + ":yes", userMessage);
                     }
 
                     // An empty promise ("I'll get started on those potions") to a task she has no code
@@ -1334,6 +1338,21 @@ public class NannyChatEngine implements Listener {
                         }
                         String noBlame = pickBasicLine(AccidentAskGuard.lineCategory(data.isAccidentEncouragement()), data);
                         cleanedText = noBlame != null ? noBlame : "Accidents happen, {little}. It is nobody's fault.";
+                    }
+
+                    // She does not quote the rulebook: right after a reply that said "rule(s)", and in her own
+                    // event reactions, the stock "you know the rules" clause is cut (the reply stays).
+                    if (cleanedText != null && !cleanedText.isEmpty()) {
+                        String ruleKey = data.getNannyUUID() + ":" + speaker.getUniqueId();
+                        boolean askedRules = !isSyntheticPrompt(userMessage) && NannyRules.asksAboutRules(userMessage);
+                        boolean guardOn = !askedRules
+                                && (isSyntheticPrompt(userMessage) || Boolean.TRUE.equals(ruleTalkLast.get(ruleKey)));
+                        String trimmedRules = RuleTalkGuard.strip(cleanedText, guardOn);
+                        if (!trimmedRules.equals(cleanedText)) {
+                            plugin.getLogger().info("[NannyChat] rule boilerplate cut: '" + truncate(cleanedText, 60) + "'");
+                            cleanedText = trimmedRules;
+                        }
+                        ruleTalkLast.put(ruleKey, !askedRules && RuleTalkGuard.mentionsRule(cleanedText));
                     }
 
                     // After applying tags, check for SKIP semantics — either explicit "<SKIP>"
@@ -1619,6 +1638,16 @@ public class NannyChatEngine implements Listener {
     public String writtenLine(String category, Player little, NannyData data) {
         String line = pickBasicLine(category, data);
         return line == null ? null : applyPlaceholders(line, little, data);
+    }
+
+    /** Nanny:little -> whether her last AI reply to them used the word "rule(s)" (see RuleTalkGuard). */
+    private final Map<String, Boolean> ruleTalkLast = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** She says a written line of this category (nanny_messages.yml) in her mood's voice. Silent when the mood has none. */
+    public void speakCategory(NannyEntity nanny, NannyData data, Player little, String category) {
+        String line = pickBasicLine(category, data);
+        if (line == null) return;
+        broadcast(nanny, data, applyPlaceholders(line, little, data));
     }
 
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */
@@ -2137,12 +2166,13 @@ public class NannyChatEngine implements Listener {
         if (data != null && speakerRel == SpeakerRelationship.LITTLE) {
             java.util.List<NannyRules.Rule> ruleList = rulesFor(data);
             if (!ruleList.isEmpty()) {
-                sb.append("Your rules for this little:\n");
+                sb.append("What you expect of this little (for YOUR judgement only; never recite, quote or number it):\n");
                 int ruleNo = 1;
                 for (NannyRules.Rule r : ruleList) {
                     sb.append(ruleNo++).append(". ").append(r.text).append("\n");
                 }
-                sb.append("Judge behaviour against these rules only. When you take points away, name the rule that was broken.\n");
+                sb.append("Judge behaviour against these only. When you take points away, say in your own words, briefly, what the little did wrong. Do not list or number rules.\n");
+                sb.append("Talk like a person, not like a rulebook. Use the word \"rule\" or \"rules\" only when the little has JUST clearly broken one, or when they ask about the rules. Never say \"you know the rules\". Leave rules out of ordinary chat, answers to questions, talk about their needs, and your reactions to changes, feeding, carrying or accidents. Never use the word \"rule\" in two replies in a row.\n");
                 sb.append("Never take points away for asking what the rules are or for an honest question.\n\n");
             }
         }
@@ -2531,7 +2561,9 @@ public class NannyChatEngine implements Listener {
              + "You cannot hand over anything by words alone. If you agree to give a drink, food or a change, add the CARE tag; without it nothing happens, so never say you gave something unless the tag is in your reply. You may refuse or make them ask politely first.\n\n"
              + "Permission tag (only when the little ASKED you for it; the system checks it):\n"
              + "  <PERMIT:potty:yes>          - you allow the little to use the potty now\n"
-             + "  <PERMIT:potty:no>           - you forbid the potty for now\n\n"
+             + "  <PERMIT:potty:no>           - you forbid the potty for now\n"
+             + "  <PERMIT:change_self:yes>    - you let the little change their own diaper or underwear this once\n"
+             + "  <PERMIT:change_self:no>     - you forbid them to change or swap what you put on them\n\n"
              + "Examples of properly tagged replies:\n"
              + "  '<SCORE:-1> Watch your tone.'\n"
              + "  '<SCORE:+2> Good little one.'\n"

@@ -51,6 +51,20 @@ public final class ChangeTask implements NannyTask {
         return "change";
     }
 
+    /** Putting a little back in what she chose: above equip (65), below every real need. */
+    static final int PUT_BACK_PRIORITY = 72;
+
+    /** The type she wants the little put back in, or -1 when nothing is wanted (or they already wear it). */
+    private static int restoreWanted(NannyData data, Player little, PlayerStats stats) {
+        int wanted = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
+        if (wanted < 0) return -1;
+        if (stats.getUnderwearType() >= wanted || stats.isDiaperPunishment()) {
+            data.clearRestore(little.getUniqueId());
+            return -1;
+        }
+        return wanted;
+    }
+
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         // Keep the latch alive while a timed change is in flight so the
@@ -80,11 +94,14 @@ public final class ChangeTask implements NannyTask {
         // just got stuck is left sitting there for a while (see HyperMessWait).
         if (waitingOnHyperMess(data, stats, little)) return null;
         if (!needsChange && stuck(little)) needsChange = true;
-        if (!needsChange) return null;
+        // A little who swapped what she chose for something lighter is put back in it (see SelfChangeRule).
+        boolean putBack = restoreWanted(data, little, stats) >= 0;
+        if (!needsChange && !putBack) return null;
 
         if (data.isOutOf("diapers")) return null;
         int priority = 90;
         if (stats.getDiaperWetness() >= 100 || stats.getDiaperFullness() >= 100) priority += 20;
+        if (!needsChange) priority = PUT_BACK_PRIORITY;
 
         return new Candidate(priority, little, little.getLocation(), "change");
     }
@@ -121,7 +138,11 @@ public final class ChangeTask implements NannyTask {
             cleanDiaper = engine.conjureDiaper(harsh, little, data);
             if (harsh) harshKind = String.valueOf(engine.harshDiaperKind(cleanDiaper));
         } else {
-            cleanDiaper = craftedOwn != null ? craftedOwn
+            int wantedType = data.restoreWanted(little.getUniqueId(), System.currentTimeMillis());
+            ItemStack preferred = wantedType >= 0
+                    ? inv.takeOne(data, com.storynook.nanny.NannyInventoryManager.cleanDiaperAtLeast(wantedType)) : null;
+            if (preferred != null && craftedOwn != null) inv.storeOrDrop(data, craftedOwn, null);
+            cleanDiaper = preferred != null ? preferred : craftedOwn != null ? craftedOwn
                     : inv.takeOne(data, com.storynook.nanny.NannyInventoryManager::isCleanDiaper);
             // An ordinary change gets a plain diaper. An "evil" Nanny who is allowed to bind slips a
             // cursed one in now and then.
@@ -170,6 +191,8 @@ public final class ChangeTask implements NannyTask {
         final ItemStack cleanDiaperFinal = cleanDiaper;
 
         Runnable onSuccess = () -> {
+            PlayerStats nowWearing = statsLookup.apply(little.getUniqueId());
+            if (nowWearing != null) data.setPutInType(little.getUniqueId(), nowWearing.getUnderwearType());
             ItemStack soiled = Changing.createDirtyDiaperItem(little, preType, preWet, preMess, preRash);
             if (soiled != null) {
                 ItemStack soiledLeft = invFinal.addToPersonalInventory(data, soiled);

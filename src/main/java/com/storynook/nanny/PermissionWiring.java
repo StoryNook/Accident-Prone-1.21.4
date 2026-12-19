@@ -97,6 +97,8 @@ public final class PermissionWiring {
                     "result", result.name());
         }
         if (result == PermissionLedger.Result.ACCEPTED && plugin != null) {
+            // A yes to changing themselves frees the little from "what she last put them in".
+            if (allow && subject == PermissionLedger.Subject.CHANGE_SELF) data.clearPutInType(little.getUniqueId());
             data.save(plugin.getDataFolder());
         }
     }

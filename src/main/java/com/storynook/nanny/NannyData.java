@@ -122,6 +122,10 @@ public class NannyData {
     private Map<UUID, Boolean> lockedArmor;
     /** little UUID -> what this Nanny calls them (cleaned list, see PetNames). */
     private Map<UUID, String> petNames = new HashMap<>();
+    /** little UUID -> the protection type (0 underwear, 1 pull-up, 2 diaper, 3 thick) she last put them in. Absent = none. */
+    private Map<UUID, Integer> putInType = new HashMap<>();
+    /** little UUID -> until when she wants to put them back in what she chose (not saved). */
+    private final transient Map<UUID, Long> restoreUntil = new HashMap<>();
     private List<String> lockedRoomBlocks;
     private Map<UUID, Integer> consecutiveInterruptedChanges;
     private Map<UUID, Boolean> inChangeRefusal;
@@ -504,6 +508,9 @@ public class NannyData {
             if (e.getValue() != null && !e.getValue().isEmpty()) pn.put(e.getKey().toString(), e.getValue());
         }
         config.set("petNames", pn);
+        Map<String, Object> pit = new HashMap<>();
+        for (Map.Entry<UUID, Integer> e : getPutInTypeMap().entrySet()) pit.put(e.getKey().toString(), e.getValue());
+        config.set("putInType", pit);
         config.set("lockedRoomBlocks", lockedRoomBlocks != null ? lockedRoomBlocks : new ArrayList<String>());
 
         Map<String, Object> cic = new HashMap<>();
@@ -792,6 +799,17 @@ public class NannyData {
             }
         }
         data.petNames = pn;
+        Map<UUID, Integer> pit = new HashMap<>();
+        org.bukkit.configuration.ConfigurationSection pitSec = config.getConfigurationSection("putInType");
+        if (pitSec != null) {
+            for (String key : pitSec.getKeys(false)) {
+                try {
+                    int t = pitSec.getInt(key, -1);
+                    if (t >= 0 && t <= 3) pit.put(UUID.fromString(key), t);
+                } catch (IllegalArgumentException e) { /* skip malformed */ }
+            }
+        }
+        data.putInType = pit;
 
         data.lockedRoomBlocks = config.getStringList("lockedRoomBlocks");
         if (data.lockedRoomBlocks == null) data.lockedRoomBlocks = new ArrayList<>();
@@ -1140,6 +1158,44 @@ public class NannyData {
         return lockedArmor;
     }
     public void setLockedArmor(Map<UUID, Boolean> v) { this.lockedArmor = v; }
+
+    private Map<UUID, Integer> getPutInTypeMap() {
+        if (putInType == null) putInType = new HashMap<>();
+        return putInType;
+    }
+    /** What she last put this little in (0 underwear .. 3 thick), or -1 when she has not put them in anything. */
+    public int getPutInType(UUID little) {
+        Integer t = little == null ? null : getPutInTypeMap().get(little);
+        return t == null ? -1 : t;
+    }
+    /** She just put the little in this type (equip or change). Ends any "put them back" wish. */
+    public void setPutInType(UUID little, int type) {
+        if (little == null || type < 0 || type > 3) return;
+        Integer old = getPutInTypeMap().put(little, type);
+        restoreUntil.remove(little);
+        if (old == null || old != type) markDirty();
+    }
+    /** She no longer holds the little to a type (underwear allowed, or CHANGE_SELF granted). */
+    public void clearPutInType(UUID little) {
+        if (little == null) return;
+        restoreUntil.remove(little);
+        if (getPutInTypeMap().remove(little) != null) markDirty();
+    }
+    /** After a broken rule: she wants the little back in what she chose until this time. */
+    public void markRestore(UUID little, long untilMs) {
+        if (little != null) restoreUntil.put(little, untilMs);
+    }
+    /** The type she wants to put the little back in right now, or -1 when she wants nothing. */
+    public int restoreWanted(UUID little, long nowMs) {
+        Long until = little == null ? null : restoreUntil.get(little);
+        if (until == null) return -1;
+        if (until <= nowMs) { restoreUntil.remove(little); return -1; }
+        return getPutInType(little);
+    }
+    /** Stop wanting to put the little back (done, or nothing to put back). */
+    public void clearRestore(UUID little) {
+        if (little != null) restoreUntil.remove(little);
+    }
 
     public Map<UUID, String> getPetNamesMap() {
         if (petNames == null) petNames = new HashMap<>();

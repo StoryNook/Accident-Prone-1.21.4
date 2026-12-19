@@ -219,19 +219,19 @@ public class SettingsMenu implements Listener {
                 String description;
                 if (stats.getParticleEffects() == 0) {
                     particleString = "Particles visable: " + ChatColor.RED + "None";
-                    description = "No particle effects showing off your accidents will be visable";
+                    description = "No leaks, puddles or stink lines will show on you";
                 }
                 else if (stats.getParticleEffects() == 1) {
                     particleString = "Particles visable: " + ChatColor.YELLOW + "Leaking";
-                    description = "When your diaper starts leaking, droplets will be falling from you";
+                    description = "Leaking: drops fall from a soaked diaper, pull-up or underwear, and a leak leaves a puddle";
                 }
                 else if (stats.getParticleEffects() == 2) {
                     particleString = "Particles visable: " + ChatColor.GREEN + "Stink Lines";
-                    description = "Stink lines will be noticable from behind you when your underwear is full";
+                    description = "Stink lines rise behind you when your underwear is full";
                 }
                 else if (stats.getParticleEffects() == 3) {
                     particleString = "Particles visable: " + ChatColor.GOLD + "Leaking & Stink Lines";
-                    description = "Both Stink Lines, and leaking droplets will be visable";
+                    description = "Both: leak drops, puddles and stink lines";
                 }
                 else {
                     particleString = "There was an error";

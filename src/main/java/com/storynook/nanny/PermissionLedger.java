@@ -274,6 +274,12 @@ public final class PermissionLedger {
     /** "I need ...": a request only when it names the potty itself, not just the need. */
     private static final Pattern NEED_FORM = Pattern.compile(
             "\\bi (really )?(need|have to|gotta|got to|wanna|want|must)\\b");
+    /** Changing themselves: "change myself", "put on a pull-up", "wear underwear", "take off my diaper". */
+    private static final Pattern CHANGE_SELF_WORD = Pattern.compile(
+            "\\bchange (myself|my (diaper|diapers|underwear|undies|pull ?-?ups?|pullups?|pants))\\b"
+            + "|\\b(put on|wear|put) (a |my |the |some )?(pull ?-?ups?|pullups?|underwear|undies|big kid pants)\\b"
+            + "|\\btake (off|out) my (diaper|diapers|underwear|undies|pull ?-?ups?|pullups?|pants)\\b"
+            + "|\\b(have|get|use) (a |my |some )?(pull ?-?ups?|pullups?|underwear|undies)\\b");
     private static final Pattern PAST_OR_STATEMENT = Pattern.compile(
             "\\bi (just |already )?(used|went|peed|pooped|did(?! (really )?(need|have|want)\\b))\\b");
 
@@ -293,6 +299,7 @@ public final class PermissionLedger {
         for (String sentence : message.toLowerCase(Locale.ROOT).split("[.!?\\n]+")) {
             String s = sentence.replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
             if (s.isEmpty() || PAST_OR_STATEMENT.matcher(s).find()) continue;
+            if (QUESTION_FORM.matcher(s).find() && CHANGE_SELF_WORD.matcher(s).find()) return Subject.CHANGE_SELF;
             boolean place = PLACE_WORD.matcher(s).find() || hasMistypedPottyWord(s);
             boolean anyPotty = place || POTTY_WORD.matcher(s).find();
             boolean question = QUESTION_FORM.matcher(s).find();

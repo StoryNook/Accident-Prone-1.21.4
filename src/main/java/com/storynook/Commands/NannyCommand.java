@@ -382,7 +382,11 @@ public class NannyCommand {
                 if (d == null) continue;
                 if (!admin && (senderId == null || !senderId.equals(d.getOwnerUUID()))) continue;
                 com.storynook.nanny.PermissionLedger ledger = com.storynook.nanny.PermissionWiring.ledgerFor(plugin, d);
-                if (yes) ledger.allowByOwner(littleId, subject, minutes * 60L, now);
+                if (yes) {
+                    ledger.allowByOwner(littleId, subject, minutes * 60L, now);
+                    // A yes to changing themselves frees the little from what she last put them in.
+                    if (subject == com.storynook.nanny.PermissionLedger.Subject.CHANGE_SELF) d.clearPutInType(littleId);
+                }
                 else ledger.deny(littleId, subject, com.storynook.nanny.PermissionLedger.BY_OWNER, true,
                         minutes > 0 ? now + minutes * 60_000L : 0L, now);
                 d.save(plugin.getDataFolder());
