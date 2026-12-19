@@ -198,10 +198,11 @@ class PermissionLedgerTest {
     // --- 2. asking detection
     @Test
     void asksForThePotty() {
-        for (String s : new String[]{"can I use the potty", "may i go potty please", "nanny i need to pee",
+        for (String s : new String[]{"can I use the potty", "may i go potty please", "nanny i need the potty",
+                "I need to pee. Can I go?", "can i pee please",
                 "I need the bathroom", "can i go to the toilet?", "Could I PLEASE use the loo",
                 // a report in one sentence must not cancel the request in the next
-                "I don't need diapers. I did need to pee. Can I use teh toilet?", "I did need to pee, can I go potty"}) {
+                "I don't need diapers. I did need to pee. Can I use teh toilet?", "I did need to pee, can I go potty", "I need to go potty"}) {
             assertEquals(Subject.POTTY, PermissionLedger.askedAbout(s), s);
         }
     }
@@ -222,7 +223,7 @@ class PermissionLedgerTest {
         assertTrue(PermissionLedger.replyPlainlyAllows("Of course, \u00a74Nook\u00a7r. You may use the potty."));
         assertTrue(PermissionLedger.replyPlainlyAllows("Go ahead, sweetie."));
         for (String s : new String[]{"No, not right now.", "You may not.", "You can use your diaper.",
-                "Wait a little longer.", "Hmm, what do you think?", "", null}) {
+                "Wait a little longer.", "Hmm, what do you think?", "You may ask me first, Nook.", "", null}) {
             assertFalse(PermissionLedger.replyPlainlyAllows(s), String.valueOf(s));
         }
     }
@@ -231,7 +232,9 @@ class PermissionLedgerTest {
     void notAskingForThePotty() {
         for (String s : new String[]{"the potty is over there", "I used the potty", "hello nanny",
                 "can I play outside", "i went pee already", "I did it in the potty",
-                "I used the potty. Can I play outside?", "", null}) {
+                "I used the potty. Can I play outside?",
+                // only stating the need, or asking for something else, is not asking for the potty
+                "I need to pee again", "I need to pee! let me out!", "i think my bladder is broken", "", null}) {
             assertNull(PermissionLedger.askedAbout(s), String.valueOf(s));
         }
     }

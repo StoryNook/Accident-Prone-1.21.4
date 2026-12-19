@@ -264,33 +264,45 @@ public final class PermissionLedger {
 
     private static final Pattern POTTY_WORD = Pattern.compile(
             "\\b(potty|toilet|bathroom|restroom|washroom|loo|pee|poop|poo|wee|tinkle)\\b");
-    private static final Pattern ASK_FORM = Pattern.compile(
-            "\\b(can|may|could|might) (i|we)\\b"
-            + "|\\bi (really )?(need|have to|gotta|got to|wanna|want|must)\\b"
-            + "|\\blet me\\b|\\bplease\\b");
+    private static final Pattern GO_WORD = Pattern.compile("\\b(go|use it)\\b");
+    /** The place or the act of going there, as opposed to the bodily need ("pee", "poop"). */
+    private static final Pattern PLACE_WORD = Pattern.compile(
+            "\\b(potty|toilet|bathroom|restroom|washroom|loo)\\b");
+    /** A real request: a question, a please, or "let me go/use". */
+    private static final Pattern QUESTION_FORM = Pattern.compile(
+            "\\b(can|may|could|might) (i|we)\\b|\\blet me (go|use)\\b|\\bplease\\b");
+    /** "I need ...": a request only when it names the potty itself, not just the need. */
+    private static final Pattern NEED_FORM = Pattern.compile(
+            "\\bi (really )?(need|have to|gotta|got to|wanna|want|must)\\b");
     private static final Pattern PAST_OR_STATEMENT = Pattern.compile(
             "\\bi (just |already )?(used|went|peed|pooped|did(?! (really )?(need|have|want)\\b))\\b");
 
     /**
      * The subject the little is asking permission for, or null.
-     * POTTY when the message names the toilet/peeing AND is phrased as a request
-     * ("can I", "may I", "I need", "please"); a past-tense report ("I used the potty")
-     * or a plain statement ("the potty is over there") is not a request.
+     * POTTY when one sentence asks ("can I", "may I", "please", "let me go") and names the
+     * toilet or peeing, or says "I need/want" together with the potty itself ("I need the
+     * potty"). Only stating the need ("I need to pee") is not asking, and neither is a
+     * past-tense report ("I used the potty") or a plain statement ("the potty is over there").
      * Each sentence is judged on its own, so a report in one sentence does not cancel a
      * request in the next ("I did need to pee. Can I use the toilet?" is a request).
      */
     public static Subject askedAbout(String message) {
         if (message == null) return null;
-        StringBuilder kept = new StringBuilder();
+        boolean pottyNamed = false, askedToGo = false;
+        // A comma also ends a clause here: "I need to go ptty, may I?" asks in its second half.
         for (String sentence : message.toLowerCase(Locale.ROOT).split("[.!?\\n]+")) {
             String s = sentence.replaceAll("[^a-z' ]", " ").replaceAll("\\s+", " ").trim();
             if (s.isEmpty() || PAST_OR_STATEMENT.matcher(s).find()) continue;
-            kept.append(s).append(" | ");
+            boolean place = PLACE_WORD.matcher(s).find() || hasMistypedPottyWord(s);
+            boolean anyPotty = place || POTTY_WORD.matcher(s).find();
+            boolean question = QUESTION_FORM.matcher(s).find();
+            if (question && anyPotty) return Subject.POTTY;
+            if (place && NEED_FORM.matcher(s).find()) return Subject.POTTY;
+            pottyNamed |= anyPotty;
+            askedToGo |= question && GO_WORD.matcher(s).find();
         }
-        String m = kept.toString();
-        if (!POTTY_WORD.matcher(m).find() && !hasMistypedPottyWord(m)) return null;
-        if (!ASK_FORM.matcher(m).find()) return null;
-        return Subject.POTTY;
+        // "I need to pee. Can I go?": the question does not name it, the sentence before does.
+        return pottyNamed && askedToGo ? Subject.POTTY : null;
     }
 
     /** Long potty words a hurried little is likely to mistype ("ptty", "toliet", "bathrom"). */
@@ -333,7 +345,8 @@ public final class PermissionLedger {
     }
 
     private static final Pattern REPLY_REFUSES = Pattern.compile(
-            "\\b(no|not|cannot|can't|cant|won't|wont|don't|dont|wait|later|hold it|diaper|diapers|pull up|pullup)\\b");
+            "\\b(no|not|cannot|can't|cant|won't|wont|don't|dont|wait|later|hold it|diaper|diapers|pull up|pullup"
+            + "|ask|first|until|must|stay)\\b");
     private static final Pattern REPLY_ALLOWS = Pattern.compile(
             "\\b(you may|you can|go ahead|go on|of course|yes|sure|certainly|alright|all right|okay|ok|off you go|permission granted)\\b");
 
