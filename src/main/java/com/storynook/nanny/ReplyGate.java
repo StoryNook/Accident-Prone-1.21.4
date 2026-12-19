@@ -17,7 +17,7 @@ public final class ReplyGate {
 
     public enum Reason {
         ADDRESSED, FOLLOW_UP, DIRECT_QUESTION, AMBIENT,
-        QUIET_GLOBAL, BUSY_CHAT, OVER_BUDGET, NOT_CHOSEN, SOLO
+        QUIET_GLOBAL, BUSY_CHAT, OVER_BUDGET, NOT_CHOSEN, SOLO, ROOM
     }
 
     /** Tunable numbers; loaded from config.yml under Nanny.Chat.Reply_Gate. */
@@ -155,6 +155,20 @@ public final class ReplyGate {
             for (String w : words) if (w.equals(first)) return true;
         }
         return false;
+    }
+
+    /**
+     * The decision for a line said in her private Nanny chat room. The room is a direct conversation
+     * between her and her people, so she answers; only the gate switch and the per-minute budget
+     * (which protects against spam and cost) still apply.
+     */
+    public static Decision decideRoom(Input in, Settings s) {
+        if (!s.enabled) return new Decision(true, Reason.AMBIENT);
+        if (isAddressed(in.message, in.nannyName)) return new Decision(true, Reason.ADDRESSED);
+        if (in.herRepliesInLastMinute >= s.maxRepliesPerMinute) {
+            return new Decision(false, Reason.OVER_BUDGET);
+        }
+        return new Decision(true, Reason.ROOM);
     }
 
     public static Decision decide(Input in, Settings s) {

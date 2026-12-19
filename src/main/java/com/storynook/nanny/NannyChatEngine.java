@@ -445,6 +445,49 @@ public class NannyChatEngine implements Listener {
      *                      unless she is addressed.
      */
     public void fireTriggers(Player speaker, String message, boolean globalChannel) {
+        fireTriggers(speaker, message, globalChannel, null);
+    }
+
+    /** True only while {@link #fireRoomTriggers} runs: the message was said in her private Nanny chat room. Main thread only. */
+    private boolean roomCall = false;
+
+    /** A reply she owes to a channel without a distance: where it was said and when. */
+    private static final class GlobalReply {
+        final String channel;
+        final long at;
+        GlobalReply(String channel, long at) { this.channel = channel; this.at = at; }
+    }
+    private static final long GLOBAL_REPLY_TTL_MS = 60_000L;
+    /** "nannyUUID:speakerUUID" -> the non-distance channel she is answering that speaker in. Main thread only. */
+    private final Map<String, GlobalReply> globalReplies = new HashMap<>();
+
+    /**
+     * A line said in the private Nanny chat room. Only the Nanny whose room it is can hear it (the
+     * speaker's room Nanny); she answers into the room.
+     */
+    public void fireRoomTriggers(Player speaker, String message) {
+        if (speaker == null || message == null) return;
+        NannyRoom room = plugin.getNannyRoom();
+        if (room == null || !room.isAvailable()) return;
+        UUID nannyId = room.roomNannyOf(speaker.getUniqueId());
+        if (nannyId == null) return;
+        UUID prevOnly = eventOnlyNanny;
+        boolean prevRoom = roomCall;
+        eventOnlyNanny = nannyId;
+        roomCall = true;
+        try {
+            fireTriggers(speaker, message, false, null);
+        } finally {
+            eventOnlyNanny = prevOnly;
+            roomCall = prevRoom;
+        }
+    }
+
+    /**
+     * @param channelName the chat channel it was said in (null when unknown or plain chat); used to answer
+     *                    in the same channel when she is allowed to talk in Global
+     */
+    public void fireTriggers(Player speaker, String message, boolean globalChannel, String channelName) {
         if (speaker == null || message == null) { chatDebug(() -> "[NannyChat] bail: speaker/message null"); return; }
         if (!plugin.citizensEnabled) { chatDebug(() -> "[NannyChat] bail: citizens disabled"); return; }
         // Diagnostic: confirms the chat reached the engine. Comment out once stable.
@@ -479,10 +522,15 @@ public class NannyChatEngine implements Listener {
                 Location here = nanny.getLocation();
                 chatDebug(() -> "[NannyChat]   here=" + (here == null ? "null" : here.getWorld().getName() + " " + here.getBlockX() + "," + here.getBlockY() + "," + here.getBlockZ()));
                 if (here == null) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": not spawned"); continue; }
+                if (roomCall) {
+                    // Her room is private and is not limited by the nearby-chat radius (Nanny.Chat.Room.Radius).
+                    if (!plugin.getNannyRoom().nannyHears(nanny, speaker)) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": too far from the room"); continue; }
+                } else {
                 if (!here.getWorld().equals(loc.getWorld())) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": different world"); continue; }
                 double distSq = here.distanceSquared(loc);
                 chatDebug(() -> "[NannyChat]   distSq=" + distSq + " radiusSq=" + (radius * radius));
                 if (distSq > radius * radius) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": out of range (" + Math.sqrt(distSq) + " > " + radius + ")"); continue; }
+                }
             } catch (Throwable t) {
                 plugin.getLogger().warning("[NannyChat] EXCEPTION in location check for " + (data != null ? data.getName() : "?") + ": " + t.getClass().getSimpleName() + ": " + t.getMessage());
                 continue;
@@ -495,6 +543,15 @@ public class NannyChatEngine implements Listener {
             }
 
             if (!data.isChatEnabled()) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": chat disabled"); continue; }
+            // Owner settings "Talks in Local" / "Talks in Global" (the room is always open to her).
+            final boolean reachesRoom = !roomCall && !data.isTalksInLocal() && isSyntheticPrompt(message)
+                    && plugin.getNannyRoom().canReach(data, speaker);
+            if (!NannyRoomPolicy.mayTakePart(roomCall, globalChannel, data.isTalksInLocal(),
+                    data.isTalksInGlobal(), reachesRoom)) {
+                chatDebug(() -> "[NannyChat] skip " + data.getName() + ": talks in local=" + data.isTalksInLocal()
+                        + " global=" + data.isTalksInGlobal());
+                continue;
+            }
             if (!isAllowedSpeaker(speaker, data)) { chatDebug(() -> "[NannyChat] skip " + data.getName() + ": speaker not in chatRespondTo=" + data.getChatRespondTo()); continue; }
             // Reply gate bookkeeping: count every real chat message she hears (AI tier only;
             // the plugin's own "*event:" prompts are not chat). fireTriggers runs on the main thread.
@@ -868,8 +925,8 @@ public class NannyChatEngine implements Listener {
             // skipped message is still added to the AI history so she knows what was said.
             if (gateApplies) {
                 ReplyGate.Settings gs = replyGateSettings();
-                ReplyGate.Decision gd = ReplyGate.decide(
-                        buildGateInput(speaker, message, data, nanny, gs, now, globalChannel), gs);
+                ReplyGate.Input gateIn = buildGateInput(speaker, message, data, nanny, gs, now, globalChannel);
+                ReplyGate.Decision gd = roomCall ? ReplyGate.decideRoom(gateIn, gs) : ReplyGate.decide(gateIn, gs);
                 if (com.storynook.debug.TestEvents.isEnabled()) {
                     com.storynook.debug.TestEvents.event("reply_gate", speaker.getName(),
                             "nanny", data.getName(), "reply", String.valueOf(gd.reply),
@@ -887,6 +944,12 @@ public class NannyChatEngine implements Listener {
                     recordAiTurn(data, speaker, "user", cleanPlayerText(message));
                     continue;
                 }
+            }
+
+            if (channelName != null && NannyRoomPolicy.repliesToChannel(roomCall, globalChannel, data.isTalksInGlobal())) {
+                // Her answer goes back to the channel it was said in.
+                if (globalReplies.size() > 500) globalReplies.clear();
+                globalReplies.put(nannyUUID + ":" + speaker.getUniqueId(), new GlobalReply(channelName, now));
             }
 
             if (holdable) {
@@ -1640,7 +1703,7 @@ public class NannyChatEngine implements Listener {
             String line = pickBasicLine(category, data);
             if (line == null) continue;
             line = basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false);
-            broadcast(nanny, data, line);
+            broadcastAimed(nanny, data, line, little);
         }
     }
 
@@ -1714,7 +1777,7 @@ public class NannyChatEngine implements Listener {
             String line = pickBasicLine(category, data);
             if (line == null) continue;
             line = basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false);
-            broadcast(nanny, data, line);
+            broadcastAimed(nanny, data, line, little);
         }
     }
 
@@ -1731,7 +1794,7 @@ public class NannyChatEngine implements Listener {
     public void speakCategory(NannyEntity nanny, NannyData data, Player little, String category) {
         String line = pickBasicLine(category, data);
         if (line == null) return;
-        broadcast(nanny, data, applyPlaceholders(line, little, data));
+        broadcastAimed(nanny, data, applyPlaceholders(line, little, data), little);
     }
 
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */
@@ -1782,14 +1845,86 @@ public class NannyChatEngine implements Listener {
     }
 
     private void broadcast(NannyEntity nanny, NannyData data, String line, Player primary) {
+        broadcast(nanny, data, line, primary, primary);
+    }
+
+    /** A line aimed at one little (an event, a reminder) without that little being the "primary" who always receives it. */
+    private void broadcastAimed(NannyEntity nanny, NannyData data, String line, Player aimed) {
+        broadcast(nanny, data, line, null, aimed);
+    }
+
+    /**
+     * @param primary always receives the line (the speaker she is answering), or null
+     * @param aimed   the little the line is meant for, or null; decides whether it goes into her private room
+     */
+    private void broadcast(NannyEntity nanny, NannyData data, String line, Player primary, Player aimed) {
         if (line == null || line.isEmpty()) return;
-        if (data != null && data.getNannyUUID() != null) lastSpoke.put(data.getNannyUUID(), System.currentTimeMillis());
         Location here = nanny.getLocation();
         if (here == null || here.getWorld() == null) return;
 
-        // Who actually received the line: only they can have a hypnosis trigger word fire.
+        // Where does this line go: her private room, the channel she is answering in, nearby chat, or nowhere?
+        NannyRoomPolicy.Route route = NannyRoomPolicy.Route.LOCAL;
+        String globalKey = null;
+        Player who = primary != null ? primary : aimed;
+        GlobalReply pending = null;
+        if (data != null && who != null && data.isTalksInGlobal()) {
+            globalKey = data.getNannyUUID() + ":" + who.getUniqueId();
+            pending = globalReplies.get(globalKey);
+            if (pending != null && System.currentTimeMillis() - pending.at > GLOBAL_REPLY_TTL_MS) {
+                globalReplies.remove(globalKey);
+                pending = null;
+            }
+        }
+        if (data != null && !(data.isTalksInLocal() && pending == null && (aimed == null || !plugin.VentureChat))) {
+            try {
+                route = plugin.getNannyRoom().routeFor(data, aimed, pending != null);
+            } catch (RuntimeException ex) {
+                route = data.isTalksInLocal() ? NannyRoomPolicy.Route.LOCAL : NannyRoomPolicy.Route.SILENT;
+            }
+        }
+
         java.util.Set<UUID> heardBy = null;
-        if (plugin.VentureChat) {
+        if (route == NannyRoomPolicy.Route.ROOM) {
+            try {
+                heardBy = plugin.getNannyRoom().sendToRoom(data, line, aimed);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[NannyChat] room send failed (" + t.getClass().getSimpleName()
+                        + ": " + t.getMessage() + ")");
+            }
+        } else if (route == NannyRoomPolicy.Route.GLOBAL_CHANNEL && pending != null) {
+            try {
+                heardBy = plugin.getNannyRoom().sendToChannel(pending.channel, data, line, primary);
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[NannyChat] channel send failed (" + t.getClass().getSimpleName()
+                        + ": " + t.getMessage() + ")");
+            }
+            if (heardBy != null) globalReplies.remove(globalKey);
+        }
+        // A line with no target (a generic "she says something") while Local is off: into her room, for the
+        // littles of hers who listen to it and whose room is hers, instead of silence.
+        if (route == NannyRoomPolicy.Route.SILENT && data != null && aimed == null && primary == null
+                && !data.isTalksInLocal()) {
+            try {
+                if (plugin.getNannyRoom().isAvailable()) {
+                    java.util.Set<UUID> sent = plugin.getNannyRoom().sendToRoom(data, line, null);
+                    if (sent != null && !sent.isEmpty()) { route = NannyRoomPolicy.Route.ROOM; heardBy = sent; }
+                }
+            } catch (Throwable t) {
+                plugin.getLogger().warning("[NannyChat] room send failed (" + t.getClass().getSimpleName() + ")");
+            }
+        }
+        // A failed room or channel send falls back to nearby chat only when she talks there.
+        if (route == NannyRoomPolicy.Route.SILENT
+                || (heardBy == null && route != NannyRoomPolicy.Route.LOCAL && data != null && !data.isTalksInLocal())) {
+            if (data != null && data.getNannyUUID() != null) {
+                nextAmbientFireAt.put(data.getNannyUUID(), System.currentTimeMillis() + randomAmbientDelay());
+            }
+            return;
+        }
+        if (data != null && data.getNannyUUID() != null) lastSpoke.put(data.getNannyUUID(), System.currentTimeMillis());
+
+        // Who actually received the line: only they can have a hypnosis trigger word fire.
+        if (heardBy == null && plugin.VentureChat) {
             try {
                 heardBy = new com.storynook.Integrations.NannyVentureChatBroadcaster(plugin)
                         .broadcast(nanny, data, line, primary, here);
@@ -3200,7 +3335,7 @@ public class NannyChatEngine implements Listener {
             String line = pickBasicLine("care_reminder", data);
             if (line == null) continue;
             lastResponse.put(nannyUUID, now);
-            broadcast(nanny, data, applyPlaceholders(line, target, data));
+            broadcastAimed(nanny, data, applyPlaceholders(line, target, data), target);
         }
     }
 }

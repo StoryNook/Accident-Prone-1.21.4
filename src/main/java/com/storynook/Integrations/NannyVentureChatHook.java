@@ -60,7 +60,22 @@ public class NannyVentureChatHook implements Listener {
             // older or newer VentureChat without these methods: treat as nearby chat
         }
         final boolean finalGlobal = global;
+        String channelName = null;
+        boolean roomLine = false;
+        try {
+            channelName = e.getChannel() == null ? null : e.getChannel().getName();
+            com.storynook.nanny.NannyRoom room = plugin.getNannyRoom();
+            roomLine = room != null && room.isRoomChannel(channelName) && room.isAvailable();
+        } catch (Throwable ignored) {
+            // treat as an ordinary line
+        }
+        final String finalChannel = channelName;
+        if (roomLine) {
+            // Said in the private Nanny chat room: only the Nanny of that room may answer.
+            Bukkit.getScheduler().runTask(plugin, () -> engine.fireRoomTriggers(speaker, finalChat));
+            return;
+        }
         Bukkit.getScheduler().runTask(plugin,
-                () -> engine.fireTriggers(speaker, finalChat, finalGlobal));
+                () -> engine.fireTriggers(speaker, finalChat, finalGlobal, finalChannel));
     }
 }

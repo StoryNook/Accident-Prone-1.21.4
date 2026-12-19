@@ -57,6 +57,8 @@ public class PlayerStats {
     private String nannyMembershipStatus = "UNLINKED";
     private String nannyMembershipLastCheck = "";
     private UUID containedInCribId = null;
+    /** The Nanny whose private chat room this player talks to when they belong to several (null = nearest, then first). */
+    private UUID roomNanny = null;
 
     private static final int MAX_VALUE = 100;
 
@@ -150,6 +152,8 @@ public class PlayerStats {
     public UUID getDiaperBondedTo() {return DiaperBondedTo;}
     public void setDiaperBondedTo(UUID BindTo) {DiaperBondedTo = BindTo;}
 
+    public UUID getRoomNanny() { return roomNanny; }
+    public void setRoomNanny(UUID id) { this.roomNanny = id; }
     public UUID getContainedInCribId() { return containedInCribId; }
     public void setContainedInCribId(UUID id) { this.containedInCribId = id; }
 

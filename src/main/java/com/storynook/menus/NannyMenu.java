@@ -43,11 +43,15 @@ public class NannyMenu implements Listener {
     private static final String TITLE_SUPPLIES = "Nanny Supplies";
     private static final String TITLE_ADVANCED = "Nanny Advanced";
     private static final String TITLE_ORES = "Nanny Ore Call-outs";
+    /** The small menu a little (not the owner) gets by right-clicking their Nanny: join or leave her chat room. */
+    private static final String TITLE_ROOM = "Nanny Chat";
 
     private final Plugin plugin;
 
     // Per-player paging for littles tab
     private static final Map<UUID, Integer> littlesPage = new HashMap<>();
+    // Which Nanny's chat-room menu each little has open
+    private static final Map<UUID, UUID> roomMenuNanny = new HashMap<>();
     // Maps player-head display name -> target UUID for littles tab clicks
     private static final Map<String, UUID> littleHeadMap = new HashMap<>();
     // What the Supplies view showed in slots 18-35 when it was filled, per viewing player. On close only the
@@ -563,6 +567,46 @@ public class NannyMenu implements Listener {
         if (tidyOn) glow(tidy);
         menu.setItem(22, tidy);
 
+        // Where she talks (owner settings): nearby chat, channels without a distance, and her private room.
+        boolean localOn = data.isTalksInLocal();
+        ItemStack local = new ItemStack(Material.BELL);
+        ItemMeta localMeta = local.getItemMeta();
+        if (localMeta != null) {
+            localMeta.setDisplayName((localOn ? ChatColor.GREEN : ChatColor.GRAY) + "Talks in Local");
+            localMeta.setLore(Arrays.asList(
+                localOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "She answers and speaks in nearby chat",
+                ChatColor.GRAY + "(Local, or plain chat).",
+                ChatColor.GRAY + "Off: she keeps out of it and only talks",
+                ChatColor.GRAY + "to littles who can hear her chat room.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            local.setItemMeta(localMeta);
+        }
+        if (localOn) glow(local);
+        menu.setItem(15, local);
+
+        boolean globalOn = data.isTalksInGlobal();
+        ItemStack global = new ItemStack(Material.NOTE_BLOCK);
+        ItemMeta globalMeta = global.getItemMeta();
+        if (globalMeta != null) {
+            globalMeta.setDisplayName((globalOn ? ChatColor.GREEN : ChatColor.GRAY) + "Talks in Global");
+            globalMeta.setLore(Arrays.asList(
+                globalOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "On: her replies to global chat go to",
+                ChatColor.GRAY + "everyone on that channel (she stays quiet",
+                ChatColor.GRAY + "there unless spoken to).",
+                ChatColor.GRAY + "Off: she still answers people standing",
+                ChatColor.GRAY + "near her, in Local.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            global.setItemMeta(globalMeta);
+        }
+        if (globalOn) glow(global);
+        menu.setItem(16, global);
+
+        menu.setItem(17, roomButton(plugin, data, player));
+
         boolean handOn = data.isHandWork();
         ItemStack hand = new ItemStack(Material.SHEARS);
         ItemMeta handMeta = hand.getItemMeta();
@@ -861,6 +905,92 @@ public class NannyMenu implements Listener {
         }
         if (tier == current) glow(item);
         return item;
+    }
+
+    // ---------- Nanny chat room ----------
+
+    /** The join / leave button for her private chat room; shows why when the room cannot be used. */
+    private static ItemStack roomButton(Plugin plugin, NannyData data, Player player) {
+        com.storynook.nanny.NannyRoom room = plugin.getNannyRoom();
+        boolean available = room != null && room.isAvailable();
+        boolean inside = available && room.isIn(data, player);
+        ItemStack item = new ItemStack(Material.LECTERN);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            List<String> lore = new ArrayList<>();
+            if (!available) {
+                meta.setDisplayName(ChatColor.GRAY + "Nanny Chat: Unavailable");
+                lore.add(ChatColor.RED + (room == null ? "Unavailable" : room.unavailableText()));
+            } else {
+                meta.setDisplayName((inside ? ChatColor.GREEN : ChatColor.AQUA)
+                        + (inside ? "Nanny Chat: Leave" : "Nanny Chat: Join"));
+                lore.add(inside ? ChatColor.GREEN + "✔ You are in the room" : ChatColor.GRAY + "✘ You are not in the room");
+                lore.add(ChatColor.GRAY + "A private room for " + data.getName() + " and");
+                lore.add(ChatColor.GRAY + "the people who belong to her. Nobody");
+                lore.add(ChatColor.GRAY + "else hears it. You can still switch");
+                lore.add(ChatColor.GRAY + "back to Local or Global any time.");
+                lore.add(ChatColor.YELLOW + (inside ? "Click to leave" : "Click to join"));
+            }
+            meta.setLore(lore);
+            item.setItemMeta(meta);
+        }
+        if (inside) glow(item);
+        return item;
+    }
+
+    /** Joins or leaves her room for this player and says what happened. */
+    private static void toggleRoom(Player player, Plugin plugin, NannyData data) {
+        com.storynook.nanny.NannyRoom room = plugin.getNannyRoom();
+        if (room == null || !room.isAvailable()) {
+            player.sendMessage(ChatColor.RED + (room == null ? "The Nanny chat room is unavailable."
+                    : room.unavailableText()));
+            return;
+        }
+        if (room.isIn(data, player)) {
+            room.leave(player);
+            player.sendMessage(ChatColor.YELLOW + "You left the Nanny chat room.");
+        } else if (!room.join(data, player)) {
+            player.sendMessage(ChatColor.RED + "You could not join the Nanny chat room (the chat plugin refused).");
+        }
+    }
+
+    /** A little's way to her chat room: a one-button menu (the full Nanny menu is for her owner only). */
+    public static void openRoom(Player player, Plugin plugin, NannyData data) {
+        if (player == null || data == null) return;
+        roomMenuNanny.put(player.getUniqueId(), data.getNannyUUID());
+        Inventory menu = Bukkit.createInventory(player, 9 * 3, TITLE_ROOM);
+        ItemStack info = new ItemStack(Material.PAPER);
+        ItemMeta im = info.getItemMeta();
+        if (im != null) {
+            im.setDisplayName(ChatColor.AQUA + data.getName());
+            im.setLore(Arrays.asList(
+                ChatColor.GRAY + "Her private chat room: only she and",
+                ChatColor.GRAY + "the people who belong to her hear it."));
+            info.setItemMeta(im);
+        }
+        menu.setItem(11, info);
+        menu.setItem(13, roomButton(plugin, data, player));
+        player.openInventory(menu);
+    }
+
+    private void handleRoomClick(InventoryClickEvent event) {
+        event.setCancelled(true);
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getItemMeta() == null || !(event.getWhoClicked() instanceof Player)) return;
+        Player player = (Player) event.getWhoClicked();
+        String name = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+        if (name == null || !name.startsWith("Nanny Chat")) return;
+        NannyManager mgr = plugin.getNannyManager();
+        UUID nannyId = roomMenuNanny.get(player.getUniqueId());
+        NannyData data = mgr == null || nannyId == null ? null : mgr.getAllNannies().get(nannyId);
+        boolean member = data != null && (player.getUniqueId().equals(data.getOwnerUUID())
+                || data.getLittles().contains(player.getUniqueId()));
+        if (!member) {
+            player.closeInventory();
+            return;
+        }
+        toggleRoom(player, plugin, data);
+        openRoom(player, plugin, data);
     }
 
     // ---------- Tab header items ----------
@@ -1170,7 +1300,12 @@ public class NannyMenu implements Listener {
         String title = event.getView().getTitle();
         if (!title.equals(TITLE_GENERAL) && !title.equals(TITLE_LITTLES)
                 && !title.equals(TITLE_BEHAVIOR) && !title.equals(TITLE_SUPPLIES)
-                && !title.equals(TITLE_ADVANCED) && !title.equals(TITLE_ORES)) {
+                && !title.equals(TITLE_ADVANCED) && !title.equals(TITLE_ORES)
+                && !title.equals(TITLE_ROOM)) {
+            return;
+        }
+        if (title.equals(TITLE_ROOM)) {
+            handleRoomClick(event);
             return;
         }
 
@@ -1563,6 +1698,30 @@ public class NannyMenu implements Listener {
     private void handleBehaviorClick(InventoryClickEvent event, Player player, NannyData data,
                                      UUID nannyUUID, NannyManager mgr, String displayName) {
         Material type = event.getCurrentItem().getType();
+
+        // Where she talks, and the chat room button (routed by name: these share materials with nothing else)
+        String clickedName = ChatColor.stripColor(displayName);
+        if (clickedName != null && clickedName.equals("Talks in Local")) {
+            data.setTalksInLocal(!data.isTalksInLocal());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Talks in Local: "
+                    + (data.isTalksInLocal() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+            return;
+        }
+        if (clickedName != null && clickedName.equals("Talks in Global")) {
+            data.setTalksInGlobal(!data.isTalksInGlobal());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Talks in Global: "
+                    + (data.isTalksInGlobal() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+            return;
+        }
+        if (clickedName != null && clickedName.startsWith("Nanny Chat")) {
+            toggleRoom(player, plugin, data);
+            openBehavior(player, plugin);
+            return;
+        }
 
         // Mood tier wool clicks
         for (NannyData.MoodTier tier : NannyData.MoodTier.values()) {

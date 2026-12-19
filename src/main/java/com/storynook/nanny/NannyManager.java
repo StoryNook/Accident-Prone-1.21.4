@@ -821,6 +821,9 @@ public class NannyManager implements Listener {
                 NannyData data = entity.getData();
                 if (data != null && data.getOwnerUUID().equals(clicker.getUniqueId())) {
                     com.storynook.menus.NannyMenu.open(clicker, plugin);
+                } else if (data != null && data.getLittles().contains(clicker.getUniqueId())) {
+                    // A little cannot open her settings, but can join or leave her private chat room.
+                    com.storynook.menus.NannyMenu.openRoom(clicker, plugin, data);
                 }
                 return;
             }

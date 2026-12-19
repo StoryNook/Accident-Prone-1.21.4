@@ -152,6 +152,8 @@ public class SavePlayerStats {
             config.set("containedInCribId", cribId == null ? null : cribId.toString());
         }
 
+        config.set("roomNanny", stats.getRoomNanny() == null ? null : stats.getRoomNanny().toString());
+
         ConfigurationSection storedSoundsConfig = config.createSection("StoredSounds");
 
         // Iterate through all categories in StoredSounds

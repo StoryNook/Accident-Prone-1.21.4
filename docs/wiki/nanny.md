@@ -294,7 +294,7 @@ Avoid pure reasoning models (`deepseek-r1`, etc.) on the OpenAI-compatible endpo
 
 When VentureChat is present (`plugin.VentureChat == true`), every Nanny reply goes through the VentureChat channel named by `Nanny.Chat.VC_Channel_Name` (default `Local`). All players who are listening to that channel **and** within VentureChat's configured channel distance see the Nanny speak. The primary speaker (the player whose message triggered the reply) is always delivered to directly via `sendMessage` in case they are tuned to a different channel.
 
-The channel **must** be distance-bounded in `VentureChat/channels.yml`. If the channel is missing, has no distance limit, or is a global channel, the plugin falls back to the direct-message path described below and logs a warning. The fallback is silent to players — only the console log reveals it.
+The channel **must** be distance-bounded in the `channels:` section of VentureChat's `config.yml`. If the channel is missing, has no distance limit, or is a global channel, the plugin falls back to the direct-message path described below and logs a warning. The fallback is silent to players — only the console log reveals it.
 
 Config key for the channel name:
 
@@ -309,6 +309,58 @@ When VentureChat is absent, Nanny replies are delivered via direct `sendMessage`
 ### Read radius vs write radius
 
 The **read** side of the chat pipeline (Nanny hearing incoming messages) still uses `Nanny.Chat.Local_Radius` to decide which speakers are close enough to be heard. The **write** side (broadcasting the Nanny's reply) uses VentureChat's own channel distance when VC is present. These two radii are independent — aligning them by setting `Local_Radius` to match VC's channel distance is recommended but is not enforced by the plugin. This alignment is future work.
+
+### Nanny chat room (private, needs VentureChat)
+
+A private room for a Nanny and the people who belong to her (her owner and her littles). It is like a role-play channel, but private per Nanny: with five players, two pairs with two different Nannies and a fifth player with none, each pair joins its own Nanny's room and hears only its own Nanny and partner. The fifth player hears neither. Everyone can still switch back to Local or Global whenever they like.
+
+**It only works when VentureChat is installed and has the room channel.** All rooms share one VentureChat channel (VentureChat channels are fixed in its own config); this plugin narrows who receives each line, so each Nanny's room stays separate. At start-up and on `/nanny reload` the console says in one line whether the room is on, for example `[NannyChat] Nanny chat room is on (VentureChat channel 'Nanny').` or `[NannyChat] Nanny chat room is off: VentureChat has no channel named 'Nanny'. ...`. When it is off the join button says "Unavailable - needs VentureChat with a 'Nanny' channel" and everything else behaves exactly as before. The room channel must not be the same channel as `Nanny.Chat.VC_Channel_Name` (Local); if it is, the room stays off.
+
+**Add the channel to VentureChat** (`plugins/VentureChat/config.yml`, inside the `channels:` section, two spaces of indent, next to Global and Local), then restart the server (or `/chatreload`):
+
+```yaml
+  Nanny:
+    color: light_purple
+    chatcolor: light_purple
+    mutable: true
+    filter: true
+    autojoin: false
+    default: false
+    distance: 0
+    cooldown: 0
+    bungeecord: false
+    alias: nc
+    permissions: None
+    speak_permissions: None
+    channel_prefix: '&f[&dNanny&f]'
+    format: '{venturechat_channel_prefix} {luckperms_prefix}{player_displayname}&d:'
+```
+
+Keep `distance: 0`, `bungeecord: false` and `autojoin: false`. Do not map this channel in DiscordSRV, or its lines would be relayed to Discord.
+
+**Joining and leaving.** The owner has a "Nanny Chat: Join / Leave" button on the Behavior page of her menu. A little cannot open her settings, so a little right-clicks the Nanny and gets a one-button menu with the same button. Joining makes the room the player's current VentureChat channel and starts listening to it (through VentureChat's own channel-join event, so its permission check applies); leaving puts them back to the channel they used before, or the VentureChat default one, and stops listening. Players can also switch with VentureChat's own channel commands; the filtering works either way.
+
+**Which Nanny's room.** A player who belongs to several Nannies talks to the room of the one they joined through (saved on the player, key `roomNanny` in `players/<uuid>.yml`); with none picked, the nearest of their Nannies (same world), then the first. A player in the room channel who has no Nanny gets "You have no Nanny to talk to here." and the line goes nowhere. A room line is heard by exactly the players whose own room is that Nanny's room and who listen to the channel.
+
+**How a line is kept inside a room.** The room channel is a normal VentureChat channel, so VentureChat builds its recipient list and fires its `VentureChatEvent`. A handler at HIGHEST priority (`NannyVentureChatRoomFilter`) then removes everyone who is not in the speaker's room from the event's own recipient set, before VentureChat delivers the line. The Hypnosis and Nanny listeners run later (MONITOR) and see only the narrowed set, so hypnosis trigger words in the room count only for players who received the line. VentureChat still writes the line to the server console (and its chat log, if enabled), and an admin with VentureChat's `/spy` on sees every channel. If working out the room fails or takes longer than two seconds, the line is held back from everyone.
+
+**Her side.** When a line reaches her through the room she answers into the room only (formatted like the channel, delivered to the people in her room who listen to it). The room counts as a direct conversation for the reply gate: she answers, still limited by her chat switch, the "Chat Scope" setting and the replies-per-minute budget. Her unprompted lines aimed at a little (ambient lines, reminders, discipline, potty answers) go into the room when that little's current channel is the room, and out as usual otherwise. She hears the room only within `Nanny.Chat.Room.Radius` blocks (same world; `0`, the default, means no limit).
+
+**Where she talks (owner settings, Behavior page).**
+
+| Button | Default | Meaning |
+|---|---|---|
+| Talks in Local | on | She answers and speaks in nearby chat (Local channels and plain chat). Off: she keeps out of it; if the room is available she speaks only to littles who listen to it, and otherwise stays silent (apart from lines sent to one player directly, such as reciting her rules). |
+| Talks in Global | off | Her replies to global chat (channels without a distance, such as Global) go to everyone on that channel; the reply gate still keeps her quiet there unless she is addressed. Off: she still answers people standing near her (within `Nanny.Chat.Local_Radius`) in Local, exactly as before, if Talks in Local is on; her reply goes out the Local way, not to the whole channel. With both off she ignores global chat. |
+
+"Chat Scope" (who she replies to: owner, listed, anyone) is separate and unchanged: it still limits who she answers anywhere, the room included.
+
+| Key | Default | Description |
+|---|---|---|
+| `Nanny.Chat.Room.VC_Channel_Name` | `Nanny` | The VentureChat channel used for the rooms. Must exist in VentureChat and differ from `Nanny.Chat.VC_Channel_Name`. |
+| `Nanny.Chat.Room.Radius` | `0` | Blocks (same world) within which the Nanny hears the room. `0` = no limit. |
+
+Per Nanny, saved in `nannies/<uuid>.yml`: `talksInLocal` (true) and `talksInGlobal` (false).
 
 ### Speaker-relationship awareness
 

@@ -75,6 +75,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public boolean PlaceholderAPI = false;
   public boolean citizensEnabled;
   private NannyManager nannyManager;
+  /** The private Nanny chat room. Always present; it only works when VentureChat and its channel are there. */
+  private final com.storynook.nanny.NannyRoom nannyRoom = new com.storynook.nanny.NannyRoom(this);
+  public com.storynook.nanny.NannyRoom getNannyRoom() { return nannyRoom; }
   private NannyCommand nannyCommand;
   private com.storynook.furniture.CribRegistry cribRegistry;
   private com.storynook.furniture.legacy.LegacyFurnitureConverter legacyConverter;
@@ -444,7 +447,12 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         }
         if (this.VentureChat) {
             getServer().getPluginManager().registerEvents(new NannyVentureChatHook(this), this);
+            // The Nanny chat room: its VentureChat side, and the filter that keeps room lines inside a room.
+            nannyRoom.setBridge(new com.storynook.Integrations.NannyVentureChatRoom(this));
+            getServer().getPluginManager().registerEvents(
+                    new com.storynook.Integrations.NannyVentureChatRoomFilter(this), this);
         }
+        nannyRoom.refreshAndLog();
         getServer().getPluginManager().registerEvents(
                 new com.storynook.nanny.ArmorLockListener(this), this);
         getServer().getPluginManager().registerEvents(
@@ -1316,6 +1324,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Debug_Nanny_Chat", config.getBoolean("Debug.Nanny_Chat", false));
         globalConfig.put("Nanny_Chat_VC_Channel_Name", config.getString("Nanny.Chat.VC_Channel_Name", "Local"));
         globalConfig.put("Nanny_Chat_VC_Name_Color", config.getString("Nanny.Chat.VC_Name_Color", "&d"));
+        globalConfig.put("Nanny_Chat_Room_VC_Channel_Name", config.getString("Nanny.Chat.Room.VC_Channel_Name", "Nanny"));
+        globalConfig.put("Nanny_Chat_Room_Radius", config.getInt("Nanny.Chat.Room.Radius", 0));
         globalConfig.put("Nanny_Chat_AI_Endpoint", config.getString("Nanny.Chat.AI.Endpoint", ""));
         globalConfig.put("Nanny_Chat_AI_System_Prompt", config.getString("Nanny.Chat.AI.System_Prompt", ""));
         globalConfig.put("Nanny_Chat_Reply_Gate_Enabled", config.getBoolean("Nanny.Chat.Reply_Gate.Enabled", true));

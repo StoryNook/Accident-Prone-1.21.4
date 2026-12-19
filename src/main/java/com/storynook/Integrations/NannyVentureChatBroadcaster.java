@@ -127,6 +127,54 @@ public final class NannyVentureChatBroadcaster {
     }
 
     /**
+     * Sends the line, formatted like the named channel, to exactly the players in {@code audience}
+     * (the private Nanny chat room). Nobody else receives it.
+     *
+     * @return the ids that received it, or {@code null} when the channel does not exist
+     */
+    public java.util.Set<UUID> broadcastToAudience(String channelName, NannyData data, String line,
+                                                   java.util.Collection<UUID> audience) {
+        ChatChannel channel = channelName == null ? null : ChatChannel.getChannel(channelName);
+        if (channel == null || audience == null) return null;
+        String formatted = buildChannelLine(channel, data, line);
+        java.util.Set<UUID> sent = new java.util.HashSet<>();
+        for (UUID id : audience) {
+            Player p = org.bukkit.Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline()) continue;
+            sendComponent(p, formatted);
+            sent.add(id);
+        }
+        return sent;
+    }
+
+    /**
+     * Sends the line, formatted like the named channel, to every player listening to it (a channel without
+     * a distance, such as Global) plus {@code primary}.
+     *
+     * @return the ids that received it, or {@code null} when the channel does not exist
+     */
+    public java.util.Set<UUID> broadcastToListeners(String channelName, NannyData data, String line,
+                                                     Player primary) {
+        ChatChannel channel = channelName == null ? null : ChatChannel.getChannel(channelName);
+        if (channel == null) return null;
+        String formatted = buildChannelLine(channel, data, line);
+        java.util.Set<UUID> sent = new java.util.HashSet<>();
+        for (MineverseChatPlayer mcp : MineverseChatAPI.getOnlineMineverseChatPlayers()) {
+            if (mcp == null) continue;
+            Player p = mcp.getPlayer();
+            if (p == null || !p.isOnline()) continue;
+            if (!mcp.isListening(channel.getName())) continue;
+            sendComponent(p, formatted);
+            sent.add(p.getUniqueId());
+        }
+        if (primary != null && primary.isOnline() && !sent.contains(primary.getUniqueId())) {
+            sendComponent(primary, formatted);
+            sent.add(primary.getUniqueId());
+        }
+        return sent;
+    }
+
+    /**
      * Builds the channel-formatted Nanny line: {@code [<channel_alias>] <nanny>: <line>}
      * with the channel's color leading the prefix, the configured name color
      * leading the Nanny's name, and a reset before the message body. Returned

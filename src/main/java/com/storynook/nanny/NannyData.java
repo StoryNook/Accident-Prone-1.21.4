@@ -102,6 +102,10 @@ public class NannyData {
     private boolean miningHelp;
     /** Whether she slowly tidies what is already in the chests when she has nothing else to do. */
     private boolean tidyChests;
+    /** Whether she talks in nearby chat (Local / plain chat). Off: she stays out of it and uses the private room if she can. */
+    private boolean talksInLocal = true;
+    /** Whether she may answer in channels without a distance (Global and the like). */
+    private boolean talksInGlobal = false;
     /** Whether her home area grows where the household is active. */
     private boolean homeAuto = true;
     private transient int homeReach;
@@ -445,6 +449,8 @@ public class NannyData {
         config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
         config.set("tidyChests", tidyChests);
+        config.set("talksInLocal", talksInLocal);
+        config.set("talksInGlobal", talksInGlobal);
         config.set("handWork", handWork);
         config.set("bedtimeEnabled", bedtimeEnabled);
         config.set("napsEnabled", napsEnabled);
@@ -687,6 +693,8 @@ public class NannyData {
         data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
         data.tidyChests = config.getBoolean("tidyChests", true);
+        data.talksInLocal = config.getBoolean("talksInLocal", true);
+        data.talksInGlobal = config.getBoolean("talksInGlobal", false);
         data.handWork = config.getBoolean("handWork", true);
         data.bedtimeEnabled = config.getBoolean("bedtimeEnabled", true);
         data.napsEnabled = config.getBoolean("napsEnabled", true);
@@ -1152,6 +1160,10 @@ public class NannyData {
     /** Whether she slowly tidies what is already in the chests when she has nothing else to do. */
     public boolean isTidyChests() { return tidyChests; }
     public void setTidyChests(boolean v) { this.tidyChests = v; }
+    public boolean isTalksInLocal() { return talksInLocal; }
+    public void setTalksInLocal(boolean v) { this.talksInLocal = v; }
+    public boolean isTalksInGlobal() { return talksInGlobal; }
+    public void setTalksInGlobal(boolean v) { this.talksInGlobal = v; }
     /** Whether she works the farm by hand at home (picks ripe crops, takes honey). */
     public boolean isHandWork() { return handWork; }
     public void setHandWork(boolean v) { this.handWork = v; }

@@ -216,6 +216,13 @@ public class LoadStats {
             stats.setContainedInCribId(null);
         }
 
+        stats.setRoomNanny(null);
+        String roomNannyRaw = config.getString("roomNanny", "");
+        if (roomNannyRaw != null && !roomNannyRaw.isEmpty()) {
+            try { stats.setRoomNanny(UUID.fromString(roomNannyRaw)); }
+            catch (IllegalArgumentException ex) { /* corrupted UUID: leave null */ }
+        }
+
         // Load StoredSounds
         LoadSelectedSounds loader = new LoadSelectedSounds(); // Create instance
         loader.loadStoredSounds(stats, config);

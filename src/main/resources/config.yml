@@ -335,6 +335,15 @@ Nanny:
     # provides everything around the name (channel prefix, chat color, etc.).
     # Accepts the standard '&' legacy color codes and '&#RRGGBB' hex codes.
     VC_Name_Color: "&d"
+    # The private "Nanny chat" room (needs VentureChat). Each Nanny's owner and littles can join it from her
+    # menu; only the people of the same Nanny hear each other in it. Every room shares ONE VentureChat
+    # channel, which you add to VentureChat's config.yml yourself (ready-to-paste block: docs/wiki/nanny.md,
+    # "Nanny chat room"). If VentureChat or that channel is missing the room is simply off and everything
+    # else works as before. The name must differ from VC_Channel_Name above.
+    Room:
+      VC_Channel_Name: Nanny
+      # How far (blocks, same world) the Nanny can be from the room to hear it and answer. 0 = no limit.
+      Radius: 0
     # Reply gate (AI chat): decides in code whether a message deserves a reply, before the model is asked.
     # She always answers when spoken to by name or "Nanny"/"Nana" anywhere in the message, or when the message starts or ends with "Miss", "ma'am", "Mommy", "Mama" and the like. Everything else is chance-based.
     Reply_Gate:

@@ -91,6 +91,7 @@ public class CreateDefaultStats {
         stats.setAllCaregiver(false);
         stats.setspecialCG(false);
         stats.setContainedInCribId(null);
+        stats.setRoomNanny(null);
         stats.setLaxEffectDuration(0);
         stats.setLaxEffectDelay(0);
         stats.setLaxEffectIntensity(0);
