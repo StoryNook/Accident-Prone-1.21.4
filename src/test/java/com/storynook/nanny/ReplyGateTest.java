@@ -123,9 +123,10 @@ class ReplyGateTest {
         // others nearby
         assertFalse(ReplyGate.decide(in("is it lunch yet?", true, false, 1, Long.MAX_VALUE,
                 false, 0, 2, 0.99), S).reply);
-        // no question mark
+        // no question mark (with the solo rule switched off; with it on she answers anyway)
+        Settings noSolo = new Settings(true, 0.25, 0.10, 0.0, 6, 30, 45, 6, false);
         assertFalse(ReplyGate.decide(in("is it lunch yet", true, false, 1, Long.MAX_VALUE,
-                false, 0, 1, 0.99), S).reply);
+                false, 0, 1, 0.99), noSolo).reply);
         // global
         Decision g = ReplyGate.decide(in("is it lunch yet?", true, true, 1, Long.MAX_VALUE,
                 false, 0, 1, 0.99), S);

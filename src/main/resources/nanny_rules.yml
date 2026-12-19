@@ -87,7 +87,7 @@ rules:
   - id: ask_potty
     moods: [STRICT, WARDEN]
     active: true
-    text: "Ask before using the potty, and wait for her answer."
+    text: "Ask before choosing to use the potty, and wait for her answer. (An accident is not breaking this rule.)"
     score: "-5"
     say:
       STRICT: "You ask before you use the potty, and you wait for my answer."

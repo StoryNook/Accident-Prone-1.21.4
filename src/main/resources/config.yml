@@ -328,6 +328,9 @@ Nanny:
       Follow_Up_Seconds: 45
       # Most replies she gives per minute (except when spoken to by name).
       Max_Replies_Per_Minute: 6
+      # true = when only one person (her owner or a little) is near her, everything they say is meant
+      # for her and she answers it, even without her name or a question. The per-minute limit above still applies.
+      Solo_Reply: true
     AI:
       Provider: OPENAI
       API_Key: ""
@@ -338,6 +341,13 @@ Nanny:
       # Bump higher (30+) if you're running a paid OpenAI endpoint and want
       # a hard rate ceiling.
       Chat_Cooldown_Seconds: 5
+      # A message from her owner or a little that arrives while she is still busy (inside the cooldown
+      # above, or while her last AI request has not come back) is not lost: it is held and answered as
+      # soon as she is free. Two or three held messages from one person are answered together.
+      # A held message that has waited longer than this many seconds is dropped.
+      Held_Message_Max_Wait_Seconds: 20
+      # Hard cap against spam: most messages from one person she takes on per minute (0 = no cap).
+      Max_Messages_Per_Speaker_Per_Minute: 12
       # How many AI requests may run at the same time for the whole server. Match this to
       # what your model server handles well (a single local GPU: 1-4; a cloud API: 8 or more).
       Max_Concurrent: 2
@@ -493,6 +503,15 @@ Nanny:
     # +N score earned during an active diaper-punishment shaves 1 day
     # off the remaining timer.
     Good_Behavior_Day_Off_Threshold: 20
+    # How much the AI's SCORE tag may change the score in ONE chat message. The code limits it,
+    # whatever number the model writes. Protests, whining and mild sass cost at most this much,
+    # and praise earns at most this much.
+    AI_Score_Max_Step: 2
+    # The most ONE message may cost when the little's own words are openly rude (swearing, insults,
+    # name-calling, "shut up", "I hate you"; the words are in nanny_behavior_words.yml). There is no
+    # limit on how often points can be lost, so a little who keeps being rude can drive the score down.
+    # A need ("I need to pee"), a request or an answer to her question never costs points unless it is also rude.
+    AI_Score_Max_Rude_Step: 6
 
   Toilet_Awareness:
     # Master switch for Nanny chat hooks on toilet events. Action IDs fire

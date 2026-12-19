@@ -1251,6 +1251,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Model", config.getString("Nanny.Chat.AI.Model", "gpt-4o-mini"));
         globalConfig.put("Nanny_Chat_AI_Required_Membership_Tier", config.getString("Nanny.Chat.AI.Required_Membership_Tier", ""));
         globalConfig.put("Nanny_Chat_AI_Cooldown_Seconds", config.getInt("Nanny.Chat.AI.Chat_Cooldown_Seconds", 30));
+        globalConfig.put("Nanny_Chat_Held_Message_Max_Wait_Seconds", config.getInt("Nanny.Chat.AI.Held_Message_Max_Wait_Seconds", 20));
+        globalConfig.put("Nanny_Chat_Max_Messages_Per_Speaker_Per_Minute", config.getInt("Nanny.Chat.AI.Max_Messages_Per_Speaker_Per_Minute", 12));
         globalConfig.put("Nanny_Chat_AI_Context_Event_Count", config.getInt("Nanny.Chat.AI.Context_Event_Count", 25));
         globalConfig.put("Nanny_Chat_AI_Context_Chat_Count", config.getInt("Nanny.Chat.AI.Context_Chat_Count", 10));
         globalConfig.put("Nanny_Chat_AI_Voice_Sample_Count", config.getInt("Nanny.Chat.AI.Voice_Sample_Count", 6));
@@ -1294,6 +1296,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_Reply_Gate_Busy_Window_Seconds", config.getInt("Nanny.Chat.Reply_Gate.Busy_Window_Seconds", 30));
         globalConfig.put("Nanny_Chat_Reply_Gate_Follow_Up_Seconds", config.getInt("Nanny.Chat.Reply_Gate.Follow_Up_Seconds", 45));
         globalConfig.put("Nanny_Chat_Reply_Gate_Max_Replies_Per_Minute", config.getInt("Nanny.Chat.Reply_Gate.Max_Replies_Per_Minute", 6));
+        globalConfig.put("Nanny_Chat_Reply_Gate_Solo_Reply", config.getBoolean("Nanny.Chat.Reply_Gate.Solo_Reply", true));
         // AI chat usage: who pays for AI replies. Off by default.
         org.bukkit.configuration.ConfigurationSection usageSection = config.getConfigurationSection("Nanny.Chat.AI.Usage");
         aiUsageEnabled = usageSection != null && usageSection.getBoolean("Enabled", false);
@@ -1322,6 +1325,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Sycophancy_Streak_Threshold", config.getInt("Nanny.Behavior.Sycophancy_Streak_Threshold", 20));
         globalConfig.put("Nanny_Behavior_Sycophancy_Dampen_Pct", config.getInt("Nanny.Behavior.Sycophancy_Dampen_Pct", 50));
         globalConfig.put("Nanny_Behavior_Good_Behavior_Day_Off_Threshold", config.getInt("Nanny.Behavior.Good_Behavior_Day_Off_Threshold", 20));
+        globalConfig.put("Nanny_Behavior_AI_Score_Max_Step", config.getInt("Nanny.Behavior.AI_Score_Max_Step", 2));
+        globalConfig.put("Nanny_Behavior_AI_Score_Max_Rude_Step", config.getInt("Nanny.Behavior.AI_Score_Max_Rude_Step", 6));
 
         // Leash discipline: how long the leash holds before auto-release.
         globalConfig.put("Nanny_Leash_Duration_Minutes", config.getInt("Nanny.Leash.Duration_Minutes", 10));

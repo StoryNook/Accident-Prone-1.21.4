@@ -26,6 +26,31 @@ naughty_phrases:
   - "meanie"
   - "jerk"
 
+# Extra words that only mark a message as OPENLY RUDE (the AI score may then cost up to
+# Nanny.Behavior.AI_Score_Max_Rude_Step for that one message). They are only used to recognise
+# what a little typed; the Nanny never says them. naughty_phrases above count too.
+rude_phrases:
+  - "shit"
+  - "damn you"
+  - "go to hell"
+  - "piss off"
+  - "get lost"
+  - "shut it"
+  - "shut your mouth"
+  - "idiot"
+  - "moron"
+  - "loser"
+  - "i don't care what you say"
+  - "you can't make me"
+  - "you cant make me"
+  - "not listening to you"
+  - "go to heck"
+  - "whatever bitch"
+  - "dumbass"
+  - "bastard"
+  - "worst nanny"
+  - "worst nana"
+
 nice_phrases:
   - "thank you"
   - "thanks"

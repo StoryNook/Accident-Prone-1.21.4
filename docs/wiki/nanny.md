@@ -347,6 +347,20 @@ Escalation (3 violations OR score ≤ -100): strip diaper, force-equip cursed pa
 
 +20 behavior score earned during active punishment shaves 1 Minecraft day off the timer.
 
+### How much the model's SCORE tag counts
+
+The model's `<SCORE:n>` tag is limited in code (`nanny/AiScoreJudge.java`, pure, tested), not by trusting the number:
+
+- One message can take away at most `Behavior.AI_Score_Max_Step` (default 2) for protests, whining and mild sass, and give at most the same.
+- If the little's own words are openly rude (swearing, insults, name-calling, "shut up", "I hate you"; the words are `naughty_phrases` plus `rude_phrases` in `nanny_behavior_words.yml`, only used to recognise what they typed), up to `Behavior.AI_Score_Max_Rude_Step` (default 6) can be taken for that one message. There is no limit on how often, so a little who keeps being rude can drive the score down.
+- A need or request (`PermissionLedger.askedAbout`, such as "I need to pee"), or an answer to a question she just asked, never costs points unless the same message is also rude.
+- Her automatic reactions (`*event:`) never cost points; accident reactions only outside a diaper punishment, and bedwetting reactions never (nobody controls what happens in sleep).
+- The polite-word bonus in `BehaviorSignals` ("chat nice", +2) is separate and unaffected.
+
+### Accidents and the ask-first rule
+
+The ask-first potty rule is only about choosing to use the toilet. The prompts (rules block, event hints, permission block) say an accident, above all wetting in sleep, is never a broken rule and never costs points, and she never tells the little to tell or ask her before one. Gentle moods comfort; Strict and Warden may say it shows the little needs the diaper (or, awake and without the pro-diaper stance, remind them to ask for the potty earlier next time). With `Default_Accident_Encouragement` on, the tone is approval of the diaper. As a code guard, `nanny/AccidentAskGuard.java` replaces a reply to an accident or about one that still says "tell/ask me before ... accident" with a written line (`accident_no_blame` or `accident_no_blame_encouraging` in `nanny_messages.yml`), like `TaskPromiseGuard`.
+
 ### Config knobs (`Nanny.Behavior:` in config.yml)
 
 See spec for the full list of 16 knobs. Most-tuned in practice: `Discipline_Cooldown_Minutes`, `Diaper_Punishment_Max_Days`, `Praise_Grace_Seconds`.
@@ -740,6 +754,7 @@ She always answers when addressed: her name (full or first word), "Nanny" or "Na
 | She has already replied `Max_Replies_Per_Minute` times this minute | Quiet |
 | The speaker's next message within `Follow_Up_Seconds` of her answering them, with nobody else speaking in between | Replies |
 | A question from her owner or little when they are the only one of her people nearby | Replies |
+| Her owner or a little speaking when they are the only one of her people nearby (`Solo_Reply`, default on) | Replies (it is a conversation with her) |
 | The message was sent in a server-wide channel | Replies with chance `Global_Chance` (default 0) |
 | `Busy_Messages` or more heard within `Busy_Window_Seconds` | Quiet |
 | Anything else | Replies with chance `Ambient_Chance` (owner/little) or `Visitor_Chance` |
@@ -760,11 +775,16 @@ Nanny:
       Busy_Window_Seconds: 30
       Follow_Up_Seconds: 45
       Max_Replies_Per_Minute: 6
+      Solo_Reply: true
 ```
 
 `Enabled: false` restores the old behaviour, where the model sees every message and is asked to stay quiet itself.
 
 Code: `nanny/ReplyGate.java` (pure, unit tested); wired in `NannyChatEngine.fireTriggers`. The test event log records `reply_gate` with the reason.
+
+### Messages are held, not dropped
+
+A message her owner or a little sends her is never silently lost because she is busy. If she cannot answer right away (she is inside `AI.Chat_Cooldown_Seconds`, or her last AI request, including an automatic reaction such as a bedwetting remark, has not come back), the message passes the reply gate as usual and is then **held**: the newest three per speaker are kept (older ones are pushed out), and when she is free they are answered together as one turn. A held message that has waited longer than `AI.Held_Message_Max_Wait_Seconds` (20) is dropped. A real message always goes before her own automatic reactions: a reaction that has not been sent yet is skipped when a message is waiting. The hard cap `AI.Max_Messages_Per_Speaker_Per_Minute` (12, 0 = off) still protects against spam, and visitor/ambient limits are unchanged. Code: `nanny/PendingChat.java` (pure, tested), wired in `NannyChatEngine.fireTriggers` / `holdForSlot` / `drainPending`.
 
 ## AI request queue
 

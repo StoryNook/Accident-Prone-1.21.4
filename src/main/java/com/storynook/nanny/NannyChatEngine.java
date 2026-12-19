@@ -163,6 +163,18 @@ public class NannyChatEngine implements Listener {
     private final ReplyGateTracker gateTracker;
     /** Bounded, prioritised queue for real AI requests (USER before EVENT). */
     private final AiRequestQueue aiQueue;
+    /** Messages from her owner or a little that arrived while she could not answer yet. */
+    private final PendingChat pendingChat = new PendingChat();
+    /** Nanny -> AI requests of hers that have not come back yet (main thread only). */
+    private final Map<UUID, Integer> aiInFlight = new HashMap<>();
+    /** Nanny -> when her newest AI request started; an old one never blocks her for ever. */
+    private final Map<UUID, Long> aiInFlightSince = new HashMap<>();
+    private static final long AI_IN_FLIGHT_MAX_MS = 45_000L;
+    /** Nanny -> the scheduled "answer the held message" task and when it is due (main thread only). */
+    private final Map<UUID, org.bukkit.scheduler.BukkitTask> drainTasks = new HashMap<>();
+    private final Map<UUID, Long> drainDue = new HashMap<>();
+    /** Words that count as openly rude, from nanny_behavior_words.yml (naughty_phrases + rude_phrases). */
+    private volatile List<String> rudePhrases = List.of();
     /** Chooses which AI provider a request goes to. Built in the constructor (needs the plugin's settings). */
     /** Replaced by {@link #reload()} so a changed AI address or model applies without a restart. */
     private volatile AiProviderChain aiChain;
@@ -190,6 +202,7 @@ public class NannyChatEngine implements Listener {
         loadMessages();
         loadRules();
         loadPersonalities();
+        loadRudeWords();
         warmupAiModel();
     }
 
@@ -256,6 +269,7 @@ public class NannyChatEngine implements Listener {
         loadMessages();
         loadRules();
         loadPersonalities();
+        loadRudeWords();
         // The AI address, model and provider list are read once when the chain is built,
         // so build it again here: otherwise a reload leaves the old (or empty) address in use.
         this.aiChain = buildAiChain(configInt("Nanny_Chat_AI_Backup_Hold_Seconds", 60));
@@ -288,6 +302,35 @@ public class NannyChatEngine implements Listener {
         } catch (Throwable t) {
             plugin.getLogger().warning("[Nanny] could not load nanny_rules.yml: " + t.getMessage());
             rules = NannyRules.empty();
+        }
+    }
+
+    /**
+     * Loads the little's rude words from nanny_behavior_words.yml (the data folder copy, else the
+     * bundled one). They are only used to RECOGNISE rude words in a little's message so a bigger
+     * score cost is allowed; she never says them.
+     */
+    private void loadRudeWords() {
+        try {
+            File file = new File(plugin.getDataFolder(), "nanny_behavior_words.yml");
+            YamlConfiguration yaml = null;
+            if (file.exists()) {
+                yaml = YamlConfiguration.loadConfiguration(file);
+            } else {
+                InputStream in = plugin.getClass().getClassLoader().getResourceAsStream("nanny_behavior_words.yml");
+                if (in != null) {
+                    try (InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                        yaml = YamlConfiguration.loadConfiguration(reader);
+                    }
+                }
+            }
+            if (yaml == null) { rudePhrases = List.of(); return; }
+            List<String> all = new ArrayList<>(yaml.getStringList("naughty_phrases"));
+            all.addAll(yaml.getStringList("rude_phrases"));
+            all.removeIf(w -> w == null || w.isBlank());
+            rudePhrases = all;
+        } catch (Throwable t) {
+            rudePhrases = List.of();
         }
     }
 
@@ -741,8 +784,20 @@ public class NannyChatEngine implements Listener {
             // so that Nanny saying something autonomously doesn't block her
             // from replying to the user for 30 seconds afterwards.
             Long last = lastChatReply.get(nannyUUID);
-            if (last != null && (now - last) < throttleSec * 1000L) {
-                chatDebug(() -> "[NannyChat] skip " + data.getName() + ": throttle active (" + ((now - last) / 1000L) + "s since last chat reply, need " + throttleSec + "s)");
+            // A real message from her owner or a little is never silently dropped because she is
+            // busy: it is held and answered as soon as she is free (see holdForSlot). Her own
+            // automatic reactions give way to such a message and are simply skipped.
+            final boolean holdable = gateApplies && !isSyntheticPrompt(message)
+                    && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR;
+            final long holdMs = heldMessageMaxWaitMs();
+            if (isSyntheticPrompt(message) && pendingChat.hasPending(nannyUUID, now, holdMs)) {
+                chatDebug(() -> "[NannyChat] skip " + data.getName() + ": automatic reaction gives way to a waiting message");
+                continue;
+            }
+            final boolean slotBusy = (last != null && (now - last) < throttleSec * 1000L)
+                    || isAiBusy(nannyUUID, now);
+            if (slotBusy && !holdable) {
+                chatDebug(() -> "[NannyChat] skip " + data.getName() + ": throttle or request in flight");
                 continue;
             }
 
@@ -758,7 +813,7 @@ public class NannyChatEngine implements Listener {
 
             // "I'm tired": she treats it as a request for bed. With no crib she can use, she says so
             // (and that is her answer); otherwise the usual reply follows.
-            if ("keyword_tired".equals(category)
+            if ("keyword_tired".equals(category) && !slotBusy
                     && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR
                     && answerTiredWithNoCrib(speaker, data, nanny)) {
                 continue;
@@ -791,6 +846,20 @@ public class NannyChatEngine implements Listener {
                 }
             }
 
+            if (holdable) {
+                // The hard cap per speaker per minute stays: it is what protects against spam.
+                if (!pendingChat.allowMessage(nannyUUID, speaker.getUniqueId(), now,
+                        configInt("Nanny_Chat_Max_Messages_Per_Speaker_Per_Minute", 12))) {
+                    chatDebug(() -> "[NannyChat] skip " + data.getName() + ": per-speaker message cap");
+                    recordAiTurn(data, speaker, "user", cleanPlayerText(message));
+                    continue;
+                }
+                if (slotBusy) {
+                    holdForSlot(speaker, data, category, message, now, throttleSec);
+                    continue;
+                }
+            }
+
             // Update both maps:
             // - lastChatReply guards future user-chat triggers (cost throttle)
             // - lastResponse lets background tasks (ambient idle) push their
@@ -799,6 +868,90 @@ public class NannyChatEngine implements Listener {
             lastResponse.put(nannyUUID, now);
             respond(speaker, data, nanny, category, message);
         }
+    }
+
+    // -------------------------------------------------------------------
+    // Held messages: nothing a little says to her is lost because she is busy
+    // -------------------------------------------------------------------
+
+    /** How long a held message may wait before it is dropped (config, default 20 s). */
+    private long heldMessageMaxWaitMs() {
+        return Math.max(1, configInt("Nanny_Chat_Held_Message_Max_Wait_Seconds", 20)) * 1000L;
+    }
+
+    /** True while one of her AI requests has not come back (a stuck one stops counting after a while). */
+    private boolean isAiBusy(UUID nannyId, long now) {
+        Integer n = aiInFlight.get(nannyId);
+        if (n == null || n <= 0) return false;
+        Long since = aiInFlightSince.get(nannyId);
+        return since != null && now - since < AI_IN_FLIGHT_MAX_MS;
+    }
+
+    private void noteAiStarted(UUID nannyId) {
+        aiInFlight.merge(nannyId, 1, Integer::sum);
+        aiInFlightSince.put(nannyId, System.currentTimeMillis());
+    }
+
+    private void noteAiDone(UUID nannyId) {
+        int left = aiInFlight.merge(nannyId, -1, Integer::sum);
+        if (left <= 0) { aiInFlight.remove(nannyId); aiInFlightSince.remove(nannyId); }
+        if (pendingChat.hasPending(nannyId, System.currentTimeMillis(), heldMessageMaxWaitMs())) {
+            scheduleDrain(nannyId, 1L);
+        }
+    }
+
+    /** Keeps the message and answers it as soon as her cooldown and her running request are over. */
+    private void holdForSlot(Player speaker, NannyData data, String category, String message,
+                             long now, int throttleSec) {
+        UUID nannyId = data.getNannyUUID();
+        pendingChat.hold(nannyId, speaker.getUniqueId(), category, message, now);
+        Long last = lastChatReply.get(nannyId);
+        long wait = last == null ? 0L : Math.max(0L, throttleSec * 1000L - (now - last));
+        scheduleDrain(nannyId, isAiBusy(nannyId, now) ? 20L : wait / 50L + 1L);
+        chatDebug(() -> "[NannyChat] held a message for " + data.getName() + " from " + speaker.getName());
+    }
+
+    /** Schedules (or brings forward) the check that answers a held message. Main thread. */
+    private void scheduleDrain(UUID nannyId, long delayTicks) {
+        long ticks = Math.max(1L, delayTicks);
+        long due = System.currentTimeMillis() + ticks * 50L;
+        Long existing = drainDue.get(nannyId);
+        if (existing != null && existing <= due) return;
+        org.bukkit.scheduler.BukkitTask old = drainTasks.remove(nannyId);
+        if (old != null) old.cancel();
+        drainDue.put(nannyId, due);
+        drainTasks.put(nannyId, Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            drainTasks.remove(nannyId);
+            drainDue.remove(nannyId);
+            drainPending(nannyId);
+        }, ticks));
+    }
+
+    /** Answers the oldest waiting speaker (all their held messages as one turn) when she is free. */
+    private void drainPending(UUID nannyId) {
+        long now = System.currentTimeMillis();
+        long holdMs = heldMessageMaxWaitMs();
+        if (!pendingChat.hasPending(nannyId, now, holdMs)) return;
+        NannyEntity nanny = manager.getActiveNannies().get(nannyId);
+        NannyData data = nanny == null ? null : nanny.getData();
+        if (data == null) { pendingChat.forget(nannyId); return; }
+        int throttleSec = configInt("Nanny_Chat_AI_Cooldown_Seconds", 30);
+        Long last = lastChatReply.get(nannyId);
+        long wait = last == null ? 0L : throttleSec * 1000L - (now - last);
+        if (wait > 0L || isAiBusy(nannyId, now)) {
+            scheduleDrain(nannyId, wait > 0L ? wait / 50L + 1L : 10L);
+            return;
+        }
+        PendingChat.Batch batch = pendingChat.take(nannyId, now, holdMs);
+        if (batch == null) return;
+        Player speaker = Bukkit.getPlayer(batch.speaker);
+        if (speaker != null && speaker.isOnline() && data.isChatEnabled()) {
+            lastChatReply.put(nannyId, now);
+            lastResponse.put(nannyId, now);
+            plugin.getLogger().info("[NannyChat] answering " + batch.count + " held message(s) from " + speaker.getName());
+            respond(speaker, data, nanny, batch.category == null ? "general" : batch.category, batch.text);
+        }
+        if (pendingChat.hasPending(nannyId, now, holdMs)) scheduleDrain(nannyId, 10L);
     }
 
     // -------------------------------------------------------------------
@@ -858,7 +1011,8 @@ public class NannyChatEngine implements Listener {
                 configInt("Nanny_Chat_Reply_Gate_Busy_Messages", d.busyMessages),
                 configInt("Nanny_Chat_Reply_Gate_Busy_Window_Seconds", d.busyWindowSeconds),
                 configInt("Nanny_Chat_Reply_Gate_Follow_Up_Seconds", d.followUpSeconds),
-                configInt("Nanny_Chat_Reply_Gate_Max_Replies_Per_Minute", d.maxRepliesPerMinute));
+                configInt("Nanny_Chat_Reply_Gate_Max_Replies_Per_Minute", d.maxRepliesPerMinute),
+                configBool("Nanny_Chat_Reply_Gate_Solo_Reply", d.soloReply));
     }
 
     private ReplyGate.Input buildGateInput(Player speaker, String message, NannyData data,
@@ -1093,31 +1247,29 @@ public class NannyChatEngine implements Listener {
                         if ("SCORE".equals(tag.type)) {
                             if (sb == null) continue;
                             try {
-                                int delta = Integer.parseInt(tag.action);
-                                if (delta > 15) delta = 15;
-                                if (delta < -15) delta = -15;
-                                // Feature C clamp: a small local model often ignores the
-                                // "accidents during punishment are good" prompt rule and
-                                // scores them negative anyway. During active diaper-
-                                // punishment, force accident-reaction judgments to be
-                                // non-negative so messing in the binding diaper can't
-                                // deepen the punishment. Chat is unaffected (sass is still
-                                // naughty); only accident reactions are protected. The
-                                // deterministic +1 floor in HandleAccident still applies.
-                                boolean accidentReaction = "accident_reaction".equals(category)
-                                        || "accident_reaction_encouraging".equals(category);
+                                int rawDelta = Math.max(-15, Math.min(15, Integer.parseInt(tag.action)));
+                                // Fairness is decided here in code, not by trusting the model's number:
+                                // one judgment is a small step (a bigger one only for open rudeness),
+                                // needs, questions and answers never cost points, and her remarks on
+                                // her own reactions never do either. See AiScoreJudge.
+                                boolean synthetic = isSyntheticPrompt(userMessage);
+                                String evCat = synthetic ? AiScoreJudge.eventCategory(userMessage) : null;
+                                boolean realChat = !synthetic;
                                 PlayerStats spStats = plugin.getPlayerStats(speaker.getUniqueId());
-                                if (accidentReaction && delta < 0
-                                        && spStats != null && spStats.isDiaperPunishment()) {
-                                    delta = 0;
+                                boolean punished = spStats != null && spStats.isDiaperPunishment();
+                                boolean statedNeed = realChat && PermissionLedger.askedAbout(userMessage) != null;
+                                boolean answerToHer = realChat && lastAssistantAsked(data, speaker);
+                                boolean rude = realChat && AiScoreJudge.isRude(userMessage, rudePhrases);
+                                int delta = AiScoreJudge.judge(rawDelta,
+                                        configInt("Nanny_Behavior_AI_Score_Max_Step", AiScoreJudge.DEFAULT_MAX_STEP),
+                                        configInt("Nanny_Behavior_AI_Score_Max_Rude_Step", 6),
+                                        evCat, punished, statedNeed, answerToHer, rude);
+                                if (delta != rawDelta) {
+                                    plugin.getLogger().info("[Discipline] AI score tag " + rawDelta + " limited to " + delta
+                                            + " (need=" + statedNeed + " answer=" + answerToHer + " rude=" + rude
+                                            + " event=" + evCat + ")");
                                 }
-                                if (delta < 0 && !accidentReaction
-                                        && userMessage != null && userMessage.startsWith("*event:")) {
-                                    plugin.getLogger().info("[Discipline] AI score tag " + delta
-                                            + " ignored: a remark on her own action, not on what "
-                                            + speaker.getName() + " did.");
-                                    continue;
-                                }
+                                if (delta == 0 && rawDelta != 0) continue;
                                 int before = sb.getScore(data, speaker.getUniqueId());
                                 sb.record(data, speaker.getUniqueId(), "ai_judgment", delta);
                                 int after = sb.getScore(data, speaker.getUniqueId());
@@ -1168,6 +1320,20 @@ public class NannyChatEngine implements Listener {
                                     "nanny", data.getName());
                         }
                         cleanedText = TaskPromiseGuard.honestLine(random);
+                    }
+
+                    // An accident is involuntary: she never tells the little to tell her BEFORE one.
+                    // Such a reply is swapped for a written line in her mood's voice.
+                    if (cleanedText != null && AccidentAskGuard.shouldReplace(
+                            isSyntheticPrompt(userMessage) ? AiScoreJudge.eventCategory(userMessage) : null,
+                            userMessage, cleanedText)) {
+                        plugin.getLogger().info("[NannyChat] ask-before-accident demand replaced: '" + truncate(cleanedText, 60) + "'");
+                        if (com.storynook.debug.TestEvents.isEnabled()) {
+                            com.storynook.debug.TestEvents.event("nanny_accident_ask_blocked", speaker.getName(),
+                                    "nanny", data.getName());
+                        }
+                        String noBlame = pickBasicLine(AccidentAskGuard.lineCategory(data.isAccidentEncouragement()), data);
+                        cleanedText = noBlame != null ? noBlame : "Accidents happen, {little}. It is nobody's fault.";
                     }
 
                     // After applying tags, check for SKIP semantics — either explicit "<SKIP>"
@@ -1228,7 +1394,15 @@ public class NannyChatEngine implements Listener {
                         usagePayerLabel = payerPlayer.getName() != null ? payerPlayer.getName() : usagePayer.id.toString();
                     }
                 }
-                requestAiResponse(data, speaker, userMessage, usagePayer, usagePayerLabel, aiCallback);
+                final UUID flightId = data.getNannyUUID();
+                noteAiStarted(flightId);
+                requestAiResponse(data, speaker, userMessage, usagePayer, usagePayerLabel, aiText -> {
+                    try {
+                        aiCallback.onResult(aiText);
+                    } finally {
+                        noteAiDone(flightId);
+                    }
+                });
                 return;
             }
         }
@@ -1613,6 +1787,13 @@ public class NannyChatEngine implements Listener {
                         : AiRequestQueue.Priority.USER;
 
         boolean accepted = aiQueue.submit(priority, () -> {
+            // An automatic reaction not yet sent gives way to a real message that is waiting.
+            if (priority == AiRequestQueue.Priority.EVENT
+                    && pendingChat.hasPending(data.getNannyUUID(), System.currentTimeMillis(), heldMessageMaxWaitMs())) {
+                plugin.getLogger().info("[NannyChat] event reaction skipped: a message from her little is waiting");
+                Bukkit.getScheduler().runTask(plugin, () -> callback.onResult("<SKIP>"));
+                return;
+            }
             String result = null;
             try {
                 // LLMs are slower than typical HTTP — especially Ollama on
@@ -1965,6 +2146,9 @@ public class NannyChatEngine implements Listener {
                 sb.append("Never take points away for asking what the rules are or for an honest question.\n\n");
             }
         }
+        if (data != null && speakerRel == SpeakerRelationship.LITTLE) {
+            sb.append(accidentGuidance(data.getMoodTier(), data.isAccidentEncouragement(), false)).append("\n\n");
+        }
         // Relationship-aware addressing. The Nanny now hears chat from anyone
         // within local-channel range, not just owner+littles. Tell the model who
         // it is talking to so it picks the right register.
@@ -2299,21 +2483,33 @@ public class NannyChatEngine implements Listener {
         return s.toString();
     }
 
+    /** The SCORE scale for the model, with the step sizes this server allows. */
+    private String scoreScaleText() {
+        int step = Math.max(1, configInt("Nanny_Behavior_AI_Score_Max_Step", AiScoreJudge.DEFAULT_MAX_STEP));
+        int rude = Math.max(step, configInt("Nanny_Behavior_AI_Score_Max_Rude_Step", 6));
+        return "Required SCORE scale (signed integer; the game itself limits what one message can change):\n"
+             + "  <SCORE:+0>                  - neutral. ALWAYS use this for a need or a question (\"I need to pee\",\n"
+             + "                                \"can I ...\", \"where are we going?\"), for an answer to a question you asked,\n"
+             + "                                and for anything ordinary\n"
+             + "  <SCORE:-1>                  - a little whining, grumbling or an in-character protest\n"
+             + "                                (\"I don't want the thick diaper!\")\n"
+             + "  <SCORE:-" + step + ">                  - the most a protest, whining or mild sass is ever worth\n"
+             + "  <SCORE:-" + rude + ">                  - the most ONE message can cost, only for open rudeness at you:\n"
+             + "                                swearing at you, insults, name-calling, telling you to shut up,\n"
+             + "                                \"I hate you\". The game checks the little's own words and cuts any\n"
+             + "                                bigger number down to -" + step + " when they were not openly rude\n"
+             + "  <SCORE:+1> to <SCORE:+" + step + ">   - nice (polite, cooperative, thankful, affectionate)\n"
+             + "Protesting or whining in character is mild at most. Needs, questions and answers are neutral:\n"
+             + "never take points for them, however grumpily they are said.\n\n";
+    }
+
     private String tagInstructions() {
         return "\n\n=== TAG SYSTEM (REQUIRED) ===\n"
              + "EVERY reply you produce — INCLUDING <SKIP> replies — MUST begin with a SCORE\n"
              + "tag on its own line. The tag is parsed and stripped before the player sees\n"
              + "the message. This is non-negotiable; the system uses your SCORE judgment to\n"
              + "track the player's trust over time.\n\n"
-             + "Required SCORE scale (signed integer, -15 to +15, clamped):\n"
-             + "  <SCORE:+0>                  - genuinely neutral, no behavior signal\n"
-             + "  <SCORE:-3>                  - mildly rude or dismissive\n"
-             + "  <SCORE:-5>                  - moderately naughty (refusing care, sass)\n"
-             + "  <SCORE:-10>                 - clearly naughty (insult, hostility, defiance)\n"
-             + "  <SCORE:-15>                 - egregious (slur, threat, deep cruelty)\n"
-             + "  <SCORE:+2>                  - mildly nice (cooperative, polite request)\n"
-             + "  <SCORE:+3>                  - nice (sincere thanks, kind words)\n"
-             + "  <SCORE:+8>                  - very nice (affectionate, helpful)\n\n"
+             + scoreScaleText()
              + "Sycophancy guard: when you see the player at a deeply naughty score and they\n"
              + "suddenly turn sweet, that is suspicious — score it +0 or +1, not +5.\n\n"
              + "Optional discipline tags (use SPARINGLY, only when warranted by accumulated score):\n"
@@ -2337,21 +2533,21 @@ public class NannyChatEngine implements Listener {
              + "  <PERMIT:potty:yes>          - you allow the little to use the potty now\n"
              + "  <PERMIT:potty:no>           - you forbid the potty for now\n\n"
              + "Examples of properly tagged replies:\n"
-             + "  '<SCORE:-3> Watch your tone.'\n"
-             + "  '<SCORE:+3> Good little one.'\n"
+             + "  '<SCORE:-1> Watch your tone.'\n"
+             + "  '<SCORE:+2> Good little one.'\n"
              + "  '<SCORE:+0> <SKIP>'  (no engagement, no behavior signal)\n"
-             + "  '<SCORE:-10> Enough. <PUNISH:laxative>'\n"
+             + "  '<SCORE:-6> Enough. <PUNISH:laxative>'\n"
              + "  '<SCORE:+2> Since you asked so nicely, let's get you out of that. <REWARD:unbind>'\n"
-             + "  '<SCORE:-5> Watch your tone — you'll stay in it.'  (rude demand: score down, no unbind)\n"
+             + "  '<SCORE:-2> Watch your tone — you'll stay in it.'  (rude demand: score down, no unbind)\n"
              + "Never reply WITHOUT a SCORE tag.\n\n"
              + "CRITICAL — follow through on threats: If your reply ANNOUNCES, NAMES, or\n"
              + "PROMISES a specific punishment ('you're going on a 7-day diaper punishment',\n"
              + "'I'll bind you in a thick diaper', 'you're getting a laxative'), you MUST\n"
              + "include the corresponding PUNISH tag in the SAME reply. Bluffing is\n"
              + "forbidden — if you name the consequence, deliver it. Examples:\n"
-             + "  '<SCORE:-15> You're going on a 7-day diaper punishment, Nook. <PUNISH:diaper:7d>'\n"
-             + "  '<SCORE:-12> Enough. Time for a binding diaper. <PUNISH:binding>'\n"
-             + "  '<SCORE:-10> You need a laxative to remember discipline. <PUNISH:laxative>'\n"
+             + "  '<SCORE:-6> You're going on a 7-day diaper punishment, Nook. <PUNISH:diaper:7d>'\n"
+             + "  '<SCORE:-6> Enough. Time for a binding diaper. <PUNISH:binding>'\n"
+             + "  '<SCORE:-6> You need a laxative to remember discipline. <PUNISH:laxative>'\n"
              + "Vague warnings ('watch yourself', 'I'm losing patience', 'stop or else') do\n"
              + "NOT require a PUNISH tag — only specific named consequences do.\n\n"
              + "INVOLUNTARY ACCIDENTS — scoring guidance:\n"
@@ -2495,6 +2691,18 @@ public class NannyChatEngine implements Listener {
      * Records one turn of an AI conversation. Bounded ring buffer per
      * (nanny, little) pair; oldest entries fall off when the cap is reached.
      */
+    /** True when her latest reply to this little (just before their newest message) ended in a question. */
+    private boolean lastAssistantAsked(NannyData data, Player little) {
+        Deque<String[]> hist = aiHistory.get(historyKey(data, little));
+        if (hist == null || hist.isEmpty()) return false;
+        List<String[]> turns = new ArrayList<>(hist);
+        int i = turns.size() - 1;
+        // A message she let pass was recorded as a "user" turn; look past one of those.
+        if ("user".equals(turns.get(i)[0]) && i > 0) i--;
+        String[] t = turns.get(i);
+        return "assistant".equals(t[0]) && t[1] != null && t[1].trim().endsWith("?");
+    }
+
     private void recordAiTurn(NannyData data, Player little, String role, String content) {
         if (data == null || little == null || role == null || content == null) return;
         String key = historyKey(data, little);
@@ -2608,8 +2816,46 @@ public class NannyChatEngine implements Listener {
         }
     }
 
+    /**
+     * What she may say about an accident, for the model. An accident is involuntary, so the
+     * ask-first potty rule never applies to it; what she may add depends on her mood and on the
+     * server's pro-diaper stance. Static and pure so it can be tested.
+     *
+     * @param asleep true for wetting in sleep (then not even "ask earlier next time")
+     */
+    static String accidentGuidance(NannyData.MoodTier mood, boolean proDiaper, boolean asleep) {
+        StringBuilder g = new StringBuilder();
+        g.append("About accidents: wetting or messing without choosing to, above all while asleep, is never a broken rule, ")
+         .append("never costs points, and the ask-first potty rule has nothing to do with it (that rule is only about ")
+         .append("CHOOSING to use the toilet while awake). Never tell the little to tell you or ask you BEFORE an accident: ")
+         .append("nobody can ask for something they cannot control.");
+        boolean harsh = mood == NannyData.MoodTier.STRICT || mood == NannyData.MoodTier.WARDEN;
+        if (!harsh) {
+            g.append(proDiaper
+                    ? " Be warm: say it is fine, and that you are glad they wear their diaper."
+                    : " Comfort them: it is not their fault.");
+        } else if (proDiaper) {
+            g.append(" In your stern voice you may say it shows how much they need their diaper and that you are pleased they wear it. Never blame them.");
+        } else {
+            g.append(" In your stern voice you may say it shows they still need the diaper and its protection");
+            g.append(asleep ? "." : ", and, if they were awake, remind them to ask for the potty EARLIER next time.");
+            g.append(" Never blame them for it, and never for wetting in their sleep.");
+        }
+        return g.toString();
+    }
+
     /** A plain-words note for the model on what an event name means, so it does not guess from the name. */
     static String eventHint(String category) {
+        return eventHint(category, null);
+    }
+
+    static String eventHint(String category, NannyData.MoodTier mood) {
+        if (category != null && category.startsWith("bedwetting_reaction")) {
+            boolean enc = category.contains("encourag");
+            return " (They wet the bed while asleep, which they could not help."
+                 + (enc ? " You approve of them wearing and using their diaper at night." : "")
+                 + " " + accidentGuidance(mood, enc, true) + ")";
+        }
         if (category != null && category.startsWith("toilet_success")) {
             return " (They used the toilet, and you allowed it: you took them there or gave permission."
                  + " This is good behaviour. Do not scold them and do not take points away; a brief word"
@@ -2630,9 +2876,10 @@ public class NannyChatEngine implements Listener {
             String angle = angles[java.util.concurrent.ThreadLocalRandom.current().nextInt(angles.length)];
             return " (They just used their diaper, and you approve of them using it. " + angle
                  + " Use your own words and do NOT repeat a sentence you have said before in this"
-                 + " conversation. Do not coo, do not comfort, and do not offer to clean them up.)";
+                 + " conversation. Do not coo, do not comfort, and do not offer to clean them up. "
+                 + accidentGuidance(mood, true, false) + ")";
         }
-        return " (They just had an accident in their diaper.)";
+        return " (They just had an accident in their diaper. " + accidentGuidance(mood, false, false) + ")";
     }
 
     /** Runs the AI reaction for one Nanny only, so one event never fans out over every Nanny in range. */
@@ -2645,7 +2892,10 @@ public class NannyChatEngine implements Listener {
             if (category != null && category.startsWith("toilet_success") && little != null) {
                 noWeaveUntil.put(little.getUniqueId(), System.currentTimeMillis() + 60_000L);
             }
-            fireSynthetic(little, "*event: " + category + " — react briefly in character*" + eventHint(category));
+            NannyEntity hinted = manager.getActiveNannies().get(nannyUUID);
+            NannyData hintData = hinted == null ? null : hinted.getData();
+            fireSynthetic(little, "*event: " + category + " — react briefly in character*"
+                    + eventHint(category, hintData == null ? null : hintData.getMoodTier()));
         } finally {
             eventOnlyNanny = prev;
         }

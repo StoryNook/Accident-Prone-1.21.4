@@ -109,6 +109,7 @@ public final class PermissionWiring {
         if (lines.isEmpty()) return "";
         StringBuilder sb = new StringBuilder("\n\nWhat you have already decided for this little:");
         for (String l : lines) sb.append("\n- ").append(l);
+        sb.append("\nPermission is only about CHOOSING to use the toilet. An accident, above all wetting in sleep, is not a missed permission and never breaks the ask-first rule.");
         sb.append("\nYou may always say no. To allow something you must be asked first; a yes you give"
                 + " without being asked, or straight after saying no, will not count.");
         return sb.toString();

@@ -1102,6 +1102,52 @@ bedwetting_reaction_encouraging:
     - "The bed is ruined, but Nanny is very pleased with {you}."
     - "I think {you} need a thicker diaper after this, {little}."
 
+# --- No-blame lines for accidents (used when an AI reply wrongly told the little to tell her BEFORE
+# an accident; see AccidentAskGuard). An accident is involuntary, so nothing here blames the little.
+accident_no_blame:
+  SWEET:
+    - "It's all right, {little}. Accidents happen, and Nanny will take care of you."
+    - "Oh sweetheart, nobody can help that. Let's get you comfy."
+    - "No fuss, {little}. That is what diapers are for, and I'm here."
+    - "You couldn't help it, lovebug. Nanny isn't upset at all."
+  CARING:
+    - "It happens, {little}. You couldn't help it, and I'm not upset."
+    - "Don't worry about it, dear. We'll sort you out."
+    - "That's nobody's fault, {little}. Let me look after you."
+    - "Accidents happen. You're all right, and so is Nanny."
+  STRICT:
+    - "That could not be helped, {little}. It does show you still need your diaper."
+    - "No one blames you for an accident. Stay put while I see to it."
+    - "Accidents are not misbehaviour, {little}. The protection is there for a reason."
+    - "It happens. If you are awake and need the potty, ask me earlier next time."
+  WARDEN:
+    - "An accident is not a crime, {little}. It is, however, proof that you need that diaper."
+    - "You could not help it. I am not scolding you for it, but the protection stays."
+    - "That was not your doing. Stand still while I deal with it."
+    - "Accidents happen. When you are awake and need the potty, you will ask me earlier."
+
+accident_no_blame_encouraging:
+  SWEET:
+    - "That's perfectly all right, {little}. Isn't it nice that you're wearing your diaper?"
+    - "No harm done, sweet thing. Your diaper did exactly its job."
+    - "Nobody could help that, lovebug. Nanny is glad you're protected."
+    - "Oh {little}, you couldn't help it, and that's just fine."
+  CARING:
+    - "It's fine, {little}. That is what your diaper is for, and I'm happy you wear it."
+    - "You couldn't help it, dear, and I'm not bothered in the least."
+    - "Good thing you're padded. No fuss, we'll change you soon."
+    - "It happens, {little}. Your diaper is looking after you."
+  STRICT:
+    - "That could not be helped, {little}. This is exactly why you wear a diaper."
+    - "No blame. You are protected, as you should be."
+    - "An accident is what the diaper is for, {little}. Carry on."
+    - "You didn't choose that. It only proves the diaper belongs on you."
+  WARDEN:
+    - "You could not help it, {little}, and that is precisely why you stay in a diaper."
+    - "No scolding. The diaper did its job, which is why it stays on."
+    - "That was not your choice. Your diaper is where it should be."
+    - "An accident is exactly what I expect, and exactly what the padding is for."
+
 # --- Toilet-use reaction (new event in spec 2026-05-17) ---
 # Selected when NannyData.pottyEncouragement = true. Nanny praises the little
 # for using the toilet successfully.

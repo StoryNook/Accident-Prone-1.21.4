@@ -17,7 +17,7 @@ public final class ReplyGate {
 
     public enum Reason {
         ADDRESSED, FOLLOW_UP, DIRECT_QUESTION, AMBIENT,
-        QUIET_GLOBAL, BUSY_CHAT, OVER_BUDGET, NOT_CHOSEN
+        QUIET_GLOBAL, BUSY_CHAT, OVER_BUDGET, NOT_CHOSEN, SOLO
     }
 
     /** Tunable numbers; loaded from config.yml under Nanny.Chat.Reply_Gate. */
@@ -30,10 +30,20 @@ public final class ReplyGate {
         public final int busyWindowSeconds;
         public final int followUpSeconds;
         public final int maxRepliesPerMinute;
+        /** With only one person (owner or little) near her, everything they say is meant for her: she answers. */
+        public final boolean soloReply;
 
         public Settings(boolean enabled, double ambientChance, double visitorChance,
                         double globalChance, int busyMessages, int busyWindowSeconds,
                         int followUpSeconds, int maxRepliesPerMinute) {
+            this(enabled, ambientChance, visitorChance, globalChance, busyMessages, busyWindowSeconds,
+                    followUpSeconds, maxRepliesPerMinute, true);
+        }
+
+        public Settings(boolean enabled, double ambientChance, double visitorChance,
+                        double globalChance, int busyMessages, int busyWindowSeconds,
+                        int followUpSeconds, int maxRepliesPerMinute, boolean soloReply) {
+            this.soloReply = soloReply;
             this.enabled = enabled;
             this.ambientChance = ambientChance;
             this.visitorChance = visitorChance;
@@ -161,6 +171,11 @@ public final class ReplyGate {
                 && in.message != null && in.message.indexOf('?') >= 0
                 && in.herPeopleNearby <= 1) {
             return new Decision(true, Reason.DIRECT_QUESTION);
+        }
+        // Alone with one person: a conversation, so what they say is for her (the per-minute
+        // budget above still applies). Visitors and busy rooms keep the chance rules below.
+        if (s.soloReply && in.ownerOrLittle && !in.globalChannel && in.herPeopleNearby <= 1) {
+            return new Decision(true, Reason.SOLO);
         }
         if (in.globalChannel) {
             return in.roll < s.globalChance
