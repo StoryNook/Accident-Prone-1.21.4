@@ -561,6 +561,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         new com.storynook.furniture.ContainmentEventListener(this, cribRegistry, knockbackTracker),
         carryManager,
         new com.storynook.nanny.tasks.carry.CarryDamageListener(),
+        new com.storynook.nanny.DangerListener(),
         new com.storynook.nanny.tasks.carry.HipSeatListener(),
         new com.storynook.furniture.carry.CarryPickupListener(this, carryManager),
         new com.storynook.furniture.carry.CarryDropListener(this, carryManager, cribRegistry, cribPdcKeys),
@@ -1350,6 +1351,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Severe", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Severe", 1));
         globalConfig.put("Nanny_Behavior_Discipline_Max_Per_Kind", config.getInt("Nanny.Behavior.Discipline_Max_Per_Kind", 1));
         globalConfig.put("Nanny_Behavior_Laxative_Redose_Gap_Minutes", config.getInt("Nanny.Behavior.Laxative_Redose_Gap_Minutes", 4));
+        globalConfig.put("Nanny_Behavior_Laxative_Nanny_Max_Minutes", config.getInt("Nanny.Behavior.Laxative_Nanny_Max_Minutes", com.storynook.PlayerStatsManagement.LaxMath.DEFAULT_NANNY_MAX_MINUTES));
+        // The most laxative time that can be stacked on a player, from every source.
+        com.storynook.PlayerStatsManagement.LaxMath.setCapMinutes(config.getInt("Laxative.Max_Minutes", com.storynook.PlayerStatsManagement.LaxMath.DEFAULT_MAX_MINUTES));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Mild", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Mild", 3));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));
         globalConfig.put("Nanny_Behavior_Change_Delay_Duration_Minutes", config.getInt("Nanny.Behavior.Change_Delay_Duration_Minutes", 20));

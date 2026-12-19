@@ -26,6 +26,21 @@ public final class LaxWiring {
         return v instanceof Number ? ((Number) v).intValue() : LaxDosePlan.DEFAULT_GAP_MINUTES;
     }
 
+    /** Nanny.Behavior.Laxative_Nanny_Max_Minutes in units: the most laxative time she herself will stack (never above Laxative.Max_Minutes). */
+    public static int herCapUnits(Plugin plugin) {
+        Object v = plugin == null ? null : plugin.getGlobalConfig().get("Nanny_Behavior_Laxative_Nanny_Max_Minutes");
+        return LaxDosePlan.herCapUnits(v instanceof Number ? ((Number) v).intValue() : LaxMath.DEFAULT_NANNY_MAX_MINUTES);
+    }
+
+    /**
+     * Why she may not give this little a laxative right now (any dose, first or repeat), or null: the
+     * stacked time is already at her own cap. Where the little is does not matter.
+     */
+    public static String doseBlocker(Plugin plugin, NannyData data, Player little) {
+        PlayerStats st = plugin == null ? null : plugin.getPlayerStats(little.getUniqueId());
+        return LaxDosePlan.doseBlocker(st == null ? 0 : st.getLaxEffectDuration(), herCapUnits(plugin));
+    }
+
     /** Called just BEFORE a dose is given: was an effect already running? */
     public static boolean wasRunning(Plugin plugin, Player little) {
         return running(plugin.getPlayerStats(little.getUniqueId()));
@@ -53,10 +68,12 @@ public final class LaxWiring {
 
     /** Why she cannot add another dose to the one that works now, or null. */
     public static String redoseBlocker(Plugin plugin, NannyData data, Player little) {
+        String place = doseBlocker(plugin, data, little);
+        if (place != null) return place;
         PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
         LaxRecord rec = data.getLaxRecord(little.getUniqueId());
         return LaxDosePlan.redoseBlocker(System.currentTimeMillis(), rec == null ? 0L : rec.lastDoseMs(),
-                LaxDosePlan.gapMs(gapMinutes(plugin)), st == null ? 0 : st.getLaxEffectDuration());
+                LaxDosePlan.gapMs(gapMinutes(plugin)), st == null ? 0 : st.getLaxEffectDuration(), herCapUnits(plugin));
     }
 
     /** Her state for talk: what she recorded against what the stats really show. */

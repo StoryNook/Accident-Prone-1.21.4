@@ -70,4 +70,29 @@ public class ChangeDelayTest {
         assertEquals(null, DisciplinePlan.decide(Band.SEVERE, false, false, java.util.Set.of(ChangeDelay.ACTION), opts, n -> 0, null, 1).pick(),
                 "never doubled while it runs");
     }
+
+    @Test
+    public void awayFromHomeDoesNotChangeTheDelay() {
+        // there is no home input any more: only the diaper stage and an attack matter
+        assertEquals(8 * 60_000L, ChangeDelay.effectiveDelayMs(8 * 60_000L, false, Long.MAX_VALUE));
+        assertEquals(8 * 60_000L, ChangeDelay.effectiveDelayMs(8 * 60_000L, true, Long.MAX_VALUE), "hyper mess alone does not shorten it");
+    }
+
+    @Test
+    public void attackedInAHyperMessDiaperIsChangedPromptly() {
+        assertEquals(0L, ChangeDelay.effectiveDelayMs(8 * 60_000L, true, 0));
+        assertEquals(0L, ChangeDelay.effectiveDelayMs(8 * 60_000L, true, 10_000));
+        assertEquals(8 * 60_000L, ChangeDelay.effectiveDelayMs(8 * 60_000L, true, 10_001), "hit more than 10 seconds ago");
+        assertEquals(8 * 60_000L, ChangeDelay.effectiveDelayMs(8 * 60_000L, false, 1_000), "an ordinary diaper keeps the delay even under attack");
+        assertTrue(ChangeDelay.dangerOverride(true, 5_000));
+        assertFalse(ChangeDelay.dangerOverride(true, -1));
+    }
+
+    @Test
+    public void hyperMessStageNeedsSaggingAndAWholeMessOrBeingStuck() {
+        assertTrue(ChangeDelay.hyperMessStage(true, 100, false));
+        assertFalse(ChangeDelay.hyperMessStage(true, 99.9, false));
+        assertFalse(ChangeDelay.hyperMessStage(false, 250, false), "no sagging diaper: not the hyper-mess stage");
+        assertTrue(ChangeDelay.hyperMessStage(false, 0, true), "stuck counts");
+    }
 }

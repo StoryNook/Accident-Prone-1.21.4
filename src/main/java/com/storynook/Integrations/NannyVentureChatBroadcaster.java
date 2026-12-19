@@ -60,13 +60,13 @@ public final class NannyVentureChatBroadcaster {
     }
 
     /**
-     * @return {@code true} on successful delivery (so the caller skips the
-     * direct fallback path), {@code false} when the named channel doesn't
+     * @return the ids of the players the line was delivered to (so the caller skips the
+     * direct fallback path and knows who heard it), or {@code null} when the named channel doesn't
      * exist or isn't distance-bounded — both indicate a misconfigured admin,
      * and we'd rather fall back than broadcast server-wide.
      */
     @SuppressWarnings("unused") // 'nanny' is held in the signature for symmetry with directBroadcast and for future per-Nanny channel selection if that restriction is ever lifted.
-    public boolean broadcast(NannyEntity nanny, NannyData data,
+    public java.util.Set<UUID> broadcast(NannyEntity nanny, NannyData data,
                              String line, Player primary, Location here) {
         String channelName = configString("Nanny_Chat_VC_Channel_Name", "Local");
         ChatChannel channel = ChatChannel.getChannel(channelName);
@@ -77,7 +77,7 @@ public final class NannyVentureChatBroadcaster {
                         + "in config.yml to a channel that exists in VentureChat's channels.yml. "
                         + "(This warning fires once per session per channel.)");
             }
-            return false;
+            return null;
         }
         Boolean hasDist = channel.hasDistance();
         if (hasDist == null || !hasDist) {
@@ -87,7 +87,7 @@ public final class NannyVentureChatBroadcaster {
                         + "Configure the channel with a distance value or point VC_Channel_Name at a "
                         + "local channel. (This warning fires once per session per channel.)");
             }
-            return false;
+            return null;
         }
         Double distBoxed = channel.getDistance();
         if (distBoxed == null) {
@@ -96,7 +96,7 @@ public final class NannyVentureChatBroadcaster {
                         + "' reports hasDistance=true but getDistance() is null — inconsistent VC "
                         + "state, falling back to direct send. (This warning fires once per session per channel.)");
             }
-            return false;
+            return null;
         }
         double dist = distBoxed;
         double d2 = dist * dist;
@@ -121,8 +121,9 @@ public final class NannyVentureChatBroadcaster {
         if (primary != null && primary.isOnline()
                 && !alreadySent.contains(primary.getUniqueId())) {
             sendComponent(primary, formatted);
+            alreadySent.add(primary.getUniqueId());
         }
-        return true;
+        return alreadySent;
     }
 
     /**

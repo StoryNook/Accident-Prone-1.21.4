@@ -137,6 +137,7 @@ public final class FeedTask implements NannyTask {
                 double chance = com.storynook.nanny.tasks.carry.HighchairDestination.chairDoseChance(
                         com.storynook.nanny.MealtimeLines.moodKey(data.getMoodTier()));
                 if (RANDOM.nextDouble() >= chance) return;
+                if (com.storynook.nanny.LaxWiring.doseBlocker(plugin, data, little) != null) return;   // away from home, or at her cap
                 ItemStack lax = engine.conjureLaxative();
                 if (lax == null) return;
                 engine.giveLaxative(data, little, lax, com.storynook.nanny.LaxRecord.Why.CARE);

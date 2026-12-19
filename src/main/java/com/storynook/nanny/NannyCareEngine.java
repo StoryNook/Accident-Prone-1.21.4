@@ -492,10 +492,8 @@ public class NannyCareEngine {
         ItemStack lax = inventoryManager.tryCraftLaxative(data);
         if (lax == null) lax = spawnLaxative();
         if (lax == null) return;
-        // At the cap another dose adds nothing: she keeps it (and the stock) for later.
-        PlayerStats laxStats = plugin.getPlayerStats(little.getUniqueId());
-        if (laxStats != null && com.storynook.PlayerStatsManagement.LaxMath.headroom(laxStats.getLaxEffectDuration())
-                < com.storynook.PlayerStatsManagement.LaxMath.DOSE_ITEM) return;
+        // At her own cap, or with the little away from her home, she gives none: she keeps it (and the stock) for later.
+        if (LaxWiring.doseBlocker(plugin, data, little) != null) return;
         if (speak) speakDiscipline(little, "force_fed_lax");
         giveLaxative(data, little, lax, LaxRecord.Why.PUNISHMENT);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
@@ -640,6 +638,13 @@ public class NannyCareEngine {
 
     private void doHypnotize(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.HYPNOSIS_USE)) return;
+        // Permission 1 means caregivers only: she acts for her owner, so the owner has to be one of the little's caregivers
+        // (or the little's own Nanny: an owner is always allowed on themselves).
+        PlayerStats hypnoStats = plugin.getPlayerStats(little.getUniqueId());
+        if (hypnoStats == null || !com.storynook.Event_Listeners.HypnoAudience.nannyMayHypnotize(hypnoStats.getHypnoPermission(),
+                data.getOwnerUUID() != null && (data.getOwnerUUID().equals(little.getUniqueId())
+                        || (hypnoStats.getCaregivers() != null
+                        && hypnoStats.getCaregivers().contains(data.getOwnerUUID()))))) return;
         // No clock and no spoken line when the word could not be added anyway (the limits, no opt-in).
         if (!com.storynook.Event_Listeners.Hypno.mayCast(little, String.valueOf(data.getNannyUUID()))) return;
         // Cascade: inventory → ephemeral spawn. The spawned clock is used
@@ -792,6 +797,8 @@ public class NannyCareEngine {
      * record of it (see {@link LaxRecord}); every dose she gives goes through here.
      */
     public void giveLaxative(NannyData data, Player little, ItemStack lax, LaxRecord.Why why) {
+        // The one gate every dose of hers passes: not away from home, not past her own cap.
+        if (LaxWiring.doseBlocker(plugin, data, little) != null) return;
         boolean was = LaxWiring.wasRunning(plugin, little);
         FeedingAction.applyFeed(little, lax);
         LaxWiring.afterDose(plugin, data, little, why, was);

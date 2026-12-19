@@ -42,6 +42,34 @@ public final class ChangeDelay {
         return Math.max(0, Math.round(mild + (worst - mild) * (idx / 3f)));
     }
 
+    /** The messy diaper has reached the hyper-mess stage: sagging is on and it holds a whole mess (100) or more. */
+    public static final double HYPER_MESS_FULLNESS = 100.0;
+
+    /** Whether the diaper is at the hyper-mess stage (stuck counts too). */
+    public static boolean hyperMessStage(boolean sagOn, double diaperFullness, boolean stuck) {
+        return stuck || (sagOn && diaperFullness >= HYPER_MESS_FULLNESS);
+    }
+
+    /** How recent a hit by a mob or another player counts as "being attacked". */
+    public static final long DANGER_WINDOW_MS = 10_000L;
+
+    /**
+     * She must not make a little wait for a change when the diaper is at the hyper-mess stage and the
+     * little is being attacked (hit by a mob or another player within {@link #DANGER_WINDOW_MS}): the
+     * delay (and the hold in {@link HyperMessWait}) steps aside and she changes them promptly. An
+     * ordinary diaper, or a little not under attack, keeps the delay.
+     *
+     * @param sinceHitMs milliseconds since the last such hit (a negative number or Long.MAX_VALUE: never)
+     */
+    public static boolean dangerOverride(boolean hyperMess, long sinceHitMs) {
+        return hyperMess && sinceHitMs >= 0 && sinceHitMs <= DANGER_WINDOW_MS;
+    }
+
+    /** The wait that applies: none when {@link #dangerOverride}, else the band's wait (never negative). */
+    public static long effectiveDelayMs(long delayMs, boolean hyperMess, long sinceHitMs) {
+        return dangerOverride(hyperMess, sinceHitMs) ? 0L : Math.max(0L, delayMs);
+    }
+
     /**
      * @param delaying       the punishment is running for this little
      * @param stern          her mood is Strict or Warden

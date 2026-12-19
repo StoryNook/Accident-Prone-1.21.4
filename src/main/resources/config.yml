@@ -524,9 +524,12 @@ Nanny:
     Discipline_Max_Per_Kind: 1
     # The one punishment that may be put on top of itself: a laxative. While one still works, and the
     # score is at the moderate band or worse, she may give another; it adds time with the same rule as
-    # any dose (never beyond the 1000-unit cap, about 33 minutes). This is the least number of minutes
+    # any dose (never beyond Laxative.Max_Minutes, and she herself stops at Laxative_Nanny_Max_Minutes below). This is the least number of minutes
     # between two of her doses, so she does not empty her stock in a minute.
     Laxative_Redose_Gap_Minutes: 4
+    # The most laxative time she herself will stack on one little (minutes, never above Laxative.Max_Minutes).
+    # She gives no dose, first or repeat, that would take it past this. Where the little is does not matter.
+    Laxative_Nanny_Max_Minutes: 10
     # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
     # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
     # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per
@@ -640,6 +643,13 @@ Links:
   Patreon_Link: https://www.patreon.com/c/Storynook
   Subscribestar_Link: https://subscribestar.adult/story-nook
 
+# Laxatives (the Laxative item, laxative food, food poisoning, and a Nanny's doses).
+Laxative:
+  # The most effect time that can be stacked on one player from every source, in minutes. Each dose adds
+  # about a minute and anything beyond this is lost. It used to be fixed at about 33 minutes. A Nanny's own
+  # doses stop earlier, at Nanny.Behavior.Laxative_Nanny_Max_Minutes.
+  Max_Minutes: 15
+
 Secret_Menu:
   Binding_Diapers: true
   Hypnosis: true
@@ -654,6 +664,10 @@ Secret_Menu:
   # Cute spellings: a trigger also fires on stretched, stuttered and r/l -> w spellings,
   # so "please" also matches "pleeease", "p-please" and "pwease".
   Hypno_Cute_Spelling_Matching: true
+  # A trigger word only reaches players who actually received the chat line (in range, in the channel,
+  # not muted). Set true to let a player's own line also fire their own word; the default false leaves it
+  # to what others (and a Nanny) say.
+  Hypno_Self_Trigger: false
   # Sagging diaper. For players who switch "Sagging Diaper" on in their settings and wear a
   # diaper or thick diaper (underwear type 2 or 3):
   #   - wet: a small sag that follows the diaper's wet states, biggest when it leaks;

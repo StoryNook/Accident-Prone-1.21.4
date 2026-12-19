@@ -34,11 +34,21 @@ public final class HyperMessWait {
     /** The rule itself, apart from the server. */
     public static State decide(boolean sternMood, boolean sagOn, boolean stuck, long stuckForMs,
                                boolean laxativeWorking, double fullness, long holdMs) {
+        return decide(sternMood, sagOn, stuck, stuckForMs, laxativeWorking, fullness, holdMs, true);
+    }
+
+    /**
+     * @param punished a punishment is running for this little (a diaper punishment or the delayed change).
+     *                 Only then is a laxative at work left to fill an ordinary diaper (BUILDING); without
+     *                 one she changes by her usual rules and is not forced to wait for the hyper mess.
+     */
+    public static State decide(boolean sternMood, boolean sagOn, boolean stuck, long stuckForMs,
+                               boolean laxativeWorking, double fullness, long holdMs, boolean punished) {
         if (!sternMood || !sagOn) return State.NONE;
         // Stuck: left there while a laxative is still working (so the diaper can go on growing),
         // and for the hold time at least.
         if (stuck) return laxativeWorking || stuckForMs < holdMs ? State.HELD : State.RELEASE;
-        return laxativeWorking && fullness > 0 ? State.BUILDING : State.NONE;
+        return punished && laxativeWorking && fullness > 0 ? State.BUILDING : State.NONE;
     }
 
     /** Where this little stands with this Nanny right now. She speaks the first time a state is reached. */
@@ -46,6 +56,14 @@ public final class HyperMessWait {
         try {
             if (plugin == null || data == null || stats == null || little == null) return State.NONE;
             UUID id = little.getUniqueId();
+            // A little in a hyper-mess diaper who is being attacked is changed promptly: no hold.
+            if (ChangeDelay.dangerOverride(
+                    ChangeDelayWiring.inHyperMessDanger(plugin, stats, little, plugin.getHypermessManager() != null
+                            && plugin.getHypermessManager().isStuck(little)),
+                    DangerListener.sinceHitMs(id))) {
+                STUCK_SINCE.remove(id);
+                return State.NONE;
+            }
             NannyData.MoodTier mood = data.getMoodTier();
             boolean stern = mood == NannyData.MoodTier.STRICT || mood == NannyData.MoodTier.WARDEN;
             boolean sagOn = com.storynook.hypermess.SagDriver.on(plugin, stats);
@@ -57,7 +75,8 @@ public final class HyperMessWait {
             boolean lax = stats.getLaxEffectDuration() > 0 || stats.getLaxEffectDelay() > 0;
             long holdMs = Math.max(10, Math.min(600,
                     plugin.getConfig().getInt("Nanny.Hypermess_Hold_Seconds", 90))) * 1000L;
-            State state = decide(stern, sagOn, stuck, stuckFor, lax, stats.getDiaperFullness(), holdMs);
+            boolean punished = stats.isDiaperPunishment() || data.changeDelayActive(id, now);
+            State state = decide(stern, sagOn, stuck, stuckFor, lax, stats.getDiaperFullness(), holdMs, punished);
             if (state == State.BUILDING || state == State.HELD) anotherDose(plugin, data, little, mood, now);
             else { SCORE_AT.remove(id); DOSES.remove(id); }
             switch (state) {
@@ -103,6 +122,7 @@ public final class HyperMessWait {
         Long last = LAST_DOSE_MS.get(id);
         if (!earnsDose(mark, score, given, last == null ? Long.MAX_VALUE : now - last)) return;
         if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
+        if (LaxWiring.doseBlocker(plugin, data, little) != null) return;   // away from home, or at her own cap
         NannyCareEngine care = plugin.getNannyManager() == null ? null : plugin.getNannyManager().getCareEngine();
         if (care == null) return;
         SCORE_AT.put(id, score);

@@ -29,8 +29,27 @@ public final class LaxDosePlan {
      * @param durationUnits the player's LaxEffectDuration now
      */
     public static String redoseBlocker(long now, long lastDoseMs, long gapMs, int durationUnits) {
+        return redoseBlocker(now, lastDoseMs, gapMs, durationUnits, LaxMath.capUnits());
+    }
+
+    /**
+     * As above, with her own cap in units (Nanny.Behavior.Laxative_Nanny_Max_Minutes, never above the
+     * overall cap): she does not dose when one more dose would take the stacked time past it.
+     */
+    public static String redoseBlocker(long now, long lastDoseMs, long gapMs, int durationUnits, int herCapUnits) {
         if (lastDoseMs > 0 && now - lastDoseMs < Math.max(0L, gapMs)) return "too soon after her last dose";
-        if (LaxMath.headroom(durationUnits) < LaxMath.DOSE_ITEM) return "already at the cap";
+        if (doseBlocker(durationUnits, herCapUnits) != null) return "already at her limit";
+        return null;
+    }
+
+    /** Her cap in units: her own setting, but never above the overall cap. */
+    public static int herCapUnits(int herMinutes) {
+        return Math.min(LaxMath.unitsOf(herMinutes), LaxMath.capUnits());
+    }
+
+    /** Why one more of her doses is not allowed on top of what is stacked, or null. */
+    public static String doseBlocker(int durationUnits, int herCapUnits) {
+        if (LaxMath.headroom(durationUnits, herCapUnits) < LaxMath.DOSE_ITEM) return "already at her limit";
         return null;
     }
 

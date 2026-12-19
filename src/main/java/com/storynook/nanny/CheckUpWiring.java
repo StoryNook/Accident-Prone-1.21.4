@@ -166,7 +166,7 @@ public final class CheckUpWiring {
         boolean mayRedose = early && rec.why() == LaxRecord.Why.PUNISHMENT && stats.getMessing()
                 && NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)
                 && LaxDosePlan.redoseBlocker(now, rec.lastDoseMs(), LaxDosePlan.gapMs(cfg("Nanny_Behavior_Laxative_Redose_Gap_Minutes",
-                        LaxDosePlan.DEFAULT_GAP_MINUTES)), stats.getLaxEffectDuration()) == null;
+                        LaxDosePlan.DEFAULT_GAP_MINUTES)), stats.getLaxEffectDuration(), LaxWiring.herCapUnits(plugin)) == null;
         return new CheckUp.Lax(expected, running, early, mayRedose);
     }
 

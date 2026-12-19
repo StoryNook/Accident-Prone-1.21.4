@@ -38,8 +38,19 @@ public final class ChangeDelayWiring {
         double rashAt = plugin.getRashSettings() == null ? 100.0 : plugin.getRashSettings().rashAt;
         boolean rash = stats != null && stats.getRashPoints() >= rashAt;
         boolean allow = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Behavior_Change_Delay_Allow_Rash"));
-        return ChangeDelay.decide(delaying, stern, stuck, rash, allow, neededFor,
-                delayMinutes(plugin, data, id) * 60_000L);
+        return ChangeDelay.decide(delaying, stern, stuck, rash, allow, neededFor, effectiveDelayMs(plugin, data, stats, little, stuck));
+    }
+
+    /** The wait for her band, dropped while a little in a hyper-mess diaper is being attacked (see {@link ChangeDelay#dangerOverride}). */
+    static long effectiveDelayMs(Plugin plugin, NannyData data, PlayerStats stats, Player little, boolean stuck) {
+        return ChangeDelay.effectiveDelayMs(delayMinutes(plugin, data, little.getUniqueId()) * 60_000L,
+                inHyperMessDanger(plugin, stats, little, stuck) , DangerListener.sinceHitMs(little.getUniqueId()));
+    }
+
+    /** Whether the diaper is at the hyper-mess stage (sagging on and a whole mess in it, or stuck). */
+    static boolean inHyperMessDanger(Plugin plugin, PlayerStats stats, Player little, boolean stuck) {
+        boolean sagOn = com.storynook.hypermess.SagDriver.on(plugin, stats);
+        return ChangeDelay.hyperMessStage(sagOn, stats == null ? 0.0 : stats.getDiaperFullness(), stuck);
     }
 
     /** Milliseconds she still waits before the change that is needed now (0: change now). Logs when it ends early. */
@@ -81,7 +92,7 @@ public final class ChangeDelayWiring {
             boolean stuck = plugin.getHypermessManager() != null && plugin.getHypermessManager().isStuck(little);
             ChangeDelay.Verdict v = verdict(plugin, data, stats, little, needed, stuck, now);
             long left = v.waiting() ? v.remainingMs() : 0L;
-            if (!needed && v.waiting()) left = delayMinutes(plugin, data, id) * 60_000L;   // asked early: the whole wait
+            if (!needed && v.waiting()) left = effectiveDelayMs(plugin, data, stats, little, stuck);   // asked early: the whole wait
             if (!v.waiting() && v.reason() != ChangeDelay.Reason.WAITING) return null;
             if (left <= 0) return null;
             String tail = " I will change you in " + ChangeDelay.remainingWords(left).replace("about ", "about ") + ".";

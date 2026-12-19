@@ -27,10 +27,10 @@ public class LaxDoseTest {
     public void aDoseAddsTimeAndStopsAtTheCap() {
         assertEquals(30, LaxMath.add(0, LaxMath.DOSE_ITEM));
         assertEquals(60, LaxMath.add(30, LaxMath.DOSE_ITEM));
-        assertEquals(1000, LaxMath.add(990, LaxMath.DOSE_ITEM), "never beyond the cap");
-        assertEquals(1000, LaxMath.add(1000, LaxMath.DOSE_ITEM));
-        assertEquals(0, LaxMath.headroom(1000));
-        assertEquals(970, LaxMath.headroom(30));
+        assertEquals(1000, LaxMath.add(990, LaxMath.DOSE_ITEM, LaxMath.OLD_CAP), "never beyond the cap");
+        assertEquals(1000, LaxMath.add(1000, LaxMath.DOSE_ITEM, LaxMath.OLD_CAP));
+        assertEquals(0, LaxMath.headroom(1000, LaxMath.OLD_CAP));
+        assertEquals(970, LaxMath.headroom(30, LaxMath.OLD_CAP));
         assertEquals(2000 * 1000L, LaxMath.remainingMs(0, 1000), "1000 units are 2000 seconds");
     }
 
@@ -38,7 +38,8 @@ public class LaxDoseTest {
     public void thePlayersStatsUseTheSameRule() {
         PlayerStats st = new PlayerStats();
         for (int i = 0; i < 40; i++) st.increaseLaxEffectDuration(LaxMath.DOSE_ITEM);
-        assertEquals(LaxMath.CAP, st.getLaxEffectDuration(), "40 doses cap at 1000, not 1200");
+        assertEquals(LaxMath.capUnits(), st.getLaxEffectDuration(), "40 doses cap at the configured cap, not 1200");
+        assertEquals(15 * 30, LaxMath.capUnits(), "the default is 15 minutes (30 units a minute)");
         st.setLaxEffectDuration(30);
         st.increaseLaxEffectDuration(LaxMath.DOSE_POISON);
         assertEquals(LaxMath.add(30, LaxMath.DOSE_POISON), st.getLaxEffectDuration());
@@ -111,9 +112,10 @@ public class LaxDoseTest {
         assertNotNull(LaxDosePlan.redoseBlocker(now, now - 3 * MIN, gap, 100), "3 minutes is too soon");
         assertNull(LaxDosePlan.redoseBlocker(now, now - 4 * MIN, gap, 100), "4 minutes is enough");
         assertNull(LaxDosePlan.redoseBlocker(now, 0L, gap, 100), "never dosed: no gap");
-        assertNull(LaxDosePlan.redoseBlocker(now, 0L, gap, 970), "room for exactly one more dose");
-        assertNotNull(LaxDosePlan.redoseBlocker(now, 0L, gap, 971), "a dose would go beyond the cap");
-        assertNotNull(LaxDosePlan.redoseBlocker(now, 0L, gap, 1000));
+        int cap = LaxMath.capUnits();
+        assertNull(LaxDosePlan.redoseBlocker(now, 0L, gap, cap - 30), "room for exactly one more dose");
+        assertNotNull(LaxDosePlan.redoseBlocker(now, 0L, gap, cap - 29), "a dose would go beyond the cap");
+        assertNotNull(LaxDosePlan.redoseBlocker(now, 0L, gap, cap));
         assertEquals(0L, LaxDosePlan.gapMs(-3));
     }
 
@@ -265,5 +267,35 @@ public class LaxDoseTest {
     public void theSectionIsKeptNearThePunishmentSection() {
         assertTrue(Math.abs(Sec.LAX.priority - Sec.PUNISH.priority) <= 3);
         assertEquals(PromptPlan.Tier.SOMETIMES, Sec.LAX.tier);
+    }
+
+    // ---- the configurable caps ----
+
+    @Test
+    public void theCapCanBeSetAndNeverGoesBelowOneMinute() {
+        try {
+            LaxMath.setCapMinutes(5);
+            assertEquals(150, LaxMath.capUnits());
+            assertEquals(150, LaxMath.add(140, LaxMath.DOSE_ITEM));
+            LaxMath.setCapMinutes(0);
+            assertEquals(30, LaxMath.capUnits(), "a mistyped 0 still allows one dose");
+            LaxMath.setCapMinutes(33);
+            assertEquals(990, LaxMath.capUnits());
+        } finally {
+            LaxMath.setCapMinutes(LaxMath.DEFAULT_MAX_MINUTES);
+        }
+    }
+
+    @Test
+    public void herCapIsLowerAndNeverAboveTheOverallCap() {
+        assertEquals(300, LaxDosePlan.herCapUnits(LaxMath.DEFAULT_NANNY_MAX_MINUTES), "10 minutes");
+        assertEquals(LaxMath.capUnits(), LaxDosePlan.herCapUnits(60), "capped by the overall cap");
+        int her = LaxDosePlan.herCapUnits(10);
+        assertNull(LaxDosePlan.doseBlocker(her - 30, her), "one more dose still fits");
+        assertNotNull(LaxDosePlan.doseBlocker(her - 29, her), "one more dose would go past her cap");
+        assertNotNull(LaxDosePlan.doseBlocker(400, her), "somebody else already stacked more than her cap");
+        long now = 100 * MIN;
+        assertNotNull(LaxDosePlan.redoseBlocker(now, 0L, 0L, her - 29, her), "she never re-doses past her cap");
+        assertNull(LaxDosePlan.redoseBlocker(now, 0L, 0L, her - 30, her));
     }
 }

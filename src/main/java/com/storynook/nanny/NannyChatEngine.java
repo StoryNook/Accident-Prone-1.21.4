@@ -1787,10 +1787,11 @@ public class NannyChatEngine implements Listener {
         Location here = nanny.getLocation();
         if (here == null || here.getWorld() == null) return;
 
-        boolean delivered = false;
+        // Who actually received the line: only they can have a hypnosis trigger word fire.
+        java.util.Set<UUID> heardBy = null;
         if (plugin.VentureChat) {
             try {
-                delivered = new com.storynook.Integrations.NannyVentureChatBroadcaster(plugin)
+                heardBy = new com.storynook.Integrations.NannyVentureChatBroadcaster(plugin)
                         .broadcast(nanny, data, line, primary, here);
             } catch (Throwable t) {
                 plugin.getLogger().warning("[NannyChat] VentureChat broadcast failed ("
@@ -1798,10 +1799,10 @@ public class NannyChatEngine implements Listener {
                         + ") — falling back to direct send.");
             }
         }
-        if (!delivered) {
+        if (heardBy == null) {
             String formatted = ChatColor.LIGHT_PURPLE + "[" + data.getName() + "] "
                     + ChatColor.WHITE + line;
-            directBroadcast(data, formatted, primary, here);
+            heardBy = directBroadcast(data, formatted, primary, here);
         }
 
         // Run the same chat-event pipelines a real player line would. Hypno
@@ -1810,7 +1811,7 @@ public class NannyChatEngine implements Listener {
         // because we don't fire a chat event. Call directly here so a Nanny
         // saying a player's trigger word still cues their hypno reaction.
         try {
-            com.storynook.Event_Listeners.Hypno.fireTriggers(line);
+            com.storynook.Event_Listeners.Hypno.fireTriggers(line, heardBy, null);
             noteTriggerWordsSaid(data, line);
         } catch (Throwable t) {
             plugin.getLogger().warning("[NannyChat] Hypno.fireTriggers failed: "
@@ -1831,10 +1832,11 @@ public class NannyChatEngine implements Listener {
      * when {@link com.storynook.Integrations.NannyVentureChatBroadcaster} declines to deliver (channel missing,
      * not distance-bounded, API exception).
      */
-    private void directBroadcast(NannyData data, String formatted, Player primary, Location here) {
+    private java.util.Set<UUID> directBroadcast(NannyData data, String formatted, Player primary, Location here) {
         int radius = configInt("Nanny_Chat_Local_Radius", 30);
         double r2 = (double) radius * radius;
 
+        java.util.Set<UUID> delivered = new java.util.HashSet<>();
         java.util.Set<UUID> recipients = new java.util.HashSet<>();
         if (data.getOwnerUUID() != null) recipients.add(data.getOwnerUUID());
         if (data.getLittles() != null) recipients.addAll(data.getLittles());
@@ -1846,7 +1848,9 @@ public class NannyChatEngine implements Listener {
             if (rp != primary && (rp.getWorld() != here.getWorld()
                     || rp.getLocation().distanceSquared(here) > r2)) continue;
             rp.sendMessage(formatted);
+            delivered.add(rid);
         }
+        return delivered;
     }
 
     /**

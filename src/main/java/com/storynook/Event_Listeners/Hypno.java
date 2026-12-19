@@ -4,8 +4,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
@@ -19,6 +21,7 @@ import org.bukkit.boss.BossBar;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.inventory.CraftingInventory;
@@ -381,21 +384,39 @@ public class Hypno implements Listener {
         }
     }
 
-    @EventHandler
+    /**
+     * Plain Bukkit chat (no VentureChat). MONITOR so the recipient list is final (other chat plugins
+     * have trimmed it), and cancelled lines (muted, filtered) are skipped. Only the players who are
+     * in the recipient set can be affected.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerChat(AsyncPlayerChatEvent event) {
-        if (plugin.VentureChat) return;
+        if (plugin.VentureChat) return;   // VentureChatHook handles it, with its own channel rules
         final String message = event.getMessage();
-        Bukkit.getScheduler().runTask(plugin, () -> fireTriggers(message));
+        final Set<UUID> hearers = new HashSet<>();
+        for (Player p : event.getRecipients()) hearers.add(p.getUniqueId());
+        final UUID speaker = event.getPlayer().getUniqueId();
+        Bukkit.getScheduler().runTask(plugin, () -> fireTriggers(message, hearers, speaker));
     }
 
-    public static void fireTriggers(String message) {
+    /**
+     * Fires the trigger words found in {@code message} on every online player who is in {@code hearers}.
+     *
+     * @param hearers everyone who actually received the line (nobody when null or empty)
+     * @param speaker who said it, or null for a Nanny's line (she speaks through code, not chat)
+     */
+    public static void fireTriggers(String message, Set<UUID> hearers, UUID speaker) {
+        if (message == null || hearers == null || hearers.isEmpty()) return;
         Object durationObj = plugin.getGlobalConfig().get("Hypno_Duration_Days");
-        long durationDays = (durationObj instanceof Long) ? (Long) durationObj : 3L;
+        long durationDays = (durationObj instanceof Number) ? ((Number) durationObj).longValue() : 3L;
+        boolean selfTrigger = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Self_Trigger", false);
+        boolean messingFeature = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Messing"));
 
         boolean wholeWords = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Whole_Word_Matching", true);
         boolean cuteSpellings = plugin.getConfig().getBoolean("Secret_Menu.Hypno_Cute_Spelling_Matching", true);
 
         for (Player target : Bukkit.getOnlinePlayers()) {
+            if (!HypnoAudience.hears(target.getUniqueId(), speaker, hearers, selfTrigger)) continue;
             PlayerStats targetStats = plugin.getPlayerStats(target.getUniqueId());
             if (targetStats == null) continue;
             if (targetStats.getHypnoPermission() == 0) continue;
@@ -406,6 +427,7 @@ public class Hypno implements Listener {
             boolean messingFired = false;
 
             for (HypnoTrigger trigger : new ArrayList<>(targetStats.getHypnoTriggers())) {
+                if (!HypnoAudience.typeAllowed(trigger.getType(), messingFeature, targetStats.getMessing())) continue;
                 if (HypnoMatcher.matches(message, trigger.getWord(), wholeWords, cuteSpellings)) {
                     trigger.setExpiry(LocalDateTime.now().plusDays(durationDays));
                 if (com.storynook.debug.TestEvents.isEnabled()) {

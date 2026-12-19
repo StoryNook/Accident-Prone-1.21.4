@@ -22,6 +22,13 @@ public class HyperMessWaitTest {
     }
 
     @Test
+    public void withoutAPunishmentAnOrdinaryMessIsChangedByTheUsualRules() {
+        assertEquals(State.NONE, HyperMessWait.decide(true, true, false, 0, true, 60, 90_000, false), "no waiting for hyper mess");
+        assertEquals(State.BUILDING, HyperMessWait.decide(true, true, false, 0, true, 60, 90_000, true));
+        assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 0, true, 300, 90_000, false), "already stuck: still held");
+    }
+
+    @Test
     public void stuckIsHeldForAWhileThenChanged() {
         assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 0, false, 300, 90_000));
         assertEquals(State.HELD, HyperMessWait.decide(true, true, true, 89_999, false, 300, 90_000));
