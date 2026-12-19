@@ -682,6 +682,7 @@ public class NannyManager implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID quittingUUID = event.getPlayer().getUniqueId();
+        com.storynook.effects.PlayerSlow.forget(event.getPlayer());
 
         // Collect UUIDs still online after this player leaves
         // (PlayerQuitEvent fires before the player is removed from online list
@@ -1185,7 +1186,7 @@ public class NannyManager implements Listener {
         data.markDirty();
         Player little = Bukkit.getPlayer(littleUUID);
         if (little != null && little.isOnline()) {
-            little.removePotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS);
+            com.storynook.effects.PlayerSlow.clear(little, "leash");
             little.sendMessage(org.bukkit.ChatColor.GREEN + "["
                     + data.getName() + "] You may roam freely again.");
         }

@@ -571,11 +571,7 @@ public class NannyCareEngine {
 
         speakDiscipline(little, "leashed_ward");
         little.teleport(home);
-        little.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                org.bukkit.potion.PotionEffectType.SLOWNESS,
-                Math.max(20, durationMin * 60 * 20),
-                1, // amplifier 1 = Slowness II
-                false, true, true));
+        com.storynook.effects.PlayerSlow.set(little, "leash", 1);   // amplifier 1 = Slowness II
         data.getLeashedUntil().put(little.getUniqueId(), until);
         data.markDirty();
 
@@ -624,11 +620,7 @@ public class NannyCareEngine {
         if (wrongWorld || outOfRange) {
             little.teleport(home);
         }
-        if (!little.hasPotionEffect(org.bukkit.potion.PotionEffectType.SLOWNESS)) {
-            little.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    org.bukkit.potion.PotionEffectType.SLOWNESS,
-                    20 * 60, 1, false, true, true));
-        }
+        com.storynook.effects.PlayerSlow.set(little, "leash", 1);
         org.bukkit.entity.Entity npcEntity = entity.getNpcEntity();
         if (npcEntity != null && npcEntity.isValid()
                 && npcEntity.getWorld().equals(little.getWorld())) {

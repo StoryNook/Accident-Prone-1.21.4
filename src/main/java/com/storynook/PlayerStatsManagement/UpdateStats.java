@@ -220,6 +220,7 @@ public class UpdateStats {
               if (sagOn) rashAfter = Math.min(rashAfter, rashSettings.badAt - 0.01);
               stats.setRashPoints((float) rashAfter);
               RashModel.Stage rashNow = RashModel.stageFor(rashAfter, rashSettings);
+              int diaperSlow = -1;   // Slowness amplifier wanted by the diaper, -1 for none
               if (stats.getDiaperFullness() > 0) {
                 
                 int underweartype = stats.getUnderwearType();
@@ -249,17 +250,10 @@ public class UpdateStats {
                     }
                 }
                 
-                player.removePotionEffect(PotionEffectType.SLOWNESS);
-                if (slownessLevel > 0) {
-                    player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, slownessLevel - 1), true);
-                }
+                diaperSlow = slownessLevel - 1;   // -1 = none
               }
               else if(stats.getDiaperFullness() > 0 && stats.getUnderwearType() < 1){
-                player.removePotionEffect(PotionEffectType.SLOWNESS);
-                player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 1), true);
-              }
-              else if (stats.getDiaperFullness() == 0) {
-                player.removePotionEffect(PotionEffectType.SLOWNESS);
+                diaperSlow = 1;
               }
               {
                 Map<String, Object> gc = plugin.getGlobalConfig();
@@ -318,10 +312,10 @@ public class UpdateStats {
                   // only clear poison we applied ourselves, on the way down
                   player.removePotionEffect(PotionEffectType.POISON);
                 }
-                if (rashSlowness && rashNow.ordinal() >= RashModel.Stage.RASH.ordinal()
-                    && player.getPotionEffect(PotionEffectType.SLOWNESS) == null) {
-                  player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 50, 0), true);
-                }
+                // One owner for the effect: diaper and rash are reasons, the highest level wins (see PlayerSlow).
+                int rashSlow = (rashSlowness && rashNow.ordinal() >= RashModel.Stage.RASH.ordinal()) ? 0 : -1;
+                com.storynook.effects.PlayerSlow.set(player, "diaper", diaperSlow);
+                com.storynook.effects.PlayerSlow.set(player, "rash", rashSlow);
 
                 // health_reduction: reconcile max-health attribute modifier each tick
                 if ("health_reduction".equals(rashMode)) {
