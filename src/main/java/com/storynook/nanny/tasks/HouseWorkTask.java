@@ -88,14 +88,26 @@ public final class HouseWorkTask implements NannyTask {
         HouseWork hw = engine.getManager().getHouseWork();
         HomeScanner scanner = engine.getManager().getHomeScanner();
         if (hw == null || scanner == null) return null;
-        if (data.isAwayFollowing()) return null;
+        // Following only holds her back while the little is away from home: inside the home area
+        // (FollowPolicy) she is not tailing, so she works here, and the moment the little leaves
+        // it this returns null again and the arbiter drops whatever she was doing.
+        if (data.isAwayFollowing()) {
+            noteWhy(data, TidyPolicy.Why.FOLLOWING);
+            return null;
+        }
         UUID id = data.getNannyUUID();
         HomeMap map = scanner.mapFor(id);
-        if (map == null || !map.isScanned()) return null;
+        if (map == null || !map.isScanned()) {
+            noteWhy(data, TidyPolicy.Why.NOT_SCANNED);
+            return null;
+        }
         Location nannyLoc = nanny.getLocation();
         if (nannyLoc == null || nannyLoc.getWorld() == null) return null;
         World world = nannyLoc.getWorld();
-        if (data.getHomeWorld() == null || !world.getName().equals(data.getHomeWorld())) return null;
+        if (data.getHomeWorld() == null || !world.getName().equals(data.getHomeWorld())) {
+            noteWhy(data, TidyPolicy.Why.NOT_AT_HOME);
+            return null;
+        }
         Long rest = restUntilMs.get(id);
         if (rest != null && System.currentTimeMillis() < rest) return null;
 
@@ -171,6 +183,7 @@ public final class HouseWorkTask implements NannyTask {
             HomeMap.Pos unseen = map.nearestUnseenStorage(nannyLoc.getX(), nannyLoc.getY(), nannyLoc.getZ(),
                     hw.allowedChests(data));
             if (unseen != null && (hasThingsToPutAway(data) || data.isTidyChests())) {
+                if (!hasThingsToPutAway(data)) noteWhy(data, TidyPolicy.Why.LOOKING_FIRST);
                 pending.put(id, new Pending("LOOK", unseen.x, unseen.y, unseen.z, true, null, 0, null, 0,
                         false, false));
                 return new Candidate(hasThingsToPutAway(data) ? 30 : 8, little,
@@ -207,8 +220,11 @@ public final class HouseWorkTask implements NannyTask {
         } else {
             // Nothing else to do: slowly tidy what is already in the chests, one
             // small move at a time.
-            if (!data.isTidyChests() || mode == NannyData.ChestMode.INVENTORY_ONLY
-                    || !data.getBuildPlan().isEmpty() || hw.bagFreeItems(data) <= 0) {
+            TidyPolicy.Why blocked = TidyPolicy.blocker(!data.isTidyChests(),
+                    mode == NannyData.ChestMode.INVENTORY_ONLY, !data.getBuildPlan().isEmpty(),
+                    hw.bagFreeItems(data) <= 0);
+            if (blocked != null) {
+                noteWhy(data, blocked);
                 return null;
             }
             Long next = tidyNextMs.get(id);
@@ -218,8 +234,10 @@ public final class HouseWorkTask implements NannyTask {
             TidyPolicy.Move move = TidyPolicy.nextMove(chests);
             if (move == null) {
                 tidyNextMs.put(id, now + TIDY_GAP_MS);
+                noteWhy(data, TidyPolicy.whyNoMove(chests));
                 return null;
             }
+            noteWhy(data, TidyPolicy.Why.TIDYING);
             TidyPolicy.Chest from = chests.get(move.from());
             TidyPolicy.Chest to = chests.get(move.to());
             tidyKey.put(id, move.itemKey());
@@ -229,6 +247,22 @@ public final class HouseWorkTask implements NannyTask {
                     move.itemKey(), 0, null, 0, false, false));
             return new Candidate(8, little, centre(world, from.x(), from.y(), from.z()), this.id());
         }
+    }
+
+    /** The last tidy state written to the log, per Nanny: a line is written only when it changes. */
+    private final Map<UUID, TidyPolicy.Why> lastWhy = new ConcurrentHashMap<>();
+
+    /**
+     * Writes one "[House]" line when the reason she is (not) tidying changes, never every tick:
+     * the owner and the server log can then tell why she is not sorting the chests.
+     */
+    private void noteWhy(NannyData data, TidyPolicy.Why why) {
+        if (data == null || why == null) return;
+        if (!data.isTidyChests() && why != TidyPolicy.Why.SWITCHED_OFF) why = TidyPolicy.Why.SWITCHED_OFF;
+        if (why == lastWhy.put(data.getNannyUUID(), why)) return;
+        if (plugin == null) return;
+        plugin.getLogger().info("[House] " + data.getName() + (why.isBlocked() ? " not tidying: " : " ")
+                + why.text());
     }
 
     /** Her mining kit: not put away with the rest of the bag. */
@@ -312,7 +346,8 @@ public final class HouseWorkTask implements NannyTask {
             out.add(new TidyPolicy.Chest(pos.x, pos.y, pos.z,
                     pos.distanceSquared(from.getX(), from.getY(), from.getZ()), free, contents));
         }
-        return out;
+        // A double chest is two blocks but one chest.
+        return TidyPolicy.mergeDoubleChests(out);
     }
 
     /** The slot of {@code stack} in the bag, or -1 when it is not there. */

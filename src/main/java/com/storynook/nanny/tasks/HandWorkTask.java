@@ -23,8 +23,10 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * Background task: working the farm BY HAND at home, the way a player would.
- * She picks ripe crops (wheat, carrots, potatoes, beetroots) and replants them,
- * and she takes honey from a full hive with an empty bottle. What she gathers
+ * She picks ripe crops (wheat, carrots, potatoes, beetroots, nether wart, sweet berries, cocoa)
+ * and replants them, breaks melons and pumpkins that grow beside an attached stem, cuts sugar
+ * cane, bamboo and cactus above the bottom piece, and takes honey from a full hive with an
+ * empty bottle. Kelp is left out on purpose (see {@link HandWork#KELP_SKIPPED}). What she gathers
  * goes into her work bag; existing code puts the bag away in a chest later.
  *
  * <p>Same shape as {@link MakeDiapersTask}: {@link #evaluate} chooses the
@@ -41,8 +43,10 @@ public final class HandWorkTask implements NannyTask {
     private static final int KIND_HIVE = 1;
     /** Target kind: a sheep with its wool on. */
     private static final int KIND_SHEEP = 2;
-    /** Target kind: the bottom piece of a grown sugar cane. */
+    /** Target kind: the bottom piece of a grown sugar cane, bamboo or cactus. */
     private static final int KIND_CANE = 3;
+    /** Target kind: a ripe nether wart, sweet berry bush or cocoa pod (found by its own block). */
+    private static final int KIND_PLANT = 4;
     /** How far from her home point she looks for sheep (never beyond her home area). */
     private static final double SHEEP_RANGE = 48.0;
     /** Wool from one sheep. */
@@ -129,7 +133,7 @@ public final class HandWorkTask implements NannyTask {
                 continue;
             }
             Block crop = world.getBlockAt(p.x, p.y + 1, p.z);
-            if (!isRipeCrop(crop)) continue;
+            if (!isRipeCrop(crop) && fruitBeside(crop) == null) continue;
             double d = centreDistanceSquared(px, py, pz, p.x, p.y + 1, p.z);
             if (d < bestDist) {
                 bestDist = d;
@@ -159,20 +163,48 @@ public final class HandWorkTask implements NannyTask {
             }
         }
 
-        // d. Grown sugar cane (the map holds every piece; only the bottom one of a grown cane is a target).
-        for (HomeMap.Pos p : map.positions(HomeMap.Kind.CANE)) {
-            if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
-            if (tooFar(anchor, p.x, p.z)) continue;
-            if (givenUp(id, p.x, p.y, p.z)) continue;
-            if (world.getBlockAt(p.x, p.y, p.z).getType() != Material.SUGAR_CANE) {
-                map.remove(p.x, p.y, p.z);
-                continue;
+        // d. Grown sugar cane, bamboo and cactus (only the bottom piece of a grown stalk is a target).
+        for (HomeMap.Kind kind : new HomeMap.Kind[] {HomeMap.Kind.CANE, HomeMap.Kind.BAMBOO, HomeMap.Kind.CACTUS}) {
+            Material stalk = kind == HomeMap.Kind.CANE ? Material.SUGAR_CANE
+                    : kind == HomeMap.Kind.BAMBOO ? Material.BAMBOO : Material.CACTUS;
+            for (HomeMap.Pos p : map.positions(kind)) {
+                if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+                if (tooFar(anchor, p.x, p.z)) continue;
+                if (givenUp(id, p.x, p.y, p.z)) continue;
+                if (world.getBlockAt(p.x, p.y, p.z).getType() != stalk) {
+                    map.remove(p.x, p.y, p.z);
+                    continue;
+                }
+                int height = caneHeight(world, p.x, p.y, p.z);
+                if (height == 0 && kind != HomeMap.Kind.CANE) {
+                    map.remove(p.x, p.y, p.z);   // a middle piece, not the bottom one
+                    continue;
+                }
+                if (HandWork.columnTaken(height) <= 0) continue;
+                double d = centreDistanceSquared(px, py, pz, p.x, p.y, p.z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = new int[]{p.x, p.y, p.z, KIND_CANE};
+                }
             }
-            if (HandWork.caneTaken(caneHeight(world, p.x, p.y, p.z)) <= 0) continue;
-            double d = centreDistanceSquared(px, py, pz, p.x, p.y, p.z);
-            if (d < bestDist) {
-                bestDist = d;
-                best = new int[]{p.x, p.y, p.z, KIND_CANE};
+        }
+        // e. Nether wart, sweet berry bushes and cocoa pods: found by their own block, not by farmland.
+        for (HomeMap.Kind kind : new HomeMap.Kind[] {HomeMap.Kind.WART, HomeMap.Kind.BERRY, HomeMap.Kind.COCOA}) {
+            for (HomeMap.Pos p : map.positions(kind)) {
+                if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+                if (tooFar(anchor, p.x, p.z)) continue;
+                if (givenUp(id, p.x, p.y, p.z)) continue;
+                Block plant = world.getBlockAt(p.x, p.y, p.z);
+                if (HomeMap.kindOf(plant.getType().name()) != kind) {
+                    map.remove(p.x, p.y, p.z);
+                    continue;
+                }
+                if (!isRipeCrop(plant)) continue;
+                double d = centreDistanceSquared(px, py, pz, p.x, p.y, p.z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = new int[]{p.x, p.y, p.z, KIND_PLANT};
+                }
             }
         }
         // c. Sheep with their wool on, in her home area: only when she has shears.
@@ -216,7 +248,8 @@ public final class HandWorkTask implements NannyTask {
             tryingSince.put(id, nowMs);
             if (TestEvents.isEnabled()) {
                 TestEvents.event("nanny_hand_target", little.getName(),
-                        "what", best[3] == KIND_CROP ? "crop" : best[3] == KIND_HIVE ? "hive" : best[3] == KIND_CANE ? "cane" : "sheep",
+                        "what", best[3] == KIND_CROP ? "crop" : best[3] == KIND_PLANT ? "plant"
+                                : best[3] == KIND_HIVE ? "hive" : best[3] == KIND_CANE ? "cane" : "sheep",
                         "at", best[0] + "," + best[1] + "," + best[2],
                         "from", nannyLoc.getBlockX() + "," + nannyLoc.getBlockY() + "," + nannyLoc.getBlockZ());
             }
@@ -255,37 +288,60 @@ public final class HandWorkTask implements NannyTask {
         return HandWork.ripe(ageable.getAge(), ageable.getMaximumAge());
     }
 
-    /** Height of the cane whose BOTTOM piece is here; 0 when this is not the bottom piece of a cane. */
+    /**
+     * The fruit block (melon or pumpkin) that this block's attached stem points at, or null when the
+     * block is not an attached stem or the block it points at is not exactly that fruit. A pumpkin or
+     * melon with no stem pointing at it, a carved pumpkin and a jack o'lantern are never found this way.
+     */
+    private static Block fruitBeside(Block stem) {
+        if (stem == null) return null;
+        String name = stem.getType().name();
+        if (HandWork.fruitOfAttachedStem(name) == null) return null;
+        if (!(stem.getBlockData() instanceof org.bukkit.block.data.Directional facing)) return null;
+        Block fruit = stem.getRelative(facing.getFacing());
+        return HandWork.isStemFruit(name, fruit.getType().name()) ? fruit : null;
+    }
+
+    /**
+     * Height of the stalk (sugar cane, bamboo or cactus) whose BOTTOM piece is here; 0 when this is
+     * not such a stalk or not its bottom piece.
+     */
     private static int caneHeight(World world, int x, int y, int z) {
-        if (world.getBlockAt(x, y, z).getType() != Material.SUGAR_CANE) return 0;
-        if (world.getBlockAt(x, y - 1, z).getType() == Material.SUGAR_CANE) return 0;
+        Material type = world.getBlockAt(x, y, z).getType();
+        if (!HandWork.isColumn(type.name())) return 0;
+        if (world.getBlockAt(x, y - 1, z).getType() == type) return 0;
         int h = 1;
-        while (h < 5 && world.getBlockAt(x, y + h, z).getType() == Material.SUGAR_CANE) h++;
+        while (h < HandWork.COLUMN_SCAN_CAP && world.getBlockAt(x, y + h, z).getType() == type) h++;
         return h;
     }
 
-    /** Cut the grown canes in the 5 x 5 square around the target, leaving each bottom piece. */
+    /** Cut the grown stalks (cane, bamboo or cactus, the kind she walked to) in the 5 x 5 square, leaving each bottom piece. */
     private boolean cutCane(NannyEntity nanny, NannyData data, Player little, World world, int[] target) {
         HouseWork houseWork = engine.getManager() == null ? null : engine.getManager().getHouseWork();
         if (houseWork == null) return false;
         int n = 0;
+        Material stalk = world.getBlockAt(target[0], target[1], target[2]).getType();
+        Material item = HandWork.isColumn(stalk.name()) ? Material.valueOf(HandWork.columnProduce(stalk.name())) : null;
+        if (item == null) return false;
         for (int dx = -2; dx <= 2 && n < HandWork.CROPS_PER_VISIT; dx++) {
             for (int dz = -2; dz <= 2 && n < HandWork.CROPS_PER_VISIT; dz++) {
                 if (houseWork.bagFreeItems(data) <= 0) return n > 0;
                 int x = target[0] + dx, y = target[1], z = target[2] + dz;
                 if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+                if (world.getBlockAt(x, y, z).getType() != stalk) continue;
                 int height = caneHeight(world, x, y, z);
-                int take = HandWork.caneTaken(height);
+                int take = HandWork.columnTaken(height);
                 if (take <= 0) continue;
                 if (!Protection.mayBreak(data, little, world.getBlockAt(x, y + 1, z))) continue;
                 for (int up = height - 1; up >= 1; up--) world.getBlockAt(x, y + up, z).setType(Material.AIR);
-                houseWork.addToBag(data, new ItemStack(Material.SUGAR_CANE, take));
+                houseWork.addToBag(data, new ItemStack(item, take));
                 n++;
             }
         }
         nannyFace(nanny, world, target[0], target[1], target[2]);
         if (n > 0 && TestEvents.isEnabled()) {
-            TestEvents.event("nanny_hand_work", little.getName(), "what", "cane", "count", String.valueOf(n));
+            TestEvents.event("nanny_hand_work", little.getName(), "what", "cane", "count", String.valueOf(n),
+                    "item", item.name());
         }
         return n > 0;
     }
@@ -381,7 +437,7 @@ public final class HandWorkTask implements NannyTask {
             } else if (target[3] == KIND_HIVE) {
                 did = takeHoney(nanny, data, little, world, target);
             } else {
-                did = harvestCrops(nanny, data, little, world, target);
+                did = harvestCrops(nanny, data, little, world, target, target[3] == KIND_PLANT);
             }
             // Nothing could be done there (not allowed, or it changed): do not come straight back.
             if (!did) restUntilMs.put(id, System.currentTimeMillis() + HandWork.LOOK_AGAIN_MS);
@@ -399,8 +455,13 @@ public final class HandWorkTask implements NannyTask {
         return Result.DONE;
     }
 
-    /** Pick every ripe crop in the 5 x 5 square around the target, replanting each one. */
-    private boolean harvestCrops(NannyEntity nanny, NannyData data, Player little, World world, int[] target) {
+    /**
+     * Pick every ripe crop in the 5 x 5 square around the target, replanting each one. On farmland
+     * ({@code otherPlants} false) that also takes melons and pumpkins that grow beside an attached
+     * stem; for wart, berries and cocoa ({@code otherPlants} true) only those plants are picked.
+     */
+    private boolean harvestCrops(NannyEntity nanny, NannyData data, Player little, World world, int[] target,
+                                 boolean otherPlants) {
         HouseWork houseWork = engine.getManager() == null ? null : engine.getManager().getHouseWork();
         if (houseWork == null) return false;
         int tx = target[0];
@@ -414,15 +475,34 @@ public final class HandWorkTask implements NannyTask {
                 int z = tz + dz;
                 if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
                 Block crop = world.getBlockAt(x, ty, z);
-                if (!isRipeCrop(crop)) continue;
-                if (crop.getRelative(org.bukkit.block.BlockFace.DOWN).getType() != Material.FARMLAND) continue;
-                if (!Protection.mayBreak(data, little, crop)) continue;
                 String name = crop.getType().name();
+                if (!otherPlants) {
+                    // A melon or pumpkin beside an attached stem: break the fruit, never the stem.
+                    Block fruit = fruitBeside(crop);
+                    if (fruit != null) {
+                        if (!world.isChunkLoaded(fruit.getX() >> 4, fruit.getZ() >> 4)) continue;
+                        if (!Protection.mayBreak(data, little, fruit)) continue;
+                        String fruitName = fruit.getType().name();
+                        houseWork.addToBag(data, new ItemStack(Material.valueOf(HandWork.fruitItem(fruitName)),
+                                HandWork.fruitAmount(fruitName)));
+                        fruit.setType(Material.AIR, true);   // the stem then goes back to a plain stem and grows another
+                        n++;
+                        continue;
+                    }
+                }
+                if (!isRipeCrop(crop)) continue;
+                if (otherPlants != HandWork.isOtherPlant(name)) continue;
+                if (!otherPlants && crop.getRelative(org.bukkit.block.BlockFace.DOWN).getType() != Material.FARMLAND) continue;
+                // A berry bush is picked by right-clicking it; everything else is broken.
+                boolean allowed = HandWork.pickedByUse(name)
+                        ? Protection.mayUse(data, little, crop)
+                        : Protection.mayBreak(data, little, crop);
+                if (!allowed) continue;
                 houseWork.addToBag(data,
                         new ItemStack(Material.valueOf(HandWork.produce(name)), HandWork.amount(name)));
-                // Replant: the crop block stays, it goes back to age 0.
+                // Replant: the plant block stays (a cocoa pod keeps its log face), and goes back to its start age.
                 Ageable ageable = (Ageable) crop.getBlockData();
-                ageable.setAge(0);
+                ageable.setAge(HandWork.replantAge(name));
                 crop.setBlockData(ageable);
                 n++;
             }

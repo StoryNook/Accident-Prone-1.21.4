@@ -17,7 +17,9 @@ import java.util.Map;
 public final class HomeMap {
 
     /** The kinds of block the Nanny is interested in. */
-    public enum Kind { STORAGE, FURNACE, CRAFTING_TABLE, BED, DOOR, TRAPDOOR, LEVER, BUTTON, WASHER, WATER, FARMLAND, HIVE, CANE }
+    public enum Kind { STORAGE, FURNACE, CRAFTING_TABLE, BED, DOOR, TRAPDOOR, LEVER, BUTTON, WASHER, WATER, FARMLAND, HIVE, CANE,
+                       /** Hand-work plants: nether wart, sweet berry bush, cocoa pod, bamboo and cactus (bottom piece). */
+                       WART, BERRY, COCOA, BAMBOO, CACTUS }
 
     /** An immutable block position. */
     public static final class Pos {
@@ -128,6 +130,16 @@ public final class HomeMap {
                 return Kind.LEVER;
             case "SUGAR_CANE":
                 return Kind.CANE;
+            case "NETHER_WART":
+                return Kind.WART;
+            case "SWEET_BERRY_BUSH":
+                return Kind.BERRY;
+            case "COCOA":
+                return Kind.COCOA;
+            case "BAMBOO":
+                return Kind.BAMBOO;
+            case "CACTUS":
+                return Kind.CACTUS;
             case "FARMLAND":
                 return Kind.FARMLAND;
             case "BEEHIVE":

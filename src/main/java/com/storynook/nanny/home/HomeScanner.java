@@ -26,7 +26,7 @@ import java.util.logging.Logger;
 public final class HomeScanner {
 
     /** How far below the home centre the scan reaches. */
-    public static final int DOWN = 6;
+    public static final int DOWN = 20;
     /** How far above the home centre the scan reaches. */
     public static final int UP = 10;
     /** A full scan is redone at most this often. */
@@ -104,6 +104,10 @@ public final class HomeScanner {
     private HomeMap.Kind kindOfBlock(Block block, HomeMap map) {
         Material m = block.getType();
         HomeMap.Kind k = HomeMap.kindOf(m.name());
+        if ((k == HomeMap.Kind.BAMBOO || k == HomeMap.Kind.CACTUS)
+                && block.getRelative(org.bukkit.block.BlockFace.DOWN).getType() == m) {
+            return null;   // only the bottom piece of a stalk is remembered
+        }
         if (k == HomeMap.Kind.FURNACE && m == Material.FURNACE && safeTest(washerCheck, block)) {
             return HomeMap.Kind.WASHER;
         }
@@ -249,7 +253,10 @@ public final class HomeScanner {
         String name = type.name();
         if (name.endsWith("_FENCE") || name.endsWith("_FENCE_GATE")) return true;
         HomeMap.Kind kind = HomeMap.kindOf(name);
-        return kind != null && kind != HomeMap.Kind.WATER && kind != HomeMap.Kind.CANE;
+        // Water, cane, bamboo, cactus, berries, wart and cocoa are also found in the wild.
+        return kind != null && kind != HomeMap.Kind.WATER && kind != HomeMap.Kind.CANE
+                && kind != HomeMap.Kind.BAMBOO && kind != HomeMap.Kind.CACTUS && kind != HomeMap.Kind.BERRY
+                && kind != HomeMap.Kind.WART && kind != HomeMap.Kind.COCOA;
     }
 
     /** Once a day: squares nobody used for a while, and that hold nothing she remembers, drop out. */
@@ -518,6 +525,17 @@ public final class HomeScanner {
             if (empty > 0) counts.put(FREE_KEY, empty);
         }
         map.rememberContents(x, y, z, counts, nowMs);
+        // Either half of a double chest opens the whole chest, so the other half is now known too.
+        if (holder.getInventory() instanceof org.bukkit.inventory.DoubleChestInventory dci) {
+            for (org.bukkit.inventory.Inventory side : new org.bukkit.inventory.Inventory[] {
+                    dci.getLeftSide(), dci.getRightSide()}) {
+                Location at = side == null ? null : side.getLocation();
+                if (at == null || (at.getBlockX() == x && at.getBlockY() == y && at.getBlockZ() == z)) continue;
+                if (map.kindAt(at.getBlockX(), at.getBlockY(), at.getBlockZ()) == HomeMap.Kind.STORAGE) {
+                    map.rememberContents(at.getBlockX(), at.getBlockY(), at.getBlockZ(), counts, nowMs);
+                }
+            }
+        }
     }
 
     /** What is in a furnace right now (input, fuel, result, expected finish time). */

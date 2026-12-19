@@ -571,9 +571,14 @@ public class NannyMenu implements Listener {
             handMeta.setLore(Arrays.asList(
                 handOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
                 ChatColor.GRAY + "At home she picks ripe crops and",
-                ChatColor.GRAY + "replants them, takes honey from full",
-                ChatColor.GRAY + "hives (needs empty bottles) and",
-                ChatColor.GRAY + "shears sheep (needs shears).",
+                ChatColor.GRAY + "replants them: wheat, carrots, potatoes,",
+                ChatColor.GRAY + "beetroot, nether wart, sweet berries,",
+                ChatColor.GRAY + "cocoa. She breaks melons and pumpkins",
+                ChatColor.GRAY + "beside a stem and cuts cane, bamboo",
+                ChatColor.GRAY + "and cactus above the bottom piece.",
+                ChatColor.GRAY + "She also takes honey from full hives",
+                ChatColor.GRAY + "(needs empty bottles) and shears",
+                ChatColor.GRAY + "sheep (needs shears).",
                 ChatColor.YELLOW + "Click to toggle"
             ));
             hand.setItemMeta(handMeta);

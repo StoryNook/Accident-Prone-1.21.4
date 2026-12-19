@@ -59,4 +59,16 @@ public class FollowPolicyTest {
     public void leaveMarginIsThree() {
         org.junit.jupiter.api.Assertions.assertEquals(3.0, FollowPolicy.LEAVE_MARGIN, 0.0001);
     }
+
+    @Test
+    public void insideTheHomeRadius_sheDoesNotTailSoHouseWorkRuns() {
+        // The little walks about inside her home area: she is not tailing (NannyData.isAwayFollowing
+        // is false), so HouseWorkTask and HandWorkTask may work; past radius + margin she tails again
+        // and both tasks stand down at once.
+        assertFalse(FollowPolicy.shouldTail(true, true, true, 10.0, 50.0, true));
+        assertFalse(FollowPolicy.shouldTail(true, true, true, 50.0, 50.0, true));
+        assertFalse(FollowPolicy.shouldTail(true, true, true, 52.0, 50.0, false));
+        assertTrue(FollowPolicy.shouldTail(true, true, true, 50.5, 50.0, true));
+        assertTrue(FollowPolicy.shouldTail(true, true, true, 53.5, 50.0, false));
+    }
 }

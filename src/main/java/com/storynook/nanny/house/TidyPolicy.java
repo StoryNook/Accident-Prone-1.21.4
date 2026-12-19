@@ -40,7 +40,7 @@ public final class TidyPolicy {
                 || name.contains("DIAPER") || name.contains("STUFFER") || name.contains("TAPE")) {
             return Kind.DIAPER_SUPPLIES;
         }
-        if (name.equals("BREAD") || name.equals("WHEAT") || name.equals("CARROT")
+        if (name.equals("BREAD") || name.equals("WHEAT") || name.equals("SWEET_BERRIES") || name.equals("CARROT")
                 || name.equals("POTATO") || name.equals("BAKED_POTATO") || name.equals("BEETROOT")
                 || name.equals("APPLE") || name.equals("MELON_SLICE") || name.equals("POTION")
                 || name.equals("MILK_BUCKET") || name.equals("COOKIE") || name.equals("PUMPKIN_PIE")
@@ -213,6 +213,92 @@ public final class TidyPolicy {
             }
         }
         return best;
+    }
+
+    /**
+     * Why she is, or is not, tidying the chests right now. Only a change of this is ever
+     * written to the log (never every tick), so the owner can see in one line what holds her back.
+     */
+    public enum Why {
+        TIDYING("tidying the chests", false),
+        LOOKING_FIRST("looking into the chests she has not seen yet", false),
+        SWITCHED_OFF("Tidy Chests is switched off", true),
+        FOLLOWING("she is following her little away from home", true),
+        NOT_AT_HOME("she is not in her home world", true),
+        NOT_SCANNED("she has not looked over her home yet", true),
+        NO_CHEST_USE("her chest setting does not let her use chests", true),
+        BUILDING("she is busy with a building plan", true),
+        BAG_FULL("her work bag is full", true),
+        FEW_CHESTS("she knows fewer than two chests she may use", true),
+        NOT_LOOKED_IN("she has not looked into two chests yet", true),
+        ALL_TIDY("everything is already where it belongs", true);
+
+        private final String text;
+        private final boolean blocked;
+
+        Why(String text, boolean blocked) {
+            this.text = text;
+            this.blocked = blocked;
+        }
+
+        /** Plain words for the log line. */
+        public String text() {
+            return text;
+        }
+
+        /** True when this is a reason for NOT tidying (false for "is tidying" and "looking first"). */
+        public boolean isBlocked() {
+            return blocked;
+        }
+    }
+
+    /**
+     * The first thing that stops her tidying, in the order she checks it; null when none does.
+     * (Following, home and the home scan are checked earlier, where they are known.)
+     */
+    public static Why blocker(boolean switchedOff, boolean noChestUse, boolean building, boolean bagFull) {
+        if (switchedOff) return Why.SWITCHED_OFF;
+        if (noChestUse) return Why.NO_CHEST_USE;
+        if (building) return Why.BUILDING;
+        if (bagFull) return Why.BAG_FULL;
+        return null;
+    }
+
+    /** Why {@link #nextMove} found nothing to do for this list of chests. */
+    public static Why whyNoMove(List<Chest> chests) {
+        if (chests == null || chests.size() < 2) return Why.FEW_CHESTS;
+        int looked = 0;
+        for (Chest c : chests) {
+            if (c != null && c.contents() != null && !c.contents().isEmpty()) looked++;
+        }
+        return looked < 2 ? Why.NOT_LOOKED_IN : Why.ALL_TIDY;
+    }
+
+    /**
+     * Both halves of a double chest are found as separate chests, and each half opens the whole
+     * double chest, so she remembers the same contents for both. Left as two, every item in it looks
+     * "split over two chests" and she would shuffle it from one half to the other for ever, never
+     * reaching a real tidy move. This keeps one of two touching chests (same height, side by side)
+     * that she remembers with exactly the same contents, so a double chest counts once.
+     */
+    public static List<Chest> mergeDoubleChests(List<Chest> chests) {
+        List<Chest> out = new ArrayList<>();
+        if (chests == null) return out;
+        for (Chest c : chests) {
+            if (c == null) continue;
+            boolean twin = false;
+            if (c.contents() != null && !c.contents().isEmpty()) {
+                for (Chest k : out) {
+                    if (k.y() == c.y() && Math.abs(k.x() - c.x()) + Math.abs(k.z() - c.z()) == 1
+                            && c.contents().equals(k.contents())) {
+                        twin = true;
+                        break;
+                    }
+                }
+            }
+            if (!twin) out.add(c);
+        }
+        return out;
     }
 
     /**

@@ -588,4 +588,15 @@ public class HomeMapTest {
     public void kindOf_sugarCane() {
         assertEquals(Kind.CANE, HomeMap.kindOf("SUGAR_CANE"));
     }
+
+    @Test
+    public void kindOf_otherHandWorkPlants() {
+        assertEquals(Kind.WART, HomeMap.kindOf("NETHER_WART"));
+        assertEquals(Kind.BERRY, HomeMap.kindOf("SWEET_BERRY_BUSH"));
+        assertEquals(Kind.COCOA, HomeMap.kindOf("COCOA"));
+        assertEquals(Kind.BAMBOO, HomeMap.kindOf("BAMBOO"));
+        assertEquals(Kind.CACTUS, HomeMap.kindOf("CACTUS"));
+        assertEquals(null, HomeMap.kindOf("KELP"));
+        assertEquals(null, HomeMap.kindOf("OAK_SAPLING"));
+    }
 }

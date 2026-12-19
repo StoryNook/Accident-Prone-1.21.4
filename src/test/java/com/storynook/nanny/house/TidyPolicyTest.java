@@ -281,4 +281,90 @@ public class TidyPolicyTest {
         assertNull(TidyPolicy.nextMove(Collections.singletonList(
                 chest(0, 0, 0, 1.0, 5, contents("BREAD", 2)))));
     }
+
+    // ------------------------------------------------------------------
+    // double chests, and why she is not tidying
+    // ------------------------------------------------------------------
+
+    @Test
+    public void doubleChestCountsOnce() {
+        Map<String, Integer> same = contents("COBBLESTONE", 128, "DIRT", 10, "@free", 30);
+        List<TidyPolicy.Chest> merged = TidyPolicy.mergeDoubleChests(Arrays.asList(
+                chest(10, 64, 5, 1.0, 30, same),
+                chest(10, 64, 6, 1.0, 30, same),
+                chest(20, 64, 5, 4.0, 10, contents("BREAD", 4, "@free", 10))));
+        assertEquals(2, merged.size());
+        assertEquals(5, merged.get(0).z());
+        assertEquals(20, merged.get(1).x());
+    }
+
+    @Test
+    public void touchingChestsWithDifferentContentsStayTwo() {
+        List<TidyPolicy.Chest> merged = TidyPolicy.mergeDoubleChests(Arrays.asList(
+                chest(10, 64, 5, 1.0, 5, contents("BREAD", 4, "@free", 5)),
+                chest(10, 64, 6, 1.0, 5, contents("DIRT", 4, "@free", 5))));
+        assertEquals(2, merged.size());
+    }
+
+    @Test
+    public void chestsAboveEachOtherOrNotLookedIntoAreNotMerged() {
+        Map<String, Integer> same = contents("BREAD", 4, "@free", 5);
+        assertEquals(2, TidyPolicy.mergeDoubleChests(Arrays.asList(
+                chest(10, 64, 5, 1.0, 5, same), chest(10, 65, 5, 1.0, 5, same))).size());
+        assertEquals(2, TidyPolicy.mergeDoubleChests(Arrays.asList(
+                chest(10, 64, 5, 1.0, 1, null), chest(10, 64, 6, 1.0, 1, null))).size());
+        assertEquals(0, TidyPolicy.mergeDoubleChests(null).size());
+    }
+
+    @Test
+    public void aDoubleChestAloneHasNothingToTidyButRealMovesAreFoundOnceMerged() {
+        Map<String, Integer> dbl = contents("ARROW", 64, "COBBLESTONE", 128, "@free", 20);
+        Map<String, Integer> other = contents("COBBLESTONE", 64, "@free", 20);
+        List<TidyPolicy.Chest> raw = Arrays.asList(
+                chest(1, 64, 1, 1.0, 20, dbl), chest(1, 64, 2, 1.0, 20, dbl),
+                chest(9, 64, 9, 9.0, 20, other));
+        // Unmerged, the first "move" is the double chest's own arrows from one half to the other.
+        TidyPolicy.Move silly = TidyPolicy.nextMove(raw);
+        assertEquals("ARROW", silly.itemKey());
+        // Merged, the real move is found: the 64 cobblestone join the 128.
+        TidyPolicy.Move real = TidyPolicy.nextMove(TidyPolicy.mergeDoubleChests(raw));
+        assertEquals("COBBLESTONE", real.itemKey());
+        assertEquals(1, real.from());
+        assertEquals(0, real.to());
+    }
+
+    @Test
+    public void blockerGivesTheFirstReasonInOrder() {
+        assertNull(TidyPolicy.blocker(false, false, false, false));
+        assertEquals(TidyPolicy.Why.SWITCHED_OFF, TidyPolicy.blocker(true, true, true, true));
+        assertEquals(TidyPolicy.Why.NO_CHEST_USE, TidyPolicy.blocker(false, true, true, true));
+        assertEquals(TidyPolicy.Why.BUILDING, TidyPolicy.blocker(false, false, true, true));
+        assertEquals(TidyPolicy.Why.BAG_FULL, TidyPolicy.blocker(false, false, false, true));
+    }
+
+    @Test
+    public void whyNoMoveTellsFewChestsFromNotLookedInFromAllTidy() {
+        assertEquals(TidyPolicy.Why.FEW_CHESTS, TidyPolicy.whyNoMove(null));
+        assertEquals(TidyPolicy.Why.FEW_CHESTS, TidyPolicy.whyNoMove(Collections.singletonList(
+                chest(0, 0, 0, 1.0, 5, contents("BREAD", 2)))));
+        assertEquals(TidyPolicy.Why.NOT_LOOKED_IN, TidyPolicy.whyNoMove(Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("BREAD", 2)), chest(1, 0, 0, 1.0, 5, null))));
+        assertEquals(TidyPolicy.Why.ALL_TIDY, TidyPolicy.whyNoMove(Arrays.asList(
+                chest(0, 0, 0, 1.0, 5, contents("BREAD", 2)), chest(5, 0, 0, 1.0, 5, contents("DIRT", 2)))));
+    }
+
+    @Test
+    public void whyTextsAreFilledAndOnlyBlockersAreBlocked() {
+        for (TidyPolicy.Why why : TidyPolicy.Why.values()) {
+            assertEquals(false, why.text().isBlank(), why.name());
+        }
+        assertEquals(false, TidyPolicy.Why.TIDYING.isBlocked());
+        assertEquals(false, TidyPolicy.Why.LOOKING_FIRST.isBlocked());
+        assertEquals(true, TidyPolicy.Why.FOLLOWING.isBlocked());
+    }
+
+    @Test
+    public void sweetBerriesAreFood() {
+        assertEquals(TidyPolicy.Kind.FOOD, TidyPolicy.kindOf("SWEET_BERRIES"));
+    }
 }

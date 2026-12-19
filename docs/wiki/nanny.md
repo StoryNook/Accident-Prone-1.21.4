@@ -534,8 +534,11 @@ What is in her work bag goes where it belongs, one chest at a time: first a ches
 - She takes as much of the item as her bag holds, carries it over and puts it in. A chest a player has open is left alone, and a chest that takes nothing is given up on for two minutes.
 - **Inside a chest.** Each time she puts something into a chest or looks into one, she also tidies its inside: split stacks of the same thing are merged and everything is laid out in order, one kind of thing after another and the same item side by side. Not while a player has the chest open, and not with Tidy Chests switched off.
 - It ranks just above standing about, so any real work comes first.
+- **A double chest counts once.** Its two halves are two blocks, but either half opens the whole chest, so she remembers the same contents for both and treats the pair as one chest (`mergeDoubleChests`). Before this she saw every item in a double chest as "split over two chests" and kept carrying the alphabetically first item from one half to the other and back, every 45 seconds, never reaching a real tidy move. Barrels and shulker boxes are not paired; shulker boxes are not chests she knows at all.
+- **Following.** Following her little only stops her while the little is away from home (`FollowPolicy`: she tails only beyond her home reach plus 3 blocks). Inside the home area she tidies and puts away in the gaps, below every care task, and drops it as soon as one comes up or the little leaves.
+- **Why she is not tidying.** The server log gets one line whenever the reason changes, never every tick: `[House] <name> not tidying: <reason>` (Tidy Chests is switched off, she is following her little away from home, she is not in her home world, she has not looked over her home yet, her chest setting does not let her use chests, she is busy with a building plan, her work bag is full, she knows fewer than two chests she may use, she has not looked into two chests yet, everything is already where it belongs), or `[House] <name> tidying the chests` / `looking into the chests she has not seen yet`. It also needs at least two chests she has looked into; a chest that nobody may use (a claim says no) does not count.
 
-Code: `nanny/house/TidyPolicy` (pure, tested: `choose`, `nextMove`, `mainKind`), `tasks/HouseWorkTask` (the `PUT_AWAY` and `TIDY_TAKE` steps). Test event: `nanny_house_step` with action `TIDY_TAKE`.
+Code: `nanny/house/TidyPolicy` (pure, tested: `choose`, `nextMove`, `mainKind`, `mergeDoubleChests`, `blocker`, `whyNoMove`), `tasks/HouseWorkTask` (the `PUT_AWAY` and `TIDY_TAKE` steps). Test event: `nanny_house_step` with action `TIDY_TAKE`.
 
 ## Changing-table storage
 
@@ -609,7 +612,7 @@ What counts as "home" decides where she works, what she remembers and which swit
 - **A Nanny from an older version** has her old radius looked over once: every square in it that holds something she would remember becomes part of her home, so nothing she used before is lost. After that it grows and shrinks like any other.
 - **Claims and plots.** Growth only follows what the player was allowed to do (a refused action never counts), and she still asks other plugins before touching any block.
 - **Staying findable.** For work by hand she stays within 64 blocks of her little while the little is at home, otherwise of her home point.
-- Height is still limited to 6 blocks below and 10 above her home point.
+- Height is limited to 20 blocks below and 10 above her home point (it was 6 below, which left a field built in a cellar or on lower ground out of her home, so she never saw it).
 
 - **Everything else follows the area.** How far she looks for a crib, toilet, washer, pail, water or sheep, how far she lets a leashed little go and when she walks back home all use the reach of the area (the distance from her home point to its farthest corner), never less than the old radius. With the growing home switched off they use the fixed radius as before.
 
@@ -620,7 +623,11 @@ Code: `nanny/home/HomeArea` (pure, tested), `HomeScanner` (`areaFor`, `noteUse`,
 Besides farms with a switch, she works at home the way a player would. It is on by default; the "Work by Hand" button on her Behavior page turns it off.
 
 - **Crops.** She remembers where farmland is in her home. When wheat, carrots, potatoes or beetroot on it are ripe she walks over, picks up to 6 plants near her and replants each one on the spot. She keeps 1 wheat, 2 carrots, 2 potatoes or 1 beetroot per plant.
-- **Sugar cane.** Cane that stands 3 high or more is cut down to its bottom piece, which grows again.
+- **Melons and pumpkins.** She breaks only the fruit that sits beside a stem which points at it (an "attached" stem), and never the stem, so the stem grows another. A melon or pumpkin with no stem pointing at it (one that was built or placed), a carved pumpkin and a jack o'lantern are left alone. A melon gives 5 slices, a pumpkin 1 pumpkin.
+- **Nether wart, sweet berries and cocoa.** Ripe nether wart (age 3) is picked and replanted, keeping 2. A ripe sweet berry bush (age 3) is picked the way a player right-clicks it: she keeps 2 berries and the bush stays and starts again. A ripe cocoa pod (age 2) is picked and the bean is planted again on the same log face, keeping 2.
+- **Sugar cane, bamboo and cactus.** A stalk that stands 3 high or more is cut down to its bottom piece, which grows again.
+- **Left out on purpose.** Kelp (it grows under water, where she cannot stand to cut it), flowers, saplings, trees and mushrooms.
+- **What she looks at.** Plants are found by what she remembers of her home (the scan above, so a new bamboo or cactus bottom is noticed when she next looks over home) and only within the same 64 blocks as the rest of her hand work. There is no chat request for it: she does it by herself, and the "Work by Hand" button lists it.
 - **Honey.** When a beehive or bee nest in her home is full and she has an empty bottle (hers or in a chest she may use), she takes one honey bottle and the hive starts again.
 - **Wool.** When she has shears (hers or in a chest she may use), she shears grown sheep in her home area, up to 48 blocks from her home point, for 2 wool each in the sheep's colour. The shears do not wear out.
 - **Where it goes.** Into her work bag, and from there into a chest like her other work. With a full bag she stops until it is put away.
@@ -628,7 +635,9 @@ Besides farms with a switch, she works at home the way a player would. It is on 
 - **When.** Only at home, never while she is away following someone, and below every care task. When there is nothing to do she looks again after a minute. Other plugins are asked before each crop, hive and sheep.
 - Newly placed farmland and hives are noticed when she next looks over her home (at most 10 minutes).
 
-Code: `nanny/farm/HandWork` (pure, tested), `tasks/HandWorkTask`; the home map kinds `FARMLAND`, `HIVE` and `CANE`. Test event: `nanny_hand_work` (`what` = `crop`, `cane`, `honey` or `wool`).
+- **Following.** Following her little only stops her while the little is away from home. Inside the home area she is not tailing (`FollowPolicy`), so hand work and house work go on in the gaps between care tasks, and the moment the little leaves it she drops whatever she was doing and comes along.
+
+Code: `nanny/farm/HandWork` (pure, tested), `tasks/HandWorkTask`; the home map kinds `FARMLAND`, `HIVE`, `CANE`, `WART`, `BERRY`, `COCOA`, `BAMBOO` and `CACTUS`. Test event: `nanny_hand_work` (`what` = `crop`, `cane`, `honey` or `wool`).
 
 ## Helping while mining
 
