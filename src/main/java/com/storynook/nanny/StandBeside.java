@@ -44,6 +44,9 @@ public final class StandBeside {
     static boolean workedFromBeside(Material type) {
         if (type == null) return false;
         if (type == Material.CAULDRON) return true;
+        // A current washer is a barrier block (the model is a display entity over it); nothing else
+        // she works at is a barrier, so the target is always the washer.
+        if (type == Material.BARRIER) return true;
         HomeMap.Kind kind = HomeMap.kindOf(type.name());
         return kind == HomeMap.Kind.STORAGE || kind == HomeMap.Kind.FURNACE
                 || kind == HomeMap.Kind.CRAFTING_TABLE || kind == HomeMap.Kind.HIVE

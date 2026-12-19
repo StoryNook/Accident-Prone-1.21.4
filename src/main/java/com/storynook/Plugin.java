@@ -111,6 +111,12 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private com.storynook.furniture.changingtable.ChangingTableListener changingTableListener;
   public com.storynook.furniture.changingtable.ChangingTableListener getChangingTableListener() { return changingTableListener; }
 
+  private com.storynook.furniture.washer.WasherManager washerManager;
+  public com.storynook.furniture.washer.WasherManager getWasherManager() { return washerManager; }
+  public com.storynook.furniture.washer.WasherRegistry getWasherRegistry() {
+    return washerManager == null ? null : washerManager.registry();
+  }
+
   private com.storynook.furniture.changingtable.ChangingTablePdcKeys changingTablePdcKeys;
   public com.storynook.furniture.changingtable.ChangingTablePdcKeys getChangingTablePdcKeys() { return changingTablePdcKeys; }
 
@@ -659,6 +665,29 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     // Old (1.2.4) armor-stand cribs in those same chunks become current cribs.
     legacyConverter.scanLoadedChunks();
 
+    // --- Washer subsystem: barrier + display + click box, run by WasherManager (no furnace block) ---
+    com.storynook.furniture.washer.WasherPdcKeys washerKeys = new com.storynook.furniture.washer.WasherPdcKeys(this);
+    this.washerManager = new com.storynook.furniture.washer.WasherManager(this,
+        new com.storynook.furniture.washer.WasherRegistry(),
+        new com.storynook.furniture.washer.WasherStore(getDataFolder()));
+    com.storynook.furniture.washer.WasherSpawner washerSpawner =
+        new com.storynook.furniture.washer.WasherSpawner(washerManager, washerKeys);
+    com.storynook.furniture.washer.WasherListener washerListener =
+        new com.storynook.furniture.washer.WasherListener(this, washerManager, washerSpawner, washerKeys);
+    getServer().getPluginManager().registerEvents(washerManager, this);
+    getServer().getPluginManager().registerEvents(washerListener, this);
+    for (org.bukkit.World w : org.bukkit.Bukkit.getWorlds()) {
+        for (org.bukkit.Chunk ch : w.getLoadedChunks()) {
+            washerListener.adopt(java.util.Arrays.asList(ch.getEntities()));
+        }
+    }
+    washerManager.start();
+    // Old washers (furnace block + item frame) in loaded chunks and in chunks that load later become current ones.
+    com.storynook.furniture.legacy.LegacyWasherConverter washerConverter =
+        new com.storynook.furniture.legacy.LegacyWasherConverter(this, washerSpawner, washerListener);
+    getServer().getPluginManager().registerEvents(washerConverter, this);
+    washerConverter.scanLoadedChunks();
+
     loadSounds();
     loadMessages();
     loadHypnoWordsConfig();
@@ -919,6 +948,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         this.changingTableListener.stopViewerTask();
         this.changingTableListener.releaseAllOnDisable();
     }
+    if (washerManager != null) washerManager.shutdown();
     if (backpackManager != null) backpackManager.flushAll();
     if (hypermessManager != null) {
         hypermessManager.shutdown();

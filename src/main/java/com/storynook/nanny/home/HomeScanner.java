@@ -111,6 +111,10 @@ public final class HomeScanner {
         if (k == HomeMap.Kind.FURNACE && m == Material.FURNACE && safeTest(washerCheck, block)) {
             return HomeMap.Kind.WASHER;
         }
+        if (m == Material.BARRIER && safeTest(washerCheck, block)) {
+            // A current washer: a barrier block that the washer registry knows.
+            return HomeMap.Kind.WASHER;
+        }
         if (k == HomeMap.Kind.WATER && safeTest(toiletCheck, block)) {
             // A toilet is not a water source.
             return null;

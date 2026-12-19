@@ -44,6 +44,17 @@ public final class HomeBlockListener implements Listener {
         used(event.getPlayer(), event.getClickedBlock());
     }
 
+    /** Opening a washer (its click box is an entity, so no block interaction is fired) counts as using that place. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onUseWasher(org.bukkit.event.player.PlayerInteractAtEntityEvent event) {
+        if (com.storynook.nanny.Protection.asking()) return;
+        if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+        org.bukkit.entity.Entity e = event.getRightClicked();
+        if (!(e instanceof org.bukkit.entity.Interaction)
+                || !e.getScoreboardTags().contains(com.storynook.furniture.washer.WasherPdcKeys.SCOREBOARD_TAG)) return;
+        used(event.getPlayer(), e.getLocation().getBlock());
+    }
+
     /** Her owner or one of her littles was active here: a square next to her home joins it. */
     private void used(org.bukkit.entity.Player player, org.bukkit.block.Block block) {
         if (player == null || block == null || block.getWorld() == null) return;

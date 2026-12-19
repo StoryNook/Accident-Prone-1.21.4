@@ -135,7 +135,13 @@ public class NannyManager implements Listener {
         });
         // A FURNACE carrying this custom model data is a washer, not a furnace.
         final org.bukkit.NamespacedKey washerKey = new NamespacedKey(plugin, "CustomModelData");
+        // A current washer is a barrier block registered with the washer registry.
         this.homeScanner.setWasherCheck(block -> {
+            if (block.getType() == org.bukkit.Material.BARRIER) {
+                com.storynook.furniture.washer.WasherRegistry reg = plugin.getWasherRegistry();
+                return reg != null && reg.findByBlock(block.getWorld().getName(),
+                        block.getX(), block.getY(), block.getZ()) != null;
+            }
             if (!(block.getState() instanceof org.bukkit.block.Furnace f)) return false;
             Integer cmd = f.getPersistentDataContainer().get(washerKey,
                     org.bukkit.persistence.PersistentDataType.INTEGER);

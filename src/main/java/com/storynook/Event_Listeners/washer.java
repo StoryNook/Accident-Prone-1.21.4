@@ -33,6 +33,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import com.storynook.items.CustomItemCheck;
 
+/**
+ * The OLD washer: a real FURNACE block with the washer marker and an item frame in front. Kept only
+ * so washers that have not been converted yet (Furniture.Convert_Old_Furniture off, or not loaded
+ * since the upgrade) keep working. New washers are barrier + display, see furniture.washer.
+ */
 public class washer implements Listener{
     private JavaPlugin plugin;
     public washer(JavaPlugin plugin){this.plugin = plugin;}
@@ -43,6 +48,9 @@ public class washer implements Listener{
         ItemStack item = event.getItemInHand();
 
         if (item.hasItemMeta() && item.getItemMeta().hasCustomModelData() && item.getItemMeta().getCustomModelData() == 626014) {
+            // New washers are placed by furniture.washer.WasherListener (barrier + display). This old
+            // path only runs for a real furnace, and never for the look-alike place event fired there.
+            if (!(event.getBlockPlaced().getState() instanceof Furnace)) return;
             Furnace furnace = (Furnace) event.getBlockPlaced().getState();
             PersistentDataContainer data = furnace.getPersistentDataContainer();
             NamespacedKey key = new NamespacedKey(plugin, "CustomModelData");

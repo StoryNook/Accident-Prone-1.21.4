@@ -21,6 +21,6 @@ On startup (chunks already loaded) and whenever a chunk's entities load, `Legacy
 - Every conversion logs `[Crib] Converted old crib at <world> x y z`; startup logs one summary line.
 - Turn it off with `Furniture.Convert_Old_Furniture: false` in `config.yml`. It is also off while `Settings_Menu.Crib_New_System` is false.
 
-The diaper pail needs no conversion (same armor stand and `DiaperPails/` data in both versions); 1.2.4 had no working changing table or high chair. The washer is unchanged.
+The diaper pail needs no conversion (same armor stand and `DiaperPails/` data in both versions); 1.2.4 had no working changing table or high chair. Old furnace washers are converted by the same switch, see [Washer](washer.md).
 
-Code: `furniture/legacy/LegacyCribRules` (pure rules, unit-tested), `LegacyFurnitureConverter` (reads the world, acts).
+Code: `furniture/legacy/LegacyCribRules` (pure rules, unit-tested), `LegacyFurnitureConverter` (reads the world, acts). The washer has its own pair, `LegacyWasherRules` and `LegacyWasherConverter` (furnaces are block entities, so it works per chunk instead of per entity).

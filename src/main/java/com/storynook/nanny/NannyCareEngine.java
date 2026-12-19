@@ -1254,7 +1254,37 @@ public class NannyCareEngine {
     }
 
     /**
-     * Finds the nearest "washer" — a Furnace block carrying PDC
+     * The nearest washer of either kind: a current one (barrier + display, found through the washer
+     * registry) or an old furnace washer that has not been converted yet. {@code acceptNew} /
+     * {@code acceptOld} filter the two kinds. Returns the washer's block Location (the barrier cell or
+     * the furnace), or null. Use {@link #washerAt} to tell which kind it is.
+     */
+    public Location findNearestWasherAny(Location origin, double radius,
+            java.util.function.Predicate<com.storynook.furniture.washer.Washer> acceptNew,
+            java.util.function.Predicate<org.bukkit.block.Furnace> acceptOld) {
+        if (origin == null || origin.getWorld() == null) return null;
+        Location old = findNearestWasher(origin, radius, acceptOld);
+        Location made = null;
+        com.storynook.furniture.washer.WasherRegistry reg = plugin.getWasherRegistry();
+        if (reg != null) {
+            com.storynook.furniture.washer.Washer w = reg.findNearest(origin.getWorld().getName(),
+                    origin.getX(), origin.getY(), origin.getZ(), radius, acceptNew);
+            if (w != null) made = new Location(origin.getWorld(), w.x(), w.y(), w.z());
+        }
+        if (old == null) return made;
+        if (made == null) return old;
+        return made.distanceSquared(origin) <= old.distanceSquared(origin) ? made : old;
+    }
+
+    /** The current-style washer at this block, or null (an old furnace washer, or no washer). */
+    public com.storynook.furniture.washer.Washer washerAt(Location at) {
+        com.storynook.furniture.washer.WasherRegistry reg = plugin.getWasherRegistry();
+        if (reg == null || at == null || at.getWorld() == null) return null;
+        return reg.findByBlock(at.getWorld().getName(), at.getBlockX(), at.getBlockY(), at.getBlockZ());
+    }
+
+    /**
+     * Finds the nearest OLD "washer" — a Furnace block carrying PDC
      * CustomModelData == 626014 (see {@link com.storynook.Event_Listeners.washer})
      * — within {@code radius} blocks of {@code origin} for which {@code accept}
      * returns true. Scans loaded-chunk tile entities (washers are blocks, not

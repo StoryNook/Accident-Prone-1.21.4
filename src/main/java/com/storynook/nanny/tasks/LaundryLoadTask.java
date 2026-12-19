@@ -16,8 +16,10 @@ import com.storynook.nanny.NannyInventoryManager;
 import com.storynook.nanny.NannyNavigator;
 
 /**
- * Background task: load one soiled cloth item into an idle washer Furnace and
- * top up coal if the furnace is unlit. Priority 35 (lowest of the at-home
+ * Background task: load one soiled cloth item into an idle washer and
+ * top up coal if the washer is unlit. A washer is either a current one (barrier + display, run by
+ * {@link com.storynook.furniture.washer.WasherManager}) or an old furnace washer that has not been
+ * converted yet; both are handled here. Priority 35 (lowest of the at-home
  * background tasks). Sibling of {@link RefillBottleTask} / {@link DepositSoiledTask}.
  *
  * <p>Idle/loadable = smelt slot AND result slot both empty. The vanilla
@@ -59,6 +61,15 @@ public final class LaundryLoadTask implements NannyTask {
         return isEmpty(fi.getSmelting()) && isEmpty(fi.getResult());
     }
 
+    /** The nearest washer (current or old) that is idle and that she may use. */
+    private Location findWasher(Location nannyLoc, double homeR, NannyData data, Player little) {
+        com.storynook.furniture.washer.WasherManager wm = plugin.getWasherManager();
+        return engine.findNearestWasherAny(nannyLoc, homeR,
+                w -> wm != null && wm.isLoadable(w) && wm.blockOf(w) != null
+                        && com.storynook.nanny.Protection.mayUse(data, little, wm.blockOf(w)),
+                f -> isLoadable(f) && com.storynook.nanny.Protection.mayUse(data, little, f.getBlock()));
+    }
+
     @Override
     public Candidate evaluate(NannyEntity nanny, NannyData data, Player little) {
         if (nanny == null || engine == null) return null;
@@ -74,8 +85,7 @@ public final class LaundryLoadTask implements NannyTask {
         double homeR = data.getHomeReach();
         if (nannyLoc.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
-        Location washer = engine.findNearestWasher(nannyLoc, homeR,
-                f -> isLoadable(f) && com.storynook.nanny.Protection.mayUse(data, little, f.getBlock()));
+        Location washer = findWasher(nannyLoc, homeR, data, little);
         if (washer == null) return null;
         if (washer.distanceSquared(little.getLocation()) > homeR * homeR) return null;
 
@@ -92,22 +102,40 @@ public final class LaundryLoadTask implements NannyTask {
         if (nannyLoc == null || !nannyLoc.getWorld().equals(little.getWorld())) return Result.FAIL_RETRY;
         double homeR = data.getHomeReach();
 
-        Location washer = engine.findNearestWasher(nannyLoc, homeR,
-                f -> isLoadable(f) && com.storynook.nanny.Protection.mayUse(data, little, f.getBlock()));
+        Location washer = findWasher(nannyLoc, homeR, data, little);
         if (washer == null) return Result.FAIL_RETRY;
+        com.storynook.furniture.washer.Washer current = engine.washerAt(washer);
 
         if (washer.distanceSquared(nannyLoc) > 4.0) {
             NannyNavigator nav = engine.getManager().getNavigator(data.getNannyUUID());
             if (nav == null) return Result.FAIL_RETRY;
-            if (!nav.isNavigatingToward(washer, 4.0)) nav.navigateTo(washer);
+            if (current != null) {
+                // A current washer is a barrier block: she stands on the spot beside it.
+                Location spot = com.storynook.nanny.StandBeside.of(washer);
+                if (!nav.isNavigatingToward(spot, 4.0)) {
+                    if (spot != washer) nav.navigateToExact(spot);
+                    else nav.navigateTo(washer);
+                }
+            } else if (!nav.isNavigatingToward(washer, 4.0)) {
+                nav.navigateTo(washer);
+            }
             return Result.CONTINUE;
         }
 
-        if (!(washer.getBlock().getState() instanceof Furnace furnace)) return Result.FAIL_GIVEUP;
-        FurnaceInventory fi = furnace.getInventory();
-        if (!isEmpty(fi.getSmelting())) return Result.DONE; // someone else loaded it
-
-        boolean needsCoal = furnace.getBurnTime() <= 0 && isEmpty(fi.getFuel());
+        Furnace furnace = null;
+        FurnaceInventory fi = null;
+        boolean needsCoal;
+        if (current != null) {
+            com.storynook.furniture.washer.WasherManager wm = plugin.getWasherManager();
+            if (wm == null || !wm.isLoadable(current)) return Result.DONE; // someone else loaded it
+            needsCoal = wm.needsFuel(current);
+        } else {
+            if (!(washer.getBlock().getState() instanceof Furnace f)) return Result.FAIL_GIVEUP;
+            furnace = f;
+            fi = furnace.getInventory();
+            if (!isEmpty(fi.getSmelting())) return Result.DONE; // someone else loaded it
+            needsCoal = furnace.getBurnTime() <= 0 && isEmpty(fi.getFuel());
+        }
         if (needsCoal && inv.countAvailable(data, LaundryLoadTask::isCoal) <= 0) {
             return Result.FAIL_GIVEUP; // don't strand a soiled item in a cold washer
         }
@@ -115,16 +143,26 @@ public final class LaundryLoadTask implements NannyTask {
         ItemStack soiled = inv.takeOne(data, NannyInventoryManager::isWashableSoiled);
         if (soiled == null) return Result.DONE;
 
+        ItemStack coal = null;
         if (needsCoal) {
-            ItemStack coal = inv.takeOne(data, LaundryLoadTask::isCoal);
+            coal = inv.takeOne(data, LaundryLoadTask::isCoal);
             if (coal == null) { // lost the race for coal — put the soiled item back
                 inv.storeOrDrop(data, soiled, null);
                 return Result.FAIL_GIVEUP;
             }
-            fi.setFuel(coal);
         }
-        fi.setSmelting(soiled);
-        furnace.update();
+        if (current != null) {
+            if (!plugin.getWasherManager().load(current, soiled, coal)) {
+                // Filled in the meantime: give both back.
+                inv.storeOrDrop(data, soiled, null);
+                if (coal != null) inv.storeOrDrop(data, coal, null);
+                return Result.DONE;
+            }
+        } else {
+            if (coal != null) fi.setFuel(coal);
+            fi.setSmelting(soiled);
+            furnace.update();
+        }
 
         NannyEventLog log = engine.getManager().getEventLog(data.getNannyUUID());
         if (log != null) {

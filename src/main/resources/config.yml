@@ -95,7 +95,8 @@ Furniture:
   # Cribs placed by the old plugin version (1.2.4) were invisible armor stands. When true, each one
   # is replaced by a current crib in the same spot and facing as its chunk loads (and once at
   # startup for chunks already loaded). A bed already in the crib is kept. Nothing is dropped.
-  # Set to false to leave old cribs alone.
+  # The same switch converts old washers (a furnace with an item frame) into the current washer,
+  # keeping their contents and the wash in progress. Set to false to leave old furniture alone.
   Convert_Old_Furniture: true
 
 #If they are in hardcore, they won't be able to just flip off the plugin and opt-out
