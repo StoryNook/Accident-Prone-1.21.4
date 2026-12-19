@@ -3,6 +3,8 @@ package com.storynook.nanny.tasks;
 import com.storynook.Plugin;
 import com.storynook.debug.TestEvents;
 import com.storynook.nanny.IdlePolicy;
+import com.storynook.nanny.idle.IdlePlan;
+import com.storynook.nanny.idle.IdlePlan.Activity;
 import com.storynook.nanny.NannyCareEngine;
 import com.storynook.nanny.NannyData;
 import com.storynook.nanny.NannyEntity;
@@ -11,6 +13,7 @@ import com.storynook.nanny.home.HomeScanner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
@@ -24,11 +27,14 @@ import org.bukkit.entity.Player;
  * only wins when there is genuinely nothing else to do.
  *
  * <p>The target is a <em>place</em>, like {@link SupplyRunTask}:
- * {@link IdlePolicy#choose} picks one of SLEEP / CHECK_STORAGE / KEEP_COMPANY /
- * POTTER / STAY, the arbiter walks her there, and {@code act()} settles her in
- * (lie down in the bed, or face the way she was pottering). While she is
- * pausing at a spot {@code evaluate} keeps returning the same candidate so the
- * arbiter does not start walking her somewhere else.
+ * {@link IdlePlan#next} (pure, code only, no AI) picks an {@link Activity},
+ * the arbiter walks her there, and {@code act()} settles her in (lie down in
+ * the bed, or face the spot) and starts a short pause. Activities that need no
+ * walking (look around, glance at the little, a bare pause) are done straight
+ * away. While she is walking to a spot {@code evaluate} keeps returning the
+ * same candidate so the arbiter does not start walking her somewhere else.
+ * Anything with a higher priority (care, jobs, requests from chat or the AI)
+ * pre-empts all of this.
  */
 public final class IdleTask implements NannyTask {
 
@@ -36,22 +42,30 @@ public final class IdleTask implements NannyTask {
     private static final long WALK_ALLOWANCE_MS = 60_000L;
     /** A container she has not looked into for this long counts as stale. */
     private static final long STALE_AFTER_MS = 300_000L;
-    /** Beyond this distance she goes to keep the little company. */
-    private static final double COMPANY_DISTANCE = 10.0;
+    /** Default pause between activities, seconds (config Nanny.Idle.Pause_Seconds_Min / _Max). */
+    private static final int DEFAULT_PAUSE_MIN_SECONDS = 3;
+    private static final int DEFAULT_PAUSE_MAX_SECONDS = 8;
 
     private final NannyCareEngine engine;
-    @SuppressWarnings("unused")
     private final Plugin plugin;
 
     /** What she decided to do, per Nanny, remembered for {@link #act}. */
     private final Map<UUID, Plan> plans = new ConcurrentHashMap<>();
     /** When she may decide again, per Nanny. */
     private final Map<UUID, Long> nextDecisionMs = new ConcurrentHashMap<>();
-    /** Decision counter per Nanny, used as the policy's roll. */
-    private final Map<UUID, Integer> rolls = new ConcurrentHashMap<>();
+    /** Shared random source (main thread only). */
+    private final Random rng = new Random();
+    /** What each Nanny did last and when, for cooldowns and no-repeat. */
+    private final Map<UUID, Memory> memories = new ConcurrentHashMap<>();
 
     /** The chosen behaviour and the place it was chosen for. */
-    private record Plan(String choice, double x, double y, double z) {}
+    private record Plan(Activity activity, double x, double y, double z) {}
+
+    /** Per-Nanny history of idle activities. */
+    private static final class Memory {
+        final Map<Activity, Long> doneAt = new java.util.EnumMap<>(Activity.class);
+        Activity last;
+    }
 
     public IdleTask(Plugin plugin, NannyCareEngine engine) {
         this.plugin = plugin;
@@ -115,7 +129,7 @@ public final class IdleTask implements NannyTask {
         double px = nannyLoc.getX();
         double py = nannyLoc.getY();
         double pz = nannyLoc.getZ();
-        int roll = roll(id);
+        Memory mem = memories.computeIfAbsent(id, k -> new Memory());
         HomeMap.Pos bed = freeBed(map, world, px, py, pz);
         HomeMap.Pos stale = map.stalestStorage(px, py, pz, data.getHomeReach() * 2.0,
                 now - STALE_AFTER_MS);
@@ -124,44 +138,85 @@ public final class IdleTask implements NannyTask {
         if (littleLoc != null && world.equals(littleLoc.getWorld())) {
             distanceToLittle = nannyLoc.distance(littleLoc);
         }
-        IdlePolicy.Choice choice = IdlePolicy.choose(night, littlesSettled, bed != null,
-                stale != null, distanceToLittle, roll);
+        boolean strict = data.getMoodTier() == NannyData.MoodTier.STRICT
+                || data.getMoodTier() == NannyData.MoodTier.WARDEN;
+        Map<Activity, Long> since = new java.util.EnumMap<>(Activity.class);
+        for (Map.Entry<Activity, Long> e : mem.doneAt.entrySet()) since.put(e.getKey(), now - e.getValue());
+        IdlePlan.Snapshot snap = new IdlePlan.Snapshot(data.isFollowMode(), night, littlesSettled,
+                bed != null, stale != null, data.isTidyChests(), data.isHandWork(),
+                map.count(HomeMap.Kind.STORAGE) > 0,
+                map.count(HomeMap.Kind.FURNACE) + map.count(HomeMap.Kind.CRAFTING_TABLE) > 0,
+                map.count(HomeMap.Kind.FARMLAND) > 0, map.count(HomeMap.Kind.DOOR) > 0,
+                map.count(HomeMap.Kind.BED) > 0,
+                distanceToLittle, little.isSleeping(), strict, since, mem.last);
+        Activity activity = IdlePlan.next(snap, rng);
 
-        Location target;
-        switch (choice) {
+        Location target = null;
+        switch (activity) {
             case SLEEP -> target = bed == null ? null : blockCentre(world, bed.x, bed.y, bed.z);
             case CHECK_STORAGE -> target = stale == null ? null : blockCentre(world, stale.x, stale.y, stale.z);
-            case KEEP_COMPANY -> target = littleLoc;
-            case POTTER -> {
-                List<HomeMap.Pos> known = new ArrayList<>();
-                addAll(known, map.positions(HomeMap.Kind.CRAFTING_TABLE));
-                addAll(known, map.positions(HomeMap.Kind.FURNACE));
-                addAll(known, map.positions(HomeMap.Kind.STORAGE));
-                addAll(known, map.positions(HomeMap.Kind.BED));
-                if (known.isEmpty()) {
-                    // Nothing to potter about with: stand still instead.
-                    choice = IdlePolicy.Choice.STAY;
-                    target = null;
-                } else {
-                    HomeMap.Pos potterPos = known.get(Math.floorMod(roll, known.size()));
-                    target = blockCentre(world, potterPos.x, potterPos.y, potterPos.z);
-                }
+            case VISIT_STORAGE -> target = pickSpot(world, map.positions(HomeMap.Kind.STORAGE), 0);
+            case VISIT_KITCHEN -> {
+                List<HomeMap.Pos> kitchen = new ArrayList<>();
+                addAll(kitchen, map.positions(HomeMap.Kind.FURNACE));
+                addAll(kitchen, map.positions(HomeMap.Kind.CRAFTING_TABLE));
+                target = pickSpot(world, kitchen, 0);
             }
-            case STAY -> {
-                // Nothing to do: stand where she is and think again later.
-                nextDecisionMs.put(id, now + IdlePolicy.pauseMs(IdlePolicy.Choice.STAY, roll));
-                plans.remove(id);
-                return null;
-            }
-            default -> {
-                return null;
-            }
+            case VISIT_FARM -> target = pickSpot(world, map.positions(HomeMap.Kind.FARMLAND), 1);
+            case VISIT_DOOR -> target = pickSpot(world, map.positions(HomeMap.Kind.DOOR), 0);
+            case VISIT_BED -> target = pickSpot(world, map.positions(HomeMap.Kind.BED), 0);
+            case CHECK_ON_LITTLE -> target = littleLoc;
+            case LOOK_AROUND, GLANCE_AT_LITTLE, PAUSE -> { /* done on the spot below */ }
         }
-        if (target == null) return null;
 
-        plans.put(id, new Plan(choice.name(), target.getX(), target.getY(), target.getZ()));
+        if (target == null && activity != Activity.LOOK_AROUND && activity != Activity.GLANCE_AT_LITTLE
+                && activity != Activity.PAUSE) {
+            // The spot turned out not to be usable (chunk not loaded, block gone): stand a moment instead.
+            activity = Activity.PAUSE;
+        }
+        mem.last = activity;
+        mem.doneAt.put(activity, now);
+        log(little, activity, target, data.isFollowMode());
+
+        if (target == null) {
+            // On-the-spot activity: do it now, then pause before choosing again.
+            if (activity == Activity.GLANCE_AT_LITTLE && littleLoc != null) {
+                nanny.faceLocation(littleLoc);
+            } else if (activity == Activity.LOOK_AROUND) {
+                double angle = rng.nextDouble() * Math.PI * 2.0;
+                nanny.faceLocation(nannyLoc.clone().add(Math.cos(angle) * 5.0, 1.0 + rng.nextDouble(), Math.sin(angle) * 5.0));
+            }
+            nextDecisionMs.put(id, now + pauseMs());
+            plans.remove(id);
+            return null;
+        }
+
+        plans.put(id, new Plan(activity, target.getX(), target.getY(), target.getZ()));
         nextDecisionMs.put(id, now + WALK_ALLOWANCE_MS);
         return new Candidate(5, little, target, id());
+    }
+
+    /** How long she stops between activities, from config (default 3 to 8 seconds). */
+    private long pauseMs() {
+        int lo = DEFAULT_PAUSE_MIN_SECONDS;
+        int hi = DEFAULT_PAUSE_MAX_SECONDS;
+        if (plugin != null) {
+            lo = plugin.getConfig().getInt("Nanny.Idle.Pause_Seconds_Min", lo);
+            hi = plugin.getConfig().getInt("Nanny.Idle.Pause_Seconds_Max", hi);
+        }
+        return IdlePlan.pauseMs(rng, lo, hi);
+    }
+
+    /** A random known spot in a loaded chunk, raised by {@code up} blocks; null when none is usable. */
+    private Location pickSpot(World world, List<HomeMap.Pos> spots, int up) {
+        if (spots == null || spots.isEmpty()) return null;
+        int start = rng.nextInt(spots.size());
+        for (int i = 0; i < spots.size(); i++) {
+            HomeMap.Pos p = spots.get((start + i) % spots.size());
+            if (!world.isChunkLoaded(p.x >> 4, p.z >> 4)) continue;
+            return blockCentre(world, p.x, p.y + up, p.z);
+        }
+        return null;
     }
 
     @Override
@@ -180,20 +235,17 @@ public final class IdleTask implements NannyTask {
             Location target = new Location(world, plan.x(), plan.y(), plan.z());
             if (target == null) return Result.DONE;
 
-            if ("SLEEP".equals(plan.choice())) {
+            if (plan.activity() == Activity.SLEEP) {
                 if (!nanny.isLyingDown()) {
                     nanny.lieDown(target);
                 }
-                log(little, plan.choice(), target);
                 // Keep the plan so she stays in bed; re-decide in half a minute.
                 nextDecisionMs.put(id, now + 30_000L);
                 return Result.DONE;
             }
 
             nanny.faceLocation(target);
-            log(little, plan.choice(), target);
-            nextDecisionMs.put(id, now + IdlePolicy.pauseMs(
-                    IdlePolicy.Choice.valueOf(plan.choice()), lastRoll(id)));
+            nextDecisionMs.put(id, now + pauseMs());
             plans.remove(id);
             return Result.DONE;
         } catch (RuntimeException e) {
@@ -228,24 +280,6 @@ public final class IdleTask implements NannyTask {
         return true;
     }
 
-    /** The roll for this Nanny, started from her id so Nannies do not move in step. */
-    private int roll(UUID id) {
-        Integer roll = rolls.get(id);
-        if (roll == null) {
-            roll = id.hashCode();
-            rolls.put(id, roll);
-        }
-        int next = roll + 1;
-        rolls.put(id, next);
-        return roll;
-    }
-
-    /** The roll of the decision that was made last, without advancing it. */
-    private int lastRoll(UUID id) {
-        Integer roll = rolls.get(id);
-        return roll == null ? id.hashCode() : roll - 1;
-    }
-
     private static void addAll(List<HomeMap.Pos> into, List<HomeMap.Pos> from) {
         if (from != null) into.addAll(from);
     }
@@ -255,11 +289,13 @@ public final class IdleTask implements NannyTask {
         return world.getBlockAt(x, y, z).getLocation().add(0.5, 0.5, 0.5);
     }
 
-    private static void log(Player little, String choice, Location at) {
+    /** One line per idle decision (test-events log), so the mix of choices can be measured. */
+    private static void log(Player little, Activity activity, Location at, boolean follow) {
         if (!TestEvents.isEnabled()) return;
         TestEvents.event("nanny_idle", little == null ? null : little.getName(),
-                "choice", choice,
-                "at", at.getX() + "," + at.getY() + "," + at.getZ());
+                "activity", activity.name(),
+                "follow", String.valueOf(follow),
+                "at", at == null ? "-" : at.getBlockX() + "," + at.getBlockY() + "," + at.getBlockZ());
     }
 
     /**

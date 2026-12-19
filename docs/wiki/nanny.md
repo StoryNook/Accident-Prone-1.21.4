@@ -744,9 +744,18 @@ Code: `nanny/TrapRequestParser` (pure, tested), `nanny/house/TrapService` (order
 
 ## At home with nothing to do
 
-When no little needs anything she does not just stand still: she checks chests she has not looked into for a while, keeps a little company, potters between pieces of furniture, and lies down in a bed at night once her littles are asleep or away. She takes the nearest bed nobody is sleeping in, never the bed inside a crib, and stays in it until a little wakes or morning comes (following and home-keeping wait meanwhile). A little she picks up out of bed is woken first.
+When no little needs anything she does not just stand still. Every few seconds she picks her next activity in code (no AI is asked, and the pick reads only counts the home scanner already holds, no world scan). Real jobs that are due come first: lying down in a free bed at night once her littles are asleep or away (never the bed inside a crib), and checking a chest or furnace she has not looked into for five minutes. Her other jobs (tidying, harvesting, laundry, diapers, feeding, carrying, discipline, and anything a player or the AI asks for) have a higher priority than idling and always win.
 
-Code: `nanny/IdlePolicy` (pure, tested), `tasks/IdleTask`. Test event: `nanny_idle`.
+Otherwise she does something light, picked by weight: walk to a chest, to the furnace or crafting table, to the edge of the farm, to a door or to a bed; look around; glance at the little; or walk over to the little (more likely when they are more than 10 blocks away, or asleep). The rules:
+
+- She never does the same thing twice running, and each activity has its own cooldown (15 to 90 seconds). If everything is on cooldown the cooldowns are ignored rather than standing.
+- Standing still is only a small share (about 1 pick in 15 or fewer). After every activity she stops for a short random pause (`Nanny.Idle.Pause_Seconds_Min` to `_Max`, default 3 to 8 seconds).
+- Her menu toggles are respected: no chest visits with Tidy Chests off, no farm visits with Work by Hand off (and none at night).
+- In follow mode (when she is not out tailing) she only picks things near the little: look around, glance at them, walk over to them, or a pause.
+- Mood nudges the odds: Strict and Warden check on the little more, Sweet and Caring glance at them more.
+- Left out for now: sitting on a seat, a window, the crib and the kitchen cooking pose, because she has no cheap record of where those are.
+
+Code: `nanny/idle/IdlePlan` (pure, tested with a seeded random), `nanny/IdlePolicy` (night test), `tasks/IdleTask`. Test event: `nanny_idle` with `activity=`, `follow=` and `at=`, one line per pick, so the mix (and the share of `PAUSE`) can be counted from `test-events.log` (needs `Debug.Test_Events: true`).
 
 Each Nanny also keeps her own task state (current job, injected requests, give-up timers) in `NannyTaskArbiter`; before, all Nannies on a server shared one.
 

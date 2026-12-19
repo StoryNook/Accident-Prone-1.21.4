@@ -138,6 +138,11 @@ Nanny:
   # While she uses a chest or barrel its lid opens (with the sound) for at least a second, so you can see
   # she is in it. It is never opened under a player who has it open. false = chests stay shut.
   Chest_Lids: true
+  # Idle behaviour (code only, no AI): when nothing else needs her she wanders between points of interest at home,
+  # looks around and checks on the little. She stops for a random number of seconds between each activity.
+  Idle:
+    Pause_Seconds_Min: 3
+    Pause_Seconds_Max: 8
   # She asks claim/protection plugins first, as her owner (or the little if the owner is offline). false = never ask.
   Respect_Protection: true
   Owner_Timeout_Days: 14
