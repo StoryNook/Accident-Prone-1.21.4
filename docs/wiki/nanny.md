@@ -1054,7 +1054,7 @@ The periodic check-up of her standing orders (the section above) is separate and
 | A Laxative item, or lax food, adds | 30 units (60 s) | `Laxative.onPlayerConsume`, `FeedingAction.applyFeed` |
 | Food poisoning, and a 1 in 100 chance from a milk bucket, add | 25 units (50 s) | `Laxative.onFoodPoisoning`, `PlayerEventListener.onPlayerDrink` |
 | The intense perk (`Laxative_Intense_Duration_Multiplier`) | x2 on the item and poison paths only; the Nanny's dose (`applyFeed`) has no intense | `Laxative.applyLaxDose` |
-| Cap on stacked time | `Laxative.Max_Minutes` (default 15 = 450 units; it was fixed at 1000 units, about 33 min); every dose is `min(current + boost, cap)` | `PlayerStats.increaseLaxEffectDuration` -> `LaxMath.add` |
+| Cap on stacked time | `Laxative.Max_Minutes` (default 30 = 900 units; it was fixed at 1000 units, about 33 min); every dose is `min(current + boost, cap)` | `PlayerStats.increaseLaxEffectDuration` -> `LaxMath.add` |
 | Wait before it starts (only when nothing was running) | 125-250 units (4-8 min) from an item; 175-300 units from the Nanny's food | `Laxative.applyLaxDose`, `FeedingAction.applyFeed` |
 | Intensity | +1 per dose, capped at 10; severity `base (5-13) x (1 + (intensity - 1) x 0.4)` | `PlayerStats`, `UpdateStats` |
 

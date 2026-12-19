@@ -546,7 +546,7 @@ Nanny:
     Laxative_Redose_Gap_Minutes: 4
     # The most laxative time she herself will stack on one little (minutes, never above Laxative.Max_Minutes).
     # She gives no dose, first or repeat, that would take it past this. Where the little is does not matter.
-    Laxative_Nanny_Max_Minutes: 10
+    Laxative_Nanny_Max_Minutes: 20
     # Diaper checks: a Nanny walks to a little, checks their diaper the way a caregiver does (same
     # words as /check) and says what she found; she finds out that a change is due by checking
     # (a leaking or stuck little, or a formed rash, she notices without looking). The owner can switch
@@ -681,7 +681,7 @@ Laxative:
   # The most effect time that can be stacked on one player from every source, in minutes. Each dose adds
   # about a minute and anything beyond this is lost. It used to be fixed at about 33 minutes. A Nanny's own
   # doses stop earlier, at Nanny.Behavior.Laxative_Nanny_Max_Minutes.
-  Max_Minutes: 15
+  Max_Minutes: 30
 
 Secret_Menu:
   Binding_Diapers: true

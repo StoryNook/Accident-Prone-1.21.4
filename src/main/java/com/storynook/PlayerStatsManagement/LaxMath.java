@@ -11,9 +11,9 @@ public final class LaxMath {
     private LaxMath() {}
 
     /** The longest the effect can be stacked, from every source, unless Laxative.Max_Minutes says otherwise. */
-    public static final int DEFAULT_MAX_MINUTES = 15;
+    public static final int DEFAULT_MAX_MINUTES = 30;
     /** The longest a Nanny's own doses can stack, unless Nanny.Behavior.Laxative_Nanny_Max_Minutes says otherwise. */
-    public static final int DEFAULT_NANNY_MAX_MINUTES = 10;
+    public static final int DEFAULT_NANNY_MAX_MINUTES = 20;
     /** The cap before it became a setting (1000 units, about 33 minutes); kept for reference and tests. */
     public static final int OLD_CAP = 1000;
     /** Units in one minute. */

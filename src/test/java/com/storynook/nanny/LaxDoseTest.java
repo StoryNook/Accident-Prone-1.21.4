@@ -39,7 +39,7 @@ public class LaxDoseTest {
         PlayerStats st = new PlayerStats();
         for (int i = 0; i < 40; i++) st.increaseLaxEffectDuration(LaxMath.DOSE_ITEM);
         assertEquals(LaxMath.capUnits(), st.getLaxEffectDuration(), "40 doses cap at the configured cap, not 1200");
-        assertEquals(15 * 30, LaxMath.capUnits(), "the default is 15 minutes (30 units a minute)");
+        assertEquals(30 * 30, LaxMath.capUnits(), "the default is 30 minutes (30 units a minute)");
         st.setLaxEffectDuration(30);
         st.increaseLaxEffectDuration(LaxMath.DOSE_POISON);
         assertEquals(LaxMath.add(30, LaxMath.DOSE_POISON), st.getLaxEffectDuration());
@@ -288,7 +288,7 @@ public class LaxDoseTest {
 
     @Test
     public void herCapIsLowerAndNeverAboveTheOverallCap() {
-        assertEquals(300, LaxDosePlan.herCapUnits(LaxMath.DEFAULT_NANNY_MAX_MINUTES), "10 minutes");
+        assertEquals(600, LaxDosePlan.herCapUnits(LaxMath.DEFAULT_NANNY_MAX_MINUTES), "20 minutes");
         assertEquals(LaxMath.capUnits(), LaxDosePlan.herCapUnits(60), "capped by the overall cap");
         int her = LaxDosePlan.herCapUnits(10);
         assertNull(LaxDosePlan.doseBlocker(her - 30, her), "one more dose still fits");
