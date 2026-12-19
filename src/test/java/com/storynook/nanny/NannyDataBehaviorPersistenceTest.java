@@ -126,4 +126,19 @@ public class NannyDataBehaviorPersistenceTest {
         assertEquals(true, got.active());
         assertEquals(null, loaded.getLaxRecord(gone));
     }
+
+    @Test
+    public void diaperChecksDefaultToOnAndRoundTrip() {
+        UUID nid = UUID.randomUUID();
+        NannyData data = new NannyData(nid, UUID.randomUUID(), "TestNanny", null);
+        org.junit.jupiter.api.Assertions.assertTrue(data.isDiaperChecks());
+        data.setDiaperChecks(false);
+        data.save(dataFolder);
+        NannyData loaded = NannyData.load(nid, dataFolder, null);
+        assertNotNull(loaded);
+        org.junit.jupiter.api.Assertions.assertFalse(loaded.isDiaperChecks());
+        loaded.setDiaperChecks(true);
+        loaded.save(dataFolder);
+        org.junit.jupiter.api.Assertions.assertTrue(NannyData.load(nid, dataFolder, null).isDiaperChecks());
+    }
 }

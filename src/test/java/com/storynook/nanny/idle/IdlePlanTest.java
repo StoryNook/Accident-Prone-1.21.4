@@ -196,4 +196,30 @@ public class IdlePlanTest {
                     IdlePlan.next(free(new EnumMap<>(Activity.class), null), b));
         }
     }
+
+    @Test
+    public void rightAfterADiaperCheckSheDoesNotCheckOnOrGlanceAtTheLittle() {
+        Random rng = new Random(11);
+        IdlePlan.Snapshot checked = new IdlePlan.Snapshot(false, false, false, false, false, true, true,
+                true, true, true, true, true, 14.0, false, true, new EnumMap<>(Activity.class), null, 30_000L);
+        assertTrue(checked.justChecked());
+        assertFalse(IdlePlan.allowed(Activity.CHECK_ON_LITTLE, checked));
+        assertFalse(IdlePlan.allowed(Activity.GLANCE_AT_LITTLE, checked));
+        for (int i = 0; i < 300; i++) {
+            Activity a = IdlePlan.next(checked, rng);
+            assertNotEquals(Activity.CHECK_ON_LITTLE, a);
+            assertNotEquals(Activity.GLANCE_AT_LITTLE, a);
+        }
+    }
+
+    @Test
+    public void aDiaperCheckLongAgoOrNeverChangesNothing() {
+        IdlePlan.Snapshot old = new IdlePlan.Snapshot(false, false, false, false, false, true, true,
+                true, true, true, true, true, 14.0, false, true, new EnumMap<>(Activity.class), null,
+                IdlePlan.AFTER_CHECK_QUIET_MS);
+        assertFalse(old.justChecked());
+        assertTrue(IdlePlan.allowed(Activity.CHECK_ON_LITTLE, old));
+        assertTrue(IdlePlan.allowed(Activity.GLANCE_AT_LITTLE, old));
+        assertFalse(free(new EnumMap<>(Activity.class), null).justChecked());
+    }
 }

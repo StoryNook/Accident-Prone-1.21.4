@@ -886,6 +886,27 @@ public class NannyMenu implements Listener {
         if (pottyEscort) glow(pottyEscortItem);
         menu.setItem(28, pottyEscortItem);
 
+        // Diaper Checks (slot 34)
+        boolean checksOn = data.isDiaperChecks();
+        ItemStack checksItem = new ItemStack(Material.SPYGLASS);
+        ItemMeta checksMeta = checksItem.getItemMeta();
+        if (checksMeta != null) {
+            checksMeta.setDisplayName((checksOn ? ChatColor.GREEN : ChatColor.GRAY) + "Diaper Checks");
+            checksMeta.setLore(Arrays.asList(
+                checksOn ? ChatColor.GREEN + "✔ Enabled" : ChatColor.GRAY + "✘ Disabled",
+                ChatColor.GRAY + "Every few minutes she walks to a little,",
+                ChatColor.GRAY + "checks their diaper like a caregiver does",
+                ChatColor.GRAY + "and says what she found. She finds out",
+                ChatColor.GRAY + "that a change is due by checking.",
+                ChatColor.GRAY + "Off: she just knows, and never checks.",
+                ChatColor.YELLOW + "Click to toggle"
+            ));
+            checksMeta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ATTRIBUTES);
+            checksItem.setItemMeta(checksMeta);
+        }
+        if (checksOn) glow(checksItem);
+        menu.setItem(34, checksItem);
+
         player.openInventory(menu);
     }
 
@@ -1714,6 +1735,14 @@ public class NannyMenu implements Listener {
             data.save(plugin.getDataFolder());
             player.sendMessage("Talks in Global: "
                     + (data.isTalksInGlobal() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
+            openBehavior(player, plugin);
+            return;
+        }
+        if (clickedName != null && clickedName.equals("Diaper Checks")) {
+            data.setDiaperChecks(!data.isDiaperChecks());
+            data.save(plugin.getDataFolder());
+            player.sendMessage("Diaper checks: "
+                    + (data.isDiaperChecks() ? ChatColor.GREEN + "On" : ChatColor.RED + "Off"));
             openBehavior(player, plugin);
             return;
         }

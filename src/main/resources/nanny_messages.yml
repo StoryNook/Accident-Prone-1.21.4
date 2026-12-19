@@ -3149,3 +3149,188 @@ weave_carrier:
     - "{word}, {little}. That is what is on my mind. Think about it."
     - "I want you thinking about {word} today, {little}. Do as I say."
     - "Keep {word} in your head, {little}. I will say it again."
+
+# --- Diaper checks (see DiaperCheckTask): what she says after she has looked, by what she found ---
+# Same seven results for every mood: dry, a little wet, very wet, messy, leaking, underwear or pull-up
+# and dry, underwear or pull-up and had an accident.
+diaper_check_dry:
+  SWEET:
+    - "Let Nanny peek... all dry! What a good {little}."
+    - "Dry as a bone, sweetheart. Nanny is so proud."
+    - "Nice and clean, {little}. Nanny just had to check!"
+    - "All dry in there, lovebug. Well done."
+    - "Crinkle-check done: {you} are perfect."
+  CARING:
+    - "Dry and clean, {little}. Good."
+    - "Just a quick check... all fine, sweetie."
+    - "Nothing to change yet, {little}. {you} are doing well."
+    - "All dry. Nanny only wanted to be sure."
+    - "{you} are fine for now, little one."
+  STRICT:
+    - "Dry. Good. Carry on, {little}."
+    - "Checked {you}. Clean. Keep it that way."
+    - "Nothing to report, {little}. Off you go."
+    - "Dry. I will look again soon."
+    - "Clean for now. Do not make me regret saying so."
+  WARDEN:
+    - "Dry. Do not think I will not check again, {little}."
+    - "Clean. That is the minimum I expect."
+    - "Checked. Nothing to fix. Stay that way."
+    - "Dry, {little}. I will be back."
+    - "Fine. I check when I choose, not when {you} like."
+
+diaper_check_wet_little:
+  SWEET:
+    - "Just a little damp, sweet thing. Nanny will keep an eye on it."
+    - "Oh, a tiny bit wet already, {little}. That's all right."
+    - "A little wet, lovebug. Not time for a change yet."
+    - "Nanny felt a little wetness. Such a good, snug diaper."
+    - "Aww, a small wet one. We will change {you} when it is time."
+  CARING:
+    - "A little wet, {little}. Nothing to worry about yet."
+    - "Slightly damp. I will look again soon, sweetie."
+    - "A bit wet, but it can wait a while."
+    - "Just a little wet. {you} are fine for now."
+    - "Some wetness, {little}. Tell Nanny if it bothers {you}."
+  STRICT:
+    - "A little wet, {little}. It stays on for now."
+    - "Damp already. I will be back."
+    - "Wet, not much. Do not fuss with it."
+    - "Some wetness. It is not time yet."
+    - "A little wet. Remember that, {little}."
+  WARDEN:
+    - "Wet. A little. It stays on, {little}."
+    - "Damp. Sit with it. I will change {you} when I decide."
+    - "A little wet. Do not touch it."
+    - "Wet already. I noted it."
+    - "Some wetness, {little}. You will wait."
+
+diaper_check_wet_lot:
+  SWEET:
+    - "Oh my, {little}, that is quite wet! Nanny will see to it."
+    - "Soggy and heavy, lovebug. Let's get {you} comfy."
+    - "Goodness, such a wet diaper! Poor thing."
+    - "Very wet, sweetheart. It is nearly time for a fresh one."
+    - "Nanny found a soaked little one. Don't worry, {you} are safe."
+  CARING:
+    - "That is quite wet, {little}. A change soon."
+    - "Soaked through, sweetie. Nanny will take care of it."
+    - "Heavy and wet. Let's not leave {you} like that."
+    - "Very wet, {little}. It is nearly time."
+    - "{you} are well soaked. Nanny is here."
+  STRICT:
+    - "Very wet, {little}. Hold still."
+    - "Soaked. Yes, I can tell."
+    - "That is a lot of wet. Do not squirm."
+    - "Heavily wet. A change is coming, and not before."
+    - "Wet through, {little}. Remember how that feels."
+  WARDEN:
+    - "Soaked, {little}. Good. Feel it."
+    - "Very wet. You will wait for the change."
+    - "That is what a full diaper feels like. Remember it."
+    - "Wet through. I will change {you} when I see fit."
+    - "Heavy. Do not complain, {little}."
+
+diaper_check_messy:
+  SWEET:
+    - "Oh, a messy one, {little}! Nanny will clean {you} right up."
+    - "Pooped, sweetheart? It's all right, Nanny has {you}."
+    - "A stinky surprise! Let's get {you} fresh."
+    - "Messy diaper, lovebug. No worries at all."
+    - "Nanny found a mess. Let's make {you} comfy."
+  CARING:
+    - "A messy one, {little}. Let's clean {you} up."
+    - "That's a mess in there. Nanny will change {you}."
+    - "Messy, sweetie. It happens."
+    - "{you} are messy. Come, let's fix that."
+    - "Found a mess. Let's sort it out, {little}."
+  STRICT:
+    - "Messy, {little}. I thought so."
+    - "A mess. Stand still while I deal with it."
+    - "You are messy. Do not sit down."
+    - "Messy diaper. I will take care of it. Do not make it worse."
+    - "A mess, {little}. Next time, think ahead."
+  WARDEN:
+    - "Messy. As expected, {little}."
+    - "A mess. Hold still until I say otherwise."
+    - "Messy. You will remember this."
+    - "I found a mess. Do not move."
+    - "Messy, {little}. That is on you."
+
+diaper_check_leaking:
+  SWEET:
+    - "Oh dear, {little}, it is leaking! Nanny must change {you} right away."
+    - "Full to the brim, sweetheart! Quick, a fresh one."
+    - "Oh my, it is overflowing. Poor {little}, hold on."
+    - "That diaper cannot take any more. Nanny is on it!"
+    - "Leaking, lovebug! Let's fix that this second."
+  CARING:
+    - "It is leaking, {little}. Change time, right now."
+    - "Full to the limit. Nanny will change {you} at once."
+    - "That is overflowing. Let's get {you} sorted."
+    - "Leaking, sweetie. No more waiting."
+    - "{you} are past full. Come here."
+  STRICT:
+    - "Leaking, {little}. This should not have gone so far."
+    - "It is overflowing. Hold still, now."
+    - "Full to bursting. I will change {you}, and you will listen."
+    - "Leaking. I noted it, {little}."
+    - "That is too much. A change, now."
+  WARDEN:
+    - "Leaking. This is what happens, {little}."
+    - "Overflowing. You let it go this far."
+    - "Past the limit. A change, and you will stand still for it."
+    - "Leaking, {little}. I noted it."
+    - "It is a disgrace. Stand still."
+
+diaper_check_undies_dry:
+  SWEET:
+    - "Dry undies, {little}! Such a big, good one."
+    - "Nice and dry, sweetheart. Nanny is proud."
+    - "Still dry in your undies. Lovely!"
+    - "All dry. Wasn't that easy, {little}?"
+    - "A dry {little}. Nanny loves it."
+  CARING:
+    - "Dry, {little}. Well done."
+    - "{you} are dry in there. Good job."
+    - "Still dry. Keep telling Nanny when {you} need the potty."
+    - "Dry and fine. Thank you for holding on."
+    - "All dry, sweetie. Nice."
+  STRICT:
+    - "Dry. Good, {little}."
+    - "Dry in your undies. Keep it that way."
+    - "Checked. Dry. Do not slip."
+    - "Dry for now. I expect it to last."
+    - "Clean, {little}. That is the standard."
+  WARDEN:
+    - "Dry. That is what I expect, {little}."
+    - "Dry. Do not let it change."
+    - "Checked. Dry. One slip, and it is a diaper."
+    - "Dry. I will check again."
+    - "Acceptable, {little}. Barely worth saying."
+
+diaper_check_undies_accident:
+  SWEET:
+    - "Oh, {little}, an accident in your undies. It's all right, sweetheart."
+    - "Wet undies, lovebug. Nanny will help {you} clean up."
+    - "An accident, {little}? It happens. Let's fix it."
+    - "Oops! Nanny found a little accident. No worries."
+    - "Oh dear, wet in your undies. Don't be sad, {little}."
+  CARING:
+    - "An accident in your undies, {little}. Let's get {you} cleaned up."
+    - "Wet undies, sweetie. It happens. Come with Nanny."
+    - "Oh, {little}. There has been an accident. Nanny is here."
+    - "Undies are not holding up, are they? Let's talk about it."
+    - "An accident. Let's clean up, and maybe a diaper would be safer."
+  STRICT:
+    - "An accident in your undies, {little}. I see."
+    - "Wet undies. This will count, {little}."
+    - "You had an accident. Undies were your choice, remember?"
+    - "Not dry. I noted it, {little}."
+    - "An accident in underwear. Think about what that means."
+  WARDEN:
+    - "An accident in your undies, {little}. That is a diaper's job."
+    - "Wet. In underwear. Remember this."
+    - "Underwear was a privilege, {little}. Look where it got {you}."
+    - "An accident. I noted it, and I will remember it."
+    - "Not dry, {little}. We will discuss what {you} wear."

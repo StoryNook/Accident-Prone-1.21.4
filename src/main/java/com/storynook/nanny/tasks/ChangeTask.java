@@ -101,6 +101,12 @@ public final class ChangeTask implements NannyTask {
             return null;
         }
         if (!needsChange && stuck(little)) needsChange = true;
+        // She finds out that an ordinary change is due by checking (see DiaperCheckTask). What she
+        // notices without looking (it leaks, the little is stuck, a rash has formed) and a diaper
+        // punishment (it wants 100/100) are not held back; with the toggle off she just knows.
+        if (needsChange && engine != null && !stats.isDiaperPunishment() && mustCheckFirst(data, stats, little)) {
+            needsChange = false;
+        }
         // The delayed change (a punishment): she waits an extra while before the change; a hyper mess,
         // a formed rash and a change by hand are not held back (see ChangeDelay). A put-back is not delayed.
         if (plugin != null && engine != null
@@ -304,6 +310,12 @@ public final class ChangeTask implements NannyTask {
     private boolean canProvide(NannyData data) {
         return plugin != null && plugin.isProvidedSuppliesEnabled() && data.getMoodTier() != null
                 && plugin.getProvidedSuppliesMoods().contains(data.getMoodTier().name());
+    }
+
+    /** Whether she has to look at this little before she changes them (see DiaperCheckWiring#mustCheckFirst). */
+    private boolean mustCheckFirst(NannyData data, PlayerStats stats, Player little) {
+        com.storynook.nanny.DiaperCheckWiring checks = engine.getDiaperChecks();
+        return checks != null && plugin != null && checks.mustCheckFirst(data, little, stats);
     }
 
     private static boolean stuck(Player little) {

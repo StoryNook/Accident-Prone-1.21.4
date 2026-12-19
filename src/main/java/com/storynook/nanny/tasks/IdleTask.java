@@ -34,7 +34,8 @@ import org.bukkit.entity.Player;
  * away. While she is walking to a spot {@code evaluate} keeps returning the
  * same candidate so the arbiter does not start walking her somewhere else.
  * Anything with a higher priority (care, jobs, requests from chat or the AI)
- * pre-empts all of this.
+ * pre-empts all of this. Right after a diaper check she does not walk over to "check on" the
+ * little or glance at them (see {@link IdlePlan.Snapshot#justChecked}): she just did.
  */
 public final class IdleTask implements NannyTask {
 
@@ -148,7 +149,8 @@ public final class IdleTask implements NannyTask {
                 map.count(HomeMap.Kind.FURNACE) + map.count(HomeMap.Kind.CRAFTING_TABLE) > 0,
                 map.count(HomeMap.Kind.FARMLAND) > 0, map.count(HomeMap.Kind.DOOR) > 0,
                 map.count(HomeMap.Kind.BED) > 0,
-                distanceToLittle, little.isSleeping(), strict, since, mem.last);
+                distanceToLittle, little.isSleeping(), strict, since, mem.last,
+                engine.getDiaperChecks() == null ? Long.MAX_VALUE : engine.getDiaperChecks().sinceAnyCheckMs(id));
         Activity activity = IdlePlan.next(snap, rng);
 
         Location target = null;

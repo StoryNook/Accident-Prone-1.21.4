@@ -60,6 +60,9 @@ public final class TableDestination implements CarryDestination {
             com.storynook.nanny.NannyCareEngine engine = plugin == null || plugin.getNannyManager() == null
                     ? null : plugin.getNannyManager().getCareEngine();
             if (engine != null && !stats.isDiaperPunishment() && !engine.shouldChangeLittle(data, stats, little)) return -1;
+            // She finds out that a change is due by checking (see DiaperCheckTask): no carrying before she has looked.
+            if (engine != null && !stats.isDiaperPunishment() && engine.getDiaperChecks() != null
+                    && engine.getDiaperChecks().mustCheckFirst(data, little, stats)) return -1;
         } catch (RuntimeException e) {
             // keep the old behaviour when the check itself fails
         }

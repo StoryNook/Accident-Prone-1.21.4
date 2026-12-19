@@ -95,6 +95,8 @@ public final class IdlePlan {
      * @param strict           her mood is Strict or Warden
      * @param sinceMs          milliseconds since she last did each activity (missing = not yet)
      * @param last             the activity she did last, or null
+     * @param sinceDiaperCheckMs milliseconds since she last checked a diaper (negative or huge: not lately);
+     *                         right after one she does not walk over to "check on" the little or glance at them
      */
     public record Snapshot(boolean followMode, boolean night, boolean littlesSettled,
                            boolean hasFreeBed, boolean hasStaleStorage,
@@ -102,7 +104,29 @@ public final class IdlePlan {
                            boolean hasStorage, boolean hasKitchen, boolean hasFarm,
                            boolean hasDoor, boolean hasBedSpot,
                            double littleDistance, boolean littleAsleep, boolean strict,
-                           Map<Activity, Long> sinceMs, Activity last) {}
+                           Map<Activity, Long> sinceMs, Activity last, long sinceDiaperCheckMs) {
+
+        /** A snapshot with no diaper check lately. */
+        public Snapshot(boolean followMode, boolean night, boolean littlesSettled,
+                        boolean hasFreeBed, boolean hasStaleStorage,
+                        boolean tidyOn, boolean handWorkOn,
+                        boolean hasStorage, boolean hasKitchen, boolean hasFarm,
+                        boolean hasDoor, boolean hasBedSpot,
+                        double littleDistance, boolean littleAsleep, boolean strict,
+                        Map<Activity, Long> sinceMs, Activity last) {
+            this(followMode, night, littlesSettled, hasFreeBed, hasStaleStorage, tidyOn, handWorkOn,
+                    hasStorage, hasKitchen, hasFarm, hasDoor, hasBedSpot, littleDistance, littleAsleep,
+                    strict, sinceMs, last, Long.MAX_VALUE);
+        }
+
+        /** She has just looked at a little's diaper (see {@link IdlePlan#AFTER_CHECK_QUIET_MS}). */
+        public boolean justChecked() {
+            return sinceDiaperCheckMs >= 0 && sinceDiaperCheckMs < AFTER_CHECK_QUIET_MS;
+        }
+    }
+
+    /** After a diaper check she does not walk over to check on the little, or glance at them, for this long. */
+    public static final long AFTER_CHECK_QUIET_MS = 120_000L;
 
     /** The little counts as "near" for looking at them within this many blocks. */
     public static final double NEAR = 16.0;
@@ -137,9 +161,9 @@ public final class IdlePlan {
             case LOOK_AROUND:
                 return true;
             case GLANCE_AT_LITTLE:
-                return littleNear;
+                return littleNear && !s.justChecked();
             case CHECK_ON_LITTLE:
-                return littleThere && s.littleDistance() > TOO_CLOSE
+                return littleThere && !s.justChecked() && s.littleDistance() > TOO_CLOSE
                         && (!s.followMode() || s.littleDistance() <= NEAR);
             case PAUSE:
                 return true;

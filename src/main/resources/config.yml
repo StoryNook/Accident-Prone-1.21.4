@@ -544,6 +544,22 @@ Nanny:
     # The most laxative time she herself will stack on one little (minutes, never above Laxative.Max_Minutes).
     # She gives no dose, first or repeat, that would take it past this. Where the little is does not matter.
     Laxative_Nanny_Max_Minutes: 10
+    # Diaper checks: a Nanny walks to a little, checks their diaper the way a caregiver does (same
+    # words as /check) and says what she found; she finds out that a change is due by checking
+    # (a leaking or stuck little, or a formed rash, she notices without looking). The owner can switch
+    # it off per Nanny in her Behavior tab (Diaper Checks). This is the server switch.
+    Diaper_Checks_Enabled: true
+    # Minutes between two checks of one little, by mood (each Nanny and little get up to 20 percent
+    # more or less, so Nannies do not check in step). A reason brings a check sooner: the little asked,
+    # talked about the potty or an accident, was told to hold it or use the diaper, or the diaper has
+    # reached her change threshold; a laxative at work or a diaper punishment halves the wait.
+    Diaper_Check_Minutes_Sweet: 6
+    Diaper_Check_Minutes_Caring: 5
+    Diaper_Check_Minutes_Strict: 4
+    Diaper_Check_Minutes_Warden: 3
+    # The least number of seconds between two checks of the same little, whatever the reason
+    # (a little who asks to be checked waits at most 15 seconds).
+    Diaper_Check_Min_Gap_Seconds: 90
     # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
     # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
     # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per

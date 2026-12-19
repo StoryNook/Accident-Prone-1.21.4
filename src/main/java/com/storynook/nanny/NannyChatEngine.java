@@ -511,6 +511,7 @@ public class NannyChatEngine implements Listener {
         boolean farmHandled = false;
         boolean buildHandled = false;
         boolean diaperOrderHandled = false;
+        boolean checkAskHandled = false;
         for (Map.Entry<UUID, NannyEntity> entry : manager.getActiveNannies().entrySet()) {
             UUID nannyUUID = entry.getKey();
             NannyEntity nanny = entry.getValue();
@@ -706,6 +707,29 @@ public class NannyChatEngine implements Listener {
                 }
             } catch (RuntimeException e) {
                 plugin.getLogger().warning("[NannyChat] ore request failed: " + e);
+            }
+            // Diaper check: "check me", "check my diaper", "am I wet". Plain code, no AI: the first Nanny
+            // who hears it notes it and walks over to check (DiaperCheckTask), and her line for what she
+            // finds is the answer. Talk about the potty or an accident only makes the next check come sooner.
+            try {
+                NannyCareEngine checkEngine = manager.getCareEngine();
+                DiaperCheckWiring checks = checkEngine == null ? null : checkEngine.getDiaperChecks();
+                if (checks != null && checks.enabled(data) && !isSyntheticPrompt(message)
+                        && data.relationshipOf(speaker.getUniqueId()) != SpeakerRelationship.VISITOR) {
+                    if (DiaperCheckAsk.asksForCheck(message)) {
+                        if (!checkAskHandled) {
+                            checkAskHandled = true;
+                            checks.noteAsked(data, speaker);
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_check_request", speaker.getName());
+                            }
+                        }
+                        continue;
+                    }
+                    if (DiaperCheckAsk.pottyTalk(message)) checks.notePottyTalk(data, speaker);
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[NannyChat] diaper check request failed: " + e);
             }
             // Diapers to order: "make 10 diapers", "stop making diapers", "how many diapers are
             // left to make". Plain code, no AI. Only the owner or one of her littles.
@@ -1316,6 +1340,11 @@ public class NannyChatEngine implements Listener {
         if (!isSyntheticPrompt(rawUserMessage) && data.relationshipOf(speaker.getUniqueId()) == SpeakerRelationship.LITTLE
                 && PermissionLedger.askedAbout(cleanPlayerText(rawUserMessage)) == PermissionLedger.Subject.POTTY) {
             PottyAnswer.Answer decided = PermissionWiring.answerPotty(plugin, data, speaker);
+            // Told to hold it or to use the diaper: a reason to look at the diaper soon.
+            if (decided != null && decided.isDenial() && manager.getCareEngine() != null
+                    && manager.getCareEngine().getDiaperChecks() != null) {
+                manager.getCareEngine().getDiaperChecks().noteRefusedPotty(data, speaker);
+            }
             if (decided != null && data.getChatTier() != NannyData.ChatTier.AI) {
                 String line = pickBasicLine(decided.category, data);
                 if (line != null) {
@@ -1795,6 +1824,30 @@ public class NannyChatEngine implements Listener {
         String line = pickBasicLine(category, data);
         if (line == null) return;
         broadcastAimed(nanny, data, applyPlaceholders(line, little, data), little);
+    }
+
+    /**
+     * Her line after a diaper check, in her mood's voice, aimed at the little that was checked (so the
+     * chat room and Local rules apply like for any of her lines). Written lines for every tier; the AI
+     * tier may phrase it herself when {@code aiMayPhrase} (there was something to clean up), which
+     * keeps a clean check from costing a model call. Silent when chat is off or the mood has no line.
+     */
+    public void speakCheckResult(NannyEntity nanny, NannyData data, Player little, String category, boolean aiMayPhrase) {
+        if (nanny == null || data == null || little == null || category == null) return;
+        if (!data.isChatEnabled() || !isAllowedSpeaker(little, data)) return;
+        long now = System.currentTimeMillis();
+        String tk = data.getNannyUUID() + ":diaper_check:" + little.getUniqueId();
+        Long last = triggerThrottle.get(tk);
+        if (last != null && (now - last) < 20_000L) return;
+        triggerThrottle.put(tk, now);
+        lastResponse.put(data.getNannyUUID(), now);
+        if (aiMayPhrase && data.getChatTier() == NannyData.ChatTier.AI) {
+            fireEventReaction(little, data.getNannyUUID(), category);
+            return;
+        }
+        String line = pickBasicLine(category, data);
+        if (line == null) return;
+        broadcastAimed(nanny, data, basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false), little);
     }
 
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */
@@ -2922,6 +2975,20 @@ public class NannyChatEngine implements Listener {
         if (category != null && category.startsWith("toilet_success")) {
             return " (They used the toilet, and you allowed it: you took them there or gave permission."
                  + " This is good behaviour: do not scold them; a brief word of approval in your own voice.)";
+        }
+        if (category != null && category.startsWith("diaper_check")) {
+            // The result is in the category name: she just looked at their diaper, in person.
+            String found = switch (category) {
+                case "diaper_check_wet_little" -> "a little wet";
+                case "diaper_check_wet_lot" -> "very wet, soaked";
+                case "diaper_check_messy" -> "messy";
+                case "diaper_check_leaking" -> "leaking, full to the limit";
+                case "diaper_check_undies_accident" -> "had an accident, and they are only in underwear or a pull-up";
+                case "diaper_check_undies_dry" -> "dry, in underwear or a pull-up";
+                default -> "clean and dry";
+            };
+            return " (You just checked their diaper yourself, and found it " + found + ". Say one short sentence about"
+                 + " what you found, in your own voice. Do not promise anything you cannot do right now.)";
         }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {

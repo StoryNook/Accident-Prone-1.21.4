@@ -86,7 +86,7 @@ public final class PromptPlan {
 
     private static final String[] ACCIDENT_EVENTS = {"accident_reaction", "bedwetting_reaction"};
     private static final String[] DIAPER_EVENTS = {"accident_reaction", "bedwetting_reaction", "changed_", "equipped_", "change_",
-            "pants_", "toilet_", "potty_", "keyword_wet", "keyword_messy", "care_reminder", "bound_in_diaper", "check_up"};
+            "pants_", "toilet_", "potty_", "keyword_wet", "keyword_messy", "care_reminder", "bound_in_diaper", "check_up", "diaper_check"};
     private static final String[] PUNISH_EVENTS = {"punishment_", "bound_in_diaper", "force_fed", "leashed", "leash_", "hypnotized",
             "toilet_blocked", "pants_", "crib_nap", "mercy_", "binding_removed", "check_up", "change_delay", "change_refused",
             "accident_reaction", "bedwetting_reaction", "potty_disobeyed", "changed_self"};

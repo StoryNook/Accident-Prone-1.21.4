@@ -1368,6 +1368,12 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));
         globalConfig.put("Nanny_Behavior_Change_Delay_Duration_Minutes", config.getInt("Nanny.Behavior.Change_Delay_Duration_Minutes", 20));
         globalConfig.put("Nanny_Behavior_Change_Delay_Allow_Rash", config.getBoolean("Nanny.Behavior.Change_Delay_Allow_Rash", false));
+        globalConfig.put("Nanny_Behavior_Diaper_Checks_Enabled", config.getBoolean("Nanny.Behavior.Diaper_Checks_Enabled", true));
+        globalConfig.put("Nanny_Behavior_Diaper_Check_Minutes_Sweet", config.getInt("Nanny.Behavior.Diaper_Check_Minutes_Sweet", 6));
+        globalConfig.put("Nanny_Behavior_Diaper_Check_Minutes_Caring", config.getInt("Nanny.Behavior.Diaper_Check_Minutes_Caring", 5));
+        globalConfig.put("Nanny_Behavior_Diaper_Check_Minutes_Strict", config.getInt("Nanny.Behavior.Diaper_Check_Minutes_Strict", 4));
+        globalConfig.put("Nanny_Behavior_Diaper_Check_Minutes_Warden", config.getInt("Nanny.Behavior.Diaper_Check_Minutes_Warden", 3));
+        globalConfig.put("Nanny_Behavior_Diaper_Check_Min_Gap_Seconds", config.getInt("Nanny.Behavior.Diaper_Check_Min_Gap_Seconds", 90));
         globalConfig.put("Nanny_Behavior_Check_Up_Seconds", config.getInt("Nanny.Behavior.Check_Up_Seconds", 45));
         globalConfig.put("Nanny_Behavior_Check_Up_Escape_Score", config.getInt("Nanny.Behavior.Check_Up_Escape_Score", -3));
         globalConfig.put("Nanny_Behavior_Crib_Nap_Seconds", config.getInt("Nanny.Behavior.Crib_Nap_Seconds", 180));
@@ -1778,6 +1784,43 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
     }, 0L, 20L);  // Update every second (20 ticks)
   }
 
+  /**
+   * The words a check shows for a diaper ("Wet", "Soaked", "Leaking", "Dirty", "Full", "Blowout", both
+   * joined by "And", or "Clean"). Shared by the /check command, the sneak right-click and the Nanny's check.
+   */
+  public static String diaperStateText(int wetness, int fullness) {
+    String wetState = "";
+    String fullnessState = "";
+    if (wetness >= 100) {
+        wetState = ChatColor.YELLOW + "Leaking";
+    } else if (wetness > 50) {
+        wetState = ChatColor.YELLOW + "Soaked";
+    } else if (wetness > 1) {
+        wetState = ChatColor.YELLOW + "Wet";
+    }
+    if (fullness >= 100) {
+        fullnessState = ChatColor.GREEN + "Blowout";
+    } else if (fullness > 50) {
+        fullnessState = ChatColor.GREEN + "Full";
+    } else if (fullness > 1) {
+        fullnessState = ChatColor.GREEN + "Dirty";
+    }
+    if (wetState.isEmpty() && fullnessState.isEmpty()) return "Clean";
+    return wetState.isEmpty() ? fullnessState :
+           fullnessState.isEmpty() ? wetState :
+           wetState + ChatColor.WHITE + " And " + fullnessState;
+  }
+
+  /**
+   * A Nanny checked this little: the same title the checked player gets when a caregiver does it
+   * ("<name> Just checked you."). The checker's own title is not shown: she is not a player.
+   */
+  public void noteCheckedByNanny(String nannyName, Player target) {
+    if (target == null) return;
+    String name = ChatColor.stripColor(nannyName == null ? "Nanny" : nannyName);
+    target.sendTitle(ChatColor.GOLD + name, ChatColor.AQUA +" Just checked you.", 10, 20, 10);
+  }
+
   public void CheckLittles(Player player, PlayerStats stats, Player target){
     if (stats != null) {
         // Check for target player argument and optional validation
@@ -1786,34 +1829,7 @@ public Boolean parseBooleanValue(Object value, Boolean defaultValue) {
         
         if (stats != null) {
             image = ScoreBoard.getUnderwearStatus((int)stats.getDiaperWetness(), (int)stats.getDiaperFullness(), (int)stats.getUnderwearType(), stats.getUnderwearDesign(), 2);
-            String wetState = "";
-            String fullnessState = "";
-            
-            int wetness = (int)stats.getDiaperWetness();
-            int fullness = (int)stats.getDiaperFullness();
-            
-            if (wetness >= 100) {
-                wetState = ChatColor.YELLOW + "Leaking";
-            } else if (wetness > 50) {
-                wetState = ChatColor.YELLOW + "Soaked";
-            } else if (wetness > 1) {
-                wetState = ChatColor.YELLOW + "Wet";
-            }
-            
-            if (fullness >= 100) {
-                fullnessState = ChatColor.GREEN + "Blowout";
-            } else if (fullness > 50) {
-                fullnessState = ChatColor.GREEN + "Full";
-            } else if (fullness > 1) {
-                fullnessState = ChatColor.GREEN + "Dirty";
-            }
-            
-            state = wetState.isEmpty() ? fullnessState : 
-                   fullnessState.isEmpty() ? wetState : 
-                   wetState + ChatColor.WHITE + " And " + fullnessState;
-            if (wetState.isEmpty() && fullnessState.isEmpty()) {
-              state = "Clean";
-            }
+            state = diaperStateText((int)stats.getDiaperWetness(), (int)stats.getDiaperFullness());
             player.sendTitle(image, state, 10, 20, 10);
             if (player != target) {
               target.sendTitle(ChatColor.GOLD + player.getName(), ChatColor.AQUA +" Just checked you.", 10, 20, 10);

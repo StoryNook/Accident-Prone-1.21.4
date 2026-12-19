@@ -102,6 +102,7 @@ public class NannyData {
     private boolean miningHelp;
     /** Whether she slowly tidies what is already in the chests when she has nothing else to do. */
     private boolean tidyChests;
+    private boolean diaperChecks;
     /** Whether she talks in nearby chat (Local / plain chat). Off: she stays out of it and uses the private room if she can. */
     private boolean talksInLocal = true;
     /** Whether she may answer in channels without a distance (Global and the like). */
@@ -259,6 +260,7 @@ public class NannyData {
         this.seekEnabled = true;
         this.miningHelp = true;
         this.tidyChests = true;
+        this.diaperChecks = true;
         this.handWork = true;
         Object bedtimeObj = globalConfig.getOrDefault("Nanny_Default_Bedtime", true);
         this.bedtimeEnabled = !Boolean.FALSE.equals(bedtimeObj);
@@ -449,6 +451,7 @@ public class NannyData {
         config.set("buildPlan", buildPlan);
         config.set("miningHelp", miningHelp);
         config.set("tidyChests", tidyChests);
+        config.set("diaperChecks", diaperChecks);
         config.set("talksInLocal", talksInLocal);
         config.set("talksInGlobal", talksInGlobal);
         config.set("handWork", handWork);
@@ -693,6 +696,7 @@ public class NannyData {
         data.buildPlan = config.getString("buildPlan", "");
         data.miningHelp = config.getBoolean("miningHelp", true);
         data.tidyChests = config.getBoolean("tidyChests", true);
+        data.diaperChecks = config.getBoolean("diaperChecks", true);
         data.talksInLocal = config.getBoolean("talksInLocal", true);
         data.talksInGlobal = config.getBoolean("talksInGlobal", false);
         data.handWork = config.getBoolean("handWork", true);
@@ -1160,6 +1164,9 @@ public class NannyData {
     /** Whether she slowly tidies what is already in the chests when she has nothing else to do. */
     public boolean isTidyChests() { return tidyChests; }
     public void setTidyChests(boolean v) { this.tidyChests = v; }
+    /** Whether she checks her littles' diapers now and then and finds out they need changing by checking. */
+    public boolean isDiaperChecks() { return diaperChecks; }
+    public void setDiaperChecks(boolean v) { this.diaperChecks = v; }
     public boolean isTalksInLocal() { return talksInLocal; }
     public void setTalksInLocal(boolean v) { this.talksInLocal = v; }
     public boolean isTalksInGlobal() { return talksInGlobal; }

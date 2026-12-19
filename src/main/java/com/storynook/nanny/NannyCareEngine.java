@@ -99,11 +99,14 @@ public class NannyCareEngine {
 
     /** The periodic double check of what she has set up (see CheckUp). */
     private final CheckUpWiring checkUp;
+    /** Her diaper checks: when each is due and what she found out (see DiaperCheckPlan). */
+    private final DiaperCheckWiring diaperChecks;
 
     public NannyCareEngine(Plugin plugin, NannyManager manager, NannyInventoryManager inventoryManager) {
         this.plugin = plugin;
         this.manager = manager;
         this.checkUp = new CheckUpWiring(plugin, manager);
+        this.diaperChecks = new DiaperCheckWiring(plugin);
         this.inventoryManager = inventoryManager;
         this.needIcon = new NannyNeedIcon(plugin);
         // Phase B Tasks 13–16: route all four care behaviors through the arbiter.
@@ -163,6 +166,8 @@ public class NannyCareEngine {
         arbiter.register(new com.storynook.nanny.tasks.TrapReleaseTask(plugin, this));
         // Phase C Task 21: passive discipline pulse at lowest priority.
         arbiter.register(new DisciplineTask(plugin, this));
+        // She checks a little's diaper now and then (priority 56: above house work and idling).
+        arbiter.register(new com.storynook.nanny.tasks.DiaperCheckTask(plugin, this));
     }
 
     // ---------------------------------------------------------------
@@ -177,6 +182,9 @@ public class NannyCareEngine {
 
     public NannyManager getManager() { return manager; }
 
+    /** Her diaper checks (when they are due, what she found out). */
+    public DiaperCheckWiring getDiaperChecks() { return diaperChecks; }
+
     public NannyTaskArbiter getArbiter() { return arbiter; }
 
     /** The crib destination (bedtime, naps, punishment naps); null before the engine is set up. */
@@ -185,6 +193,7 @@ public class NannyCareEngine {
     /** Drops the arbiter state (active task, injected tasks, cooldowns) of a despawned Nanny. */
     public void forgetNanny(UUID nannyUUID) {
         checkUp.forget(nannyUUID);
+        diaperChecks.forget(nannyUUID);
         arbiter.removeNanny(nannyUUID);
         gaze.forget(nannyUUID);
         if (makeDiapersTask != null) makeDiapersTask.forget(nannyUUID);
