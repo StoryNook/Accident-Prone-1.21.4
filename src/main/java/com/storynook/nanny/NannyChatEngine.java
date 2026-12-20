@@ -2440,7 +2440,7 @@ public class NannyChatEngine implements Listener {
         final String model = configString("Nanny_Chat_AI_Model", "gpt-4o-mini");
         final int capMs = Math.max(500, configInt("Nanny_Chat_AI_Trigger_Rewrite_Timeout_Ms", 3000));
         final Object effort = plugin.getGlobalConfig().get("Nanny_Chat_AI_Reasoning_Effort");
-        final String body = withReasoningEffort(TriggerRewrite.requestBody(model, word, original),
+        final String body = withReasoningEffort(TriggerRewrite.requestBody(model, word, original, plugin.getNannyWordPhrases()),
                 effort == null ? "" : effort.toString());
         final String who = com.storynook.debug.TestNames.of(little);
         final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -2485,7 +2485,7 @@ public class NannyChatEngine implements Listener {
                             String raw = extractAssistantContent(reply.body);
                             recordAiRequest(data, userMessage, model, providerBody, raw, reply.latencyMs, "weave_rewrite");
                             edited = TriggerRewrite.clean(raw);
-                            TriggerRewrite.Verdict v = TriggerRewrite.check(word, original, edited, languageGuard::violates);
+                            TriggerRewrite.Verdict v = TriggerRewrite.check(word, original, edited, languageGuard::violates, plugin.getNannyWordPhrases());
                             outcome = v.outcome();
                             if (!v.accepted()) edited = null;
                         } else {

@@ -41,18 +41,30 @@ public final class TriggerRewrite {
 
     /** The user message of the rewrite call. */
     public static String userMessage(String word, String line) {
-        return "Word: " + word + "\nLine: " + line;
+        return userMessage(word, line, null);
+    }
+
+    /** The same, plus (when the word has approved phrasings and is not allowed bare) the forms it must be used in. */
+    public static String userMessage(String word, String line, WordPhrases phrases) {
+        String msg = "Word: " + word + "\nLine: " + line;
+        if (phrases != null && !phrases.phrasesFor(word).isEmpty() && !phrases.anyUseFits(word))
+            msg += "\nUse it as one of: " + String.join(", ", phrases.phrasesFor(word));
+        return msg;
     }
 
     /** The request body (model, two messages, low max_tokens and temperature); the caller adds the reasoning effort. */
     public static String requestBody(String model, String word, String line) {
+        return requestBody(model, word, line, null);
+    }
+
+    public static String requestBody(String model, String word, String line, WordPhrases phrases) {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
         body.addProperty("temperature", TEMPERATURE);
         body.addProperty("max_tokens", MAX_TOKENS);
         JsonArray messages = new JsonArray();
         messages.add(message("system", SYSTEM));
-        messages.add(message("user", userMessage(word, line)));
+        messages.add(message("user", userMessage(word, line, phrases)));
         body.add("messages", messages);
         return body.toString();
     }
@@ -101,6 +113,11 @@ public final class TriggerRewrite {
      * @param foul true when a line holds a listed foul word (the same guard the replies pass)
      */
     public static Verdict check(String word, String original, String edited, Predicate<String> foul) {
+        return check(word, original, edited, foul, null);
+    }
+
+    /** As above; with phrases, the word must also sit inside one of its approved phrasings (reason "phrasing"), checked last. */
+    public static Verdict check(String word, String original, String edited, Predicate<String> foul, WordPhrases phrases) {
         if (word == null || word.isBlank() || original == null || original.isBlank()) return Verdict.no("input");
         if (edited == null || edited.isBlank()) return Verdict.no("empty");
         String e = edited.trim();
@@ -148,6 +165,7 @@ public final class TriggerRewrite {
         int at = 0;
         for (String w : ew) if (at < ow.size() && w.equals(ow.get(at))) at++;
         if (at < ow.size()) return Verdict.no("changed_words");
+        if (phrases != null && !phrases.fits(word.trim(), e)) return Verdict.no("phrasing");
         return Verdict.yes();
     }
 

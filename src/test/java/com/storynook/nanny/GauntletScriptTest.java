@@ -144,7 +144,11 @@ class GauntletScriptTest {
     }
 
     private static String insertAfterBeing(JsonObject rq) {
-        return rq.get("line").getAsString().replace("being ", "being " + rq.get("word").getAsString() + " ");
+        // an approved phrasing of the word (the shortest), so the phrasing check passes too
+        String word = rq.get("word").getAsString();
+        String phrase = word;
+        for (String p : GauntletSession.phrases().phrasesFor(word)) if (p.length() > word.length() && (phrase.equals(word) || p.length() < phrase.length())) phrase = p;
+        return rq.get("line").getAsString().replace("being ", "being " + phrase + " ");
     }
 
     @Test

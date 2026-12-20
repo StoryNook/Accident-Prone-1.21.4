@@ -71,6 +71,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   public com.storynook.Integrations.IntegrationsBus getIntegrationsBus() { return integrationsBus; }
   private List<String> hypnoWords;
   private List<String> nannyHypnoWords;
+  private com.storynook.nanny.WordPhrases nannyWordPhrases = com.storynook.nanny.WordPhrases.empty();
   private FileConfiguration messagesConfig;
   public boolean VentureChat;
   public boolean PlaceholderAPI = false;
@@ -1626,17 +1627,20 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
 
         // The Nanny's own list: from the file, or the list bundled in the jar when the file has none (old servers).
         List<String> bundled = new ArrayList<>();
+        com.storynook.nanny.WordPhrases bundledPhrases = com.storynook.nanny.WordPhrases.empty();
         try (java.io.InputStream in = getResource("HyponosisWords.yml")) {
             if (in != null) {
-                bundled = YamlConfiguration.loadConfiguration(
-                        new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
-                        .getStringList(com.storynook.nanny.NannyWordList.KEY);
+                YamlConfiguration bundledYaml = YamlConfiguration.loadConfiguration(
+                        new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                bundled = bundledYaml.getStringList(com.storynook.nanny.NannyWordList.KEY);
+                bundledPhrases = phrasesFrom(bundledYaml);
             }
         } catch (java.io.IOException ignored) {
             // an unreadable jar entry leaves the list empty; the Nanny then uses the fallback word
         }
         nannyHypnoWords = com.storynook.nanny.NannyWordList.resolve(
                 config.getStringList(com.storynook.nanny.NannyWordList.KEY), bundled);
+        nannyWordPhrases = com.storynook.nanny.WordPhrases.resolve(phrasesFrom(config), bundledPhrases);
 
         getLogger().info("Successfully loaded " + hypnoWords.size() + " hyponosis words ("
                 + nannyHypnoWords.size() + " for Nannies).");
@@ -1646,6 +1650,18 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         e.printStackTrace();
     }
   }
+  private static com.storynook.nanny.WordPhrases phrasesFrom(org.bukkit.configuration.file.FileConfiguration yaml) {
+    org.bukkit.configuration.ConfigurationSection s = yaml.getConfigurationSection(com.storynook.nanny.WordPhrases.KEY);
+    java.util.Map<String, List<String>> m = new java.util.LinkedHashMap<>();
+    if (s != null) for (String k : s.getKeys(false)) m.put(k, s.getStringList(k));
+    return com.storynook.nanny.WordPhrases.of(m);
+  }
+
+  /** The approved phrasings of the Nanny's trigger words (the file's, or the bundled ones when it has none). */
+  public com.storynook.nanny.WordPhrases getNannyWordPhrases() {
+    return nannyWordPhrases;
+  }
+
   public String getRandomHypnoWord() {
     if (hypnoWords == null || hypnoWords.isEmpty()) {
         return null;

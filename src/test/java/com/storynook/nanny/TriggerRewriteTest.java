@@ -113,4 +113,34 @@ class TriggerRewriteTest {
         assertFalse(TriggerSwap.rewriteWanted("still", "Good job.", "language_redirect", false, false)); // deny list
         assertFalse(TriggerSwap.rewriteWanted("still", "Here is water.", null, false, true));          // care answer
     }
+
+    private static final WordPhrases PH = WordPhrasesTest.bundled();
+
+    private static String phr(String word, String orig, String edited) {
+        TriggerRewrite.Verdict v = TriggerRewrite.check(word, orig, edited, NO_FOUL, PH);
+        return v.accepted() ? "ok" : v.why();
+    }
+
+    @Test void badPhrasingIsRejected() {
+        assertEquals("phrasing", phr("get", "It is nice and dry, good puppy.", "It is nice and dry, get good puppy."));
+        assertEquals("phrasing", phr("hold", "Then just close your eyes and sleep, little puppy.", "Then just close your eyes and hold sleep, little puppy."));
+        assertEquals("phrasing", phr("away", "Everything is nice and dry for you, Dude.", "Everything is nice and dry for you, away, Dude."));
+        assertEquals("phrasing", phr("some", "You are still feeling quite dry, little puppy.", "You are still feeling quite some dry, little puppy."));
+        // without phrases the same edits are not stopped by this check
+        assertEquals("ok", why("get", "It is nice and dry, good puppy.", "It is nice and dry, get good puppy."));
+    }
+
+    @Test void goodPhrasingIsAccepted() {
+        assertEquals("ok", phr("right", "Then close your eyes and rest, little puppy.", "Then close your eyes and rest right now, little puppy."));
+        assertEquals("ok", phr("while", "Then close your eyes and rest, little puppy.", "Then close your eyes and rest for a while, little puppy."));
+        assertEquals("ok", phr("get", "Then close your eyes and rest, little puppy.", "Then close your eyes and get some rest, little puppy."));
+    }
+
+    @Test void phrasesAreOfferedInTheRequest() {
+        String m = TriggerRewrite.userMessage("right", "Rest, little puppy.", PH);
+        assertTrue(m.contains("\nUse it as one of: right now, right here"), m);
+        assertEquals("Word: just\nLine: Rest, little puppy.", TriggerRewrite.userMessage("just", "Rest, little puppy.", PH));
+        assertEquals("Word: banana\nLine: x", TriggerRewrite.userMessage("banana", "x", PH));
+        assertEquals("Word: right\nLine: x", TriggerRewrite.userMessage("right", "x"));
+    }
 }

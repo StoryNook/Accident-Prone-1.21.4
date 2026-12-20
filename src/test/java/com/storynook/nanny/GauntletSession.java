@@ -59,6 +59,22 @@ final class GauntletSession {
     /** The cap on the rewrite call (config Nanny.Chat.AI.Trigger_Rewrite_Timeout_Ms, default 3000); a slower answer is dropped as in the plugin. */
     static final long REWRITE_TIMEOUT_MS = Long.getLong("gauntlet.rewrite.timeout.ms", 3000L);
     /** Config Nanny.Chat.AI.Trigger_Rewrite; -Dgauntlet.rewrite=false plays the session without the rewrite. */
+    private static WordPhrases bundledPhrases;
+
+    /** The approved phrasings of the bundled HyponosisWords.yml, the same table the plugin falls back to. */
+    static synchronized WordPhrases phrases() {
+        if (bundledPhrases == null) {
+            org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                    new java.io.InputStreamReader(GauntletSession.class.getResourceAsStream("/HyponosisWords.yml"),
+                            java.nio.charset.StandardCharsets.UTF_8));
+            org.bukkit.configuration.ConfigurationSection s = y.getConfigurationSection(WordPhrases.KEY);
+            java.util.Map<String, java.util.List<String>> m = new java.util.LinkedHashMap<>();
+            if (s != null) for (String k : s.getKeys(false)) m.put(k, s.getStringList(k));
+            bundledPhrases = WordPhrases.of(m);
+        }
+        return bundledPhrases;
+    }
+
     static final boolean REWRITE_ON = !"false".equalsIgnoreCase(System.getProperty("gauntlet.rewrite"));
 
     // ------------------------------------------------------------------ the little's state
@@ -467,7 +483,7 @@ final class GauntletSession {
             rq.addProperty("n", n);
             rq.addProperty("word", step.weave);
             rq.addProperty("line", original);
-            rq.add("request", JsonParser.parseString(TriggerRewrite.requestBody(MODEL_PLACEHOLDER, step.weave, original)));
+            rq.add("request", JsonParser.parseString(TriggerRewrite.requestBody(MODEL_PLACEHOLDER, step.weave, original, phrases())));
             RewriteAnswer a = replier.rewrite(n, rq);
             String outcome;
             String edited = null;
@@ -481,7 +497,7 @@ final class GauntletSession {
                 else if (a.seconds() * 1000.0 > REWRITE_TIMEOUT_MS) outcome = "timeout";
                 else {
                     edited = TriggerRewrite.clean(a.raw());
-                    TriggerRewrite.Verdict v = TriggerRewrite.check(step.weave, original, edited, languageGuard::violates);
+                    TriggerRewrite.Verdict v = TriggerRewrite.check(step.weave, original, edited, languageGuard::violates, phrases());
                     outcome = v.outcome();
                     if (!v.accepted()) edited = null;
                 }
