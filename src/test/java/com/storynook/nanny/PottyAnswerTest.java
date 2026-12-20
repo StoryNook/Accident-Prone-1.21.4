@@ -188,4 +188,28 @@ public class PottyAnswerTest {
         assertEquals(30, s.strictYesWorst());
         assertEquals(120, s.holdSeconds());
     }
+
+    @Test
+    public void lockingPantsAreNeverAYesInAnyMoodAndOverrideEveryEarlierWord() {
+        for (MoodTier t : MoodTier.values()) {
+            for (Denial d : Denial.values()) {
+                for (boolean allowed : new boolean[] {false, true}) {
+                    Inputs x = new Inputs(t, Band.NONE, d, allowed, true, false, false, false, false, true, true, 0.0, true);
+                    assertEquals(Answer.USE_DIAPER, PottyAnswer.decide(x, S), t + " " + d + " allowed=" + allowed);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void lockingPantsWithNoDiaperToUseSayHoldIt() {
+        Inputs x = new Inputs(MoodTier.CARING, Band.NONE, Denial.NONE, false, false, false, false, false, false, false, false, 0.0, true);
+        assertEquals(Answer.HOLD_IT, PottyAnswer.decide(x, S));
+    }
+
+    @Test
+    public void withoutLockingPantsNothingChanges() {
+        Inputs x = new Inputs(MoodTier.SWEET, Band.NONE, Denial.NONE, false, true, false, false, false, false, false, false, 0.0, false);
+        assertEquals(Answer.YES, PottyAnswer.decide(x, S));
+    }
 }

@@ -9,40 +9,52 @@ import java.util.List;
  * <p>Several different things can stop a little changing out of what a Nanny put on them, and they used to be
  * mixed up in her speech and in what the little was told:
  * <ul>
- *   <li>BINDING: the diaper they wear carries her binding mark (the item itself, see {@link BindingMark});</li>
+ *   <li>LOCKING_PANTS: pants the Nanny locked on over the diaper. The little can neither change nor use a toilet;</li>
+ *   <li>BINDING: the locked diaper. It lives in her saved data (the "BINDING_LEGGINGS" order), not on the item: the
+ *       little cannot change out of it but can still use a toilet. It stays on when the pants come off;</li>
  *   <li>DIAPER_PUNISHMENT: a diaper punishment is running (stored on the player);</li>
  *   <li>ARMOR_LOCK: the Armor Lock setting of her menu is on for them;</li>
  *   <li>SELF_CHANGE: the timed lock a repeated self change sets.</li>
  * </ul>
- * A remembered "binding leggings" entry alone is not a lock: it counts only while the marked item is worn.
+ * The mark on the worn diaper item ({@link BindingMark}) is only for show; it never decides anything.
  */
 public final class LockReport {
 
     private LockReport() {}
 
-    public enum Kind { BINDING, DIAPER_PUNISHMENT, ARMOR_LOCK, SELF_CHANGE }
+    public enum Kind { LOCKING_PANTS, BINDING, DIAPER_PUNISHMENT, ARMOR_LOCK, SELF_CHANGE }
 
-    /** What happens to a remembered binding order that the worn item does not back up. */
-    public enum Reconcile {
-        /** Nothing ordered, or ordered and worn: nothing to do. */
-        CONSISTENT,
-        /** Ordered, not worn, she may bind: she puts it back (check-up / her equip path). */
-        PUT_BACK,
-        /** Ordered, not worn, and she may not (mood changed, feature off): forget the order. */
-        DROP_ORDER
+    /**
+     * A lock of hers (diaper lock or locking pants) is on exactly when she has the order saved and she is still
+     * allowed to use it (her mood or the global switch may have changed since).
+     */
+    public static boolean orderStands(boolean ordered, boolean mayUse) {
+        return ordered && mayUse;
+    }
+
+    /** A saved order she may no longer carry out is forgotten (the order is the only thing that says "locked"). */
+    public static boolean forgetOrder(boolean ordered, boolean mayUse) {
+        return ordered && !mayUse;
     }
 
     /**
-     * The worn item is the truth; the remembered order only says what she wants. A little whose underwear is
-     * not shown (no leggings item to carry a mark) cannot be checked, so the order stands as it is.
+     * The check-up's silent re-mark of the worn diaper item: the lock stands, a diaper item is shown (not pants,
+     * not bare) and it lost its display mark (a rebuild, a plugin reload). Never speaks.
      */
-    public static Reconcile reconcile(boolean ordered, boolean wornMarked, boolean mayBind, boolean underwearVisible) {
-        if (!ordered || wornMarked || !underwearVisible) return Reconcile.CONSISTENT;
-        return mayBind ? Reconcile.PUT_BACK : Reconcile.DROP_ORDER;
+    public static boolean remarkNeeded(boolean locked, boolean diaperItemWorn, boolean marked) {
+        return locked && diaperItemWorn && !marked;
     }
 
-    public record Inputs(String nanny, boolean bindingWorn, boolean diaperPunishment, boolean punishmentEscalated,
-                         long punishmentDaysLeft, boolean armorLockFlag, long selfChangeLockMsLeft) {}
+    public record Inputs(String nanny, boolean bindingLocked, boolean lockingPants, boolean diaperPunishment,
+                         boolean punishmentEscalated, long punishmentDaysLeft, boolean armorLockFlag,
+                         long selfChangeLockMsLeft) {
+        /** Without locking pants. */
+        public Inputs(String nanny, boolean bindingLocked, boolean diaperPunishment, boolean punishmentEscalated,
+                      long punishmentDaysLeft, boolean armorLockFlag, long selfChangeLockMsLeft) {
+            this(nanny, bindingLocked, false, diaperPunishment, punishmentEscalated, punishmentDaysLeft, armorLockFlag,
+                    selfChangeLockMsLeft);
+        }
+    }
 
     public record Lock(Kind kind, String forNanny, String forLittle) {}
 
@@ -50,6 +62,15 @@ public final class LockReport {
     public static List<Lock> locks(Inputs in) {
         List<Lock> out = new ArrayList<>();
         String who = in.nanny() == null || in.nanny().isBlank() ? "Nanny" : in.nanny();
+        if (in.lockingPants()) {
+            out.add(new Lock(Kind.LOCKING_PANTS,
+                    "LOCKING_PANTS: they wear Locking Pants you locked on over their diaper. They can neither change themselves "
+                            + "nor use a toilet until you free them. Their diaper stays on under the pants: tell them to use it. "
+                            + (in.bindingLocked() ? "The diaper lock is on as well, so even without the pants they could not change out of it."
+                                    : "They are not held in a place and may walk around freely."),
+                    "You are wearing Locking Pants locked on by " + who + ". You cannot change yourself or use the toilet "
+                            + "until " + who + " frees you. Use your diaper."));
+        }
         if (in.diaperPunishment()) {
             String left = in.punishmentDaysLeft() <= 0 ? "less than a Minecraft day" : in.punishmentDaysLeft() + " Minecraft day(s)";
             out.add(new Lock(Kind.DIAPER_PUNISHMENT,
@@ -58,11 +79,12 @@ public final class LockReport {
                             + left + " remain.",
                     "You are serving a diaper punishment from " + who + ", so you cannot change yourself (" + left + " left)."));
         }
-        if (in.bindingWorn()) {
+        if (in.bindingLocked()) {
             out.add(new Lock(Kind.BINDING,
-                    "BINDING_LEGGINGS: the diaper they are wearing carries your binding lock (it is a locked diaper, not pants or "
-                            + "leggings on top). They cannot change out of it until you free them.",
-                    "The diaper you are wearing is locked by " + who + " (binding lock). You cannot change out of it until "
+                    "BINDING_LEGGINGS: you locked their diaper (a locked diaper, not pants or leggings on top). They cannot change out "
+                            + "of it until you free them, even with pants on over it or no diaper showing, but they may still use a "
+                            + "toilet unless they wear your locking pants.",
+                    "Your diaper is locked by " + who + " (binding lock). You cannot change out of it until "
                             + who + " frees you."));
         }
         if (in.selfChangeLockMsLeft() > 0) {

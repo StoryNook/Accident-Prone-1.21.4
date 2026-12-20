@@ -131,7 +131,13 @@ public class Toilet implements Listener{
         }
 
         // Check player's leggings — pants/non-diaper-leggings block the seat.
-        if (leggingsBlockToilet(player)) return;
+        if (leggingsBlockToilet(player)) {
+            // Her locking pants say so, naming the pants and the Nanny; other pants stay silent as before.
+            if (com.storynook.nanny.LockWiring.wearsLockingPants(plugin, player)) {
+                com.storynook.nanny.LockWiring.tell(plugin, player, false);
+            }
+            return;
+        }
         
         // Set the player's position to be sitting on the cauldron
         Location cauldronLoc = cauldronBlock.getLocation();

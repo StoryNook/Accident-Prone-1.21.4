@@ -44,6 +44,8 @@ public final class ToiletDestination implements CarryDestination {
         if (plugin != null && com.storynook.nanny.HyperMessWait.waiting(plugin, data, stats, little)) return -1;
         // Already on a toilet — nothing to escort.
         if (isLittleOnToilet.test(little.getUniqueId())) return -1;
+        // Locking pants keep them off every toilet: she never takes them (and never takes the pants off for it).
+        if (com.storynook.nanny.LockWiring.wearsLockingPants(plugin, little)) return -1;
         // Leggings that would block the seat are NOT a refusal anymore —
         // PantsStashService removes them in deposit(), the carry proceeds,
         // and they're put back on the rise step. See spec
@@ -186,6 +188,9 @@ public final class ToiletDestination implements CarryDestination {
             // No Plugin context — fall back to the bare seat path (test/dev).
             return com.storynook.Event_Listeners.Toilet.seatLittleForCarry(plugin, little, cauldron);
         }
+
+        // Failsafe: never stash locking pants, whatever sent the carry.
+        if (com.storynook.nanny.LockWiring.wearsLockingPants(plugin, little)) return false;
 
         // Determine stash reason BEFORE seating.
         com.storynook.nanny.pantsstash.StashedPants.Reason reason = null;

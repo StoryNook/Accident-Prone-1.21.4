@@ -22,8 +22,10 @@ public final class CheckUp {
     public enum Finding {
         /** A diaper punishment is running but the little is not in the punishment gear. */
         PUNISHMENT_GEAR_MISSING,
-        /** Binding leggings were put on as a punishment and are gone. */
+        /** The diaper lock is ordered (saved) and the worn diaper item lost its display mark. Only the mark is missing; the lock never was. */
         BINDING_GONE,
+        /** Locking pants are ordered (saved) and the little does not wear them. */
+        LOCKING_PANTS_GONE,
         /** She ordered the little into the crib (bed, nap, punishment nap) and they are out of it. */
         CRIB_ESCAPED,
         /** Her lock on their protection is on but they wear none. */
@@ -43,7 +45,10 @@ public final class CheckUp {
         /** Somebody else changed them: that is the new standing order. */
         ACCEPT_NEW_TYPE,
         REEQUIP_PUNISHMENT_GEAR,
-        REEQUIP_BINDING,
+        /** Put the display mark back on the worn diaper item. Silent: she does not speak and nothing is logged to the little. */
+        REMARK_BINDING,
+        /** Put the locking pants back on over the diaper. Silent too. */
+        REEQUIP_LOCKING_PANTS,
         RETURN_TO_CRIB,
         /** The laxative went early by the little's doing and she may give another (mood, gap, cap). */
         REDOSE_LAXATIVE,
@@ -94,7 +99,23 @@ public final class CheckUp {
             // placement
             boolean cribOrdered, boolean inCrib, boolean escapedByTeleport, boolean mayPlaceInCrib,
             // laxative
-            Lax lax) {
+            Lax lax,
+            // locking pants (the second lock)
+            boolean lockingPantsOrdered, boolean wearsLockingPants) {
+        /**
+         * Without locking pants. {@code wearsBinding} here means "no diaper item is missing its display mark": true
+         * unless a diaper item is shown without it (the lock itself is the saved order, not the item).
+         */
+        public Inputs(MoodTier tier, Cause generalCause, int putIn, int typeNow, boolean restorePending, boolean permitted,
+                      boolean underwearEarned, boolean inTrouble, boolean someoneElseChangedIt, boolean alreadyScoredThisMismatch,
+                      boolean lockOn, boolean visibleUnderwear, boolean wearsProtectionItem,
+                      boolean diaperPunishment, boolean wearsPunishmentGear, boolean bindingOrdered, boolean wearsBinding,
+                      boolean cribOrdered, boolean inCrib, boolean escapedByTeleport, boolean mayPlaceInCrib, Lax lax) {
+            this(tier, generalCause, putIn, typeNow, restorePending, permitted, underwearEarned, inTrouble, someoneElseChangedIt,
+                    alreadyScoredThisMismatch, lockOn, visibleUnderwear, wearsProtectionItem, diaperPunishment, wearsPunishmentGear,
+                    bindingOrdered, wearsBinding, cribOrdered, inCrib, escapedByTeleport, mayPlaceInCrib, lax, false, true);
+        }
+
         /** Without a laxative to audit. */
         public Inputs(MoodTier tier, Cause generalCause, int putIn, int typeNow, boolean restorePending, boolean permitted,
                       boolean underwearEarned, boolean inTrouble, boolean someoneElseChangedIt, boolean alreadyScoredThisMismatch,
@@ -135,7 +156,11 @@ public final class CheckUp {
                     "diaper punishment gear is not on");
         }
         if (in.bindingOrdered() && !in.wearsBinding()) {
-            return d(Finding.BINDING_GONE, Remedy.REEQUIP_BINDING, false, true, "binding leggings are gone");
+            // Only the display mark on the shown diaper is missing; the lock is the saved order. Silent.
+            return d(Finding.BINDING_GONE, Remedy.REMARK_BINDING, false, false, "diaper lock mark missing on the worn diaper");
+        }
+        if (in.lockingPantsOrdered() && !in.wearsLockingPants()) {
+            return d(Finding.LOCKING_PANTS_GONE, Remedy.REEQUIP_LOCKING_PANTS, false, false, "locking pants are gone");
         }
         if (in.cribOrdered() && !in.inCrib() && in.mayPlaceInCrib()) {
             // Leaving by teleport (a command, a pearl, a portal) is the little's doing; a restart, a

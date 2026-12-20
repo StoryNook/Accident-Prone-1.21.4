@@ -238,4 +238,18 @@ public class DisciplinePlanTest {
         assertEquals("resting 1 min", DisciplinePlan.restBlocker(now - 4 * 60_000L - 1000L, now, 5));
         assertEquals("resting 5 min", DisciplinePlan.restBlocker(now, now, 5));
     }
+
+    @Test
+    public void lockingPantsStackOnTheDiaperLockAsTheirOwnKind() {
+        List<Option> opts = List.of(o("BINDING_LEGGINGS", "already in effect"), o("LOCKING_PANTS"));
+        Decision d = decide(Band.SERIOUS, Set.of("BINDING_LEGGINGS"), opts, 0, null, 1);
+        assertEquals("LOCKING_PANTS", d.pick(), "the pants are not held back by the one-wear limit");
+    }
+
+    @Test
+    public void lockingPantsAreNotPutOnTopOfThemselvesOrAtTheMildestBand() {
+        List<Option> opts = List.of(o("LOCKING_PANTS"));
+        assertNull(decide(Band.SERIOUS, Set.of("LOCKING_PANTS"), opts, 0, null, 1).pick());
+        assertNull(decide(Band.WARN, Set.of(), opts, 0, null, 1).pick(), "a persistent punishment is held back at the mildest band");
+    }
 }

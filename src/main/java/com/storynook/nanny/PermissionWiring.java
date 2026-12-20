@@ -177,7 +177,7 @@ public final class PermissionWiring {
                     cur != null && cur.state == PermissionLedger.State.ALLOWED, wears,
                     st != null && st.isDiaperPunishment(), SelfChangeWiring.lockingNanny(plugin, lid) != null,
                     st != null && st.getLaxEffectDuration() > 0, data.isAccidentEncouragement(), data.isPottyEncouragement(),
-                    afterHold, ThreadLocalRandom.current().nextDouble());
+                    afterHold, ThreadLocalRandom.current().nextDouble(), LockWiring.pantsOn(data, lid));
             PottyAnswer.Settings s = PottyAnswer.Settings.fromConfig(plugin.getGlobalConfig());
             answer = PottyAnswer.decide(in, s);
             switch (answer) {

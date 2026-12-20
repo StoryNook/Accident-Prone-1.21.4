@@ -93,11 +93,21 @@ public final class PottyAnswer {
      * @param accidentEncouragement / pottyEncouragement her own settings
      * @param afterHold        a hold-it wait has just ended (this ask earns the better chance)
      * @param roll             a random number in [0, 1)
+     * @param lockingPants     the little wears her Locking Pants: never a yes, whatever the mood, whatever was said before
      */
     public record Inputs(NannyData.MoodTier tier, Band band, Denial denial, boolean alreadyAllowed,
                          boolean wearsProtection, boolean diaperPunishment, boolean lockedProtection,
                          boolean laxativePunishment, boolean accidentEncouragement, boolean pottyEncouragement,
-                         boolean afterHold, double roll) {}
+                         boolean afterHold, double roll, boolean lockingPants) {
+        /** Without locking pants. */
+        public Inputs(NannyData.MoodTier tier, Band band, Denial denial, boolean alreadyAllowed,
+                      boolean wearsProtection, boolean diaperPunishment, boolean lockedProtection,
+                      boolean laxativePunishment, boolean accidentEncouragement, boolean pottyEncouragement,
+                      boolean afterHold, double roll) {
+            this(tier, band, denial, alreadyAllowed, wearsProtection, diaperPunishment, lockedProtection,
+                    laxativePunishment, accidentEncouragement, pottyEncouragement, afterHold, roll, false);
+        }
+    }
 
     /** The yes chance in percent, before the bonuses. Sweet 100; Caring 100 (the hold chance is separate). */
     static int yesPercent(NannyData.MoodTier tier, Band band, Settings s) {
@@ -116,6 +126,8 @@ public final class PottyAnswer {
     }
 
     public static Answer decide(Inputs in, Settings s) {
+        // Locking pants keep them off every toilet: she never promises or grants it, the answer is the diaper.
+        if (in.lockingPants()) return in.wearsProtection() ? Answer.USE_DIAPER : Answer.HOLD_IT;
         if (in.denial() == Denial.HOLD) return Answer.REMIND_HOLD;
         if (in.denial() == Denial.DIAPER) return in.wearsProtection() ? Answer.REMIND_DIAPER : Answer.YES;
         if (in.alreadyAllowed()) return Answer.YES;

@@ -2482,7 +2482,7 @@ public class NannyChatEngine implements Listener {
         // Only what is really still in effect (a stale entry used to make her say "you are restrained").
         if (manager.getDisciplineDispatcher() != null) manager.getDisciplineDispatcher().pruneStalePersistent(data, little);
         for (String a : data.getActivePersistentPunishments().getOrDefault(little.getUniqueId(), java.util.List.of())) {
-            if ("BINDING_LEGGINGS".equals(a)) continue;   // said only when the marked diaper is really worn (below)
+            if ("BINDING_LEGGINGS".equals(a) || "LOCKING_PANTS".equals(a)) continue;   // said below, from what is really on (LockReport)
             f.punishments.add(punishmentLine(a, stats, little));
         }
         // The locks that are really on, each under its own name (never "leggings" for a lock that is not pants).
@@ -2503,7 +2503,8 @@ public class NannyChatEngine implements Listener {
                       + " toilet-violation strikes remain before cursed pants. ")
                     + daysLeft + " Minecraft day(s) remain.";
         }
-        if ("BINDING_LEGGINGS".equals(kind)) return kind + ": a cursed binding diaper is equipped; they cannot remove it.";
+        if ("BINDING_LEGGINGS".equals(kind)) return kind + ": their diaper is locked (your saved order). They cannot change out of it, with or without pants over it, but may use a toilet unless they wear your locking pants.";
+        if ("LOCKING_PANTS".equals(kind)) return kind + ": locking pants are locked on over their diaper. They can neither change nor use a toilet; the diaper lock stays when the pants come off.";
         if ("LEASH_WARD".equals(kind)) return kind + ": leashed to your hand.";
         return kind;
     }
@@ -2788,6 +2789,7 @@ public class NannyChatEngine implements Listener {
                 return Boolean.TRUE.equals(gc.get("Messing"))
                     && Boolean.TRUE.equals(gc.get("Diapers"));
             case BINDING_LEGGINGS:
+            case LOCKING_PANTS:
             case EVIL_CRAFTING:
                 return Boolean.TRUE.equals(gc.get("Messing"))
                     && Boolean.TRUE.equals(gc.get("Diapers"))
@@ -2983,6 +2985,15 @@ public class NannyChatEngine implements Listener {
         if (category != null && category.startsWith("toilet_success")) {
             return " (They used the toilet, and you allowed it: you took them there or gave permission."
                  + " This is good behaviour: do not scold them; a brief word of approval in your own voice.)";
+        }
+        if ("locking_pants_on".equals(category)) {
+            return " (You just locked pants on over their locked diaper. They cannot take the pants off, change themselves or use a toilet"
+                 + " until you free them, and they must use their diaper. This is about clothing only: they are NOT being held in a place"
+                 + " and may walk around freely. Do not tell them to stay, to remain here, or that they are contained. One short sentence.)";
+        }
+        if ("locking_pants_off".equals(category)) {
+            return " (You just took the locking pants off them. Their diaper is still locked, so they cannot change out of it, but they may"
+                 + " use a toilet again. This is about clothing only; they were never held in a place. One short sentence.)";
         }
         if ("bound_in_diaper".equals(category)) {
             return " (You just locked their diaper on, so they cannot take it off or change themselves."
@@ -3405,6 +3416,7 @@ public class NannyChatEngine implements Listener {
                 if (p.getLocation().distanceSquared(here) > r2) continue;
                 com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(littleUUID);
                 if (stats == null) continue;
+                if (LockWiring.wearsLockingPants(plugin, p)) continue;   // never tell them to use a toilet they cannot use
                 if (stats.getBladder() >= 70 || stats.getBowels() >= 70) {
                     target = p;
                     break;

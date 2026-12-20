@@ -525,6 +525,12 @@ Nanny:
     Score_Threshold_Moderate: -40
     Score_Threshold_Serious: -65
     Score_Threshold_Severe: -90
+    # Locking Pants (the second lock, over the locked diaper: no changing, no toilet): she may put them on at this
+    # score or lower (the diaper lock, Binding Leggings, is at the Serious band, -65). She takes them off again once the
+    # score is back to Locking_Pants_Release_Score or higher and they have worn them at least Locking_Pants_Min_Minutes.
+    Score_Threshold_Locking_Pants: -80
+    Locking_Pants_Release_Score: -60
+    Locking_Pants_Min_Minutes: 10
     Score_Floor: -100
     # Per-(Nanny, little, action) cooldown after enacting any discipline.
     Discipline_Cooldown_Minutes: 5

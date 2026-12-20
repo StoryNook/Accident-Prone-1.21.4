@@ -183,8 +183,6 @@ public class PantsCrafting implements Listener{
             return;
         }
         PlayerInventory inventory = target.getInventory();
-        // The worn diaper is rebuilt below; a Nanny's lock on it must survive that (an accident is not a release).
-        ItemStack before = inventory.getLeggings() == null ? null : inventory.getLeggings().clone();
         if (inventory.getLeggings() != null) {
             ItemStack leggings = target.getInventory().getLeggings();
             if (CustomItemCheck.isDiaper(leggings) && !stats.getvisableUnderwear()) {
@@ -196,7 +194,8 @@ public class PantsCrafting implements Listener{
             }
         }
         if (stats.getvisableUnderwear() && inventory.getLeggings() == null) {
-            inventory.setLeggings(com.storynook.nanny.BindingMark.carry(plugin, before, buildWornLeggings(stats)));
+            // The diaper lock is her saved order, not this item; the item only shows it (silently) on every rebuild.
+            inventory.setLeggings(com.storynook.nanny.LockWiring.markIfBound(plugin, target, buildWornLeggings(stats)));
         }
     }
                 

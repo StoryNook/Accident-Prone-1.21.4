@@ -2381,6 +2381,49 @@ bound_in_diaper:
     - "{you}'ll grow used to the crinkle."
     - "Nanny finally has {you} where {you} belong."
 
+# The locking pants (the second lock, over the locked diaper): said once when she puts them on, once when she takes them off.
+locking_pants_on:
+  SWEET: []
+  CARING:
+    - "Pants on, {little}, locked tight over your diaper. No toilet for now, dear. Use your diaper."
+    - "There, sweetie. Locking pants over your diaper. Nanny will unlock them when {you} have learned."
+    - "Hold still, little one. These pants lock, and so does your diaper. Nanny knows best."
+    - "No fussing, {little}. Pants locked on. The diaper under them is what {you} use now."
+    - "All snug and locked, sweetie. Nanny keeps the key until {you} are good."
+  STRICT:
+    - "Locking pants, {little}. They stay on and {you} stay in your diaper."
+    - "No toilet in these. Use your diaper, {little}."
+    - "{you} earned these. Don't try to take them off."
+    - "Locked. The toilet is not for {you} today."
+    - "Nanny warned {you}. Pants locked on over your diaper. Hold still."
+  WARDEN:
+    - "Locked in, {little}. Pants over the diaper, and no toilet for {you}."
+    - "The pants stay on and the diaper stays in use. {you} know why."
+    - "Locking pants. The key is Nanny's, and so is {you}."
+    - "Try the toilet in these, {little}. Nanny dares {you}."
+    - "Another lock for {you}. The pants come off when Nanny says, not before."
+
+locking_pants_off:
+  SWEET: []
+  CARING:
+    - "There, {little}. Nanny took the locking pants off. Your diaper stays locked for now."
+    - "Pants off, sweetie. Be good and Nanny may unlock more."
+    - "Off they come, little one. The toilet is yours again."
+    - "Good job, {little}. The pants are gone, but your diaper lock stays."
+    - "Nanny trusts {you} a little more, sweetie. Pants are off."
+  STRICT:
+    - "Pants off, {little}. Don't make Nanny put them back."
+    - "{you} behaved. The locking pants are off. The diaper lock stays."
+    - "The toilet is yours again. Use it properly."
+    - "Off. Remember how they felt."
+    - "Nanny is unlocking the pants only. The diaper stays on, {little}."
+  WARDEN:
+    - "Pants off. The diaper stays locked, {little}. Don't get comfortable."
+    - "Earned, not given. The toilet is yours again, for now."
+    - "Nanny is feeling generous. Only the pants, {little}."
+    - "Out of the pants. Still in Nanny's diaper."
+    - "Behave and it stays that way. Misbehave and the pants return."
+
 leashed_ward:
   SWEET: []
   CARING:

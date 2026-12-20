@@ -456,6 +456,8 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         getServer().getPluginManager().registerEvents(
                 new com.storynook.nanny.ArmorLockListener(this), this);
         getServer().getPluginManager().registerEvents(
+                new com.storynook.nanny.LockingPantsListener(this), this);
+        getServer().getPluginManager().registerEvents(
                 new com.storynook.nanny.RoomLockListener(this), this);
         getServer().getPluginManager().registerEvents(new com.storynook.nanny.CheckUpEvents(), this);
         com.storynook.nanny.NannyReactiveListener reactiveListener =
@@ -1355,6 +1357,9 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Score_Threshold_Moderate", config.getInt("Nanny.Behavior.Score_Threshold_Moderate", -40));
         globalConfig.put("Nanny_Behavior_Score_Threshold_Serious", config.getInt("Nanny.Behavior.Score_Threshold_Serious", -65));
         globalConfig.put("Nanny_Behavior_Score_Threshold_Severe", config.getInt("Nanny.Behavior.Score_Threshold_Severe", -90));
+        globalConfig.put("Nanny_Behavior_Score_Threshold_Locking_Pants", config.getInt("Nanny.Behavior.Score_Threshold_Locking_Pants", -80));
+        globalConfig.put("Nanny_Behavior_Locking_Pants_Release_Score", config.getInt("Nanny.Behavior.Locking_Pants_Release_Score", -60));
+        globalConfig.put("Nanny_Behavior_Locking_Pants_Min_Minutes", config.getInt("Nanny.Behavior.Locking_Pants_Min_Minutes", 10));
         globalConfig.put("Nanny_Behavior_Score_Floor", config.getInt("Nanny.Behavior.Score_Floor", -100));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes", 5));
         globalConfig.put("Nanny_Behavior_Discipline_Cooldown_Minutes_Moderate", config.getInt("Nanny.Behavior.Discipline_Cooldown_Minutes_Moderate", 3));

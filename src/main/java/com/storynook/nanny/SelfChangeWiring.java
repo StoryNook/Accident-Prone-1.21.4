@@ -167,29 +167,35 @@ public final class SelfChangeWiring {
         Boolean flag = nanny.getLockedArmor().get(id);
         boolean armor = !permitted && armorAllowed && flag != null && flag;
         long timed = permitted || !armorAllowed ? 0L : nanny.selfChangeLockMsLeft(id, now);
-        boolean worn = !permitted && BindingMark.isMarked(plugin, little.getInventory().getLeggings());
+        // The diaper lock is her saved order (not the mark on the item), so it holds under pants and with no diaper shown.
+        // The locking pants are the harsher lock: a yes to change_self does not lift them (they cannot come off).
+        boolean bound = !permitted && LockWiring.bindingOn(nanny, id);
+        boolean pants = LockWiring.pantsOn(nanny, id) && LockWiring.wearsLockingPants(plugin, little);
         boolean punished = st != null && st.isDiaperPunishment();
         long days = punished ? Math.max(0, (st.getDiaperPunishmentExpiresAtTick() - little.getWorld().getFullTime()) / 24000L) : 0;
-        return new LockReport.Inputs(nanny.getName(), worn, punished, punished && st.isDiaperPunishmentEscalated(), days, armor, timed);
+        return new LockReport.Inputs(nanny.getName(), bound, pants, punished, punished && st.isDiaperPunishmentEscalated(), days, armor, timed);
     }
 
     /**
      * What the little is told when a self change is refused (what is locked, by whom, about how long), or null
-     * when nothing stops them. Covers the binding on the worn diaper, a diaper punishment, the Armor Lock
-     * setting and the timed lock.
+     * when nothing stops them. Covers the locking pants, the diaper lock (her saved order), a diaper punishment,
+     * the Armor Lock setting and the timed lock.
      */
     public static String refusalText(Plugin plugin, Player little) {
         try {
             UUID id = little.getUniqueId();
-            NannyData nanny = lockingNanny(plugin, id);
+            // Worn locking pants are the harshest lock: they speak first, whoever else locks the little too.
+            NannyData nanny = LockWiring.wearsLockingPants(plugin, little) ? LockWiring.pantsNanny(plugin, id) : null;
+            if (nanny == null) nanny = lockingNanny(plugin, id);
             if (nanny == null) {
                 PlayerStats st = plugin.getPlayerStats(id);
                 if (st != null && st.isDiaperPunishment() && st.getDiaperPunishmentNannyUUID() != null) {
                     nanny = plugin.getNannyManager().getAllNannies().get(st.getDiaperPunishmentNannyUUID());
                 }
                 if (nanny == null) {
-                    UUID by = BindingMark.markedBy(plugin, little.getInventory().getLeggings());
-                    if (by != null) nanny = plugin.getNannyManager().getAllNannies().get(by);
+                    // Her saved orders say who locked them: the pants first (the harsher lock), then the diaper.
+                    nanny = LockWiring.pantsNanny(plugin, id);
+                    if (nanny == null) nanny = LockWiring.bindingNanny(plugin, id);
                 }
             }
             if (nanny == null) {

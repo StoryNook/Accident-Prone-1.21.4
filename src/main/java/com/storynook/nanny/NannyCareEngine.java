@@ -528,45 +528,89 @@ public class NannyCareEngine {
 
     private void doEquipBindingLeggings(NannyEntity entity, NannyData data, Player little) {
         if (!NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) return;
-        ItemStack current = little.getInventory().getLeggings();
-        if (BindingMark.isMarked(plugin, current)) return;   // already in her binding (the mark, not the vanilla curse)
-        PlayerStats bindStats = plugin.getPlayerStats(little.getUniqueId());
-        if (bindStats != null && !bindStats.getvisableUnderwear()) return;   // no leggings item to lock
+        // The lock is her saved order (the dispatcher saved it when she chose this); the item only shows it.
+        LockWiring.order(data, little.getUniqueId(), LockingPants.BINDING);
 
         // Cascade: inventory → craft → ephemeral spawn (never enters inventory).
         ItemStack diaper = inventoryManager.takeOne(data, NannyInventoryManager::isCleanDiaper);
         if (diaper == null) diaper = inventoryManager.tryCraftDiaper(data);
         if (diaper == null) diaper = spawnDefaultDiaper();
         if (diaper == null) return;
-        speakDiscipline(little, "bound_in_diaper");
+        speakDiscipline(little, "bound_in_diaper");   // said once, when she first orders the lock
         equipReturningWorn(data, little, diaper);
-        // The worn item is rebuilt from the stats by the equip, so the lock goes on the item that ended up worn.
-        ItemStack worn = little.getInventory().getLeggings();
-        boolean locked = worn != null;
-        if (locked) {
-            BindingMark.mark(plugin, worn, data.getNannyUUID(), data.getName());
-            little.getInventory().setLeggings(worn);
-        } else {
-            plugin.getLogger().warning("[Discipline] binding: " + little.getName() + " wears no leggings item after the equip, nothing to lock");
-        }
+        // The worn item is rebuilt from the stats by the equip (with the display mark, silently). With pants over the
+        // diaper, or no visible underwear, there is no item to mark: the lock stands all the same.
+        LockWiring.remarkWornDiaper(plugin, little);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
-        if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(), locked ? "binding" : "binding_failed");
-        plugin.getLogger().info("[Discipline] " + little.getName() + " bound in a locked diaper by " + data.getName()
-                + (locked ? "" : " (failed: no leggings item)"));
+        if (log != null) log.log(NannyEventLog.NannyEventType.EQUIPPED_WARD, little.getUniqueId(), "binding");
+        plugin.getLogger().info("[Discipline] " + little.getName() + " bound in a locked diaper by " + data.getName());
     }
 
     /**
-     * After her own change the item is rebuilt from the stats without her mark: carries the binding over to the
-     * new item when it was on before (or she has it ordered), so a change never silently frees the little.
+     * The second lock: the locking pants go on over the locked diaper. She makes sure the diaper lock is on (silently:
+     * she announces the pants), puts the pants in the leggings slot and leaves the diaper (type, wetness, fullness)
+     * exactly as it is. What the little wore there is handed back.
      */
-    public void carryBinding(NannyData data, Player little, boolean wasBound) {
-        java.util.List<String> ordered = data.getActivePersistentPunishments().get(little.getUniqueId());
-        if (!wasBound && (ordered == null || !ordered.contains("BINDING_LEGGINGS"))) return;
-        ItemStack worn = little.getInventory().getLeggings();
-        if (worn == null || BindingMark.isMarked(plugin, worn)) return;
-        BindingMark.mark(plugin, worn, data.getNannyUUID(), data.getName());
-        little.getInventory().setLeggings(worn);
-        plugin.getLogger().info("[Discipline] " + little.getName() + ": " + data.getName() + " kept the binding on the fresh diaper");
+    private void doEquipLockingPants(NannyEntity entity, NannyData data, Player little) {
+        if (!NannyPolicy.allows(data, Capability.LOCKING_PANTS)) return;
+        java.util.UUID id = little.getUniqueId();
+        boolean lockedToo = NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)
+                && LockWiring.order(data, id, LockingPants.BINDING);
+        LockWiring.putOnPants(plugin, data, little);
+        speakDiscipline(little, "locking_pants_on");
+        NannyEventLog log = manager.getEventLog(data.getNannyUUID());
+        if (log != null) log.log(NannyEventLog.NannyEventType.LOCKING_PANTS_ON, id, "");
+        plugin.getLogger().info("[Discipline] " + little.getName() + " locked in Locking Pants by " + data.getName()
+                + (lockedToo ? " (diaper lock ordered with them)" : ""));
+    }
+
+    public void publicEquipLockingPants(NannyData data, org.bukkit.entity.Player little) {
+        NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
+        if (e != null) doEquipLockingPants(e, data, little);
+    }
+
+    /**
+     * Takes the locking pants off (the diaper lock stays until its own release) and forgets the pants order. When
+     * {@code announce}, she says so once. The diaper item is shown again with its lock mark.
+     */
+    public boolean releaseLockingPants(NannyData data, Player little, boolean announce) {
+        if (data == null || little == null) return false;
+        boolean off = LockWiring.takeOffPants(plugin, little);
+        boolean cleared = LockWiring.clearOrder(data, little.getUniqueId(), LockingPants.ACTION);
+        if (!off && !cleared) return false;
+        if (announce) speakPostAction(little, "locking_pants_off");
+        NannyEventLog log = manager.getEventLog(data.getNannyUUID());
+        if (log != null) log.log(NannyEventLog.NannyEventType.LOCKING_PANTS_OFF, little.getUniqueId(), "");
+        plugin.getLogger().info("[Discipline] " + little.getName() + ": " + data.getName() + " took the Locking Pants off"
+                + (LockWiring.bindingOn(data, little.getUniqueId()) ? " (the diaper lock stays)" : ""));
+        return true;
+    }
+
+    /** The check-up's silent put-back of ordered locking pants that went missing. No speech. */
+    public boolean restoreLockingPants(NannyData data, Player little) {
+        if (!LockWiring.pantsOn(data, little.getUniqueId()) || LockWiring.wearsLockingPants(plugin, little)) return false;
+        LockWiring.putOnPants(plugin, data, little);
+        return true;
+    }
+
+    /**
+     * After her own change the worn items are rebuilt from the stats: the locking pants (taken off for the change, put
+     * back on, looking clean now) and the diaper's display mark come back, silently. The locks themselves are her saved
+     * orders and never depended on the items, so a change never frees the little.
+     */
+    public void carryLocks(NannyData data, Player little, boolean hadLockingPants) {
+        java.util.UUID id = little.getUniqueId();
+        if (hadLockingPants && LockWiring.pantsOn(data, id)) {
+            LockWiring.putOnPants(plugin, data, little);
+            plugin.getLogger().info("[Discipline] " + little.getName() + ": " + data.getName() + " put the Locking Pants back on after the change");
+        } else if (LockWiring.bindingOn(data, id)) {
+            LockWiring.remarkWornDiaper(plugin, little);
+        }
+    }
+
+    /** The check-up's silent re-mark of the shown diaper item (the lock never depended on it). */
+    public boolean remarkBinding(NannyData data, Player little) {
+        return NannyPolicy.allows(data, Capability.BINDING_LEGGINGS) && LockWiring.remarkWornDiaper(plugin, little);
     }
 
     /**

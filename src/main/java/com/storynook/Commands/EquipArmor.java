@@ -79,6 +79,12 @@ public class EquipArmor {
         
         // Get target's current armor in that slot
         ItemStack currentArmor = getCurrentArmor(target, slot);
+
+        // Locking pants cannot be swapped by anyone: the Nanny's lock holds.
+        if (slot == EquipmentSlot.LEGS && com.storynook.nanny.LockWiring.wearsLockingPants(plugin, target)) {
+            sender.sendMessage("Their Locking Pants are locked on and cannot be replaced.");
+            return;
+        }
         
         // If target is wearing diaper armor, remove it first
         if (currentArmor != null && CustomItemCheck.isDiaper(currentArmor)) {

@@ -212,6 +212,7 @@ public class BehaviorSignals implements Listener {
             case "FORCE_FEED_LAXATIVE":  return "laxative";
             case "LEASH_WARD":           return "leash";
             case "BINDING_LEGGINGS":     return "binding";
+            case "LOCKING_PANTS":        return "pants";
             case "HYPNOSIS_USE":         return "hypno";
             case "DIAPER_PUNISHMENT":    return "diaper";
             case "TRAP_USE":             return "trap";

@@ -48,8 +48,14 @@ capabilities:
     movement. You may give it to your little when discipline calls for it.
     You craft the laxative yourself when you do not have one on hand.
   BINDING_LEGGINGS: |
-    You may equip your little with a binding-cursed diaper that they cannot
-    remove on their own.
+    You may lock your little's diaper on. They cannot change out of a locked
+    diaper on their own, with or without pants over it, until you free them,
+    but they may still use a toilet unless they wear your locking pants.
+  LOCKING_PANTS: |
+    You may lock pants over your little's locked diaper. In them they can
+    neither change themselves nor use a toilet, so you tell them to use
+    their diaper. When the pants come off the diaper stays locked. It is
+    only clothing: they are not held in a place and may walk around.
   LEASH_WARD: |
     When your little strays too far from you, you may put them on a lead so
     they must stay close beside you.

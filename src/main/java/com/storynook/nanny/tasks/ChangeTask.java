@@ -212,7 +212,7 @@ public final class ChangeTask implements NannyTask {
         // leggings-slot mutation don't trip ArmorLockListener. Relock in
         // both the success and cancel callbacks — the unlock should be
         // reverted whether or not the change completed.
-        final boolean wasBound = com.storynook.nanny.BindingMark.isMarked(plugin, little.getInventory().getLeggings());
+        final boolean hadLockingPants = com.storynook.nanny.LockWiring.wearsLockingPants(plugin, little);
         final Boolean wasLocked = data.getLockedArmor().get(little.getUniqueId());
         final boolean armorLockingActive = NannyPolicy.allows(data, Capability.ARMOR_LOCK)
                 && wasLocked != null && wasLocked;
@@ -251,7 +251,7 @@ public final class ChangeTask implements NannyTask {
                 }
             }
             nanny.faceLocation(little.getEyeLocation());
-            engine.carryBinding(data, little, wasBound);
+            engine.carryLocks(data, little, hadLockingPants);   // the pants come off for the change and go back on; the locks are her saved orders
             if (armorLockingActive) {
                 data.getLockedArmor().put(little.getUniqueId(), true);
                 data.markDirty();

@@ -29,7 +29,7 @@ public class CheckUpTest {
     /** A tiny copy-with helper so each test changes only what it is about. */
     private static final class Builder {
         MoodTier tier; Cause cause; int putIn, typeNow; boolean restore, permitted, earned, trouble, other, scored,
-                lock, visible, item, punished, gear, bindOrd, bind, cribOrd, inCrib, esc, mayCrib;
+                lock, visible, item, punished, gear, bindOrd, bind, cribOrd, inCrib, esc, mayCrib, pantsOrd, pantsWorn = true;
         Builder(Inputs i) {
             tier = i.tier(); cause = i.generalCause(); putIn = i.putIn(); typeNow = i.typeNow(); restore = i.restorePending();
             permitted = i.permitted(); earned = i.underwearEarned(); trouble = i.inTrouble(); other = i.someoneElseChangedIt();
@@ -46,11 +46,12 @@ public class CheckUpTest {
         Builder scored(boolean v) { scored = v; return this; }
         Builder lock(boolean on, boolean item) { lock = on; this.item = item; return this; }
         Builder punished(boolean on, boolean gear) { punished = on; this.gear = gear; return this; }
+        Builder pants(boolean ordered, boolean worn) { pantsOrd = ordered; pantsWorn = worn; return this; }
         Builder binding(boolean ordered, boolean worn) { bindOrd = ordered; bind = worn; return this; }
         Builder crib(boolean ordered, boolean in, boolean teleport) { cribOrd = ordered; inCrib = in; esc = teleport; return this; }
         Inputs build() {
             return new Inputs(tier, cause, putIn, typeNow, restore, permitted, earned, trouble, other, scored,
-                    lock, visible, item, punished, gear, bindOrd, bind, cribOrd, inCrib, esc, mayCrib);
+                    lock, visible, item, punished, gear, bindOrd, bind, cribOrd, inCrib, esc, mayCrib, CheckUp.Lax.NONE, pantsOrd, pantsWorn);
         }
     }
 
@@ -132,7 +133,8 @@ public class CheckUpTest {
         assertEquals(Remedy.REEQUIP_PUNISHMENT_GEAR, g.remedy());
         assertFalse(g.scored());
         Decision b2 = CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.binding(true, false)));
-        assertEquals(Remedy.REEQUIP_BINDING, b2.remedy());
+        assertEquals(Remedy.REMARK_BINDING, b2.remedy());
+        assertFalse(b2.speak(), "the diaper lock is her saved order; only its mark is put back, and she never speaks again");
         assertFalse(CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.binding(true, true).punished(true, true))).found());
     }
 
@@ -170,5 +172,30 @@ public class CheckUpTest {
         assertEquals(Cause.DIED, CheckUp.causeOf(10 * 60_000L, 60_000L, false, false));
         assertEquals(Cause.HER_OWN_ACTION, CheckUp.causeOf(10 * 60_000L, 10 * 60_000L, true, false));
         assertEquals(Cause.SOMEBODY_ELSE, CheckUp.causeOf(10 * 60_000L, 10 * 60_000L, false, true));
+    }
+
+    @Test
+    public void markMissingIsSilentAndNeverMakesHerSpeakAgain() {
+        Decision d = CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.binding(true, false)));
+        assertEquals(Finding.BINDING_GONE, d.finding());
+        assertEquals(Remedy.REMARK_BINDING, d.remedy());
+        assertFalse(d.speak());
+        assertFalse(d.scored());
+    }
+
+    @Test
+    public void orderedPantsThatAreMissingArePutBackSilently() {
+        Decision d = CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.pants(true, false)));
+        assertEquals(Finding.LOCKING_PANTS_GONE, d.finding());
+        assertEquals(Remedy.REEQUIP_LOCKING_PANTS, d.remedy());
+        assertFalse(d.speak());
+        assertFalse(d.scored());
+        assertFalse(CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.pants(true, true))).found());
+        assertFalse(CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.pants(false, false))).found());
+    }
+
+    @Test
+    public void herOwnChangeInProgressNeverMakesThePantsLookMissing() {
+        assertFalse(CheckUp.decide(with(calm(MoodTier.WARDEN), b -> b.pants(true, false).cause(Cause.HER_OWN_ACTION))).found());
     }
 }

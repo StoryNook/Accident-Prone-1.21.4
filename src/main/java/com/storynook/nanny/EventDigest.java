@@ -22,7 +22,8 @@ public final class EventDigest {
     private static final Set<String> WORDS = Set.of(
             "CHANGED_WARD", "FED_WARD", "EQUIPPED_WARD", "WARD_HAD_ACCIDENT", "PLACED_IN_CRIB", "FORCE_FED", "LEASHED_WARD",
             "HYPNOTIZED_WARD", "DIAPER_PUNISHMENT_STARTED", "DIAPER_PUNISHMENT_VIOLATED", "DIAPER_PUNISHMENT_ESCALATED",
-            "DIAPER_PUNISHMENT_EXPIRED", "DIAPER_PUNISHMENT_FORGIVEN", "WARD_USED_TOILET", "WARD_TOILET_BLOCKED");
+            "DIAPER_PUNISHMENT_EXPIRED", "DIAPER_PUNISHMENT_FORGIVEN", "WARD_USED_TOILET", "WARD_TOILET_BLOCKED",
+            "LOCKING_PANTS_ON", "LOCKING_PANTS_OFF");
 
     static String phrase(String type) {
         switch (type) {
@@ -39,6 +40,8 @@ public final class EventDigest {
             case "DIAPER_PUNISHMENT_ESCALATED": return "escalated their diaper punishment";
             case "DIAPER_PUNISHMENT_EXPIRED": return "their diaper punishment ended";
             case "DIAPER_PUNISHMENT_FORGIVEN": return "forgave their diaper punishment";
+            case "LOCKING_PANTS_ON": return "locked locking pants on them over their diaper";
+            case "LOCKING_PANTS_OFF": return "took the locking pants off (the diaper lock stays)";
             case "WARD_USED_TOILET": return "they used the toilet";
             case "WARD_TOILET_BLOCKED": return "stopped them using the toilet";
             default: return null;

@@ -110,11 +110,19 @@ public final class CheckUpWiring {
         boolean lockOn = SelfChangeWiring.lockingNanny(plugin, lid) == data;
         DiaperPunishment dp = plugin.getDiaperPunishment();
         boolean gearOk = dp == null || dp.gearWorn(little, stats);
-        boolean bindingOrdered = data.getActivePersistentPunishments().getOrDefault(lid, java.util.List.of())
-                .contains("BINDING_LEGGINGS");
-        // Her mark on the worn item, not the Curse of Binding every worn diaper has. With no visible underwear
-        // there is no item to carry it, so nothing can be missing.
-        boolean wearsBinding = BindingMark.isMarked(plugin, legs) || !stats.getvisableUnderwear();
+        // The diaper lock is her saved order. Only the display mark on a shown diaper item can be missing (pants over it,
+        // or no visible underwear, mean there is no item to mark: nothing is missing).
+        boolean bindingOrdered = LockWiring.bindingOn(data, lid);
+        boolean wearsBinding = !LockReport.remarkNeeded(bindingOrdered, CustomItemCheck.isDiaper(legs), BindingMark.isMarked(plugin, legs));
+        // The locking pants: ordered and worn. Not offered next to the diaper punishment's cursed pants.
+        boolean pantsWorn = LockWiring.wearsLockingPants(plugin, little);
+        boolean pantsOrdered = LockWiring.pantsOn(data, lid) && !punished;
+        if (!herAction && LockingPants.strayPants(pantsWorn, LockWiring.pantsNanny(plugin, lid) != null)) {
+            // Worn with no order behind them (forgotten, reloaded, her mood changed): she lets them out of them.
+            LockWiring.takeOffPants(plugin, little);
+            pantsWorn = false;
+            plugin.getLogger().info("[CheckUp] " + data.getName() + ": Locking Pants on " + little.getName() + " without an order, taken off");
+        }
 
         com.storynook.nanny.tasks.carry.CribDestination cribs = care.getCribDestination();
         com.storynook.nanny.tasks.carry.CribDestination.CribOrder order = cribs == null ? null : cribs.standingOrder(little);
@@ -132,7 +140,7 @@ public final class CheckUpWiring {
                 scoredMismatch.containsKey(episodeKey),
                 lockOn, stats.getvisableUnderwear(), wearsItem,
                 punished, gearOk, bindingOrdered, wearsBinding,
-                order != null, inCrib, escaped, mayCrib, laxAudit);
+                order != null, inCrib, escaped, mayCrib, laxAudit, pantsOrdered, pantsWorn);
         CheckUp.Decision d = CheckUp.decide(in);
         if (!d.found()) return;
 
@@ -195,18 +203,10 @@ public final class CheckUpWiring {
             case REEQUIP_PUNISHMENT_GEAR:
                 plugin.getDiaperPunishment().reequipGear(little);
                 return null;
-            case REEQUIP_BINDING:
-                if (!NannyPolicy.allows(data, Capability.BINDING_LEGGINGS)) {
-                    java.util.List<String> act = data.getActivePersistentPunishments().get(lid);
-                    if (act != null) {   // she may not bind any more: forget the order instead of claiming it
-                        act.remove("BINDING_LEGGINGS");
-                        if (act.isEmpty()) data.getActivePersistentPunishments().remove(lid);
-                        data.markDirty();
-                    }
-                    return "not allowed for this mood";
-                }
-                care.publicEquipBindingLeggings(data, little);
-                return null;
+            case REMARK_BINDING:   // silent: the lock is the saved order, only its display mark is put back
+                return care.remarkBinding(data, little) ? null : "nothing to mark";
+            case REEQUIP_LOCKING_PANTS:   // silent too
+                return care.restoreLockingPants(data, little) ? null : "nothing to put back";
             case RETURN_TO_CRIB: {
                 if (d.scored() && sb != null) {
                     int delta = cfg("Nanny_Behavior_Check_Up_Escape_Score", -3);

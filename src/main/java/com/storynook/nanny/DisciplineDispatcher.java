@@ -32,7 +32,7 @@ public class DisciplineDispatcher {
     public enum Band { NONE, WARN, MODERATE, SERIOUS, SEVERE, FLOOR }
 
     private static final List<String> PERSISTENT_ACTIONS =
-            List.of("LEASH_WARD", "BINDING_LEGGINGS", "DIAPER_PUNISHMENT");
+            List.of("LEASH_WARD", "BINDING_LEGGINGS", "LOCKING_PANTS", "DIAPER_PUNISHMENT");
     /** The trap as a discipline: a time out in a trap she knows. */
     private static final String TRAP_ACTION = "TRAP_USE";
     /** A nap in a crib as a discipline (Strict and Warden: they may place a little in a crib). */
@@ -105,7 +105,8 @@ public class DisciplineDispatcher {
         switch (action) {
             case "LEASH_WARD":         return 1;
             case "BINDING_LEGGINGS":   return 2;
-            case "DIAPER_PUNISHMENT":  return 3;
+            case "LOCKING_PANTS":      return 3;
+            case "DIAPER_PUNISHMENT":  return 4;
             default:                   return 0;
         }
     }
@@ -121,6 +122,7 @@ public class DisciplineDispatcher {
             case "HYPNOSIS_USE":        return -20;
             case "LEASH_WARD":          return -40;
             case "BINDING_LEGGINGS":    return -65;
+            case "LOCKING_PANTS":       return LockingPants.DEFAULT_SCORE;   // the ladder uses the configured value
             case "DIAPER_PUNISHMENT":   return -90;
             case "TRAP_USE":            return -40;
             case "DELAYED_CHANGE":      return -20;
@@ -243,6 +245,7 @@ public class DisciplineDispatcher {
     private void observeEnds(NannyData data, Player little, String key, long now) {
         UUID id = little.getUniqueId();
         pruneStalePersistent(data, little);
+        releasePantsIfEarned(data, little, key, now);
         java.util.Set<String> cur = new java.util.HashSet<>(runningNow(data, little));
         cur.retainAll(DisciplinePlan.RESTED);
         java.util.Set<String> prev = lastSeenRunning.put(key, cur);
@@ -252,6 +255,25 @@ public class DisciplineDispatcher {
             if (cur.contains(a)) continue;
             Long known = data.getPunishmentEndedAt(id, a);
             if (known == null || known < prevAt) data.markPunishmentEnded(id, a, now);
+        }
+    }
+
+    /** When she first saw the locking pants on this little (per Nanny and little), for the least time she keeps them on. */
+    private final Map<String, Long> pantsSeenSince = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The pants come off (she says so once) when the score has recovered; the diaper lock stays. */
+    private void releasePantsIfEarned(NannyData data, Player little, String key, long now) {
+        UUID id = little.getUniqueId();
+        if (careEngine == null || !LockWiring.pantsOn(data, id)) {
+            pantsSeenSince.remove(key);
+            return;
+        }
+        long since = pantsSeenSince.computeIfAbsent(key, k -> now);
+        if (LockingPants.releaseDue(scoreboard.getScore(data, id),
+                configInt("Nanny_Behavior_Locking_Pants_Release_Score", LockingPants.DEFAULT_RELEASE_SCORE),
+                now - since, configInt("Nanny_Behavior_Locking_Pants_Min_Minutes", LockingPants.DEFAULT_MIN_MINUTES) * 60_000L)) {
+            pantsSeenSince.remove(key);
+            careEngine.releaseLockingPants(data, little, true);
         }
     }
 
@@ -329,7 +351,13 @@ public class DisciplineDispatcher {
         if (!isAllowed(data, cap)) return "not allowed for " + data.getMoodTier();
         // A laxative that still works is governed by the re-dose gap and the cap, not by the cooldown.
         if (isInCooldown(data, little, cap) && !(LAXATIVE.equals(cap) && laxRunning(little))) return "cooling down";
-        return preconditionWhy(data, little, cap);
+        String why = preconditionWhy(data, little, cap);
+        if (why == null && LockingPants.ACTION.equals(cap)) {
+            // The ladder uses the harsher band: below the binding's, at the configured score.
+            why = LockingPants.blockedWhy(scoreboard.getScore(data, little.getUniqueId()),
+                    configInt("Nanny_Behavior_Score_Threshold_Locking_Pants", LockingPants.DEFAULT_SCORE), false, false, false);
+        }
+        return why;
     }
 
     /** What must hold for the act to have an effect (things the care engine would otherwise silently skip). */
@@ -339,15 +367,23 @@ public class DisciplineDispatcher {
                 if (data.isLeashed(little.getUniqueId())) return "already leashed";
                 return null;
             case "BINDING_LEGGINGS":
-            {
-                com.storynook.PlayerStatsManagement.PlayerStats bst = plugin.getPlayerStats(little.getUniqueId());
-                if (bst != null && !bst.getvisableUnderwear()) return "they wear no visible diaper to lock";
-                return wearsBindingLeggings(little) ? "already in binding leggings" : null;
+                // The lock is her saved order: it needs no visible diaper, and it holds under pants.
+                return LockWiring.ordered(data, little.getUniqueId(), LockingPants.BINDING) ? "already in binding leggings" : null;
+            case "LOCKING_PANTS": {
+                com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
+                if (st == null) return "no stats loaded";
+                // No score here: an AI tag may land it and then pushes the score down (as for the others); the ladder
+                // checks the score itself in blockedWhy.
+                return LockingPants.blockedWhy(Integer.MIN_VALUE,
+                        configInt("Nanny_Behavior_Score_Threshold_Locking_Pants", LockingPants.DEFAULT_SCORE),
+                        LockWiring.ordered(data, little.getUniqueId(), LockingPants.ACTION),
+                        st.isDiaperPunishment() && st.isDiaperPunishmentEscalated(), st.isDiaperPunishment());
             }
             case "DIAPER_PUNISHMENT": {
                 com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
                 if (st == null) return "no stats loaded";
-                return st.isDiaperPunishment() ? "already serving a diaper punishment" : null;
+                if (st.isDiaperPunishment()) return "already serving a diaper punishment";
+                return LockingPants.punishmentBlockedWhy(LockWiring.ordered(data, little.getUniqueId(), LockingPants.ACTION));
             }
             case TRAP_ACTION:
                 return trapAvailable(data, little) ? null : "no trap she knows of";
@@ -383,15 +419,6 @@ public class DisciplineDispatcher {
         return cribNapOffered(data, little) ? null : "no usable crib";
     }
 
-    /**
-     * True only when the diaper in the leggings slot carries her binding mark ({@link BindingMark}). The Curse of
-     * Binding alone proves nothing: every worn diaper item has it, which once made this "true" for every little
-     * in a diaper, so the punishment was never put on while she still said it was.
-     */
-    private boolean wearsBindingLeggings(Player little) {
-        return BindingMark.isMarked(plugin, little.getInventory().getLeggings());
-    }
-
     /** Drops persistent entries whose effect is over, so they do not fill the band's slots for ever. */
     public void pruneStalePersistent(NannyData data, Player little) {
         UUID id = little.getUniqueId();
@@ -401,13 +428,14 @@ public class DisciplineDispatcher {
         boolean changed = active.removeIf(act -> {
             switch (act) {
                 case "LEASH_WARD": return !data.isLeashed(id);
-                case "BINDING_LEGGINGS": {
-                    // The worn item is the truth. Missing: the check-up puts it back (so the order stays) unless she
-                    // may no longer bind or the check-up is off, then the order is forgotten.
-                    LockReport.Reconcile rc = LockReport.reconcile(true, wearsBindingLeggings(little),
-                            isAllowed(data, "BINDING_LEGGINGS"), st == null || st.getvisableUnderwear());
-                    return rc == LockReport.Reconcile.DROP_ORDER
-                            || (rc == LockReport.Reconcile.PUT_BACK && configInt("Nanny_Behavior_Check_Up_Seconds", 45) <= 0);
+                case "BINDING_LEGGINGS":
+                    // The saved order is the lock. It is forgotten only when she may no longer bind (mood changed).
+                    return LockReport.forgetOrder(true, isAllowed(data, "BINDING_LEGGINGS"));
+                case "LOCKING_PANTS": {
+                    // Same for the pants; and with the order gone the pants must come off too, or the little is stuck in them.
+                    boolean forget = LockReport.forgetOrder(true, isAllowed(data, "LOCKING_PANTS"));
+                    if (forget) LockWiring.takeOffPants(plugin, little);
+                    return forget;
                 }
                 case "DIAPER_PUNISHMENT": return st == null || !st.isDiaperPunishment();
                 default: return false;
@@ -422,7 +450,7 @@ public class DisciplineDispatcher {
     // -------------------------------------------------------------------------
 
     /**
-     * @param tagAction one of: laxative, leash, binding, hypno, diaper, praise, forgive, unbind
+     * @param tagAction one of: laxative, leash, binding, pants, hypno, diaper, praise, forgive, unbind
      * @param duration  for "diaper" only — days, clamped to configured min/max; ignored otherwise
      */
     public void enactFromTag(NannyData data, Player little, String tagAction, Integer duration) {
@@ -451,6 +479,13 @@ public class DisciplineDispatcher {
                 return;
             }
             if ("unbind".equals(tagAction)) {
+                // Locking pants come off first; the diaper lock stays until its own release (the next unbind).
+                if (LockWiring.pantsOn(data, little.getUniqueId()) || LockWiring.wearsLockingPants(plugin, little)) {
+                    if (careEngine.releaseLockingPants(data, little, /*announce*/ false)) {
+                        plugin.getLogger().info("[Discipline] unbind — locking pants taken off " + little.getName());
+                    }
+                    return;
+                }
                 // Nanny-initiated removal of a NON-punishment binding diaper, by AI
                 // discretion (no coin flip). For an ACTIVE punishment, "forgive" is
                 // the correct tag — this is a no-op in that case.
@@ -499,7 +534,9 @@ public class DisciplineDispatcher {
         // named capability, so BASIC's threshold ladder stays consistent with what
         // the AI actually enacted. recordRaw bypasses sycophancy dampening.
         if (Boolean.TRUE.equals(plugin.getGlobalConfig().get("Nanny_Threats_AI_Threats_Push_Score"))) {
-            int floor = scoreFloorForCapability(capName);
+            int floor = "LOCKING_PANTS".equals(capName)
+                    ? configInt("Nanny_Behavior_Score_Threshold_Locking_Pants", LockingPants.DEFAULT_SCORE)
+                    : scoreFloorForCapability(capName);
             BehaviorScoreboard sb = plugin.getNannyManager().getBehaviorScoreboard();
             if (sb != null && floor < 0) {
                 int current = sb.getScore(data, little.getUniqueId());
@@ -570,6 +607,7 @@ public class DisciplineDispatcher {
             case "FORCE_FEED_LAXATIVE": careEngine.publicForceFeedLaxative(data, little); break;
             case "LEASH_WARD":          careEngine.publicLeash(data, little); break;
             case "BINDING_LEGGINGS":    careEngine.publicEquipBindingLeggings(data, little); break;
+            case "LOCKING_PANTS":       careEngine.publicEquipLockingPants(data, little); break;
             case "HYPNOSIS_USE":        careEngine.publicHypnotize(data, little); break;
             case "DIAPER_PUNISHMENT":
                 int days = duration == null
@@ -687,6 +725,7 @@ public class DisciplineDispatcher {
             case "laxative": return "FORCE_FEED_LAXATIVE";
             case "leash":    return "LEASH_WARD";
             case "binding":  return "BINDING_LEGGINGS";
+            case "pants":    return "LOCKING_PANTS";
             case "hypno":    return "HYPNOSIS_USE";
             case "diaper":   return "DIAPER_PUNISHMENT";
             case "trap":     return "TRAP_USE";

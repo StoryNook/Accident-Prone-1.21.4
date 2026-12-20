@@ -62,6 +62,8 @@ public class NannyEventLog {
         DIAPER_PUNISHMENT_FORGIVEN,
         LAUNDRY_STARTED,
         LAUNDRY_RETRIEVED,
+        LOCKING_PANTS_ON,
+        LOCKING_PANTS_OFF,
     }
 
     // -------------------------------------------------------------------------

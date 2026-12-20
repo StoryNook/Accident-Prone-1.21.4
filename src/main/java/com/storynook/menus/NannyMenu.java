@@ -131,10 +131,16 @@ public class NannyMenu implements Listener {
             "Bowels feature must be enabled."
         });
         CAP_INFO.put(Capability.BINDING_LEGGINGS, new String[] {
-            "Binding Leggings",
-            "Nanny can craft / equip cursed binding leggings",
-            "that redirect accidents back to the wearer.",
+            "Binding Leggings (diaper lock)",
+            "Nanny can lock a little's diaper on: they cannot",
+            "change out of it, but may still use a toilet.",
             "Requires the Binding Diapers global flag."
+        });
+        CAP_INFO.put(Capability.LOCKING_PANTS, new String[] {
+            "Locking Pants",
+            "Nanny can lock pants over the locked diaper: the",
+            "little can neither change nor use a toilet. When",
+            "the pants come off, the diaper lock stays."
         });
         CAP_INFO.put(Capability.LEASH_WARD, new String[] {
             "Leash Little",
@@ -1204,6 +1210,7 @@ public class NannyMenu implements Listener {
             Capability.BLOCK_CAREGIVERS,
             Capability.FORCE_FEED_LAXATIVE,
             Capability.BINDING_LEGGINGS,
+            Capability.LOCKING_PANTS,
             Capability.LEASH_WARD,
             Capability.HYPNOSIS_USE,
             Capability.ROOM_LOCKDOWN,

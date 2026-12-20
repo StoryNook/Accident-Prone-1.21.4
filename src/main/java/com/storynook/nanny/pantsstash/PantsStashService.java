@@ -134,18 +134,15 @@ public final class PantsStashService {
     }
 
     /**
-     * True iff the little is wearing a binding-cursed leather-leggings diaper that is
-     * NOT part of an active diaper-punishment. The punishment check is what keeps
-     * this off active punishments (they own their own expire/forgive removal path).
+     * True iff a Nanny's diaper lock (her saved "BINDING_LEGGINGS" order, not a mark on the item) is on the little and
+     * it is NOT part of an active diaper-punishment. The punishment check is what keeps this off active punishments
+     * (they own their own expire/forgive removal path). Locking pants are the other lock and come off first.
      */
     public static boolean isNonPunishmentBindingDiaper(Player little,
                                                        com.storynook.Plugin plugin) {
         if (little == null || plugin == null) return false;
-        ItemStack legs = little.getInventory().getLeggings();
-        if (legs == null || legs.getType() != org.bukkit.Material.LEATHER_LEGGINGS) return false;
-        // Her binding mark, not the Curse of Binding every worn diaper carries (that would free, and so
-        // delete, an ordinary diaper).
-        if (!com.storynook.nanny.BindingMark.isMarked(plugin, legs)) return false;
+        if (com.storynook.nanny.LockWiring.wearsLockingPants(plugin, little)) return false;
+        if (com.storynook.nanny.LockWiring.bindingNanny(plugin, little.getUniqueId()) == null) return false;
         com.storynook.PlayerStatsManagement.PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         return stats != null && !stats.isDiaperPunishment();
     }
@@ -162,19 +159,16 @@ public final class PantsStashService {
     public void freeFromBinding(Player little, NannyData nanny,
                                 com.storynook.Plugin plugin, boolean announce) {
         if (little == null || plugin == null) return;
-        // Free: the diaper stays on, only her lock comes off; the remembered order goes too.
+        // Free: the diaper stays on, only her lock comes off. The saved order is the lock; the mark on a shown
+        // diaper item goes with it.
+        if (nanny == null) nanny = com.storynook.nanny.LockWiring.bindingNanny(plugin, little.getUniqueId());
         org.bukkit.inventory.ItemStack worn = little.getInventory().getLeggings();
-        if (worn != null) {
+        if (worn != null && com.storynook.items.CustomItemCheck.isDiaper(worn)) {
             com.storynook.nanny.BindingMark.unmark(plugin, worn);
             little.getInventory().setLeggings(worn);
         }
         if (nanny != null) {
-            java.util.List<String> act = nanny.getActivePersistentPunishments().get(little.getUniqueId());
-            if (act != null) {
-                act.remove("BINDING_LEGGINGS");
-                if (act.isEmpty()) nanny.getActivePersistentPunishments().remove(little.getUniqueId());
-                nanny.markDirty();
-            }
+            com.storynook.nanny.LockWiring.clearOrder(nanny, little.getUniqueId(), com.storynook.nanny.LockingPants.BINDING);
         }
 
         if (plugin.getIntegrationsBus() != null) {

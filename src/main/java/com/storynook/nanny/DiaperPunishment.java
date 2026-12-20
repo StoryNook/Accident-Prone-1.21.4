@@ -47,6 +47,8 @@ public class DiaperPunishment {
         PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null) return;
         if (stats.isDiaperPunishment()) return; // already punished
+        // Locking pants are on: starting would drop them on the floor and free the little from them.
+        if (LockWiring.wearsLockingPants(plugin, little)) return;
 
         int min = configInt("Nanny_Behavior_Diaper_Punishment_Min_Days", 1);
         int max = configInt("Nanny_Behavior_Diaper_Punishment_Max_Days", 30);
@@ -181,7 +183,7 @@ public class DiaperPunishment {
         if (stats == null || !stats.isDiaperPunishment()) return;
 
         ItemStack leggings = little.getInventory().getLeggings();
-        if (isPunishmentLeggings(leggings)) {
+        if (isPunishmentLeggings(leggings) && !LockWiring.isLockingPants(plugin, leggings)) {
             little.getInventory().setLeggings(null);
         }
 
@@ -217,9 +219,9 @@ public class DiaperPunishment {
         PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (stats == null || !stats.isDiaperPunishment()) return;
 
-        // Strip cursed pants if equipped
+        // Strip cursed pants if equipped (never the Nanny's locking pants: they are her other lock)
         ItemStack leggings = little.getInventory().getLeggings();
-        if (isPunishmentLeggings(leggings)) {
+        if (isPunishmentLeggings(leggings) && !LockWiring.isLockingPants(plugin, leggings)) {
             little.getInventory().setLeggings(null);
         }
 

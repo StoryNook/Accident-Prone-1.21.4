@@ -17,6 +17,8 @@ public enum Capability {
     BLOCK_CAREGIVERS,
     FORCE_FEED_LAXATIVE,
     BINDING_LEGGINGS,
+    /** The second lock: pants locked on over the locked diaper (no changing, no toilet). */
+    LOCKING_PANTS,
     LEASH_WARD,
     HYPNOSIS_USE,
     ROOM_LOCKDOWN,

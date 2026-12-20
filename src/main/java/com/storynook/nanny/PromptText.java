@@ -193,13 +193,14 @@ public final class PromptText {
         boolean any = false;
         any |= tagIf(sb, f, "FORCE_FEED_LAXATIVE", "<PUNISH:laxative>", any);
         any |= tagIf(sb, f, "LEASH_WARD", "<PUNISH:leash>", any);
-        any |= tagIf(sb, f, "BINDING_LEGGINGS", "<PUNISH:binding>", any);
+        any |= tagIf(sb, f, "BINDING_LEGGINGS", "<PUNISH:binding> (locks their diaper: they cannot change out of it, but may still use a toilet)", any);
+        any |= tagIf(sb, f, "LOCKING_PANTS", "<PUNISH:pants> (locks pants over their diaper: they can neither change nor use a toilet; the diaper lock stays when the pants come off)", any);
         any |= tagIf(sb, f, "HYPNOSIS_USE", "<PUNISH:hypno>", any);
         any |= tagIf(sb, f, "DIAPER_PUNISHMENT", "<PUNISH:diaper:Nd> (N = 1-30 Minecraft days)", any);
         any |= tagIf(sb, f, "TRAP_USE", "<PUNISH:trap> (a short time out in the trap you know)", any);
         if (any) sb.append("; ");
         sb.append("<REWARD:praise> (skips your next queued punishment for 5 minutes), <REWARD:forgive> (lifts an active diaper punishment, "
-                + "when you decide they have learned), <REWARD:unbind> (frees a non-punishment binding diaper they POLITELY asked to be let out of "
+                + "when you decide they have learned), <REWARD:unbind> (takes the locking pants off first, or else frees a non-punishment diaper lock, when they POLITELY asked to be let out of it "
                 + "and have earned; a rude demand gets a lower SCORE and no tag).");
         if (any) {
             sb.append("\nIf your reply names or promises a specific punishment, put its tag in the same reply; vague warnings need none.");

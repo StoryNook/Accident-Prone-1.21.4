@@ -27,7 +27,7 @@ public final class DisciplinePlan {
 
     private DisciplinePlan() {}
 
-    public enum Kind { WEAR, DOSE, PLACEMENT, DELAY }
+    public enum Kind { WEAR, DOSE, PLACEMENT, DELAY, LOCK }
 
     /** The kind of a punishment action, or null for an unknown one. */
     public static Kind kindOf(String action) {
@@ -35,6 +35,7 @@ public final class DisciplinePlan {
         switch (action) {
             case "BINDING_LEGGINGS":
             case "DIAPER_PUNISHMENT":    return Kind.WEAR;
+            case "LOCKING_PANTS":        return Kind.LOCK;   // the second lock goes on top of a wear punishment, so it is its own kind
             case "FORCE_FEED_LAXATIVE":
             case "HYPNOSIS_USE":         return Kind.DOSE;
             case "LEASH_WARD":
@@ -48,7 +49,8 @@ public final class DisciplinePlan {
 
     /** Wear and leash punishments are the "persistent" ones, held back at the mildest band. */
     public static boolean persistentAction(String action) {
-        return "LEASH_WARD".equals(action) || "BINDING_LEGGINGS".equals(action) || "DIAPER_PUNISHMENT".equals(action);
+        return "LEASH_WARD".equals(action) || "BINDING_LEGGINGS".equals(action) || "LOCKING_PANTS".equals(action)
+                || "DIAPER_PUNISHMENT".equals(action);
     }
 
     /**
@@ -103,7 +105,7 @@ public final class DisciplinePlan {
      * leggings and a high chair seat. Doses (laxative, hypnosis) are governed by their own re-dose gap.
      */
     public static final Set<String> RESTED = Set.of("LEASH_WARD", "CRIB_NAP", "TRAP_USE", "DELAYED_CHANGE",
-            "DIAPER_PUNISHMENT", "BINDING_LEGGINGS", "HIGHCHAIR");
+            "DIAPER_PUNISHMENT", "BINDING_LEGGINGS", "LOCKING_PANTS", "HIGHCHAIR");
 
     /** The least rest at any band (minutes), unless the configured base itself is lower. */
     public static final int MIN_REST_MINUTES = 5;
@@ -157,7 +159,7 @@ public final class DisciplinePlan {
 
     /** How many of this kind may run together: placements and the delay always one, the others as configured (at least one). */
     static int kindLimit(Kind k, int maxPerKind) {
-        return k == Kind.PLACEMENT || k == Kind.DELAY ? 1 : Math.max(1, maxPerKind);
+        return k == Kind.PLACEMENT || k == Kind.DELAY || k == Kind.LOCK ? 1 : Math.max(1, maxPerKind);
     }
 
     /**

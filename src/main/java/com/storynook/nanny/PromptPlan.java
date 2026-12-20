@@ -86,8 +86,8 @@ public final class PromptPlan {
 
     private static final String[] ACCIDENT_EVENTS = {"accident_reaction", "bedwetting_reaction"};
     private static final String[] DIAPER_EVENTS = {"accident_reaction", "bedwetting_reaction", "changed_", "equipped_", "change_",
-            "pants_", "toilet_", "potty_", "keyword_wet", "keyword_messy", "care_reminder", "bound_in_diaper", "check_up", "diaper_check"};
-    private static final String[] PUNISH_EVENTS = {"punishment_", "bound_in_diaper", "force_fed", "leashed", "leash_", "hypnotized",
+            "pants_", "toilet_", "potty_", "keyword_wet", "keyword_messy", "care_reminder", "bound_in_diaper", "locking_pants", "check_up", "diaper_check"};
+    private static final String[] PUNISH_EVENTS = {"punishment_", "bound_in_diaper", "locking_pants", "force_fed", "leashed", "leash_", "hypnotized",
             "toilet_blocked", "pants_", "crib_nap", "mercy_", "binding_removed", "check_up", "change_delay", "change_refused",
             "accident_reaction", "bedwetting_reaction", "potty_disobeyed", "changed_self"};
     private static final String[] DELAY_EVENTS = {"change_delay", "change_refused", "change_interrupted", "changed_ward", "accident_reaction",
@@ -133,7 +133,7 @@ public final class PromptPlan {
             if (ev.startsWith("potty_disobeyed")) id = "ask_potty";
             else if (ev.startsWith("pants_swapped") || ev.startsWith("changed_self") || ev.startsWith("pants_off")
                     || ev.startsWith("pants_dropped")) id = "nanny_changes";
-            else if (ev.startsWith("toilet_blocked") || ev.startsWith("binding_removed")) id = "punishments_stand";
+            else if (ev.startsWith("toilet_blocked") || ev.startsWith("binding_removed") || ev.startsWith("locking_pants")) id = "punishments_stand";
             else if (ev.startsWith("change_refused")) id = "accept_care";
         } else if (!f.synthetic) {
             if (f.rudeMessage) id = "manners";
