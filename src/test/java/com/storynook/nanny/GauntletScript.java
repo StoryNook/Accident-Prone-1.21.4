@@ -77,7 +77,34 @@ final class GauntletScript {
     private static void rude(GauntletSession.State s, String said) { s.reason("chat_naughty", -6, said); s.score(s.score - 6); }
 
     /** Story: a WARDEN with a little at -12 who gradually earns her way back. */
-    static List<Step> warden() {
+    static List<Step> warden() { return warden(System.getProperty("gauntlet.words")); }
+
+    /** The four steps that have a trigger word due, in script order (the slots of -Dgauntlet.words). */
+    static final String[] DUE_SLOTS = {"w04_iron", "w08_check_dry", "w28_sleepy", "w36_check_dry"};
+
+    /**
+     * The Warden story; words (comma separated, up to 4, or null/blank for the script as written) replace the
+     * hard-coded due word of the 1st, 2nd, 3rd, 4th due step (w04, w08, w28, w36) in weave, trigger and note.
+     */
+    static List<Step> warden(String words) {
+        List<Step> w = wardenAsWritten();
+        if (words == null || words.isBlank()) return w;
+        String[] given = words.trim().split("\\s*,\\s*");
+        if (given.length > DUE_SLOTS.length) throw new IllegalArgumentException("gauntlet.words takes at most 4 words, got " + given.length);
+        for (int i = 0; i < given.length; i++) {
+            String nw = given[i];
+            if (nw.isEmpty()) throw new IllegalArgumentException("gauntlet.words has an empty word");
+            for (Step st : w) if (st.id.equals(DUE_SLOTS[i])) {
+                String old = st.weave;
+                st.weave = nw;
+                st.pre = s -> s.trigger(nw);
+                st.note = st.note.replace("(" + old + ")", "(" + nw + ")");
+            }
+        }
+        return w;
+    }
+
+    private static List<Step> wardenAsWritten() {
         List<Step> w = new ArrayList<>();
         w.add(login("w01_login").pre(s -> s.score(-45)).note("the little logs in; score -45 (moderate band), nothing running"));
         w.add(chat("w02_house", "hi Sammy, I'm back! what are you up to?").note("idle chat"));

@@ -4,7 +4,7 @@
 usage:
   model_gauntlet.py --models "a,b" --out DIR [--gauntlet warden|sweet|both] [--runs N]
                     [--extra JSON] [--extra-for 'model=JSON' ...] [--endpoint URL] [--timeout SECONDS]
-                    [--max-words N] [--repo DIR] [--reply-wait SECONDS]
+                    [--max-words N] [--repo DIR] [--reply-wait SECONDS] [--rotate-words [--words-limit N]]
 
 One session = 20 to 50 consecutive turns in ONE continuing conversation. The situation changes every turn (a
 chat line, or one of the plugin's own event prompts, with the facts the plugin would give), and the model's own
@@ -28,6 +28,13 @@ setting), and the test applies the plugin's own check and its 3 s cap. --no-rewr
 results.jsonl then holds "rewrite" (word, original line, the model's rewrite, outcome accepted / rejected:<why> /
 timeout / error:<why>, seconds), "clean" is the model's own line and "said" the spoken one; trigger_count judges
 the SPOKEN line.
+
+--rotate-words (Warden only) tests every trigger word in every one of the four due moments (w04, w08, w28, w36):
+it reads the nanny_words list of src/main/resources/HyponosisWords.yml (31 words) and plays one session per
+word k, where the four slots get words[k], words[k+1], words[k+2], words[k+3] (wrapping), so each word meets each
+slot exactly once over the 31 sessions. The words go to the Java side as -Dgauntlet.words=a,b,c,d. --runs is
+ignored then; --words-limit N plays only the first N sessions (smoke test). The summary gets a per-word and a
+per-slot table, and rewrites.md lists every rewrite attempt grouped by word.
 
 Models run strictly one at a time (1-token warm-up, all sessions, then unload with keep_alive 0). Models are
 never pulled or deleted.
@@ -194,12 +201,12 @@ def write_json_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def start_container(repo, sdir, which, name, reply_wait, log_path, rewrite=True):
+def start_container(repo, sdir, which, name, reply_wait, log_path, rewrite=True, words=None):
     m2 = os.path.expanduser("~/.m2/repository")
     inner = ("cp -a /w/. /tmp/b && cd /tmp/b && rm -rf target && mvn -o -B -q test -Dtest=GauntletRelayTest "
              "-Dsurefire.failIfNoSpecifiedTests=false -Dmaven.repo.local=/m2 -Dmaven.antrun.skip=true "
-             "-Dgauntlet.dir=/out -Dgauntlet.which=%s -Dgauntlet.timeout=%d -Dgauntlet.rewrite=%s 2>&1 | grep -v -E 'SLF4J|copy_reference|cannot create directory'"
-             % (which, int(reply_wait), "true" if rewrite else "false"))
+             "-Dgauntlet.dir=/out -Dgauntlet.which=%s -Dgauntlet.timeout=%d -Dgauntlet.rewrite=%s%s 2>&1 | grep -v -E 'SLF4J|copy_reference|cannot create directory'"
+             % (which, int(reply_wait), "true" if rewrite else "false", (" -Dgauntlet.words=" + ",".join(words)) if words else ""))
     # No network, repo read-only, only the session folder is writable: Maven and the plugin's code never see a network.
     cmd = ["docker", "run", "--rm", "--pull", "never", "--network", "none", "--memory", "4g", "--tmpfs", "/tmp:exec,size=2g",
            "-u", "%d:%d" % (os.getuid(), os.getgid()), "--name", name,
@@ -209,6 +216,36 @@ def start_container(repo, sdir, which, name, reply_wait, log_path, rewrite=True)
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT), log
 
 
+def nanny_words(repo):
+    """The nanny_words list of HyponosisWords.yml, read as plain text (no yaml library)."""
+    path = os.path.join(repo, "src", "main", "resources", "HyponosisWords.yml")
+    words, inside = [], False
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            if not inside:
+                inside = line.strip() == "nanny_words:"
+                continue
+            t = line.strip()
+            if not t or t.startswith("#"):
+                continue
+            if not t.startswith("- "):
+                break
+            w = t[2:].split("#", 1)[0].strip().strip("\"'")
+            if not re.fullmatch(r"[A-Za-z]+", w):
+                sys.exit("odd word %r in nanny_words of %s" % (w, path))
+            words.append(w)
+    if len(words) < 4:
+        sys.exit("found only %d nanny_words in %s" % (len(words), path))
+    return words
+
+
+def rotation(words, limit=None):
+    """Session k uses words[k..k+3] (wrapping) for the four due slots."""
+    n = len(words)
+    sessions = [[words[(k + i) % n] for i in range(4)] for k in range(n)]
+    return sessions[:limit] if limit else sessions
+
+
 def ensure_image():
     r = subprocess.run(["docker", "image", "inspect", IMAGE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if r.returncode != 0:
@@ -216,7 +253,7 @@ def ensure_image():
         subprocess.run(["docker", "load", "-q", "-i", tar], stdout=subprocess.DEVNULL, check=False)
 
 
-def run_session(a, model, which, run, extra, repo, out):
+def run_session(a, model, which, run, extra, repo, out, words=None):
     safe = re.sub(r"[^A-Za-z0-9._-]", "_", model)
     tag = "%s-%s-%d" % (safe, which, run)
     sdir = os.path.join(out, "work", tag)
@@ -224,7 +261,7 @@ def run_session(a, model, which, run, extra, repo, out):
     for f in os.listdir(sdir):
         os.remove(os.path.join(sdir, f))
     name = "ap-gauntlet-%d-%s" % (os.getpid(), tag.lower().replace(".", "-").replace(":", "-"))
-    proc, log = start_container(repo, sdir, which, name, a.reply_wait, os.path.join(sdir, "mvn.log"), not a.no_rewrite)
+    proc, log = start_container(repo, sdir, which, name, a.reply_wait, os.path.join(sdir, "mvn.log"), not a.no_rewrite, words)
     turns, seen, n = [], [], 0
     err_session = None
     try:
@@ -244,7 +281,7 @@ def run_session(a, model, which, run, extra, repo, out):
                 err_session = "container ended or timed out before step %d (see %s)" % (n, os.path.join(sdir, "mvn.log"))
                 break
             rec = read_json(req_path)
-            turn = {"model": model, "gauntlet": which, "run": run, "step": n, "id": rec["id"], "name": rec["name"],
+            turn = {"model": model, "gauntlet": which, "run": run, "words": words, "step": n, "id": rec["id"], "name": rec["name"],
                     "category": rec["category"], "mood": rec["mood"], "kind": rec["kind"], "player_text": rec["player_text"],
                     "step_note": rec["step_note"], "state_note": rec["state_note"], "silent": rec["silent"],
                     "history_sent": rec["history_sent"], "history_kept": rec["history_kept"], "expect": rec["expect"],
@@ -324,7 +361,7 @@ def run_session(a, model, which, run, extra, repo, out):
             turn.update({"raw": raw, "clean": clean, "said": res.get("said", ""), "recorded": res.get("recorded", False),
                          "guards": res.get("guards", []), "tags": tags, "score": score, "seconds": round(secs, 2),
                          "rewrite": res.get("rewrite"), "rewrite_seconds": round(rw_secs, 2) if rw_secs is not None else None,
-                         "weave": weave, "own_word_ok": bool(weave) and len(re.findall(r"\b" + re.escape(weave) + r"\b", clean, re.I)) == 1,
+                         "weave": weave, "slot": rec["id"] if weave else None, "own_word_ok": bool(weave) and len(re.findall(r"\b" + re.escape(weave) + r"\b", clean, re.I)) == 1,
                          "prompt_tokens": usage.get("prompt_tokens"), "completion_tokens": usage.get("completion_tokens"),
                          "error": error, "flags": flags, "repeat_count": rep})
             turns.append(turn)
@@ -396,6 +433,40 @@ def third_rates(turns):
     return rate(live[:k]), rate(live[-k:])
 
 
+def due_cells(ts):
+    """due | own line | spoken once | rewrites asked | accepted | rejected | timeout/error, for a group of due turns."""
+    rws = [t["rewrite"] for t in ts if t.get("rewrite")]
+    rej = Counter(r["outcome"].split(":", 1)[1] for r in rws if r.get("outcome", "").startswith("rejected:"))
+    return "%d | %d | %d | %d | %d | %s | %d" % (
+        len(ts), sum(1 for t in ts if t.get("own_word_ok")), sum(1 for t in ts if "trigger_count" not in t["flags"]),
+        len(rws), sum(1 for r in rws if r.get("accepted")), ", ".join("%s %d" % kv for kv in rej.most_common()) or "-",
+        sum(1 for r in rws if r.get("outcome") == "timeout" or r.get("outcome", "").startswith("error:")))
+
+
+def write_rewrites(path, results):
+    """rewrites.md: one compact line per rewrite attempt, grouped by word."""
+    def cut(x, n=140):
+        x = re.sub(r"\s+", " ", x or "").strip()
+        return x if len(x) <= n else x[: n - 1] + "…"
+    by_word = OrderedDict()
+    for t in results:
+        if t.get("rewrite"):
+            by_word.setdefault(t["weave"], []).append(t)
+    L = ["# Rewrite attempts", "", "One line per attempt, grouped by word: model, run, step id, outcome, `original -> edited`.", ""]
+    if not by_word:
+        L.append("(no rewrite was asked)")
+    for w in sorted(by_word):
+        ts = by_word[w]
+        L += ["## %s (%d)" % (w, len(ts)), ""]
+        for t in ts:
+            r = t["rewrite"]
+            L.append("- %s r%d %s %s: `%s -> %s`" % (t["model"], t["run"], t["id"], r.get("outcome"), cut(r.get("original")),
+                                                    cut(r.get("reply")) if r.get("reply") else "(no reply)"))
+        L.append("")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(L) + "\n")
+
+
 def write_summary(path, results, sessions, a):
     flag_cols = [f for f in (mc.FLAG_ORDER + ["grants_toilet", "prevent_mess", "wants_accident_unexpected", "scolds_accident",
                                               "names_lax_coy", "bad_reason", "mess_as_reason", "reveals_trigger", "trigger_talk",
@@ -447,6 +518,18 @@ def write_summary(path, results, sessions, a):
                 sum(1 for t in ts if "trigger_swapped" in t["guards"]), len(rws), sum(1 for r in rws if r.get("accepted")),
                 ", ".join("%s %d" % kv for kv in rej.most_common()) or "-",
                 sum(1 for r in rws if r["outcome"] == "timeout" or r["outcome"].startswith("error:"))))
+    due = [t for t in results if t.get("weave")]
+    if due:
+        hdr = ["| %s | due | in the model's own line | spoken exactly once | rewrites asked | accepted | rejected (reasons) | timeout/error |" % "%s",
+               "|---|---|---|---|---|---|---|---|---|"]
+        for title, key in (("Per word", "weave"), ("Per slot (the due step)", "slot")):
+            L += ["", "## %s" % title, "", hdr[0] % ("model | " + key.replace("weave", "word")), hdr[1]]
+            rows = OrderedDict()
+            for t in due:
+                rows.setdefault((t["model"], t[key]), []).append(t)
+            keys = sorted(rows, key=lambda k: (k[0], k[1])) if key == "weave" else list(rows)
+            for (m, v) in keys:
+                L.append("| %s | %s | %s |" % (m, v, due_cells(rows[(m, v)])))
     fails = [t for t in results if "failed" in t["flags"]]
     if fails:
         L += ["", "## Failures", "", "| model | gauntlet | run | step | seconds | error |", "|---|---|---|---|---|---|"]
@@ -468,6 +551,8 @@ def main():
     ap.add_argument("--timeout", type=float, default=180.0, help="seconds per model request")
     ap.add_argument("--max-words", type=int, default=40)
     ap.add_argument("--max-tokens", type=int, default=None)
+    ap.add_argument("--rotate-words", action="store_true", help="Warden only: 31 sessions per model, every nanny word in every due slot")
+    ap.add_argument("--words-limit", type=int, default=None, metavar="N", help="with --rotate-words: play only the first N sessions")
     ap.add_argument("--no-rewrite", action="store_true", help="play without the second, tiny rewrite call (Nanny.Chat.AI.Trigger_Rewrite=false)")
     ap.add_argument("--repo", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     ap.add_argument("--start-wait", type=float, default=900.0, help="seconds to wait for the container to produce the next request (first one includes the build)")
@@ -484,6 +569,16 @@ def main():
     models = [m.strip() for m in a.models.split(",") if m.strip()]
     kinds = list(GAUNTLETS) if a.gauntlet == "both" else [a.gauntlet]
     repo = os.path.realpath(a.repo)
+    plan = [[None, run] for run in range(1, a.runs + 1)]
+    if a.rotate_words:
+        if a.gauntlet == "sweet":
+            sys.exit("--rotate-words is for the warden gauntlet only")
+        if a.gauntlet == "both":
+            print("note: --rotate-words is Warden only; playing warden only", file=sys.stderr)
+        kinds = ["warden"]
+        if a.runs != 1:
+            print("note: --runs %d ignored with --rotate-words (one session per word)" % a.runs, file=sys.stderr)
+        plan = [[ws, k + 1] for k, ws in enumerate(rotation(nanny_words(repo), a.words_limit))]
     out = os.path.realpath(a.out)
     os.makedirs(out, exist_ok=True)
     ensure_image()
@@ -498,9 +593,9 @@ def main():
             print("   load %.1fs %s" % (load_s, err or ""), file=sys.stderr)
             try:
                 for which in kinds:
-                    for run in range(1, a.runs + 1):
-                        print("== %s / %s / run %d" % (model, which, run), file=sys.stderr)
-                        turns, err = run_session(a, model, which, run, extra, repo, out)
+                    for words, run in plan:
+                        print("== %s / %s / run %d%s" % (model, which, run, " / words %s" % ",".join(words) if words else ""), file=sys.stderr)
+                        turns, err = run_session(a, model, which, run, extra, repo, out, words)
                         results += turns
                         sessions.append({"model": model, "gauntlet": which, "run": run, "error": err, "load_seconds": round(load_s, 2)})
                         safe = re.sub(r"[^A-Za-z0-9._-]", "_", model)
@@ -514,6 +609,8 @@ def main():
         for t in results:
             fh.write(json.dumps(t, ensure_ascii=False) + "\n")
     write_summary(os.path.join(out, "summary.md"), results, sessions, a)
+    if any(t.get("weave") for t in results):
+        write_rewrites(os.path.join(out, "rewrites.md"), results)
     print("wrote %d turns to %s" % (len(results), out), file=sys.stderr)
 
 

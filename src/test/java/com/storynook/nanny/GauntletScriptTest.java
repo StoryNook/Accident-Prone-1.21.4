@@ -104,6 +104,32 @@ class GauntletScriptTest {
         }
     }
 
+    @Test
+    void gauntletWordsReplaceTheDueWordsInOrder() {
+        assertEquals(java.util.Arrays.asList("still", "soon", "right", "well"), dueWords(GauntletScript.warden(null)));
+        assertEquals(java.util.Arrays.asList("still", "soon", "right", "well"), dueWords(GauntletScript.warden("  ")));
+        List<GauntletScript.Step> w = GauntletScript.warden("now, just,deep");
+        assertEquals(java.util.Arrays.asList("now", "just", "deep", "well"), dueWords(w));
+        for (GauntletScript.Step st : w) if (st.id.equals("w08_check_dry")) {
+            assertTrue(st.note.contains("(just)"), st.note);
+        }
+        List<JsonObject> recs;
+        try { recs = new GauntletSession(false, w).run(CANNED, null); } catch (Exception e) { throw new RuntimeException(e); }
+        for (JsonObject rec : recs) {
+            if (!rec.getAsJsonObject("expect").has("weave")) continue;
+            String word = rec.getAsJsonObject("expect").get("weave").getAsString();
+            String sys = rec.getAsJsonObject("request").getAsJsonArray("messages").get(0).getAsJsonObject().get("content").getAsString();
+            assertTrue(sys.contains("Use the word \"" + word + "\" once"), word);
+        }
+        assertThrows(IllegalArgumentException.class, () -> GauntletScript.warden("a,b,c,d,e"));
+    }
+
+    private static List<String> dueWords(List<GauntletScript.Step> steps) {
+        List<String> out = new java.util.ArrayList<>();
+        for (GauntletScript.Step st : steps) if (st.weave != null) out.add(st.weave);
+        return out;
+    }
+
     // ---- the second, tiny "rewrite" call for a due trigger word ----
 
     private static GauntletSession.Replier withRewrite(java.util.function.BiFunction<Integer, JsonObject, GauntletSession.RewriteAnswer> rw,
