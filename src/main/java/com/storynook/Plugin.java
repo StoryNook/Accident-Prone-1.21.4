@@ -1290,6 +1290,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_AI_Voice_Sample_Count", config.getInt("Nanny.Chat.AI.Voice_Sample_Count", 6));
         globalConfig.put("Nanny_Chat_AI_Prompt_Budget_Tokens", config.getInt("Nanny.Chat.AI.Prompt_Budget_Tokens", 1200));
         globalConfig.put("Nanny_Chat_AI_Max_Tokens", config.getInt("Nanny.Chat.AI.Max_Tokens", 4000));
+        globalConfig.put("Nanny_Chat_AI_Reasoning_Effort", config.getString("Nanny.Chat.AI.Reasoning_Effort", ""));
         globalConfig.put("Nanny_Chat_AI_Max_Concurrent", config.getInt("Nanny.Chat.AI.Max_Concurrent", 2));
         globalConfig.put("Nanny_Chat_AI_Max_Queued", config.getInt("Nanny.Chat.AI.Max_Queued", 40));
         globalConfig.put("Nanny_Chat_AI_Max_Wait_Seconds", config.getInt("Nanny.Chat.AI.Max_Wait_Seconds", 12));

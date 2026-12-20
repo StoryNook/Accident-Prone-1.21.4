@@ -461,6 +461,10 @@ Nanny:
       # not by this cap. Drop to ~500 only if you are running a paid OpenAI
       # endpoint and want a hard cost ceiling.
       Max_Tokens: 4000
+      # Sent as "reasoning_effort" with every request when not empty. Many local models (gemma, qwen, ...) think
+      # before they answer, which makes her slow; "none" turns that off (in tests the answers came 5 to 20 times
+      # faster and stayed as good). Leave empty for endpoints or models that do not know the setting.
+      Reasoning_Effort: ""
       # OpenAI chat-completions URL. Works with any OpenAI-compatible endpoint:
       #   OpenAI:    https://api.openai.com/v1/chat/completions   (set API_Key)
       #   Ollama:    http://localhost:11434/v1/chat/completions   (no API_Key needed)

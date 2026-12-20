@@ -2481,7 +2481,17 @@ public class NannyChatEngine implements Listener {
     }
 
     private String buildOpenAiRequestBody(String model, PromptAssembler.Result built, String userMessage) {
-        return openAiRequestBody(model, configInt("Nanny_Chat_AI_Max_Tokens", 4000), built, userMessage);
+        String body = openAiRequestBody(model, configInt("Nanny_Chat_AI_Max_Tokens", 4000), built, userMessage);
+        Object effort = plugin.getGlobalConfig().get("Nanny_Chat_AI_Reasoning_Effort");
+        return withReasoningEffort(body, effort == null ? "" : effort.toString());
+    }
+
+    /** Adds "reasoning_effort" to a request body when one is configured (empty: the body is left as it is). */
+    static String withReasoningEffort(String body, String effort) {
+        if (effort == null || effort.isBlank()) return body;
+        JsonObject o = com.google.gson.JsonParser.parseString(body).getAsJsonObject();
+        o.addProperty("reasoning_effort", effort.trim());
+        return o.toString();
     }
 
     /** The exact request body the plugin sends (static so tests can write the same body for a prepared prompt). */

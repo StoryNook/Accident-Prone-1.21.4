@@ -234,6 +234,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=120.0)
     ap.add_argument("--max-words", type=int, default=40)
     ap.add_argument("--max-tokens", type=int, default=None)
+    ap.add_argument("--extra", default="", help="JSON object merged into every request body, e.g. {\"reasoning_effort\": \"none\"}")
     ap.add_argument("--only", default="", help="comma separated scenario names to run (default: all)")
     a = ap.parse_args()
 
@@ -263,6 +264,7 @@ def main():
                         if a.max_tokens:
                             body["max_tokens"] = a.max_tokens
                         body["stream"] = False
+                        body.update(json.loads(a.extra) if a.extra else {})
                         payload, secs, error = post(a.endpoint, body, a.timeout)
                         raw = content_of(payload) if payload else None
                         if payload and raw is None and not error:
