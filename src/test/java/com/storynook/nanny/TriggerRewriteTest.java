@@ -26,6 +26,15 @@ class TriggerRewriteTest {
         assertEquals("accepted", TriggerRewrite.check("still", ORIG, "You are still nice and dry, good puppy, and I am proud of you.", NO_FOUL).outcome());
     }
 
+    @Test void modelMayDecline() {
+        assertEquals("declined", why("none", ORIG, "NONE"));
+        assertEquals("declined", why("still", ORIG, "none."));
+        assertEquals("declined", why("still", ORIG, " \"NONE\" "));
+        assertEquals("declined", why("still", ORIG, TriggerRewrite.clean(" \"NONE\" ")));
+        assertEquals("ok", why("none", ORIG, "You are nice and dry, good puppy, and I am proud of you, none the less."));
+        assertEquals("ok", why("still", ORIG, "You are still nice and dry, good puppy, and I am proud, none the less, of you."));
+    }
+
     @Test void wordTwiceOrMissingIsRejected() {
         assertEquals("word_count", why("still", ORIG, "You are still nice and dry, good puppy, and I am still proud of you."));
         assertEquals("word_missing", why("still", ORIG, ORIG));

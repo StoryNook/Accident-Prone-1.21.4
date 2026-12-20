@@ -27,7 +27,8 @@ public final class TriggerRewrite {
             "You edit one line of dialogue so that it contains the given word exactly once, as ordinary speech. "
           + "Only add: slip the word in, or add a few words (six at most) before, inside or after the line. "
           + "Never remove, replace or reorder any of the line's own words, and never change its tense. "
-          + "The line must stay true and natural. Output only the edited line.";
+          + "The line must stay true and natural. Output only the edited line. "
+          + "If the word cannot be added so that the line stays natural and true, output exactly NONE.";
 
     public static final int MAX_TOKENS = 120;
     public static final double TEMPERATURE = 0.3;
@@ -122,6 +123,7 @@ public final class TriggerRewrite {
         if (edited == null || edited.isBlank()) return Verdict.no("empty");
         String e = edited.trim();
         String o = original.trim();
+        if (isDeclined(e)) return Verdict.no("declined");
         if (e.indexOf('\n') >= 0) return Verdict.no("several_lines");
         if (MARKUP.matcher(e).find()) return Verdict.no("markup");
         if (e.equalsIgnoreCase("<SKIP>")) return Verdict.no("markup");
@@ -167,6 +169,16 @@ public final class TriggerRewrite {
         if (at < ow.size()) return Verdict.no("changed_words");
         if (phrases != null && !phrases.fits(word.trim(), e)) return Verdict.no("phrasing");
         return Verdict.yes();
+    }
+
+    /** True when the edit is just NONE (any case; blanks, quotes and trailing punctuation around it ignored). */
+    static boolean isDeclined(String e) {
+        String t = e.trim();
+        int a = 0, b = t.length();
+        while (a < b && (QUOTES.indexOf(t.charAt(a)) >= 0 || Character.isWhitespace(t.charAt(a)))) a++;
+        while (b > a && (QUOTES.indexOf(t.charAt(b - 1)) >= 0 || Character.isWhitespace(t.charAt(b - 1))
+                || ".!?,;:".indexOf(t.charAt(b - 1)) >= 0)) b--;
+        return t.substring(a, b).equalsIgnoreCase("NONE");
     }
 
     private static boolean hasLetter(String s) {
