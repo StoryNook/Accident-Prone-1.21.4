@@ -156,6 +156,8 @@ public class NannyData {
     private Map<UUID, Integer> behaviorStreak = new HashMap<>();
     /** What she has allowed / forbidden each little (code-decided; the AI only proposes). */
     private final PermissionLedger permissionLedger = new PermissionLedger();
+    /** Why the score fell lately, per little (memory only). */
+    private final ScoreReasons scoreReasons = new ScoreReasons();
     /** Per-little epoch-millis of last decay tick — lazy-decay marker. */
     private Map<UUID, Long> behaviorLastDecay = new HashMap<>();
     /** Per-little epoch-millis after which "came when called" reward expires. */
@@ -1186,6 +1188,7 @@ public class NannyData {
     public Map<UUID, Integer> getBehaviorScore() { return behaviorScore; }
     public Map<UUID, Integer> getBehaviorStreak() { return behaviorStreak; }
     public PermissionLedger getPermissionLedger() { return permissionLedger; }
+    public ScoreReasons getScoreReasons() { return scoreReasons; }
     public Map<UUID, Long> getBehaviorLastDecay() { return behaviorLastDecay; }
     public Map<UUID, Long> getPendingSummonExpiresAt() { return pendingSummonExpiresAt; }
     public Map<UUID, Map<String, Long>> getDisciplineCooldowns() { return disciplineCooldowns; }

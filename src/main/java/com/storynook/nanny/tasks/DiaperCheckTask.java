@@ -33,6 +33,8 @@ public final class DiaperCheckTask implements NannyTask {
 
     private final NannyCareEngine engine;
     private final Plugin plugin;
+    /** What she last said about each little's check, so the same result is not announced again and again. */
+    private final com.storynook.nanny.DiaperCheckSpeech speech = new com.storynook.nanny.DiaperCheckSpeech();
 
     public DiaperCheckTask(Plugin plugin, NannyCareEngine engine) {
         this.plugin = plugin;
@@ -69,7 +71,8 @@ public final class DiaperCheckTask implements NannyTask {
         PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
         if (wiring == null || stats == null) return Result.DONE;
         // Walking over took a while: check that it is still the moment for it.
-        if (!wiring.verdict(nanny, data, little, stats).check()) return Result.DONE;
+        DiaperCheckPlan.Verdict verdict = wiring.verdict(nanny, data, little, stats);
+        if (!verdict.check()) return Result.DONE;
 
         nanny.faceLocation(little.getEyeLocation());
 
@@ -95,7 +98,13 @@ public final class DiaperCheckTask implements NannyTask {
         }
 
         NannyChatEngine ce = engine.getManager().getChatEngine();
-        if (ce != null) ce.speakCheckResult(nanny, data, little, result.category, result.soiled());
+        boolean speak = speech.claim(data.getNannyUUID() + ":" + little.getUniqueId(), result, System.currentTimeMillis(),
+                verdict == DiaperCheckPlan.Verdict.DUE_ASKED);
+        if (!speak) {
+            plugin.getLogger().info("[DiaperCheck] " + data.getName() + " stays silent: same result as her last check of " + little.getName());
+        } else if (ce != null) {
+            ce.speakCheckResult(nanny, data, little, result.category, result.soiled());
+        }
         return Result.DONE;
     }
 

@@ -50,6 +50,10 @@ public final class PromptFacts {
     public long laxMinutesAgo;
     public long laxMinutesLeft;
     public boolean laxPunishment;
+    /** Why the score fell lately (ScoreReasons.recent), newest first; empty when nothing is known. */
+    public List<String> scoreReasons = new ArrayList<>();
+    /** Her stance is that diaper use is wanted (PunishmentFacts.approvesDiaperUse). */
+    public boolean approvesDiaperUse;
 
     // --- decisions made by code for this turn ---
     /** PottyAnswer's sentence for this turn, "" when the little did not ask for the potty. */

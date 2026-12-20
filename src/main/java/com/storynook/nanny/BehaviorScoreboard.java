@@ -98,6 +98,7 @@ public class BehaviorScoreboard {
 
         data.getBehaviorScore().put(little, newScore);
         data.getBehaviorStreak().put(little, newStreak);
+        data.getScoreReasons().addSignal(little, nowSupplier.getAsLong(), signal, effectiveDelta);
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("behavior_score",
                     com.storynook.debug.TestNames.of(little),
@@ -128,6 +129,7 @@ public class BehaviorScoreboard {
 
         data.getBehaviorScore().put(little, newScore);
         data.getBehaviorStreak().put(little, newStreak);
+        data.getScoreReasons().addSignal(little, nowSupplier.getAsLong(), signal, rawDelta);
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("behavior_score",
                     com.storynook.debug.TestNames.of(little),

@@ -449,6 +449,16 @@ The model's `<SCORE:n>` tag is limited in code (`nanny/AiScoreJudge.java`, pure,
 - Her automatic reactions (`*event:`) never cost points; accident reactions only outside a diaper punishment, and bedwetting reactions never (nobody controls what happens in sleep).
 - The polite-word bonus in `BehaviorSignals` ("chat nice", +2) is separate and unaffected.
 
+### What she says about a punishment (2026-12-19)
+The model used to invent reasons ("that was a consequence for your messiness"). Now code gives it the facts, so it has nothing to guess:
+- **Why the score fell.** `ScoreReasons` (one per Nanny, in memory, last 5 reasons per little) is filled by `BehaviorScoreboard` whenever a signal lowers the score: toilet against her no, toilet without asking, toilet during a diaper punishment, changing themselves, leaving the crib, escaping a check-up, hitting her, back talk. Reasons older than 30 minutes drop out; repeats merge ("used the toilet after you said no (3 times)"). With no recent reason she only says their behaviour has been poor for a while.
+- **What she did.** Each punishment event (`force_fed_lax`, `crib_nap_punishment`, `bound_in_diaper`, `locking_pants_on`, `leashed_ward`, `hypnotized_ward`, `change_delay_started`, `toilet_blocked_punishment`) carries a short fact line from `PunishmentFacts`: she did it herself, on purpose. The same reasons and the fixed rule also close the punishment section of the prompt.
+- **The fixed rule.** Wetting or messing a diaper is never the reason and never scolded; with the accident-encouragement switch on, or a Warden voice, she says she wants them to use it. A laxative is hers: Sweet and Caring may say so openly, Strict and Warden stay coy (as `LaxTalk` already decides) but never deny it or blame the mess on the little.
+- **Written lines.** The `nanny_messages.yml` lines for these events no longer name a deed, and the Strict/Warden diaper-check lines no longer scold a mess or a leak.
+
+### Diaper check speech
+The check always happens and is logged. She says the result aloud only if it differs from what she last said to that little, or 10 minutes have passed, or the little asked for the check (`DiaperCheckSpeech`, pure, tested). While a laxative she gave is working, a soiled result comes with a note that she expected it, so she does not sound surprised.
+
 ### Accidents and the ask-first rule
 
 The ask-first potty rule is only about choosing to use the toilet. The prompts (rules block, event hints, permission block) say an accident, above all wetting in sleep, is never a broken rule and never costs points, and she never tells the little to tell or ask her before one. Gentle moods comfort; Strict and Warden may say it shows the little needs the diaper (or, awake and without the pro-diaper stance, remind them to ask for the potty earlier next time). With `Default_Accident_Encouragement` on, the tone is approval of the diaper. As a code guard, `nanny/AccidentAskGuard.java` replaces a reply to an accident or about one that still says "tell/ask me before ... accident" with a written line (`accident_no_blame` or `accident_no_blame_encouraging` in `nanny_messages.yml`), like `TaskPromiseGuard`.

@@ -2412,6 +2412,10 @@ public class NannyChatEngine implements Listener {
                 f.streak = board.getStreak(data, little.getUniqueId());
             }
             collectDiscipline(f, data, little);
+            if (little != null) {
+                f.scoreReasons = data.getScoreReasons().recent(little.getUniqueId(), System.currentTimeMillis());
+                f.approvesDiaperUse = PunishmentFacts.approvesDiaperUse(data.isAccidentEncouragement(), mood, data.getCustomTone());
+            }
             // Decisions code already made for this turn.
             f.pottyDecision = PermissionWiring.takeDecisionLine(data, little).trim();
             f.changeDelay = ChangeDelayWiring.promptLine(plugin, data, little).trim();
@@ -3000,6 +3004,21 @@ public class NannyChatEngine implements Listener {
                  + " This is about the diaper only: they are NOT being held in a place and may walk around freely."
                  + " Do not tell them to stay, to remain here, or that they are contained. One short sentence.)";
         }
+        if ("force_fed_lax".equals(category)) {
+            return " (A punishment you chose: you just gave them a laxative. One short sentence.)";
+        }
+        if ("crib_nap_punishment".equals(category)) {
+            return " (A punishment you chose: you are sending them to the crib for a nap. One short sentence.)";
+        }
+        if ("leashed_ward".equals(category)) {
+            return " (A punishment you chose: you just put them on your leash. One short sentence.)";
+        }
+        if ("hypnotized_ward".equals(category)) {
+            return " (A punishment you chose: you are hypnotizing them. One short sentence.)";
+        }
+        if ("change_delay_started".equals(category)) {
+            return " (A punishment you chose: they will wait longer for their diaper changes. One short sentence.)";
+        }
         if (category != null && category.startsWith("diaper_check")) {
             // The result is in the category name: she just looked at their diaper, in person.
             String found = switch (category) {
@@ -3012,7 +3031,8 @@ public class NannyChatEngine implements Listener {
                 default -> "clean and dry";
             };
             return " (You just checked their diaper yourself, and found it " + found + ". Say one short sentence about"
-                 + " what you found, in your own voice. Do not promise anything you cannot do right now.)";
+                 + " what you found, in your own voice. Do not promise anything you cannot do right now."
+                 + " Never scold them for wetting or messing; use a fresh angle, and do not say \"again\" unless you know it is.)";
         }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {
@@ -3034,6 +3054,30 @@ public class NannyChatEngine implements Listener {
         return " (They just had an accident in their diaper.)";
     }
 
+    /**
+     * Facts code adds to a punishment event (what she did, the real reasons, the diaper rule) and to a
+     * diaper check while her laxative works. Empty for every other event.
+     */
+    private String eventFacts(String category, NannyData data, Player little) {
+        if (data == null || little == null || category == null) return "";
+        try {
+            if (PunishmentFacts.isPunishmentEvent(category)) {
+                NannyData.MoodTier mood = data.getMoodTier() == null ? NannyData.MoodTier.CARING : data.getMoodTier();
+                boolean admit = LaxTalk.mayMention(mood, LaxTalk.State.PENDING, false);
+                return PunishmentFacts.forEvent(category,
+                        data.getScoreReasons().recent(little.getUniqueId(), System.currentTimeMillis()),
+                        PunishmentFacts.approvesDiaperUse(data.isAccidentEncouragement(), mood, data.getCustomTone()), admit);
+            }
+            if (category.startsWith("diaper_check") && !category.endsWith("_dry") && !category.endsWith("_undies_dry")
+                    && LaxWiring.state(plugin, data, little) == LaxTalk.State.WORKING) {
+                return PunishmentFacts.laxCheckAngle(true);
+            }
+        } catch (RuntimeException e) {
+            // facts are an extra; never fail the reaction over them
+        }
+        return "";
+    }
+
     /** Runs the AI reaction for one Nanny only, so one event never fans out over every Nanny in range. */
     private void fireEventReaction(Player little, UUID nannyUUID, String category) {
         UUID prev = eventOnlyNanny;
@@ -3047,7 +3091,8 @@ public class NannyChatEngine implements Listener {
             NannyEntity hinted = manager.getActiveNannies().get(nannyUUID);
             NannyData hintData = hinted == null ? null : hinted.getData();
             fireSynthetic(little, "*event: " + category + " — react briefly in character*"
-                    + eventHint(category, hintData == null ? null : hintData.getMoodTier()));
+                    + eventHint(category, hintData == null ? null : hintData.getMoodTier())
+                    + eventFacts(category, hintData, little));
         } finally {
             eventOnlyNanny = prev;
         }

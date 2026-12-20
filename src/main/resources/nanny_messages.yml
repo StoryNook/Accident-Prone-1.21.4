@@ -2350,7 +2350,7 @@ force_fed_lax:
   STRICT:
     - "Open. Swallow. Don't fight, {little}."
     - "Nanny's been patient. Now eat this."
-    - "Bowels first. Then we'll discuss behavior."
+    - "Open up. Nanny knows what is best."
     - "Mouth open. Now."
     - "Chew if {you} like. It still works."
   WARDEN:
@@ -2537,13 +2537,13 @@ crib_nap_punishment:
     - "Come along, sweetheart. A quiet nap will help {you} settle."
   CARING:
     - "That's enough, {little}. A nap in the crib will do {you} good."
-    - "Into the crib for a rest, {little}, and think about what happened."
+    - "Into the crib for a rest, {little}, and have a quiet think."
   STRICT:
     - "Crib. A nap will give {you} time to think, {little}."
     - "That's enough. Into the crib, {little}, and stay there."
   WARDEN:
     - "Nap time, {little}. {you} stay in the crib until Nanny says."
-    - "Into the crib. {you} will rest and think about what {you} did."
+    - "Into the crib. {you} will rest and think about {your} behaviour."
 
 carried_to_toilet:
   SWEET: []
@@ -3277,13 +3277,13 @@ diaper_check_messy:
     - "A mess. Stand still while I deal with it."
     - "You are messy. Do not sit down."
     - "Messy diaper. I will take care of it. Do not make it worse."
-    - "A mess, {little}. Next time, think ahead."
+    - "A mess, {little}. Stand still while I see to it."
   WARDEN:
-    - "Messy. As expected, {little}."
+    - "Messy, {little}. Good. That is what the diaper is for."
     - "A mess. Hold still until I say otherwise."
-    - "Messy. You will remember this."
+    - "Messy. Sit with it until I say."
     - "I found a mess. Do not move."
-    - "Messy, {little}. That is on you."
+    - "Messy, {little}. Stay put and let me deal with it."
 
 diaper_check_leaking:
   SWEET:
@@ -3299,17 +3299,17 @@ diaper_check_leaking:
     - "Leaking, sweetie. No more waiting."
     - "{you} are past full. Come here."
   STRICT:
-    - "Leaking, {little}. This should not have gone so far."
+    - "Leaking, {little}. It is time for a change."
     - "It is overflowing. Hold still, now."
     - "Full to bursting. I will change {you}, and you will listen."
     - "Leaking. I noted it, {little}."
     - "That is too much. A change, now."
   WARDEN:
-    - "Leaking. This is what happens, {little}."
-    - "Overflowing. You let it go this far."
+    - "Leaking, {little}. A full diaper does that."
+    - "Overflowing. The diaper is full, and I will change it."
     - "Past the limit. A change, and you will stand still for it."
     - "Leaking, {little}. I noted it."
-    - "It is a disgrace. Stand still."
+    - "Past full. Stand still."
 
 diaper_check_undies_dry:
   SWEET:

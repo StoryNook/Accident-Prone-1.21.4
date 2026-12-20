@@ -102,6 +102,7 @@ public final class PromptText {
     static String punish(PromptFacts f) {
         StringBuilder sb = new StringBuilder("Punishments you imposed on them, still in force (they cannot remove them):");
         for (String p : f.punishments) sb.append("\n- ").append(p);
+        sb.append("\n").append(PunishmentFacts.reasonsAndRule(f.scoreReasons, f.approvesDiaperUse));
         return sb.toString();
     }
 
