@@ -208,6 +208,39 @@ public final class PermissionWiring {
         return answer;
     }
 
+    /** The little's behaviour band from their score with this Nanny (the same bands as the potty answer). */
+    static DisciplineDispatcher.Band bandOf(Plugin plugin, NannyData data, UUID lid) {
+        NannyManager mgr = plugin.getNannyManager();
+        int score = mgr == null || mgr.getBehaviorScoreboard() == null ? 0 : mgr.getBehaviorScoreboard().getScore(data, lid);
+        java.util.Map<String, Integer> th = new java.util.HashMap<>();
+        th.put("warn", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Warn", -20));
+        th.put("moderate", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Moderate", -40));
+        th.put("serious", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Serious", -65));
+        th.put("severe", cfgInt(plugin, "Nanny_Behavior_Score_Threshold_Severe", -90));
+        th.put("floor", cfgInt(plugin, "Nanny_Behavior_Score_Floor", -100));
+        return DisciplineDispatcher.computeBand(score, th);
+    }
+
+    /**
+     * Whether she wants and expects this little to use the diaper right now ({@link PottyAnswer#expectsDiaperUse}:
+     * her setting, the little's points and her mood). Every text about diaper use asks this one place.
+     *
+     * @param countOrder a standing "use your diaper" order (or one the little just obeyed) counts as expecting it
+     */
+    public static boolean expectsDiaperUse(Plugin plugin, NannyData data, UUID lid, boolean countOrder) {
+        if (data == null) return false;
+        if (plugin == null || lid == null) return data.isAccidentEncouragement();
+        try {
+            PlayerStats st = plugin.getPlayerStats(lid);
+            boolean order = countOrder && (UseDiaperOrderWiring.standing(data, lid) || UseDiaperOrderWiring.obeyedRecently(data, lid));
+            return PottyAnswer.expectsDiaperUse(data.getMoodTier(), bandOf(plugin, data, lid), data.isAccidentEncouragement(),
+                    order, st != null && st.isDiaperPunishment(), SelfChangeWiring.lockingNanny(plugin, lid) != null,
+                    LockWiring.pantsOn(data, lid));
+        } catch (RuntimeException e) {
+            return data.isAccidentEncouragement();
+        }
+    }
+
     /** The little had an accident (any cause): a "use your diaper" no of hers is over. */
     public static void onAccident(Plugin plugin, NannyData data, UUID little) {
         if (data == null || little == null) return;

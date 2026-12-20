@@ -377,6 +377,7 @@ public class NannyCommand {
                 com.storynook.nanny.PermissionLedger ledger = com.storynook.nanny.PermissionWiring.ledgerFor(plugin, d);
                 if (yes) {
                     ledger.allowByOwner(littleId, subject, minutes * 60L, now);
+                    if (subject == com.storynook.nanny.PermissionLedger.Subject.POTTY) com.storynook.nanny.UseDiaperOrderWiring.onGranted(plugin, d, littleId);
                     // A yes to changing themselves frees the little from what she last put them in.
                     if (subject == com.storynook.nanny.PermissionLedger.Subject.CHANGE_SELF) d.clearPutInType(littleId);
                 }

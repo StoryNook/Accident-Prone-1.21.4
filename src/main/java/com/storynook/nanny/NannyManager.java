@@ -675,6 +675,18 @@ public class NannyManager implements Listener {
         }
     }
 
+    /** A little who dies no longer has a "use your diaper" order. */
+    @EventHandler
+    public void onLittleDied(org.bukkit.event.entity.PlayerDeathEvent event) {
+        UseDiaperOrderWiring.onLeft(event.getEntity().getUniqueId(), UseDiaperOrder.ClearReason.DIED);
+    }
+
+    /** A little who goes to bed no longer has a "use your diaper" order. */
+    @EventHandler
+    public void onLittleToBed(org.bukkit.event.player.PlayerBedEnterEvent event) {
+        UseDiaperOrderWiring.onLeft(event.getPlayer().getUniqueId(), UseDiaperOrder.ClearReason.ASLEEP);
+    }
+
     /**
      * On player quit: despawn any active Nanny whose owner AND all littles are
      * now fully offline.
@@ -683,6 +695,7 @@ public class NannyManager implements Listener {
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID quittingUUID = event.getPlayer().getUniqueId();
         com.storynook.effects.PlayerSlow.forget(event.getPlayer());
+        UseDiaperOrderWiring.onLeft(quittingUUID, UseDiaperOrder.ClearReason.LEFT);
 
         // Collect UUIDs still online after this player leaves
         // (PlayerQuitEvent fires before the player is removed from online list
@@ -926,6 +939,7 @@ public class NannyManager implements Listener {
         farmService.forget(nannyUUID);
         buildService.forget(nannyUUID);
         com.storynook.nanny.Protection.forget(nannyUUID);
+        UseDiaperOrderWiring.onNannyGone(plugin, nannyUUID);
         if (careEngine != null) careEngine.forgetFarmRun(nannyUUID);
         if (navigator != null) {
             navigator.stop();
@@ -1060,6 +1074,7 @@ public class NannyManager implements Listener {
         }
         data.getLittles().remove(littleUUID);
         PermissionWiring.clearHerNos(plugin, data, littleUUID);   // released: her no's end with it
+        UseDiaperOrderWiring.onReleased(plugin, data, littleUUID);
 
         List<UUID> nannyList = littleToNannies.get(littleUUID);
         if (nannyList != null) {

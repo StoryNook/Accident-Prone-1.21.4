@@ -66,6 +66,28 @@ public final class AiScoreJudge {
      */
     public static int judge(int rawDelta, int maxStep, int maxRudeStep, String eventCategory,
                             boolean punished, boolean statedNeed, boolean answerToHerAsk, boolean rude) {
+        return judge(rawDelta, maxStep, maxRudeStep, eventCategory, punished, statedNeed, answerToHerAsk, rude, false);
+    }
+
+    private static final Pattern PLEA = Pattern.compile(
+            "\\b(please|pretty please|i would rather|i'd rather|i am trying|i'm trying|i am really trying|i'm really trying|"
+          + "can i|may i|could i|can we|may we|i wish|i do not understand|i don't understand)\\b");
+
+    /**
+     * True when the message is plainly a question or a plea: it ends in a question mark, or asks, begs,
+     * states a preference or says they are trying. A model's negative tag on such a message is vetoed
+     * (unless the message is also rude, see {@link #judge}).
+     */
+    public static boolean isPlea(String message) {
+        if (message == null) return false;
+        String m = message.trim().toLowerCase(Locale.ROOT);
+        if (m.isEmpty()) return false;
+        return m.endsWith("?") || PLEA.matcher(m).find();
+    }
+
+    /** As above, with {@code plea}: the message is a question or a plea ({@link #isPlea}); it never costs points unless it is also rude. */
+    public static int judge(int rawDelta, int maxStep, int maxRudeStep, String eventCategory,
+                            boolean punished, boolean statedNeed, boolean answerToHerAsk, boolean rude, boolean plea) {
         if (rawDelta >= 0) return Math.min(rawDelta, Math.max(1, maxStep));
         if (eventCategory != null) {
             // Her own reactions are a remark on what she does, never on what the little did.
@@ -76,7 +98,7 @@ public final class AiScoreJudge {
         }
         // A need, a potty request or an answer to her question never costs points, unless the
         // same message is also rude.
-        if ((statedNeed || answerToHerAsk) && !rude) return 0;
+        if ((statedNeed || answerToHerAsk || plea) && !rude) return 0;
         int cap = rude ? Math.max(maxStep, maxRudeStep) : maxStep;
         return clampStep(rawDelta, cap);
     }

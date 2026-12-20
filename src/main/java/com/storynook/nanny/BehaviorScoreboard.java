@@ -68,6 +68,11 @@ public class BehaviorScoreboard {
      * @param rawDelta   the unmodified delta; positive = nice, negative = naughty
      */
     public void record(NannyData data, UUID little, String signal, int rawDelta) {
+        record(data, little, signal, rawDelta, null);
+    }
+
+    /** As above; {@code said} is the little's own message, kept (shortened) as the reason for a worse model judgment. */
+    public void record(NannyData data, UUID little, String signal, int rawDelta, String said) {
         applyStreakDecay(data, little);
         applyScoreDrift(data, little);
         int score = data.getBehaviorScore().getOrDefault(little, 0);
@@ -98,7 +103,7 @@ public class BehaviorScoreboard {
 
         data.getBehaviorScore().put(little, newScore);
         data.getBehaviorStreak().put(little, newStreak);
-        data.getScoreReasons().addSignal(little, nowSupplier.getAsLong(), signal, effectiveDelta);
+        data.getScoreReasons().addSignal(little, nowSupplier.getAsLong(), signal, effectiveDelta, said);
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("behavior_score",
                     com.storynook.debug.TestNames.of(little),

@@ -63,6 +63,7 @@ public final class NannyAwarenessHelper {
     // ------------------------------------------------------------------
 
     public static void onToiletSuccess(Plugin plugin, Player little, boolean isBladder) {
+        UseDiaperOrderWiring.onToiletUsed(plugin, little);   // a toilet visit ends any "use your diaper" order
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("toilet_success",
                     com.storynook.debug.TestNames.of(little),

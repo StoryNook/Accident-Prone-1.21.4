@@ -43,7 +43,8 @@ public final class ScoreReasons {
             case "left_crib_without_leave":      return "left the crib you put them in";
             case "laxative_cleared":             return "got rid of the laxative you gave them";
             case "nanny_assaulted":              return "hit you";
-            case "chat_naughty":
+            case "diaper_order_ignored":         return UseDiaperOrder.SCORE_REASON;
+            case "chat_naughty":                 return "used rude or naughty words";
             case "ai_judgment":                  return "talked back to you";
             default:                             return null;
         }
@@ -53,6 +54,38 @@ public final class ScoreReasons {
     public synchronized void addSignal(UUID little, long now, String signal, int delta) {
         if (delta >= 0) return;
         String phrase = phraseFor(signal);
+        if (phrase != null) add(little, now, phrase);
+    }
+
+    /** Longest quote of the little's own words in a reason. */
+    static final int SAID_MAX = 60;
+
+    /**
+     * The phrase for a signal that lowered the score by {@code delta}, knowing what the little said.
+     * A -1 from {@code ai_judgment} records nothing at all (too small to be a deed); worse records
+     * what they actually said, shortened.
+     */
+    public static String phraseFor(String signal, int delta, String said) {
+        if ("ai_judgment".equals(signal)) {
+            if (delta > -2) return null;
+            String q = shorten(said);
+            return q == null ? "talked back to you" : "said \"" + q + "\"";
+        }
+        return phraseFor(signal);
+    }
+
+    /** The message cut to {@link #SAID_MAX} characters, whitespace squeezed; null when empty. */
+    static String shorten(String said) {
+        if (said == null) return null;
+        String t = said.replaceAll("\\s+", " ").trim();
+        if (t.isEmpty()) return null;
+        return t.length() <= SAID_MAX ? t : t.substring(0, SAID_MAX - 3).trim() + "...";
+    }
+
+    /** As {@link #addSignal(UUID, long, String, int)}, knowing what the little said (null when unknown). */
+    public synchronized void addSignal(UUID little, long now, String signal, int delta, String said) {
+        if (delta >= 0) return;
+        String phrase = phraseFor(signal, delta, said);
         if (phrase != null) add(little, now, phrase);
     }
 

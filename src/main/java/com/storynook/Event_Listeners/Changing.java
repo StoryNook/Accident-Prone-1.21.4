@@ -867,6 +867,7 @@ public class Changing implements Listener{
             }
         }
         // Reset stats and set new underwear type
+        com.storynook.nanny.UseDiaperOrderWiring.onChanged(target.getUniqueId());
         stats.setDiaperFullness(0);
         stats.setDiaperWetness(0);
         stats.setRashPoints(0);

@@ -82,6 +82,7 @@ public final class PromptText {
         boolean enc = f.eventCategory != null && PromptPlan.startsWithAny(f.eventCategory, new String[]{"accident_reaction", "bedwetting_reaction"})
                 ? f.eventCategory.contains("encourag") : f.accidentEncouragement;
         StringBuilder g = new StringBuilder(NannyChatEngine.accidentGuidance(f.mood, enc, isBedwetting(f)));
+        g.append(' ').append(PunishmentFacts.stance(enc));
         boolean diaperPunished = false;
         for (String p : f.punishments) if (p.startsWith("DIAPER_PUNISHMENT")) diaperPunished = true;
         if (diaperPunished && !f.synthetic) {
@@ -171,9 +172,10 @@ public final class PromptText {
     static String score(PromptFacts f) {
         int step = Math.max(1, f.scoreStep);
         int rude = Math.max(step, f.rudeStep);
-        StringBuilder sb = new StringBuilder("SCORE tag (the game caps what one message can change): <SCORE:+0> for a need, a question, an answer to you "
-                + "or anything ordinary; <SCORE:-1> for whining or an in-character protest (\"I don't want the thick diaper!\"); down to <SCORE:-" + step
-                + "> for stronger sass; down to <SCORE:-" + rude + "> only for open rudeness at you (swearing, insults, \"shut up\", \"I hate you\"); "
+        StringBuilder sb = new StringBuilder("SCORE tag (the game caps what one message can change): <SCORE:+0> for anything ordinary: a need, a question, "
+                + "asking or pleading, a preference (\"I would rather use the potty\"), saying they are trying, mild complaining or whining. "
+                + "Negative only for insults, rudeness, outright refusal or defiance, threats or lying: <SCORE:-1> to <SCORE:-" + step
+                + "> for sass or defiance, down to <SCORE:-" + rude + "> only for open rudeness at you (swearing, insults, \"shut up\", \"I hate you\"). "
                 + "<SCORE:+1> to <SCORE:+" + step + "> when they are polite, thankful or affectionate. "
                 + "Never take points for a need, a question or an answer, however grumpily it is said. For no reply write <SCORE:+0> <SKIP>.");
         if (f.score <= -30) sb.append(" Their record is bad: if they suddenly turn sweet, score +0 or +1, not more.");

@@ -3054,6 +3054,34 @@ potty_remind_diaper:
     - "Diaper. Not the potty. Do not ask me again, {little}."
     - "I have told you once, {little}. Use your diaper."
 
+# A diaper check found that the little held it after she told them to use their diaper (see UseDiaperOrder).
+# She scolds the not listening, never a wet or messy diaper. No cursing.
+diaper_order_ignored:
+  SWEET:
+    - "Oh, {little}, Nanny told you to use your diaper, and you held it anyway."
+    - "Sweetheart, I said to go in your diaper. Holding it is not what I asked."
+    - "Nanny is a little sad, {little}. I told you to use your diaper, and you waited."
+    - "I asked you to go in your diaper, dear, and you did not. Please listen to Nanny."
+    - "{little}, you are still holding it, and I told you what to do. Use your diaper, please."
+  CARING:
+    - "I told you to use your diaper, {little}, and you are holding it anyway. Please listen to me."
+    - "{little}, I said to go in your diaper. Holding it is not what I asked of you."
+    - "You are still holding it, dear. I told you to use your diaper, so please do."
+    - "I thought you would listen, {little}. I told you to go in your diaper, and you did not."
+    - "Holding it will not help, {little}. I told you to use your diaper. Do as I said."
+  STRICT:
+    - "I told you to use your diaper, {little}, and you held it instead. That is not listening."
+    - "You are holding it after I told you not to. Use your diaper, {little}."
+    - "I gave you an instruction, {little}, and you ignored it. Use your diaper."
+    - "Still holding it? I said to go in your diaper. Do it."
+    - "That is not what I told you to do, {little}. Your diaper, now."
+  WARDEN:
+    - "I told you to use your diaper, {little}, and you held it. You do not get to decide that."
+    - "You are holding it against my word, {little}. Use your diaper, and do not make me say it twice."
+    - "I gave an order, {little}, and you ignored it. That will cost you."
+    - "Holding it after I told you to go. Your diaper, {little}, right now."
+    - "You were told to use your diaper. Disobeying me is a mistake, {little}."
+
 # The little used the toilet against her no (hold it / use your diaper). No cursing.
 potty_disobeyed:
   SWEET:

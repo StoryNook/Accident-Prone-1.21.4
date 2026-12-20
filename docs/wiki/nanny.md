@@ -445,6 +445,8 @@ The model's `<SCORE:n>` tag is limited in code (`nanny/AiScoreJudge.java`, pure,
 
 - One message can take away at most `Behavior.AI_Score_Max_Step` (default 2) for protests, whining and mild sass, and give at most the same.
 - If the little's own words are openly rude (swearing, insults, name-calling, "shut up", "I hate you"; the words are `naughty_phrases` plus `rude_phrases` in `nanny_behavior_words.yml`, only used to recognise what they typed), up to `Behavior.AI_Score_Max_Rude_Step` (default 6) can be taken for that one message. There is no limit on how often, so a little who keeps being rude can drive the score down.
+- A question or a plea (ends in "?", or asks, begs, states a preference such as "I would rather use the potty", or says "I am trying"; `AiScoreJudge.isPlea`) never costs points unless the same message is also rude. The prompt tells the model the same: negative only for insults, rudeness, outright refusal or defiance, threats or lying.
+- A -1 from the model records no reason; -2 or worse records what the little said, shortened to 60 characters (`ScoreReasons`). The word check (`chat_naughty`) says "used rude or naughty words".
 - A need or request (`PermissionLedger.askedAbout`, such as "I need to pee"), or an answer to a question she just asked, never costs points unless the same message is also rude.
 - Her automatic reactions (`*event:`) never cost points; accident reactions only outside a diaper punishment, and bedwetting reactions never (nobody controls what happens in sleep).
 - The polite-word bonus in `BehaviorSignals` ("chat nice", +2) is separate and unaffected.
@@ -453,8 +455,36 @@ The model's `<SCORE:n>` tag is limited in code (`nanny/AiScoreJudge.java`, pure,
 The model used to invent reasons ("that was a consequence for your messiness"). Now code gives it the facts, so it has nothing to guess:
 - **Why the score fell.** `ScoreReasons` (one per Nanny, in memory, last 5 reasons per little) is filled by `BehaviorScoreboard` whenever a signal lowers the score: toilet against her no, toilet without asking, toilet during a diaper punishment, changing themselves, leaving the crib, escaping a check-up, hitting her, back talk. Reasons older than 30 minutes drop out; repeats merge ("used the toilet after you said no (3 times)"). With no recent reason she only says their behaviour has been poor for a while.
 - **What she did.** Each punishment event (`force_fed_lax`, `crib_nap_punishment`, `bound_in_diaper`, `locking_pants_on`, `leashed_ward`, `hypnotized_ward`, `change_delay_started`, `toilet_blocked_punishment`) carries a short fact line from `PunishmentFacts`: she did it herself, on purpose. The same reasons and the fixed rule also close the punishment section of the prompt.
-- **The fixed rule.** Wetting or messing a diaper is never the reason and never scolded; with the accident-encouragement switch on, or a Warden voice, she says she wants them to use it. A laxative is hers: Sweet and Caring may say so openly, Strict and Warden stay coy (as `LaxTalk` already decides) but never deny it or blame the mess on the little.
+- **The fixed rule.** Wetting or messing a diaper is never the reason and never scolded; when she wants and expects diaper use (`PottyAnswer.expectsDiaperUse`, see "Does she expect diaper use?" below) she says so. A laxative is hers: Sweet and Caring may say so openly, Strict and Warden stay coy (as `LaxTalk` already decides) but never deny it or blame the mess on the little.
 - **Written lines.** The `nanny_messages.yml` lines for these events no longer name a deed, and the Strict/Warden diaper-check lines no longer scold a mess or a leak.
+
+### Does she expect diaper use? (one rule)
+`PottyAnswer.expectsDiaperUse` is the single answer to "does she want and expect the little to use the diaper right now". It uses the same three inputs as her potty answer: her accident-encouragement setting, the little's points (behaviour band) and her mood. Her accident reaction (encouraging or not), the accident part of the prompt, the punishment facts and the "keep it clean or dry" hints all ask it (`PermissionWiring.expectsDiaperUse`).
+
+| Situation | She expects it |
+|---|---|
+| A standing "use your diaper" order (or one just obeyed), locking pants, a diaper punishment, locked protection | yes, any mood |
+| Sweet | no (she always lets them use the potty) |
+| Caring (Custom counts as Caring, as in the potty answer) | only with the setting on and the two worst bands |
+| Strict | the two worst bands, or the setting on and any band below good standing |
+| Warden | the setting on, or any band below good standing |
+
+Stance when she expects it: a wet or messy diaper is what she wants; she never speaks of it as something to prevent, avoid, hurry before or keep from getting worse, and never tells them to keep it clean or dry. Stance when she does not: she never scolds an accident, but also never says she wants them to wet or mess; staying dry and using the potty are fine to encourage, and she does not nag about a clean or dry diaper. Either way, wetting or messing itself is never blamed.
+
+### Remembering "use your diaper" (2026-12-19)
+`nanny/UseDiaperOrder.java` (pure, tested; wiring in `UseDiaperOrderWiring`). Memory only, per Nanny and little.
+
+**Set.** Her answer to a potty request is USE_DIAPER (or REMIND_DIAPER with no order standing): she stores which need the little named (pee, poop, or either for "potty/toilet/go" or both), the diaper's wetness and fullness, the underwear type and the time. A second request while an order stands keeps the baseline and the time; a different need widens it to either.
+
+**Ends silently, no blame** (log line with the reason): the matching stat rose above the start (pee: wetness, poop: fullness, either: one of them; checked at every check and on the accident event, any cause); wetness or fullness is lower than at the start, or the underwear type changed (someone changed them); she answers yes to a later request or the owner grants the potty (`/nanny permit`), or a toilet permission is on her ledger at a check; the little uses a toilet for any reason (if that went against her no it is already punished elsewhere); they log out, die or go to bed; she is despawned, deleted or releases them; the order is 15 minutes old. Her locking pants or diaper lock being removed does not end it on its own.
+
+**Judged** only at a diaper check she really performs (any reason), never elsewhere, and only if all hold: the order is at least the grace period old (3 minutes: the check that follows potty talk seconds later proves nothing); the matching stat has not risen; obeying was possible: they can go on purpose when the bladder (pee) or bowel (poop) level is above 10, which is what `/pee` and `/poop` need, and the matching diaper stat is not already at 100 (it could not show a rise); she is not carrying them or changing them, and they are not asleep.
+
+**Outcome.** One line (`diaper_order_ignored`, replacing the normal check line even where the speech rule would keep that quiet). The AI tier gets facts from code: how many minutes ago they said they needed to pee or poop, that she told them to use their diaper, that she has just checked and it is no wetter or messier. Never a blame for wetting or messing. Score -3 through the scoreboard (reason: "held it after you told them to use their diaper"). Then the scold count goes up and the timer restarts with a 5-minute repeat gap; after 2 scoldings the order is dropped and the ordinary discipline ladder carries on from the score.
+
+Config (`Nanny.Behavior`): `Diaper_Order_Grace_Minutes` 3, `Diaper_Order_Repeat_Minutes` 5, `Diaper_Order_Max_Scolds` 2, `Diaper_Order_Max_Age_Minutes` 15, `Diaper_Order_Score` -3.
+
+While a laxative she gave works, her accident reaction never uses the angle "they did not even try to stop it"; while an order stands (or was just obeyed) it acknowledges that they did as told.
 
 ### Diaper check speech
 The check always happens and is logged. She says the result aloud only if it differs from what she last said to that little, or 10 minutes have passed, or the little asked for the check (`DiaperCheckSpeech`, pure, tested). While a laxative she gave is working, a soiled result comes with a note that she expected it, so she does not sound surprised.

@@ -17,7 +17,7 @@ class ScoreReasonsTest {
         r.addSignal(u, MIN, "potty_disobeyed", -8);
         r.addSignal(u, 2 * MIN, "potty_disobeyed", -8);
         r.addSignal(u, 3 * MIN, "potty_disobeyed", -8);
-        assertEquals(List.of("used the toilet after you said no (3 times)", "talked back to you"), r.recent(u, 4 * MIN));
+        assertEquals(List.of("used the toilet after you said no (3 times)", "used rude or naughty words"), r.recent(u, 4 * MIN));
     }
 
     @Test

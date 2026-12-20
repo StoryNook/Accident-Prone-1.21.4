@@ -45,15 +45,6 @@ class PunishmentFactsTest {
     }
 
     @Test
-    void approvalFollowsTheFlagOrAWardenVoice() {
-        assertTrue(PunishmentFacts.approvesDiaperUse(true, MoodTier.CARING, null));
-        assertTrue(PunishmentFacts.approvesDiaperUse(false, MoodTier.WARDEN, null));
-        assertTrue(PunishmentFacts.approvesDiaperUse(false, MoodTier.CUSTOM, MoodTier.WARDEN));
-        assertFalse(PunishmentFacts.approvesDiaperUse(false, MoodTier.STRICT, null));
-        assertFalse(PunishmentFacts.approvesDiaperUse(false, MoodTier.CUSTOM, MoodTier.CARING));
-    }
-
-    @Test
     void laxCheckAngleOnlyWhenSoiled() {
         assertTrue(PunishmentFacts.laxCheckAngle(true).contains("expected"));
         assertEquals("", PunishmentFacts.laxCheckAngle(false));

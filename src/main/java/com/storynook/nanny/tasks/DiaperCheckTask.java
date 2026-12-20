@@ -98,6 +98,15 @@ public final class DiaperCheckTask implements NannyTask {
         }
 
         NannyChatEngine ce = engine.getManager().getChatEngine();
+        // A little who held it after she said "use your diaper": one scolding replaces the normal check line.
+        boolean scolded = false;
+        try {
+            scolded = com.storynook.nanny.UseDiaperOrderWiring.atCheck(plugin, nanny, data, little, stats,
+                    !CarryTask.holding(little), ce);
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[DiaperOrder] judging failed: " + e);
+        }
+        if (scolded) return Result.DONE;
         boolean speak = speech.claim(data.getNannyUUID() + ":" + little.getUniqueId(), result, System.currentTimeMillis(),
                 verdict == DiaperCheckPlan.Verdict.DUE_ASKED);
         if (!speak) {

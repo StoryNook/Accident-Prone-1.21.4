@@ -576,6 +576,15 @@ Nanny:
     # The least number of seconds between two checks of the same little, whatever the reason
     # (a little who asks to be checked waits at most 15 seconds).
     Diaper_Check_Min_Gap_Seconds: 90
+    # "Use your diaper" orders: when she told a little to use their diaper instead of the potty and a
+    # later diaper check finds they held it, she scolds that once per repeat gap. She first waits the grace
+    # minutes after the order (a check seconds after the request proves nothing), scolds at most Max_Scolds
+    # times (then lets it drop), forgets an order after Max_Age_Minutes, and each scolding costs Score points.
+    Diaper_Order_Grace_Minutes: 3
+    Diaper_Order_Repeat_Minutes: 5
+    Diaper_Order_Max_Scolds: 2
+    Diaper_Order_Max_Age_Minutes: 15
+    Diaper_Order_Score: -3
     # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
     # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
     # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per

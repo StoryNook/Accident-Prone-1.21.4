@@ -26,10 +26,14 @@ public final class PunishmentFacts {
         return false;
     }
 
-    /** Whether her stance is that diaper use is wanted: the Nanny's own switch, or a Warden voice. */
-    public static boolean approvesDiaperUse(boolean accidentEncouragement, MoodTier mood, MoodTier customTone) {
-        MoodTier voice = mood == MoodTier.CUSTOM ? customTone : mood;
-        return accidentEncouragement || voice == MoodTier.WARDEN;
+    /** Stance 1, she wants and expects diaper use ({@link PottyAnswer#expectsDiaperUse}). */
+    public static final String STANCE_EXPECTS = "A wet or messy diaper is what you want and expect: never speak of it as something to prevent, avoid, hurry before, or keep from getting worse.";
+    /** Stance 2, she does not expect it. */
+    public static final String STANCE_NOT = "You do not expect or want them to wet or mess: never say you want them to. Using the potty and staying dry are fine to encourage. Never scold an accident.";
+
+    /** The stance sentence for the prompt. */
+    public static String stance(boolean expectsDiaperUse) {
+        return expectsDiaperUse ? STANCE_EXPECTS : STANCE_NOT;
     }
 
     /** The reasons and the fixed rule, for the punishment section of the prompt. */

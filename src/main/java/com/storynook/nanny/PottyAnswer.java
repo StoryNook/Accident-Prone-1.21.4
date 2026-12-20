@@ -160,6 +160,34 @@ public final class PottyAnswer {
         return diaperOk && rest < diaperShare ? Answer.USE_DIAPER : Answer.HOLD_IT;
     }
 
+    /**
+     * Whether she wants and expects the little to use the diaper right now. This is the one rule that
+     * every text about diaper use follows (her accident reaction, the stance in the prompt, the hints
+     * about clean and dry diapers); it uses the same three inputs as {@link #decide}: her accident
+     * encouragement setting, the little's behaviour band (the punishment points) and her mood.
+     * <ul>
+     *   <li>A standing "use your diaper" order, locking pants, a diaper punishment or locked protection: always.</li>
+     *   <li>Sweet: never (she always lets them use the potty).</li>
+     *   <li>Caring (and Custom, which counts as Caring here as in {@link #decide}): the setting is on and the
+     *       little is in one of the two worst bands.</li>
+     *   <li>Strict: one of the two worst bands, or the setting is on and the band is not NONE.</li>
+     *   <li>Warden: the setting is on, or the band is not NONE.</li>
+     * </ul>
+     */
+    public static boolean expectsDiaperUse(NannyData.MoodTier tier, Band band, boolean accidentEncouragement,
+                                           boolean orderStands, boolean diaperPunishment,
+                                           boolean lockedProtection, boolean lockingPants) {
+        if (orderStands || lockingPants || diaperPunishment || lockedProtection) return true;
+        NannyData.MoodTier t = tier == null || tier == NannyData.MoodTier.CUSTOM ? NannyData.MoodTier.CARING : tier;
+        Band b = band == null ? Band.NONE : band;
+        switch (t) {
+            case SWEET:  return false;
+            case STRICT: return worstBands(b) || (accidentEncouragement && b != Band.NONE);
+            case WARDEN: return accidentEncouragement || b != Band.NONE;
+            default:     return accidentEncouragement && worstBands(b);
+        }
+    }
+
     /** True when using the toilet now is disobeying a no of hers. */
     public static boolean isDisobedience(Denial denial) {
         return denial == Denial.HOLD || denial == Denial.DIAPER;

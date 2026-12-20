@@ -1340,6 +1340,7 @@ public class NannyChatEngine implements Listener {
         if (!isSyntheticPrompt(rawUserMessage) && data.relationshipOf(speaker.getUniqueId()) == SpeakerRelationship.LITTLE
                 && PermissionLedger.askedAbout(cleanPlayerText(rawUserMessage)) == PermissionLedger.Subject.POTTY) {
             PottyAnswer.Answer decided = PermissionWiring.answerPotty(plugin, data, speaker);
+            UseDiaperOrderWiring.onPottyAnswer(plugin, data, speaker, decided, cleanPlayerText(rawUserMessage));
             // Told to hold it or to use the diaper: a reason to look at the diaper soon.
             if (decided != null && decided.isDenial() && manager.getCareEngine() != null
                     && manager.getCareEngine().getDiaperChecks() != null) {
@@ -1410,18 +1411,19 @@ public class NannyChatEngine implements Listener {
                                 boolean statedNeed = realChat && PermissionLedger.askedAbout(userMessage) != null;
                                 boolean answerToHer = realChat && lastAssistantAsked(data, speaker);
                                 boolean rude = realChat && AiScoreJudge.isRude(userMessage, rudePhrases);
+                                boolean plea = realChat && AiScoreJudge.isPlea(userMessage);
                                 int delta = AiScoreJudge.judge(rawDelta,
                                         configInt("Nanny_Behavior_AI_Score_Max_Step", AiScoreJudge.DEFAULT_MAX_STEP),
                                         configInt("Nanny_Behavior_AI_Score_Max_Rude_Step", 6),
-                                        evCat, punished, statedNeed, answerToHer, rude);
+                                        evCat, punished, statedNeed, answerToHer, rude, plea);
                                 if (delta != rawDelta) {
                                     plugin.getLogger().info("[Discipline] AI score tag " + rawDelta + " limited to " + delta
-                                            + " (need=" + statedNeed + " answer=" + answerToHer + " rude=" + rude
+                                            + " (need=" + statedNeed + " answer=" + answerToHer + " plea=" + plea + " rude=" + rude
                                             + " event=" + evCat + ")");
                                 }
                                 if (delta == 0 && rawDelta != 0) continue;
                                 int before = sb.getScore(data, speaker.getUniqueId());
-                                sb.record(data, speaker.getUniqueId(), "ai_judgment", delta);
+                                sb.record(data, speaker.getUniqueId(), "ai_judgment", delta, realChat ? userMessage : null);
                                 int after = sb.getScore(data, speaker.getUniqueId());
                                 plugin.getLogger().info("[Discipline] AI score tag " + delta
                                         + " on " + speaker.getName() + ": " + before + " -> " + after);
@@ -1492,7 +1494,7 @@ public class NannyChatEngine implements Listener {
                             com.storynook.debug.TestEvents.event("nanny_accident_ask_blocked", speaker.getName(),
                                     "nanny", data.getName());
                         }
-                        String noBlame = pickBasicLine(AccidentAskGuard.lineCategory(data.isAccidentEncouragement()), data);
+                        String noBlame = pickBasicLine(AccidentAskGuard.lineCategory(PermissionWiring.expectsDiaperUse(plugin, data, speaker.getUniqueId(), true)), data);
                         cleanedText = noBlame != null ? noBlame : "Accidents happen, {little}. It is nobody's fault.";
                     }
 
@@ -1882,6 +1884,74 @@ public class NannyChatEngine implements Listener {
         String line = pickBasicLine(category, data, little);
         if (line == null) return;
         broadcastAimed(nanny, data, basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false), little);
+    }
+
+    /** Nanny:little -> the facts for her next "ignored my order" line (taken once by eventFacts). */
+    private final Map<String, String> orderFacts = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Her one line after a diaper check found that the little held it against her "use your diaper" (see
+     * {@link UseDiaperOrder}). It replaces the normal check line. AI tier: the model words it from the facts
+     * given here; written tiers: a line of the {@code diaper_order_ignored} category.
+     */
+    public void speakOrderIgnored(NannyEntity nanny, NannyData data, Player little, String facts) {
+        if (nanny == null || data == null || little == null) return;
+        if (!data.isChatEnabled() || !isAllowedSpeaker(little, data)) return;
+        lastResponse.put(data.getNannyUUID(), System.currentTimeMillis());
+        if (data.getChatTier() == NannyData.ChatTier.AI) {
+            orderFacts.put(data.getNannyUUID() + ":" + little.getUniqueId(), facts == null ? "" : facts);
+            fireEventReaction(little, data.getNannyUUID(), UseDiaperOrderWiring.CATEGORY);
+            return;
+        }
+        String line = pickBasicLine(UseDiaperOrderWiring.CATEGORY, data, little);
+        if (line == null) return;
+        broadcastAimed(nanny, data, basicExtras(data, little, applyPlaceholders(line, little, data),
+                UseDiaperOrderWiring.CATEGORY, false, false), little);
+    }
+
+    /** What the hints need to know about this little right now. */
+    record HintContext(boolean laxativeWorking, boolean orderStands, boolean expectsDiaper) {
+        static final HintContext DEFAULT = new HintContext(false, false, true);
+    }
+
+    private HintContext hintContext(NannyData data, Player little) {
+        if (data == null || little == null) return HintContext.DEFAULT;
+        boolean lax = false;
+        try {
+            LaxTalk.State s = LaxWiring.state(plugin, data, little);
+            lax = s == LaxTalk.State.PENDING || s == LaxTalk.State.WORKING;
+        } catch (RuntimeException e) {
+            // a hint is an extra
+        }
+        UUID id = little.getUniqueId();
+        boolean order = UseDiaperOrderWiring.standing(data, id) || UseDiaperOrderWiring.obeyedRecently(data, id);
+        return new HintContext(lax, order, PermissionWiring.expectsDiaperUse(plugin, data, id, true));
+    }
+
+    /**
+     * The angles an approving accident reaction may take. While a laxative she gave works the "they did not
+     * even try to stop it" angle is out (it is her own doing); while a "use your diaper" order stands (or was
+     * just obeyed) she acknowledges that they did as told.
+     */
+    static String[] accidentAngles(boolean laxativeWorking, boolean orderStands) {
+        if (orderStands) {
+            return new String[]{
+                "Tell them they did exactly as you told them, and that you are pleased they listened.",
+                "Say you are glad they did as you said.",
+                "Say that is what you told them to do, and leave it at that.",
+                "Remark on how full or heavy it is getting.",
+                "Tell them to carry on with what they were doing.",
+            };
+        }
+        java.util.List<String> a = new java.util.ArrayList<>(java.util.List.of(
+            "Remark on how full or heavy it is getting.",
+            "Tell them to carry on with what they were doing.",
+            "Remind them it stays on, however they feel about it.",
+            "Say you heard or noticed it, and leave it at that.",
+            "Tell them that is exactly what you expect of them now.",
+            "Mention how often it has been today, without giving a number you do not know."));
+        if (!laxativeWorking) a.add("Note, drily, that they did not even try to stop it.");
+        return a.toArray(new String[0]);
     }
 
     /** Public adapter — lets other subsystems (BehaviorSignals punch path) have the Nanny say something. */
@@ -2409,6 +2479,8 @@ public class NannyChatEngine implements Listener {
         f.eventCategory = f.synthetic ? AiScoreJudge.eventCategory(userMessage) : null;
         f.rudeMessage = !f.synthetic && AiScoreJudge.isRude(userMessage, rudePhrases);
         boolean littleSpeaker = f.relationship == SpeakerRelationship.LITTLE;
+        // One rule says whether she wants and expects diaper use now (her setting, their points, her mood, a standing order).
+        if (littleSpeaker && little != null) f.accidentEncouragement = PermissionWiring.expectsDiaperUse(plugin, data, little.getUniqueId(), true);
 
         if (littleSpeaker) {
             f.petNameLine = PetNames.promptLine(PetNames.parse(petNamesOf(data, little)));
@@ -2448,7 +2520,7 @@ public class NannyChatEngine implements Listener {
             collectDiscipline(f, data, little);
             if (little != null) {
                 f.scoreReasons = data.getScoreReasons().recent(little.getUniqueId(), System.currentTimeMillis());
-                f.approvesDiaperUse = PunishmentFacts.approvesDiaperUse(data.isAccidentEncouragement(), mood, data.getCustomTone());
+                f.approvesDiaperUse = f.accidentEncouragement;
             }
             // Decisions code already made for this turn.
             f.pottyDecision = PermissionWiring.takeDecisionLine(data, little).trim();
@@ -2993,6 +3065,15 @@ public class NannyChatEngine implements Listener {
     }
 
     static String eventHint(String category, NannyData.MoodTier mood) {
+        return eventHint(category, mood, HintContext.DEFAULT);
+    }
+
+    static String eventHint(String category, NannyData.MoodTier mood, HintContext ctx) {
+        if (ctx == null) ctx = HintContext.DEFAULT;
+        if (UseDiaperOrderWiring.CATEGORY.equals(category)) {
+            return " (You told them to use their diaper, and you have just checked it yourself: they held it against your word."
+                 + " Scold them only for not listening. Never blame them for wetting or messing. One short sentence.)";
+        }
         if (category != null && category.startsWith("bedwetting_reaction")) {
             boolean enc = category.contains("encourag");
             // What she may say about accidents is in the prompt's accident section (PromptText), not repeated here.
@@ -3033,8 +3114,10 @@ public class NannyChatEngine implements Listener {
             return " (A punishment you chose: they will wait longer for their diaper changes. One short sentence.)";
         }
         if ("changed_ward".equals(category) || "equipped_diaper".equals(category)) {
-            return " (You just put a clean diaper on them. Never tell them to keep it clean or dry, or to stay dry:"
-                 + " it is a diaper and it is there to be used.)";
+            return ctx.expectsDiaper()
+                 ? " (You just put a clean diaper on them. Never tell them to keep it clean or dry, or to stay dry:"
+                 + " it is a diaper and it is there to be used.)"
+                 : " (You just put a clean diaper on them. Do not nag them about keeping it clean or dry.)";
         }
         if (category != null && category.startsWith("diaper_check")) {
             // The result is in the category name: she just looked at their diaper, in person.
@@ -3051,20 +3134,14 @@ public class NannyChatEngine implements Listener {
                  + " what you found, in your own voice. Do not promise anything you cannot do right now."
                  + " Never scold them for wetting or messing; use a fresh angle, and do not say \"again\" unless you know it is."
                  + ("diaper_check_dry".equals(category) || "diaper_check".equals(category)
-                        ? " Never tell them to keep it clean or dry: it is a diaper and it is there to be used." : "") + ")";
+                        ? (ctx.expectsDiaper()
+                            ? " Never tell them to keep it clean or dry: it is a diaper and it is there to be used."
+                            : " Do not nag them about keeping it clean or dry.") : "") + ")";
         }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {
             // A different angle each time, or she says the same sentence after every accident.
-            String[] angles = {
-                "Remark on how full or heavy it is getting.",
-                "Tell them to carry on with what they were doing.",
-                "Remind them it stays on, however they feel about it.",
-                "Note, drily, that they did not even try to stop it.",
-                "Say you heard or noticed it, and leave it at that.",
-                "Tell them that is exactly what you expect of them now.",
-                "Mention how often it has been today, without giving a number you do not know.",
-            };
+            String[] angles = accidentAngles(ctx.laxativeWorking(), ctx.orderStands());
             String angle = angles[java.util.concurrent.ThreadLocalRandom.current().nextInt(angles.length)];
             return " (They just used their diaper, and you approve of them using it. " + angle
                  + " Use your own words and do NOT repeat a sentence you have said before in this"
@@ -3080,12 +3157,16 @@ public class NannyChatEngine implements Listener {
     private String eventFacts(String category, NannyData data, Player little) {
         if (data == null || little == null || category == null) return "";
         try {
+            if (UseDiaperOrderWiring.CATEGORY.equals(category)) {
+                String of = orderFacts.remove(data.getNannyUUID() + ":" + little.getUniqueId());
+                return of == null ? "" : of;
+            }
             if (PunishmentFacts.isPunishmentEvent(category)) {
                 NannyData.MoodTier mood = data.getMoodTier() == null ? NannyData.MoodTier.CARING : data.getMoodTier();
                 boolean admit = LaxTalk.mayMention(mood, LaxTalk.State.PENDING, false);
                 return PunishmentFacts.forEvent(category,
                         data.getScoreReasons().recent(little.getUniqueId(), System.currentTimeMillis()),
-                        PunishmentFacts.approvesDiaperUse(data.isAccidentEncouragement(), mood, data.getCustomTone()), admit);
+                        PermissionWiring.expectsDiaperUse(plugin, data, little.getUniqueId(), true), admit);
             }
             if (category.startsWith("diaper_check") && !category.endsWith("_dry") && !category.endsWith("_undies_dry")
                     && LaxWiring.state(plugin, data, little) == LaxTalk.State.WORKING) {
@@ -3110,7 +3191,7 @@ public class NannyChatEngine implements Listener {
             NannyEntity hinted = manager.getActiveNannies().get(nannyUUID);
             NannyData hintData = hinted == null ? null : hinted.getData();
             fireSynthetic(little, "*event: " + category + " — react briefly in character*"
-                    + eventHint(category, hintData == null ? null : hintData.getMoodTier())
+                    + eventHint(category, hintData == null ? null : hintData.getMoodTier(), hintContext(hintData, little))
                     + eventFacts(category, hintData, little));
         } finally {
             eventOnlyNanny = prev;

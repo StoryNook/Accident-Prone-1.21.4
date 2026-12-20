@@ -253,6 +253,7 @@ public class HandleAccident {
                     if (!isLittle) continue;
                     // An accident (any cause) ends a "use your diaper" no of hers.
                     com.storynook.nanny.PermissionWiring.onAccident(plugin, data, playerUUID);
+                    com.storynook.nanny.UseDiaperOrderWiring.onAccident(plugin, data, player, isBladder);
                     NannyEventLog log = mgr.getEventLog(data.getNannyUUID());
                     if (log != null) {
                         log.log(NannyEventLog.NannyEventType.WARD_HAD_ACCIDENT,
@@ -269,7 +270,7 @@ public class HandleAccident {
                     String throttle = isBedwetting ? "accident:bedwetting" : "accident:awake";
                     ce.speakIfNearby(player,
                             data -> {
-                                boolean enc = data.isAccidentEncouragement();
+                                boolean enc = com.storynook.nanny.PermissionWiring.expectsDiaperUse(plugin, data, player.getUniqueId(), true);
                                 if (isBedwetting) {
                                     return enc ? "bedwetting_reaction_encouraging" : "bedwetting_reaction";
                                 }
