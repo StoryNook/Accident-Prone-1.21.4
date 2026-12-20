@@ -158,6 +158,7 @@ public final class PromptText {
     static String care(PromptFacts f) {
         CareRequest.Kind k = CareRequest.detect(f.message);
         if (k == null) return "";
+        if (!f.careDecision.isBlank() && k != CareRequest.Kind.CHANGE) return f.careDecision.trim();
         String what = k == CareRequest.Kind.DRINK ? "a drink" : k == CareRequest.Kind.FOOD ? "something to eat" : "a change";
         String tag = k.name().toLowerCase(Locale.ROOT);
         return "They are asking for " + what + ". Decide. To really give it, put <CARE:" + tag + "> in your reply; without the tag nothing happens, "

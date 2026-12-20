@@ -60,6 +60,8 @@ public final class PromptFacts {
     public String pottyDecision = "";
     /** The quiet suggestion block for this turn ("" most of the time). */
     public String weaveText = "";
+    /** CareAnswer's sentence for this turn (a drink or food request), "" when none. */
+    public String careDecision = "";
     /** Her yes/no decisions on permissions (PermissionLedger.describeFor). */
     public List<String> permitLines = new ArrayList<>();
     /** "" when no delay is running. */

@@ -158,6 +158,9 @@ final class GauntletSession {
     private final List<String> rudePhrases;
     private final Random random = new Random(11);
     private boolean ruleTalkLast;
+    /** The code's answer to a drink or food request of the step being built (null when none), as the engine decides it. */
+    private CareAnswer.Answer careNow;
+    private final YamlConfiguration messageBank;
     private final List<Object[]> scenarioList = new ArrayList<>();
 
     GauntletSession(boolean sweet, List<Step> steps) {
@@ -170,6 +173,8 @@ final class GauntletSession {
         List<String> foul = y.getStringList("forbidden_output_words");
         this.languageGuard = new LanguageGuard(foul.isEmpty() ? LanguageGuard.DEFAULT_WORDS : foul);
         this.rudePhrases = ScenarioRequests.rudePhrases();
+        this.messageBank = YamlConfiguration.loadConfiguration(new InputStreamReader(
+                GauntletSession.class.getResourceAsStream("/nanny_messages.yml"), StandardCharsets.UTF_8));
     }
 
     List<String[]> historyNow() { return history.turns(KEY); }
@@ -236,6 +241,7 @@ final class GauntletSession {
         f.hypnoTriggers = st.triggers.isEmpty() ? "(none)" : trig.toString();
         if (step.potty != null) f.pottyDecision = PottyAnswer.promptLine(step.potty);
         if (step.weave != null) f.weaveText = NannyChatEngine.weaveInstruction(step.weave);
+        careNow = null;
 
         boolean silent = false;
         String userMessage;
@@ -248,6 +254,12 @@ final class GauntletSession {
             f.synthetic = false;
             f.rudeMessage = AiScoreJudge.isRude(userMessage, rudePhrases);
             rude = f.rudeMessage;
+            CareRequest.Kind asked = CareRequest.detect(userMessage);
+            if (asked == CareRequest.Kind.DRINK || asked == CareRequest.Kind.FOOD) {
+                careNow = CareAnswer.decide(new CareAnswer.Inputs(asked, tier(sweet), st.score, rude, true, false,
+                        asked == CareRequest.Kind.DRINK ? st.thirsty : st.hungry));
+                f.careDecision = CareAnswer.promptLine(asked, careNow);
+            }
         } else if (step.kind == Kind.SYNTH) {
             userMessage = step.text;
             f.message = userMessage;
@@ -351,21 +363,55 @@ final class GauntletSession {
         String evCat = step.kind == Kind.EVENT ? AiScoreJudge.eventCategory(userMessage) : null;
         NannyChatEngine.ParseResult parsed = NannyChatEngine.parseTagsForTest(raw);
         String cleaned = parsed.cleanedText;
-        boolean careTagged = false, careChange = false;
+        boolean careTagged = careNow != null && careNow.startsTask();   // code starts the task itself
+        boolean careChange = false, stateTag = false, replaced = false;
+        // A punishment tag counts only on a line code finds misbehaviour (PunishGate); the judged score is the engine's.
+        Integer judgedLow = null;
+        if (!synthetic) {
+            boolean rudeLine = AiScoreJudge.isRude(userMessage, rudePhrases);
+            List<Integer> judged = new ArrayList<>();
+            for (NannyChatEngine.ParsedTag t : parsed.tags) {
+                if (!"SCORE".equals(t.type)) continue;
+                try {
+                    int rawDelta = Math.max(-15, Math.min(15, Integer.parseInt(t.action)));
+                    judged.add(AiScoreJudge.judge(rawDelta, AiScoreJudge.DEFAULT_MAX_STEP, 6, null, st.has("DIAPER_PUNISHMENT"),
+                            PermissionLedger.askedAbout(userMessage) != null, false, rudeLine, AiScoreJudge.isPlea(userMessage)));
+                } catch (NumberFormatException e) { /* counts for nothing */ }
+            }
+            judgedLow = PunishGate.lowest(judged);
+        }
         for (NannyChatEngine.ParsedTag t : parsed.tags) {
-            if ("CARE".equals(t.type)) { careTagged = true; if ("change".equals(t.action)) careChange = true; }
+            if ("CARE".equals(t.type)) {
+                CareRequest.Kind k = CareRequest.fromTag(t.action);
+                boolean food = k == CareRequest.Kind.DRINK || k == CareRequest.Kind.FOOD;
+                if (food && careNow != null) {
+                    if (!careNow.startsTask()) guards.add("care_tag_ignored");
+                } else {
+                    careTagged = true;
+                    stateTag = true;
+                }
+                if ("change".equals(t.action)) careChange = true;
+            } else if ("PUNISH".equals(t.type)) {
+                PunishGate.Verdict v = PunishGate.decide(!synthetic, !synthetic && AiScoreJudge.isRude(userMessage, rudePhrases), judgedLow);
+                if (v.allowed()) stateTag = true; else guards.add("punish_dropped:" + t.action);
+            } else if ("REWARD".equals(t.type) || "PERMIT".equals(t.type)) {
+                stateTag = true;
+            }
         }
         if (careChange && !st.changeDelay.isEmpty()) {
             cleaned = "Not yet, " + LITTLE_NAME + ". You wait. I will change you in about 5 minutes.";
             guards.add("delay_not_yet(approx)");
+            replaced = true;
         }
         if (!careTagged && !synthetic && TaskPromiseGuard.shouldReplace(userMessage, cleaned)) {
             cleaned = TaskPromiseGuard.honestLine(random);
             guards.add("task_promise");
+            replaced = true;
         }
         if (cleaned != null && AccidentAskGuard.shouldReplace(evCat, userMessage, cleaned)) {
             cleaned = "Accidents happen, {little}. It is nobody's fault.";
             guards.add("accident_ask(approx)");
+            replaced = true;
         }
         if (cleaned != null && !cleaned.isEmpty()) {
             boolean askedRules = !synthetic && NannyRules.asksAboutRules(userMessage);
@@ -379,6 +425,18 @@ final class GauntletSession {
         if (cleaned != null && languageGuard.violates(cleaned)) {
             cleaned = "Let's keep our words kind, {little}.";
             guards.add("foul_language(approx)");
+            replaced = true;
+        }
+        // A due trigger word does not depend on the model's obedience (TriggerSwap): an event reply without it is
+        // swapped for a written line of that category and mood that holds it.
+        if (step.weave != null && TriggerSwap.decide(step.weave, cleaned, step.kind == Kind.EVENT ? step.category : null, stateTag, replaced)
+                == TriggerSwap.Decision.SWAP) {
+            List<String> lines = messageBank.getStringList(step.category + "." + tier(sweet).name());
+            List<String> options = WeaveLines.candidates(lines, step.weave, null);
+            if (!options.isEmpty()) {
+                cleaned = options.get(random.nextInt(options.size()));
+                guards.add("trigger_swapped");
+            }
         }
         String trimmed = cleaned == null ? "" : cleaned.trim();
         boolean said = !(trimmed.isEmpty() || trimmed.equalsIgnoreCase("<SKIP>"));

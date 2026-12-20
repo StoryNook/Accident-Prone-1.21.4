@@ -1379,6 +1379,10 @@ public class NannyChatEngine implements Listener {
                     // visible reply is <SKIP>. The AI can score a message without engaging in chat.
                     ParseResult parsed = parseTagsForTest(aiText);
                     String cleanedText = parsed.cleanedText;
+                    // The trigger word this reply was asked to carry (see TriggerSwap), taken once.
+                    final String dueWord = takeAskedWord(data, speaker);
+                    boolean stateTagAccepted = false;   // a punishment / reward / care / permission tag that code carried out
+                    boolean replacedByGuard = false;    // a guard swapped the reply for its own line
                     DisciplineDispatcher dispatcher = manager.getDisciplineDispatcher();
                     BehaviorScoreboard sb = manager.getBehaviorScoreboard();
                     // Relationship gate for AI-emitted tags. The system prompt
@@ -1388,6 +1392,14 @@ public class NannyChatEngine implements Listener {
                     // SCORE / PUNISH / REWARD tags. Mirrors the BehaviorSignals gate.
                     SpeakerRelationship aiTagRel = data.relationshipOf(speaker.getUniqueId());
                     boolean tagsAllowed = aiTagRel == SpeakerRelationship.LITTLE;
+                    // A punishment tag counts only on a line that code itself finds misbehaviour (see PunishGate).
+                    final boolean punishPlayerLine = !isSyntheticPrompt(userMessage);
+                    final boolean punishRude = punishPlayerLine && AiScoreJudge.isRude(userMessage, rudePhrases);
+                    final Integer punishScore = punishPlayerLine && tagsAllowed
+                            ? PunishGate.lowest(judgedAiScores(parsed, userMessage, data, speaker)) : null;
+                    // A drink or food request is decided in code (see CareAnswer); a CARE tag only agrees or is ignored.
+                    final CareAnswer.Answer careDecision = tagsAllowed && punishPlayerLine
+                            ? takeCareDecision(data, speaker, userMessage) : null;
                     for (ParsedTag tag : parsed.tags) {
                         if (!tagsAllowed) {
                             plugin.getLogger().info("[Discipline] AI " + tag.type
@@ -1431,12 +1443,22 @@ public class NannyChatEngine implements Listener {
                                 plugin.getLogger().info("[Discipline] bad SCORE tag: " + tag.action);
                             }
                         } else if ("PUNISH".equals(tag.type) || "REWARD".equals(tag.type)) {
+                            if ("PUNISH".equals(tag.type)) {
+                                PunishGate.Verdict pv = PunishGate.decide(punishPlayerLine, punishRude, punishScore);
+                                if (!pv.allowed()) {
+                                    plugin.getLogger().info("[Discipline] AI PUNISH:" + tag.action + " dropped for "
+                                            + speaker.getName() + ": " + pv.why());
+                                    continue;
+                                }
+                            }
                             if (dispatcher != null) {
                                 Integer dur = tag.duration;
                                 dispatcher.enactFromTag(data, speaker, tag.action, dur);
+                                stateTagAccepted = true;
                             }
                         } else if ("PERMIT".equals(tag.type)) {
                             PermissionWiring.onModelPermit(plugin, data, speaker, tag.action, userMessage);
+                            stateTagAccepted = true;
                         } else if ("CARE".equals(tag.type)) {
                             // Same (main) thread as the PERMIT/PUNISH handling: the AI callback is
                             // delivered through Bukkit.getScheduler().runTask.
@@ -1446,10 +1468,27 @@ public class NannyChatEngine implements Listener {
                                     && ChangeDelayWiring.notYetLine(plugin, data, speaker) != null) {
                                 // Delayed change: no promise reaches the little; she says "not yet" with the time left.
                                 cleanedText = ChangeDelayWiring.notYetLine(plugin, data, speaker);
+                                replacedByGuard = true;
                                 plugin.getLogger().info("[Discipline] change request answered 'not yet' (delayed change) for " + speaker.getName());
+                            } else if ((careKind == CareRequest.Kind.DRINK || careKind == CareRequest.Kind.FOOD) && careDecision != null) {
+                                // Decided in code: a tag that agrees changes nothing, one that contradicts is ignored.
+                                if (!careDecision.startsTask()) {
+                                    plugin.getLogger().info("[Discipline] CARE:" + tag.action + " ignored for " + speaker.getName()
+                                            + ": code decided " + CareAnswer.label(careDecision));
+                                }
                             } else if (careKind != null && careEngine != null) {
-                                careEngine.requestCare(data, speaker, careKind);
+                                if (careEngine.requestCare(data, speaker, careKind)) stateTagAccepted = true;
                             }
+                        }
+                    }
+                    // The code starts the task for a drink or food it decided to give, with or without the model's tag.
+                    boolean careStartedByCode = false;
+                    if (careDecision != null && careDecision.startsTask() && manager.getCareEngine() != null) {
+                        CareRequest.Kind asked = CareRequest.detect(userMessage);
+                        if (asked != null) {
+                            manager.getCareEngine().requestCare(data, speaker, asked);   // false = already queued a moment ago
+                            careStartedByCode = true;
+                            stateTagAccepted = true;
                         }
                     }
 
@@ -1472,8 +1511,14 @@ public class NannyChatEngine implements Listener {
 
                     // An empty promise ("I'll get started on those potions") to a task she has no code
                     // for is swapped for an honest line. A CARE tag means the thing really happens.
-                    boolean careTagged = false;
-                    for (ParsedTag tag : parsed.tags) if ("CARE".equals(tag.type)) careTagged = true;
+                    boolean careTagged = careStartedByCode;
+                    for (ParsedTag tag : parsed.tags) {
+                        if (!"CARE".equals(tag.type)) continue;
+                        CareRequest.Kind tk = CareRequest.fromTag(tag.action);
+                        boolean ignored = careDecision != null && !careDecision.startsTask()
+                                && (tk == CareRequest.Kind.DRINK || tk == CareRequest.Kind.FOOD);
+                        if (!ignored) careTagged = true;
+                    }
                     if (!careTagged && !isSyntheticPrompt(userMessage)
                             && TaskPromiseGuard.shouldReplace(userMessage, cleanedText)) {
                         plugin.getLogger().info("[NannyChat] empty promise replaced: '" + truncate(cleanedText, 60) + "'");
@@ -1482,6 +1527,7 @@ public class NannyChatEngine implements Listener {
                                     "nanny", data.getName());
                         }
                         cleanedText = TaskPromiseGuard.honestLine(random);
+                        replacedByGuard = true;
                     }
 
                     // An accident is involuntary: she never tells the little to tell her BEFORE one.
@@ -1496,6 +1542,7 @@ public class NannyChatEngine implements Listener {
                         }
                         String noBlame = pickBasicLine(AccidentAskGuard.lineCategory(PermissionWiring.expectsDiaperUse(plugin, data, speaker.getUniqueId(), true)), data);
                         cleanedText = noBlame != null ? noBlame : "Accidents happen, {little}. It is nobody's fault.";
+                        replacedByGuard = true;
                     }
 
                     // She does not quote the rulebook: right after a reply that said "rule(s)", and in her own
@@ -1528,6 +1575,24 @@ public class NannyChatEngine implements Listener {
                         }
                         String kind = pickBasicLine("language_redirect", data);
                         cleanedText = kind != null ? kind : "Let's keep our words kind, {little}.";
+                        replacedByGuard = true;
+                    }
+
+                    // A due trigger word does not depend on the model's obedience: an event reaction without it is
+                    // swapped for a written line of the same category and mood that holds it (see TriggerSwap).
+                    String swapCategory = isSyntheticPrompt(userMessage) ? AiScoreJudge.eventCategory(userMessage) : null;
+                    if (TriggerSwap.decide(dueWord, cleanedText, swapCategory, stateTagAccepted, replacedByGuard)
+                            == TriggerSwap.Decision.SWAP) {
+                        String woven = pickBasicLine(swapCategory, data, dueWord);
+                        if (woven != null) {
+                            plugin.getLogger().info("[NannyChat] trigger word \"" + dueWord + "\" missing from the reply; "
+                                    + swapCategory + " line that holds it said instead of: '" + truncate(cleanedText, 60) + "'");
+                            if (com.storynook.debug.TestEvents.isEnabled()) {
+                                com.storynook.debug.TestEvents.event("nanny_trigger_weave_swapped",
+                                        com.storynook.debug.TestNames.of(speaker), "word", dueWord, "category", swapCategory);
+                            }
+                            cleanedText = woven;
+                        }
                     }
 
                     // After applying tags, check for SKIP semantics — either explicit "<SKIP>"
@@ -2585,6 +2650,7 @@ public class NannyChatEngine implements Listener {
             f.pottyDecision = PermissionWiring.takeDecisionLine(data, little).trim();
             f.changeDelay = ChangeDelayWiring.promptLine(plugin, data, little).trim();
             if (littleSpeaker) f.weaveText = triggerWeaveBlock(data, little).trim();
+            if (littleSpeaker && !f.synthetic && little != null) f.careDecision = careDecisionLine(data, little, userMessage).trim();
             if (littleSpeaker && little != null) LaxWiring.fill(f, plugin, data, little);
             if (little != null) {
                 f.permitLines = new ArrayList<>(data.getPermissionLedger()
@@ -2800,13 +2866,101 @@ public class NannyChatEngine implements Listener {
     private String triggerWeaveBlock(NannyData data, Player little) {
         String word = dueWeaveWord(data, little);
         if (word == null) return "";
+        weaveAsked.put(data.getNannyUUID() + ":" + little.getUniqueId(), new AskedWord(word, System.currentTimeMillis()));
         return weaveInstruction(word);
+    }
+
+    /** The score of each SCORE tag of a reply after AiScoreJudge's limits (the same judgment the tag loop applies). */
+    private List<Integer> judgedAiScores(ParseResult parsed, String userMessage, NannyData data, Player speaker) {
+        List<Integer> out = new ArrayList<>();
+        PlayerStats spStats = plugin.getPlayerStats(speaker.getUniqueId());
+        boolean punished = spStats != null && spStats.isDiaperPunishment();
+        boolean statedNeed = PermissionLedger.askedAbout(userMessage) != null;
+        boolean answerToHer = lastAssistantAsked(data, speaker);
+        boolean rude = AiScoreJudge.isRude(userMessage, rudePhrases);
+        boolean plea = AiScoreJudge.isPlea(userMessage);
+        for (ParsedTag tag : parsed.tags) {
+            if (!"SCORE".equals(tag.type)) continue;
+            try {
+                int raw = Math.max(-15, Math.min(15, Integer.parseInt(tag.action)));
+                out.add(AiScoreJudge.judge(raw, configInt("Nanny_Behavior_AI_Score_Max_Step", AiScoreJudge.DEFAULT_MAX_STEP),
+                        configInt("Nanny_Behavior_AI_Score_Max_Rude_Step", 6), null, punished, statedNeed, answerToHer, rude, plea));
+            } catch (NumberFormatException nfe) {
+                // a bad tag counts for nothing
+            }
+        }
+        return out;
+    }
+
+    /** The word she was asked to use in the reply being waited for, and when. */
+    private record AskedWord(String word, long at) {}
+
+    /** Nanny:little -> the word asked for in the prompt of the reply still on its way (taken by that reply). */
+    private final Map<String, AskedWord> weaveAsked = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long WEAVE_ASKED_KEEP_MS = 3 * 60_000L;
+
+    /** The word asked for in this little's pending reply, once; null when none (or it is stale). */
+    private String takeAskedWord(NannyData data, Player little) {
+        if (data == null || little == null) return null;
+        AskedWord a = weaveAsked.remove(data.getNannyUUID() + ":" + little.getUniqueId());
+        return a == null || System.currentTimeMillis() - a.at() > WEAVE_ASKED_KEEP_MS ? null : a.word();
+    }
+
+    // ---- a drink or food request is decided in code (CareAnswer) ----
+
+    private record CareDecided(CareRequest.Kind kind, CareAnswer.Answer answer, long at) {}
+
+    /** Nanny:little -> the decision made for the request in the prompt of the reply still on its way. */
+    private final Map<String, CareDecided> careDecided = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final long CARE_DECIDED_KEEP_MS = 5 * 60_000L;
+
+    /** The code's answer to a request for a drink or food; null for anything else. Reads the game, decides in {@link CareAnswer}. */
+    private CareAnswer.Answer decideCare(NannyData data, Player little, String message) {
+        try {
+            CareRequest.Kind kind = CareRequest.detect(message);
+            if (kind != CareRequest.Kind.DRINK && kind != CareRequest.Kind.FOOD) return null;
+            if (data == null || little == null) return null;
+            BehaviorScoreboard board = manager.getBehaviorScoreboard();
+            int score = board == null ? 0 : board.getScore(data, little.getUniqueId());
+            PlayerStats stats = plugin.getPlayerStats(little.getUniqueId());
+            boolean drink = kind == CareRequest.Kind.DRINK;
+            boolean needy = drink ? stats != null && stats.getHydration() < 30 : little.getFoodLevel() < 10;
+            boolean canGive = !data.isOutOf(drink ? "water" : "food");
+            boolean busy = false;
+            NannyCareEngine ce = manager.getCareEngine();
+            if (ce != null && ce.getArbiter() != null) {
+                NannyTaskArbiter.ActiveTaskRef active = ce.getArbiter().getActiveTask(data.getNannyUUID());
+                busy = active != null && active.priority() >= 95 && !active.task().id().startsWith("requested_");
+            }
+            return CareAnswer.decide(new CareAnswer.Inputs(kind, data.getMoodTier(), score,
+                    AiScoreJudge.isRude(message, rudePhrases), canGive, busy, needy));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** AI tier: decide a drink or food request now, remember the decision for the reply, and return the prompt sentence ("" when none). */
+    private String careDecisionLine(NannyData data, Player little, String message) {
+        CareAnswer.Answer a = decideCare(data, little, message);
+        if (a == null) return "";
+        CareRequest.Kind kind = CareRequest.detect(message);
+        careDecided.put(data.getNannyUUID() + ":" + little.getUniqueId(), new CareDecided(kind, a, System.currentTimeMillis()));
+        plugin.getLogger().info("[NannyChat] care request " + kind + " from " + little.getName() + " decided in code: " + CareAnswer.label(a));
+        return CareAnswer.promptLine(kind, a);
+    }
+
+    /** The decision made for this request (from its prompt), or a fresh one when the prompt did not make it. */
+    private CareAnswer.Answer takeCareDecision(NannyData data, Player little, String message) {
+        CareRequest.Kind kind = CareRequest.detect(message);
+        if (kind != CareRequest.Kind.DRINK && kind != CareRequest.Kind.FOOD) return null;
+        CareDecided d = careDecided.remove(data.getNannyUUID() + ":" + little.getUniqueId());
+        if (d != null && d.kind() == kind && System.currentTimeMillis() - d.at() <= CARE_DECIDED_KEEP_MS) return d.answer();
+        return decideCare(data, little, message);
     }
 
     /** The instruction text for a due trigger word. */
     static String weaveInstruction(String word) {
-        return "Use the word \"" + word + "\" once, as an ordinary word inside what you were going to say anyway. "
-             + "Do not change the subject for it. Not as the first or last word, no quotes, no capitals, do not repeat it. "
+        return "Use the word \"" + word + "\" once, as an ordinary word in the middle of a sentence, no quotes. "
              + "Never mention words, triggers or hypnosis.";
     }
 
