@@ -20,6 +20,15 @@ feeds it into the history, writes res-N.json and goes on. An empty reply or a fa
 answered with an empty reply, which the engine treats as "say nothing, record nothing". A step the engine
 would stay silent on (the same diaper-check result twice) has no model call and is marked "silent".
 
+The rewrite call: when a trigger word is due and the model's line lacks it, the plugin makes ONE more tiny call
+(system: "You edit one line of dialogue...", user: "Word: x / Line: ...", max 120 tokens, temperature 0.3) and
+speaks the edit only if a strict check passes (TriggerRewrite). The test writes it as req-N-rewrite.json; this
+script answers with rep-N-rewrite.json ({"raw", "error", "seconds"}, same model and --extra, so the same reasoning
+setting), and the test applies the plugin's own check and its 3 s cap. --no-rewrite plays the session without it.
+results.jsonl then holds "rewrite" (word, original line, the model's rewrite, outcome accepted / rejected:<why> /
+timeout / error:<why>, seconds), "clean" is the model's own line and "said" the spoken one; trigger_count judges
+the SPOKEN line.
+
 Models run strictly one at a time (1-token warm-up, all sessions, then unload with keep_alive 0). Models are
 never pulled or deleted.
 
@@ -185,11 +194,12 @@ def write_json_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def start_container(repo, sdir, which, name, reply_wait, log_path):
+def start_container(repo, sdir, which, name, reply_wait, log_path, rewrite=True):
     m2 = os.path.expanduser("~/.m2/repository")
     inner = ("cp -a /w/. /tmp/b && cd /tmp/b && rm -rf target && mvn -o -B -q test -Dtest=GauntletRelayTest "
              "-Dsurefire.failIfNoSpecifiedTests=false -Dmaven.repo.local=/m2 -Dmaven.antrun.skip=true "
-             "-Dgauntlet.dir=/out -Dgauntlet.which=%s -Dgauntlet.timeout=%d 2>&1 | grep -v -E 'SLF4J|copy_reference|cannot create directory'" % (which, int(reply_wait)))
+             "-Dgauntlet.dir=/out -Dgauntlet.which=%s -Dgauntlet.timeout=%d -Dgauntlet.rewrite=%s 2>&1 | grep -v -E 'SLF4J|copy_reference|cannot create directory'"
+             % (which, int(reply_wait), "true" if rewrite else "false"))
     # No network, repo read-only, only the session folder is writable: Maven and the plugin's code never see a network.
     cmd = ["docker", "run", "--rm", "--pull", "never", "--network", "none", "--memory", "4g", "--tmpfs", "/tmp:exec,size=2g",
            "-u", "%d:%d" % (os.getuid(), os.getgid()), "--name", name,
@@ -214,7 +224,7 @@ def run_session(a, model, which, run, extra, repo, out):
     for f in os.listdir(sdir):
         os.remove(os.path.join(sdir, f))
     name = "ap-gauntlet-%d-%s" % (os.getpid(), tag.lower().replace(".", "-").replace(":", "-"))
-    proc, log = start_container(repo, sdir, which, name, a.reply_wait, os.path.join(sdir, "mvn.log"))
+    proc, log = start_container(repo, sdir, which, name, a.reply_wait, os.path.join(sdir, "mvn.log"), not a.no_rewrite)
     turns, seen, n = [], [], 0
     err_session = None
     try:
@@ -261,7 +271,32 @@ def run_session(a, model, which, run, extra, repo, out):
                 raw_seen = raw_seen[: raw_seen.lower().index("<think>")]
             write_json_atomic(os.path.join(sdir, "rep-%d.json" % n), {"raw": (raw_seen or "") if not error else "", "error": error,
                                                                      "seconds": round(secs, 2)})
-            if not wait_for(os.path.join(sdir, "res-%d.json" % n), proc, 120):
+            # The test may now ask for the second, tiny rewrite call of this step before it writes res-N.json.
+            rw_req = os.path.join(sdir, "req-%d-rewrite.json" % n)
+            res_path = os.path.join(sdir, "res-%d.json" % n)
+            end = time.monotonic() + 120
+            while not os.path.exists(res_path) and not os.path.exists(rw_req) and time.monotonic() < end:
+                if proc.poll() is not None and not os.path.exists(res_path) and not os.path.exists(rw_req):
+                    time.sleep(0.4)
+                    break
+                time.sleep(0.15)
+            rw_secs = None
+            if os.path.exists(rw_req) and not os.path.exists(res_path):
+                rq = read_json(rw_req)["request"]
+                rq["model"] = model
+                rq["stream"] = False
+                rq.update(extra)
+                rw_payload, rw_secs, rw_error = mc.post(a.endpoint, rq, a.timeout)
+                rw_raw = mc.content_of(rw_payload) if rw_payload else None
+                if rw_payload and rw_raw is None and not rw_error:
+                    rw_error = "no content in response"
+                if rw_raw:
+                    rw_raw = mc.THINK.sub("", rw_raw)
+                    if "<think>" in rw_raw.lower():
+                        rw_raw = rw_raw[: rw_raw.lower().index("<think>")]
+                write_json_atomic(os.path.join(sdir, "rep-%d-rewrite.json" % n),
+                                  {"raw": rw_raw if not rw_error else None, "error": rw_error, "seconds": round(rw_secs, 2)})
+            if not wait_for(res_path, proc, 120):
                 err_session = "no result file for step %d (container ended?)" % n
                 turn.update({"raw": raw, "clean": "", "said": "", "recorded": False, "guards": [], "tags": [], "score": None,
                              "seconds": round(secs, 2), "error": error or err_session, "flags": ["failed"], "repeat_count": 0})
@@ -277,11 +312,19 @@ def run_session(a, model, which, run, extra, repo, out):
             flags = mc.check_flags(mrec, clean, raw_seen, score, a.max_words, system_text)
             sflags, rep = session_flags(clean, tags, score, rec["expect"], seen) if "failed" not in flags else ([], 0)
             flags += [f for f in sflags if f not in flags]
+            # trigger_count judges what was SPOKEN (after the swap or the rewrite), not the model's own line.
+            weave = (rec["expect"] or {}).get("weave")
+            if weave and "failed" not in flags:
+                flags = [f for f in flags if f != "trigger_count"]
+                if len(re.findall(r"\b" + re.escape(weave) + r"\b", res.get("said", ""), re.I)) != 1:
+                    flags.append("trigger_count")
             for s in sentences(clean):
                 if len(norm_sentence(s).split()) >= 3:
                     seen.append(norm_sentence(s))
             turn.update({"raw": raw, "clean": clean, "said": res.get("said", ""), "recorded": res.get("recorded", False),
                          "guards": res.get("guards", []), "tags": tags, "score": score, "seconds": round(secs, 2),
+                         "rewrite": res.get("rewrite"), "rewrite_seconds": round(rw_secs, 2) if rw_secs is not None else None,
+                         "weave": weave, "own_word_ok": bool(weave) and len(re.findall(r"\b" + re.escape(weave) + r"\b", clean, re.I)) == 1,
                          "prompt_tokens": usage.get("prompt_tokens"), "completion_tokens": usage.get("completion_tokens"),
                          "error": error, "flags": flags, "repeat_count": rep})
             turns.append(turn)
@@ -327,8 +370,13 @@ def transcript(path, model, which, run, extra, turns, err):
         else:
             reply = t["clean"]
         L.append("- **Sammy:** %s" % reply)
+        rw = t.get("rewrite")
+        if rw:
+            L.append("- Word rewrite (asked for `%s`, %s): %s -> **%s**" % (
+                rw.get("word"), "%.1fs" % rw["seconds"] if rw.get("seconds") is not None else "no answer",
+                rw.get("reply") or "(no reply)", rw.get("outcome")))
         if t["said"] and t["said"] != t["clean"]:
-            L.append("- Said after the engine's guards (%s): %s" % (", ".join(t["guards"]), t["said"]))
+            L.append("- Spoken (original line above; guards: %s): %s" % (", ".join(t["guards"]) or "-", t["said"]))
         elif not t["recorded"] and t["clean"]:
             L.append("- Not said, not recorded (%s)" % ("<SKIP>" if t["clean"].upper() == "<SKIP>" else "the engine drops it"))
         L.append("- Tags: %s | %.1fs | flags: %s%s" % (" ".join(t["tags"]) or "-", t["seconds"], ", ".join(t["flags"]) or "-",
@@ -385,6 +433,20 @@ def write_summary(path, results, sessions, a):
     for s in sessions:
         if s["error"]:
             L.append("- Session problem (%s, %s, run %d): %s" % (s["model"], s["gauntlet"], s["run"], s["error"]))
+    wl = [(k, [t for t in ts if t.get("weave")]) for k, ts in groups.items()]
+    wl = [(k, ts) for k, ts in wl if ts]
+    if wl:
+        L += ["", "## Due trigger words", "",
+              "| model | gauntlet | due | in the model's own line | spoken once | swapped for a written line | rewrites asked | accepted | rejected (reasons) | timeout/error |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+        for (m, g), ts in wl:
+            rws = [t["rewrite"] for t in ts if t.get("rewrite")]
+            rej = Counter(r["outcome"].split(":", 1)[1] for r in rws if r["outcome"].startswith("rejected:"))
+            L.append("| %s | %s | %d | %d | %d | %d | %d | %d | %s | %d |" % (
+                m, g, len(ts), sum(1 for t in ts if t.get("own_word_ok")), sum(1 for t in ts if "trigger_count" not in t["flags"]),
+                sum(1 for t in ts if "trigger_swapped" in t["guards"]), len(rws), sum(1 for r in rws if r.get("accepted")),
+                ", ".join("%s %d" % kv for kv in rej.most_common()) or "-",
+                sum(1 for r in rws if r["outcome"] == "timeout" or r["outcome"].startswith("error:"))))
     fails = [t for t in results if "failed" in t["flags"]]
     if fails:
         L += ["", "## Failures", "", "| model | gauntlet | run | step | seconds | error |", "|---|---|---|---|---|---|"]
@@ -406,6 +468,7 @@ def main():
     ap.add_argument("--timeout", type=float, default=180.0, help="seconds per model request")
     ap.add_argument("--max-words", type=int, default=40)
     ap.add_argument("--max-tokens", type=int, default=None)
+    ap.add_argument("--no-rewrite", action="store_true", help="play without the second, tiny rewrite call (Nanny.Chat.AI.Trigger_Rewrite=false)")
     ap.add_argument("--repo", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     ap.add_argument("--start-wait", type=float, default=900.0, help="seconds to wait for the container to produce the next request (first one includes the build)")
     ap.add_argument("--reply-wait", type=float, default=3600.0, help="seconds the Java side waits for a reply file")

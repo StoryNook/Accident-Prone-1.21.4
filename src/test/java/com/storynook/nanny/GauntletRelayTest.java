@@ -23,7 +23,10 @@ import com.google.gson.JsonParser;
  * {@code req-N.json} (the request body and what the checker needs) into the directory named by
  * {@code -Dgauntlet.dir=DIR}, waits for {@code rep-N.json} ({"raw": the model's reply, or null}) written by the
  * host, feeds the reply through the engine's steps into the history, writes {@code res-N.json} (what was said
- * and recorded) and goes on. A step the engine would stay silent on (a repeated diaper-check result) gets a
+ * and recorded) and goes on. When a due trigger word is missing from a reply and the plugin would ask the model for
+ * a tiny rewrite (see {@link TriggerRewrite}), the same exchange happens as {@code req-N-rewrite.json} /
+ * {@code rep-N-rewrite.json} ({"raw", "error", "seconds"}) before {@code res-N.json} is written; {@code -Dgauntlet.rewrite=false}
+ * plays without it, {@code -Dgauntlet.rewrite.timeout.ms=3000} is the cap. A step the engine would stay silent on (a repeated diaper-check result) gets a
  * req file with "silent": true and no wait. The end is {@code done.json}. Create a file named {@code abort}
  * in the directory to stop cleanly. Skipped unless the property is set, so the normal test run never waits.
  * Other properties: {@code gauntlet.which} = warden | sweet, {@code gauntlet.timeout} = seconds to wait for each reply (default 3600).
@@ -51,17 +54,33 @@ class GauntletRelayTest {
         GauntletSession session = new GauntletSession(sweet, steps);
         Path abort = dir.resolve("abort");
 
-        GauntletSession.Replier relay = (n, rec) -> {
-            writeAtomic(dir.resolve("req-" + n + ".json"), rec.toString());
-            Path rep = dir.resolve("rep-" + n + ".json");
-            long deadline = System.currentTimeMillis() + timeoutMs;
-            while (!Files.exists(rep)) {
-                if (Files.exists(abort)) throw new IllegalStateException("aborted");
-                if (System.currentTimeMillis() > deadline) throw new IllegalStateException("no reply file for step " + n);
-                Thread.sleep(150);
+        GauntletSession.Replier relay = new GauntletSession.Replier() {
+            /** Writes the request file, waits for the reply file written by the host and returns it. */
+            private JsonObject exchange(String reqName, String repName, JsonObject req, int n) throws Exception {
+                writeAtomic(dir.resolve(reqName), req.toString());
+                Path rep = dir.resolve(repName);
+                long deadline = System.currentTimeMillis() + timeoutMs;
+                while (!Files.exists(rep)) {
+                    if (Files.exists(abort)) throw new IllegalStateException("aborted");
+                    if (System.currentTimeMillis() > deadline) throw new IllegalStateException("no reply file for step " + n);
+                    Thread.sleep(150);
+                }
+                return JsonParser.parseString(Files.readString(rep, StandardCharsets.UTF_8)).getAsJsonObject();
             }
-            JsonObject r = JsonParser.parseString(Files.readString(rep, StandardCharsets.UTF_8)).getAsJsonObject();
-            return r.has("raw") && !r.get("raw").isJsonNull() ? r.get("raw").getAsString() : null;
+
+            private String text(JsonObject r, String key) {
+                return r.has(key) && !r.get(key).isJsonNull() ? r.get(key).getAsString() : null;
+            }
+
+            @Override public String reply(int n, JsonObject rec) throws Exception {
+                return text(exchange("req-" + n + ".json", "rep-" + n + ".json", rec, n), "raw");
+            }
+
+            /** The second call of a step with a due trigger word: req-N-rewrite.json / rep-N-rewrite.json. */
+            @Override public GauntletSession.RewriteAnswer rewrite(int n, JsonObject request) throws Exception {
+                JsonObject r = exchange("req-" + n + "-rewrite.json", "rep-" + n + "-rewrite.json", request, n);
+                return new GauntletSession.RewriteAnswer(text(r, "raw"), r.has("seconds") ? r.get("seconds").getAsDouble() : 0.0, text(r, "error"));
+            }
         };
         int total = steps.size();
         try {

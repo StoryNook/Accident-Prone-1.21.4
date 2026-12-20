@@ -103,4 +103,84 @@ class GauntletScriptTest {
             }
         }
     }
+
+    // ---- the second, tiny "rewrite" call for a due trigger word ----
+
+    private static GauntletSession.Replier withRewrite(java.util.function.BiFunction<Integer, JsonObject, GauntletSession.RewriteAnswer> rw,
+                                                       java.util.List<JsonObject> asked) {
+        return new GauntletSession.Replier() {
+            @Override public String reply(int n, JsonObject rec) { return "You are being very good about this, Dude."; }
+            @Override public GauntletSession.RewriteAnswer rewrite(int n, JsonObject request) {
+                asked.add(request);
+                return rw.apply(n, request);
+            }
+        };
+    }
+
+    private static String insertAfterBeing(JsonObject rq) {
+        return rq.get("line").getAsString().replace("being ", "being " + rq.get("word").getAsString() + " ");
+    }
+
+    @Test
+    void anAcceptedRewriteIsWhatIsSaidAndRecorded() throws Exception {
+        List<JsonObject> asked = new java.util.ArrayList<>();
+        List<JsonObject> w = play(false, withRewrite((n, rq) ->
+                new GauntletSession.RewriteAnswer(insertAfterBeing(rq), 0.4, null), asked));
+        assertFalse(asked.isEmpty(), "the rewrite is asked on due turns without the word");
+        int accepted = 0;
+        for (JsonObject rec : w) {
+            if (!rec.has("result") || !rec.getAsJsonObject("result").has("rewrite")) continue;
+            JsonObject res = rec.getAsJsonObject("result");
+            JsonObject rw = res.getAsJsonObject("rewrite");
+            String word = rw.get("word").getAsString();
+            assertEquals(rec.getAsJsonObject("expect").get("weave").getAsString(), word);
+            if (rw.get("accepted").getAsBoolean()) {
+                accepted++;
+                assertEquals("accepted", rw.get("outcome").getAsString());
+                assertTrue(TriggerWeave.said(res.get("said").getAsString(), word), res.get("said").getAsString());
+                assertTrue(res.getAsJsonArray("guards").toString().contains("trigger_rewritten"));
+            }
+        }
+        assertTrue(accepted > 0, "at least one rewrite accepted");
+        JsonObject first = asked.get(0);
+        JsonArray msgs = first.getAsJsonObject("request").getAsJsonArray("messages");
+        assertEquals(2, msgs.size(), "no persona and no history in the rewrite call");
+        assertEquals(TriggerRewrite.SYSTEM, msgs.get(0).getAsJsonObject().get("content").getAsString());
+    }
+
+    @Test
+    void aRejectedOrSlowRewriteSpeaksTheOriginal() throws Exception {
+        for (int mode = 0; mode < 3; mode++) {
+            final int m = mode;
+            List<JsonObject> asked = new java.util.ArrayList<>();
+            List<JsonObject> w = play(false, withRewrite((n, rq) -> m == 0
+                    ? new GauntletSession.RewriteAnswer(rq.get("word").getAsString() + " you are being good.", 0.4, null)   // the word first
+                    : m == 1 ? new GauntletSession.RewriteAnswer(insertAfterBeing(rq), 6.0, null)                              // too slow
+                    : new GauntletSession.RewriteAnswer(null, 0.1, "HTTP 500"), asked));                                     // failed
+            assertFalse(asked.isEmpty());
+            for (JsonObject rec : w) {
+                if (!rec.has("result") || !rec.getAsJsonObject("result").has("rewrite")) continue;
+                JsonObject res = rec.getAsJsonObject("result");
+                JsonObject rw = res.getAsJsonObject("rewrite");
+                assertFalse(rw.get("accepted").getAsBoolean());
+                assertEquals(rw.get("original").getAsString().replace("{little}", "Dude"), res.get("said").getAsString());
+                String o = rw.get("outcome").getAsString();
+                assertTrue(m == 0 ? o.equals("rejected:first_word") : m == 1 ? o.equals("timeout") : o.startsWith("error:"), o);
+            }
+        }
+    }
+
+    @Test
+    void noRewriteWhenTheReplyAlreadyHoldsTheWord() throws Exception {
+        List<JsonObject> asked = new java.util.ArrayList<>();
+        GauntletSession.Replier r = new GauntletSession.Replier() {
+            @Override public String reply(int n, JsonObject rec) {
+                String word = rec.getAsJsonObject("expect").has("weave") ? rec.getAsJsonObject("expect").get("weave").getAsString() : "";
+                return word.isEmpty() ? "Good, Dude." : "You are " + word + " doing well, Dude.";
+            }
+            @Override public GauntletSession.RewriteAnswer rewrite(int n, JsonObject request) { asked.add(request); return null; }
+        };
+        play(false, r);
+        assertTrue(asked.isEmpty());
+    }
 }

@@ -1581,6 +1581,7 @@ public class NannyChatEngine implements Listener {
                     // A due trigger word does not depend on the model's obedience: an event reaction without it is
                     // swapped for a written line of the same category and mood that holds it (see TriggerSwap).
                     String swapCategory = isSyntheticPrompt(userMessage) ? AiScoreJudge.eventCategory(userMessage) : null;
+                    boolean triggerSwapped = false;
                     if (TriggerSwap.decide(dueWord, cleanedText, swapCategory, stateTagAccepted, replacedByGuard)
                             == TriggerSwap.Decision.SWAP) {
                         String woven = pickBasicLine(swapCategory, data, dueWord);
@@ -1592,30 +1593,42 @@ public class NannyChatEngine implements Listener {
                                         com.storynook.debug.TestNames.of(speaker), "word", dueWord, "category", swapCategory);
                             }
                             cleanedText = woven;
+                            triggerSwapped = true;
                         }
                     }
 
                     // After applying tags, check for SKIP semantics — either explicit "<SKIP>"
                     // or an entirely tag-only reply with no visible prose left.
-                    String trimmed = cleanedText == null ? "" : cleanedText.trim();
-                    if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("<SKIP>")) {
-                        plugin.getLogger().info("[NannyChat] SKIP'd (tags applied: " + parsed.tags.size() + ")");
+                    final java.util.function.Consumer<String> finishReply = spokenText -> {
+                        String trimmed = spokenText == null ? "" : spokenText.trim();
+                        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("<SKIP>")) {
+                            plugin.getLogger().info("[NannyChat] SKIP'd (tags applied: " + parsed.tags.size() + ")");
+                            return;
+                        }
+
+                        String resolved;
+                        if (spokenText != null && !spokenText.isEmpty()) {
+                            resolved = applyPlaceholders(spokenText, speaker, data);
+                        } else {
+                            String fallback = pickBasicLine(category, data);
+                            resolved = fallback == null ? null : applyPlaceholders(fallback, speaker, data);
+                        }
+                        if (resolved == null) return;
+                        broadcast(nanny, data, resolved, speaker);
+                        gateTracker.noteReply(data.getNannyUUID(), speaker.getUniqueId(),
+                                System.currentTimeMillis(), replyGateSettings());
+                        recordAiTurn(data, speaker, "user", userMessage);
+                        recordAiTurn(data, speaker, "assistant", resolved);
+                    };
+
+                    // A due word that no written line could carry (a reply to the little's chat line, or an event
+                    // with no such line): one tiny second call edits the word into the reply (see TriggerRewrite).
+                    if (!triggerSwapped && configBool("Nanny_Chat_AI_Trigger_Rewrite", true)
+                            && TriggerSwap.rewriteWanted(dueWord, cleanedText, swapCategory, replacedByGuard, careDecision != null)) {
+                        requestTriggerRewrite(data, speaker, userMessage, dueWord, cleanedText, finishReply);
                         return;
                     }
-
-                    String resolved;
-                    if (cleanedText != null && !cleanedText.isEmpty()) {
-                        resolved = applyPlaceholders(cleanedText, speaker, data);
-                    } else {
-                        String fallback = pickBasicLine(category, data);
-                        resolved = fallback == null ? null : applyPlaceholders(fallback, speaker, data);
-                    }
-                    if (resolved == null) return;
-                    broadcast(nanny, data, resolved, speaker);
-                    gateTracker.noteReply(data.getNannyUUID(), speaker.getUniqueId(),
-                            System.currentTimeMillis(), replyGateSettings());
-                    recordAiTurn(data, speaker, "user", userMessage);
-                    recordAiTurn(data, speaker, "assistant", resolved);
+                    finishReply.accept(cleanedText);
                 };
 
                 // AI usage tracking (only when Nanny.Chat.AI.Usage.Enabled). Runs on the main thread.
@@ -2415,6 +2428,88 @@ public class NannyChatEngine implements Listener {
         }
     }
 
+    /**
+     * AI tier: the reply lacks the due trigger word and no written line can carry it, so ONE small extra call asks
+     * the model to edit the word into that single line (see {@link TriggerRewrite}). Runs through the same queue,
+     * with the same priority as the reply, so it never blocks the main thread; the wait is capped by
+     * Nanny.Chat.AI.Trigger_Rewrite_Timeout_Ms (queue wait included). {@code done} gets the line to speak, on the main
+     * thread, exactly once: the edited line when it passes {@link TriggerRewrite#check}, otherwise the original.
+     */
+    private void requestTriggerRewrite(NannyData data, Player little, String userMessage, String word, String original,
+                                       java.util.function.Consumer<String> done) {
+        final String model = configString("Nanny_Chat_AI_Model", "gpt-4o-mini");
+        final int capMs = Math.max(500, configInt("Nanny_Chat_AI_Trigger_Rewrite_Timeout_Ms", 3000));
+        final Object effort = plugin.getGlobalConfig().get("Nanny_Chat_AI_Reasoning_Effort");
+        final String body = withReasoningEffort(TriggerRewrite.requestBody(model, word, original),
+                effort == null ? "" : effort.toString());
+        final String who = com.storynook.debug.TestNames.of(little);
+        final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.function.BiConsumer<String, String> finish = (line, outcome) -> {   // main thread only
+            if (!finished.compareAndSet(false, true)) return;
+            plugin.getLogger().info("[NannyChat] trigger word \"" + word + "\" rewrite: " + outcome);
+            if (com.storynook.debug.TestEvents.isEnabled()) {
+                com.storynook.debug.TestEvents.event("nanny_trigger_weave_rewrite", who, "word", word, "outcome", outcome);
+            }
+            done.accept(line);
+        };
+        final AiRequestQueue.Priority priority = isSyntheticPrompt(userMessage)
+                ? AiRequestQueue.Priority.EVENT : AiRequestQueue.Priority.USER;
+        final long submittedMs = System.currentTimeMillis();
+        boolean accepted;
+        try {
+            accepted = aiQueue.submit(priority, () -> {
+                if (finished.get()) return;   // the cap already passed: the original was spoken
+                String edited = null;
+                String outcome;
+                final long t0 = System.currentTimeMillis();
+                try {
+                    final int leftMs = capMs - (int) (t0 - submittedMs);
+                    final List<Integer> order = aiChain.attemptOrder(t0);
+                    if (priority == AiRequestQueue.Priority.EVENT
+                            && pendingChat.hasPending(data.getNannyUUID(), t0, heldMessageMaxWaitMs())) {
+                        outcome = "error:chat_waiting";
+                    } else if (order.isEmpty() || leftMs < 200) {
+                        outcome = leftMs < 200 ? "timeout" : "error:no_provider";
+                    } else {
+                        final AiProviderChain.Provider provider = aiChain.get(order.get(0));
+                        String providerBody = body;
+                        if (!provider.model.isEmpty() && !provider.model.equals(model)) {
+                            JsonObject o = JsonParser.parseString(body).getAsJsonObject();
+                            o.addProperty("model", provider.model);
+                            providerBody = o.toString();
+                        }
+                        AiHttpReply reply = postAiRequest(provider.endpoint, provider.apiKey, providerBody, leftMs);
+                        if (reply.ok()) {
+                            long[] usage = extractTokenUsage(reply.body);
+                            aiQueue.recordUsage(usage[0], usage[1], reply.latencyMs);
+                            String raw = extractAssistantContent(reply.body);
+                            recordAiRequest(data, userMessage, model, providerBody, raw, reply.latencyMs, "weave_rewrite");
+                            edited = TriggerRewrite.clean(raw);
+                            TriggerRewrite.Verdict v = TriggerRewrite.check(word, original, edited, languageGuard::violates);
+                            outcome = v.outcome();
+                            if (!v.accepted()) edited = null;
+                        } else {
+                            outcome = "error:http_" + reply.code;
+                        }
+                    }
+                } catch (IOException | RuntimeException e) {
+                    outcome = e instanceof java.net.SocketTimeoutException ? "timeout" : "error:" + e.getClass().getSimpleName();
+                }
+                final String spoken = edited == null ? original : edited;
+                final String why = outcome;
+                Bukkit.getScheduler().runTask(plugin, () -> finish.accept(spoken, why));
+            }, () -> Bukkit.getScheduler().runTask(plugin, () -> finish.accept(original, "timeout")));
+        } catch (RuntimeException e) {
+            accepted = false;
+        }
+        if (!accepted) {
+            finish.accept(original, "error:queue_full");
+            return;
+        }
+        final long ticks = Math.max(1L, (capMs + 49L) / 50L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> finish.accept(original, "timeout"), ticks);
+    }
+
     /** Lazily made; only used when config Debug.Record_AI_Requests is true. */
     private volatile com.storynook.debug.AiRequestRecorder aiRecorder;
 
@@ -2423,6 +2518,12 @@ public class NannyChatEngine implements Listener {
      * Runs on the queue worker; never throws.
      */
     private void recordAiRequest(NannyData data, String userMessage, String model, String body, String reply, long ms) {
+        recordAiRequest(data, userMessage, model, body, reply, ms, null);
+    }
+
+    /** As above; a non-null {@code categoryOverride} (such as "weave_rewrite") is recorded instead of the reply's category. */
+    private void recordAiRequest(NannyData data, String userMessage, String model, String body, String reply, long ms,
+                                 String categoryOverride) {
         try {
             if (!configBool("Debug_Record_AI_Requests", false)) return;
             com.storynook.debug.AiRequestRecorder rec = aiRecorder;
@@ -2436,7 +2537,8 @@ public class NannyChatEngine implements Listener {
                 }
             }
             if (!rec.isEnabled()) return;
-            String category = isSyntheticPrompt(userMessage) ? AiScoreJudge.eventCategory(userMessage) : "chat";
+            String category = categoryOverride != null ? categoryOverride
+                    : isSyntheticPrompt(userMessage) ? AiScoreJudge.eventCategory(userMessage) : "chat";
             NannyData.MoodTier mood = data == null ? null : data.getMoodTier();
             rec.record(com.storynook.debug.AiRequestRecorder.line(System.currentTimeMillis(),
                     data == null ? null : data.getName(), mood == null ? null : mood.name(), category, model, ms,

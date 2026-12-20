@@ -465,6 +465,12 @@ Nanny:
       # before they answer, which makes her slow; "none" turns that off (in tests the answers came 5 to 20 times
       # faster and stayed as good). Leave empty for endpoints or models that do not know the setting.
       Reasoning_Effort: ""
+      # A hypnosis trigger word she was asked to use is often left out by the model. When the reply lacks it and no
+      # written line can carry it, ONE more small call asks the model to edit the word into that single line; the edit
+      # is spoken only if it passes a strict check, otherwise her original line is spoken. Costs a few dozen tokens.
+      Trigger_Rewrite: true
+      # The most she waits for that second call (queue wait included); after it her original line is spoken.
+      Trigger_Rewrite_Timeout_Ms: 3000
       # OpenAI chat-completions URL. Works with any OpenAI-compatible endpoint:
       #   OpenAI:    https://api.openai.com/v1/chat/completions   (set API_Key)
       #   Ollama:    http://localhost:11434/v1/chat/completions   (no API_Key needed)

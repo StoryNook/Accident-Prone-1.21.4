@@ -44,7 +44,22 @@ final class GauntletSession {
     /** Answers one request: the raw reply text, or null when the call failed. */
     interface Replier {
         String reply(int n, JsonObject record) throws Exception;
+
+        /**
+         * Answers the second, tiny "rewrite" call of step n (the model is asked to work a missing trigger word into
+         * her line, see {@link TriggerRewrite}); the request is {n, word, line, request}. The default answers
+         * nothing, as a failed call: the original line is then spoken.
+         */
+        default RewriteAnswer rewrite(int n, JsonObject request) throws Exception { return null; }
     }
+
+    /** What came back from a rewrite call: the model's raw text (null when the call failed), seconds it took, an error text or null. */
+    record RewriteAnswer(String raw, double seconds, String error) {}
+
+    /** The cap on the rewrite call (config Nanny.Chat.AI.Trigger_Rewrite_Timeout_Ms, default 3000); a slower answer is dropped as in the plugin. */
+    static final long REWRITE_TIMEOUT_MS = Long.getLong("gauntlet.rewrite.timeout.ms", 3000L);
+    /** Config Nanny.Chat.AI.Trigger_Rewrite; -Dgauntlet.rewrite=false plays the session without the rewrite. */
+    static final boolean REWRITE_ON = !"false".equalsIgnoreCase(System.getProperty("gauntlet.rewrite"));
 
     // ------------------------------------------------------------------ the little's state
     static final class State {
@@ -193,7 +208,7 @@ final class GauntletSession {
             boolean silent = rec.get("silent").getAsBoolean();
             if (!silent) {
                 String raw = replier.reply(n, rec);
-                JsonObject res = process(n, step, rec, raw);
+                JsonObject res = process(n, step, rec, raw, replier);
                 rec.add("result", res);
             }
             out.add(rec);
@@ -355,7 +370,7 @@ final class GauntletSession {
     }
 
     // ------------------------------------------------------------------ what the engine does with a reply
-    private JsonObject process(int n, Step step, JsonObject rec, String raw) {
+    private JsonObject process(int n, Step step, JsonObject rec, String raw, Replier replier) throws Exception {
         JsonObject res = new JsonObject();
         List<String> guards = new ArrayList<>();
         String userMessage = rec.get("user_message").getAsString();
@@ -429,6 +444,7 @@ final class GauntletSession {
         }
         // A due trigger word does not depend on the model's obedience (TriggerSwap): an event reply without it is
         // swapped for a written line of that category and mood that holds it.
+        boolean swapped = false;
         if (step.weave != null && TriggerSwap.decide(step.weave, cleaned, step.kind == Kind.EVENT ? step.category : null, stateTag, replaced)
                 == TriggerSwap.Decision.SWAP) {
             List<String> lines = messageBank.getStringList(step.category + "." + tier(sweet).name());
@@ -436,6 +452,45 @@ final class GauntletSession {
             if (!options.isEmpty()) {
                 cleaned = options.get(random.nextInt(options.size()));
                 guards.add("trigger_swapped");
+                swapped = true;
+            }
+        }
+        // Otherwise (a chat reply, or no written line holds the word): the second, tiny call edits the word in (TriggerRewrite).
+        JsonObject rewrite = null;
+        if (REWRITE_ON && step.weave != null && !swapped
+                && TriggerSwap.rewriteWanted(step.weave, cleaned, step.kind == Kind.EVENT ? step.category : null, replaced, careNow != null)) {
+            rewrite = new JsonObject();
+            String original = cleaned;
+            rewrite.addProperty("word", step.weave);
+            rewrite.addProperty("original", original);
+            JsonObject rq = new JsonObject();
+            rq.addProperty("n", n);
+            rq.addProperty("word", step.weave);
+            rq.addProperty("line", original);
+            rq.add("request", JsonParser.parseString(TriggerRewrite.requestBody(MODEL_PLACEHOLDER, step.weave, original)));
+            RewriteAnswer a = replier.rewrite(n, rq);
+            String outcome;
+            String edited = null;
+            if (a == null) {
+                outcome = "error:no_answer";
+            } else {
+                rewrite.addProperty("reply", a.raw() == null ? "" : a.raw());
+                rewrite.addProperty("seconds", a.seconds());
+                if (a.error() != null && !a.error().isEmpty()) outcome = "error:" + a.error();
+                else if (a.raw() == null) outcome = "error:no_content";
+                else if (a.seconds() * 1000.0 > REWRITE_TIMEOUT_MS) outcome = "timeout";
+                else {
+                    edited = TriggerRewrite.clean(a.raw());
+                    TriggerRewrite.Verdict v = TriggerRewrite.check(step.weave, original, edited, languageGuard::violates);
+                    outcome = v.outcome();
+                    if (!v.accepted()) edited = null;
+                }
+            }
+            rewrite.addProperty("outcome", outcome);
+            rewrite.addProperty("accepted", edited != null);
+            if (edited != null) {
+                cleaned = edited;
+                guards.add("trigger_rewritten");
             }
         }
         String trimmed = cleaned == null ? "" : cleaned.trim();
@@ -449,6 +504,7 @@ final class GauntletSession {
             history.record(KEY, "assistant", resolved, cap);
         }
         res.addProperty("said", resolved);
+        if (rewrite != null) res.add("rewrite", rewrite);
         JsonArray g = new JsonArray();
         for (String x : guards) g.add(x);
         res.add("guards", g);
