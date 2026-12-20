@@ -22,7 +22,7 @@ class TriggerRewriteTest {
     @Test void goodRewriteIsAccepted() {
         assertEquals("ok", why("still", ORIG, "You are still nice and dry, good puppy, and I am proud of you."));
         assertEquals("ok", why("still", ORIG, "You are nice and dry, good puppy, and I am still proud of you."));
-        assertEquals("ok", why("keep", ORIG, "You are nice and dry, good puppy, and I keep being proud of you."));
+        assertEquals("changed_words", why("keep", ORIG, "You are nice and dry, good puppy, and I keep being proud of you."));
         assertEquals("accepted", TriggerRewrite.check("still", ORIG, "You are still nice and dry, good puppy, and I am proud of you.", NO_FOUL).outcome());
     }
 
@@ -36,6 +36,12 @@ class TriggerRewriteTest {
         assertEquals("first_word", why("still", ORIG, "Still you are nice and dry, good puppy, and I am proud of you."));
         assertEquals("last_word", why("still", ORIG, "You are nice and dry, good puppy, and I am proud of you still."));
         assertEquals("last_word", why("still", ORIG, "You are nice and dry, good puppy, and I am proud of you, still!"));
+    }
+
+    @Test void onlyAdditionsAreAccepted() {
+        String line = "You are still nice and dry, little puppy.";
+        assertEquals("changed_words", why("soon", line, "You will be nice and dry soon, little puppy."));
+        assertEquals("ok", why("soon", line, "You are still nice and dry, little puppy. See you soon, pup."));
     }
 
     @Test void meaningChangedIsRejected() {
@@ -64,8 +70,8 @@ class TriggerRewriteTest {
     }
 
     @Test void talkOfTriggersAndFoulWordsAreRejected() {
-        assertEquals("mentions_trigger", why("still", ORIG, "You are still nice and dry, good puppy, and my word is proud of you."));
-        assertEquals("mentions_trigger", why("still", ORIG, "You are still nice and dry, good puppy, and I am proud, hypnosis."));
+        assertEquals("mentions_trigger", why("still", ORIG, "You are still nice and dry, good puppy, and I am, my word, proud of you."));
+        assertEquals("mentions_trigger", why("still", ORIG, "You are still nice and dry, good puppy, and I am proud of you, hypnosis pup."));
         assertEquals("language", why("still", ORIG, "You are still nice and dry, good puppy, and I am darn proud of you."));
         // already in the original: not "introduced"
         String o = "Say a word to me, good puppy, and I will help you out.";

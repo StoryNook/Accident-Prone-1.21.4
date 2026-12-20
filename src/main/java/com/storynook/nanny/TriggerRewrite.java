@@ -24,8 +24,10 @@ public final class TriggerRewrite {
 
     /** The instruction of the rewrite call (no persona, no history). */
     public static final String SYSTEM =
-            "You edit one line of dialogue. Insert the given word exactly once so it reads as ordinary speech. "
-          + "Change as little as possible. Keep the meaning, the tone, the names and the length. Output only the edited line.";
+            "You edit one line of dialogue so that it contains the given word exactly once, as ordinary speech. "
+          + "Only add: slip the word in, or add a few words (six at most) before, inside or after the line. "
+          + "Never remove, replace or reorder any of the line's own words, and never change its tense. "
+          + "The line must stay true and natural. Output only the edited line.";
 
     public static final int MAX_TOKENS = 120;
     public static final double TEMPERATURE = 0.3;
@@ -141,6 +143,11 @@ public final class TriggerRewrite {
                     && !t.group().equalsIgnoreCase(word.trim())) return Verdict.no("mentions_trigger");
         }
         if (foul != null && foul.test(e)) return Verdict.no("language");
+        // only additions: every word of her own line is still there, in the same order
+        List<String> ow = words(o.toLowerCase(Locale.ROOT)), ew = words(e.toLowerCase(Locale.ROOT));
+        int at = 0;
+        for (String w : ew) if (at < ow.size() && w.equals(ow.get(at))) at++;
+        if (at < ow.size()) return Verdict.no("changed_words");
         return Verdict.yes();
     }
 
