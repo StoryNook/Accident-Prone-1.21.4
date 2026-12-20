@@ -55,6 +55,12 @@ public class FeedingAction implements Listener {
         ItemMeta meta = food.getItemMeta();
         if (meta == null) return;
 
+        // A food with a diuretic in it: the same single dose path as eating it (cap and switch inside).
+        if (meta.getPersistentDataContainer().has(
+                new NamespacedKey(plugin, Diuretic.TAG),
+                PersistentDataType.BYTE)) {
+            Diuretic.applyDose(plugin, target, com.storynook.PlayerStatsManagement.DiureticMath.DOSE_ITEM);
+        }
         if (meta.getPersistentDataContainer().has(
                 new NamespacedKey(plugin, "laxative_effect"),
                 PersistentDataType.BYTE)) {

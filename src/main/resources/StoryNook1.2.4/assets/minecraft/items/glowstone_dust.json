@@ -19,7 +19,7 @@
         "threshold": 626013.0,
         "model": {
           "type": "minecraft:model",
-          "model": "minecraft:item/glowstone_dust"
+          "model": "minecraft:item/diuretic"
         }
       }
     ]

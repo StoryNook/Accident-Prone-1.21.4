@@ -210,6 +210,7 @@ public class BehaviorSignals implements Listener {
     private static String capToTag(String capName) {
         switch (capName) {
             case "FORCE_FEED_LAXATIVE":  return "laxative";
+            case "FORCE_FEED_DIURETIC":  return "diuretic";
             case "LEASH_WARD":           return "leash";
             case "BINDING_LEGGINGS":     return "binding";
             case "LOCKING_PANTS":        return "pants";

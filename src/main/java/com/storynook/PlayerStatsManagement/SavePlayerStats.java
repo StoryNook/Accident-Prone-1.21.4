@@ -80,6 +80,8 @@ public class SavePlayerStats {
         config.set("LaxEffectDuration", stats.getLaxEffectDuration());
         config.set("LaxEffectDelay", stats.getLaxEffectDelay());
         config.set("LaxEffectIntensity", stats.getLaxEffectIntensity());
+        config.set("DurEffectDuration", stats.getDurEffectDuration());
+        config.set("DurEffectDelay", stats.getDurEffectDelay());
         
         config.set("MinFill", stats.getMinFill());
         config.set("Hardcore", stats.getHardcore());

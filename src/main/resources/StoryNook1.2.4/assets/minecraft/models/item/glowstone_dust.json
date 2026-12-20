@@ -4,6 +4,7 @@
     "layer0": "minecraft:item/glowstone_dust"
   },
 "overrides": [
-   {"predicate": {"custom_model_data": 626012},"model": "item/laxative"}
+   {"predicate": {"custom_model_data": 626012},"model": "item/laxative"},
+   {"predicate": {"custom_model_data": 626013},"model": "item/diuretic"}
  ]
 }

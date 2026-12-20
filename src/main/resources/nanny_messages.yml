@@ -2360,6 +2360,28 @@ force_fed_lax:
     - "Down the hatch. Don't gag."
     - "Nanny is helping {you} learn what {you} are."
 
+# A diuretic as a punishment: said just before it lands. No cursing; none of these names it.
+force_fed_diuretic:
+  SWEET: []
+  CARING:
+    - "Open up, {little}. This will help things move along."
+    - "Nanny is sorry, dear. Just a sip."
+    - "Drink this, sweetie. {you}'ll understand later."
+    - "It is only a little help, little one. Down it goes."
+    - "One swallow and it is done."
+  STRICT:
+    - "Open. Swallow. Do not fight me, {little}."
+    - "Nanny has been patient. Now drink this."
+    - "Open up. Nanny knows what is best."
+    - "Mouth open. Now."
+    - "Every drop, {little}. It still works if you grumble."
+  WARDEN:
+    - "Drink this, {little}. Nanny insists."
+    - "Open wide. Nanny is not asking."
+    - "{you}'ll be needing your diaper soon. Trust me."
+    - "Down the hatch. Every drop."
+    - "Nanny is helping {you} learn what {you} are."
+
 bound_in_diaper:
   SWEET: []
   CARING:
@@ -3103,6 +3125,29 @@ diaper_order_dosed:
     - "You do not get to hold it against my word, {little}. Swallow this. It will help you along."
     - "I told you to use your diaper, {little}, and you did not. Open up. I will help you."
     - "Disobeying me has a price, {little}. Eat this, all of it."
+    - "Since you will not do as you are told, {little}, I will give you a push. Swallow."
+    - "I gave an order, {little}. Now open your mouth and let me help you follow it."
+
+# The same for a held order about peeing, answered with a diuretic. No mood names it: she only says she is helping.
+# She never blames a wet or messy diaper. No cursing.
+diaper_order_dosed_help:
+  SWEET: []
+  CARING:
+    - "I told you to use your diaper, {little}, and you held it. Here, dear, this will help things along."
+    - "Holding it will not do, {little}. Have a little something to help you along."
+    - "{little}, I asked you to use your diaper. Take this, sweetheart, and let it help you."
+    - "You held it after I told you to use your diaper, {little}, so Nanny is giving you a little help."
+    - "Open up, {little}. This will help, since you would not use your diaper when I asked."
+  STRICT:
+    - "You held it after I told you to use your diaper, {little}. Drink this. It will help you along."
+    - "I gave you an instruction, {little}, and you ignored it. Swallow this and let it help you."
+    - "Since you will not listen, {little}, I will give you some help. Open up."
+    - "Holding it was not what I said. Take this, {little}, and let it help you do as you were told."
+    - "Enough waiting, {little}. Down this, and do as you were told."
+  WARDEN:
+    - "You do not get to hold it against my word, {little}. Swallow this. It will help you along."
+    - "I told you to use your diaper, {little}, and you did not. Open up. I will help you."
+    - "Disobeying me has a price, {little}. Drink this, all of it."
     - "Since you will not do as you are told, {little}, I will give you a push. Swallow."
     - "I gave an order, {little}. Now open your mouth and let me help you follow it."
 

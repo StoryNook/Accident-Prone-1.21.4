@@ -195,6 +195,7 @@ public final class PromptText {
         StringBuilder sb = new StringBuilder("Discipline tags go at the end of a reply, sparingly, only when their record warrants it: ");
         boolean any = false;
         any |= tagIf(sb, f, "FORCE_FEED_LAXATIVE", "<PUNISH:laxative>", any);
+        any |= tagIf(sb, f, "FORCE_FEED_DIURETIC", "<PUNISH:diuretic> (makes them need to pee sooner)", any);
         any |= tagIf(sb, f, "LEASH_WARD", "<PUNISH:leash>", any);
         any |= tagIf(sb, f, "BINDING_LEGGINGS", "<PUNISH:binding> (locks their diaper: they cannot change out of it, but may still use a toilet)", any);
         any |= tagIf(sb, f, "LOCKING_PANTS", "<PUNISH:pants> (locks pants over their diaper: they can neither change nor use a toilet; the diaper lock stays when the pants come off)", any);

@@ -43,6 +43,11 @@ public class UpdateStats {
             this.plugin = plugin;
             this.commandHandler = commandHandler;
         } 
+        private double cfgDouble(String key, double def) {
+            Object v = plugin.getGlobalConfig().get(key);
+            return v instanceof Number ? ((Number) v).doubleValue() : def;
+        }
+
         // Near Running Water
         public static boolean isNearRunningWater(Player player) {
             Location playerLocation = player.getLocation();
@@ -137,7 +142,9 @@ public class UpdateStats {
                 hydrationDecreaseRate += ((stats.getHydration()-100)/100);
               }
               //Decrease Hydration after Hydration check, and activitity multiplier
-              stats.decreaseHydration(hydrationDecreaseRate);
+              // A working diuretic makes the thirst bar fall faster (Diuretic.Thirst_Drain_Multiplier), a working laxative the food bar (below).
+              boolean durWorking = DiureticMath.working(stats.getDurEffectDelay(), stats.getDurEffectDuration());
+              stats.decreaseHydration(DrainMath.thirst(hydrationDecreaseRate, durWorking, cfgDouble("Diuretic_Thirst_Drain_Multiplier", DrainMath.DEFAULT_THIRST_MULTIPLIER)));
               boolean isUnderwaterBreathing = player.getEyeLocation().getBlock().getType() == Material.WATER
                 && (player.hasPotionEffect(PotionEffectType.WATER_BREATHING)
                     || player.hasPotionEffect(PotionEffectType.CONDUIT_POWER));
@@ -151,6 +158,10 @@ public class UpdateStats {
               } else {BladderAdjustedRate += stats.getBladderFillRate() * activityMultiplier.getOrDefault(player.getUniqueId(), 1.0);}
               if (stats.getHydration() < 30) {
                 BladderAdjustedRate = 0.1 * activityMultiplier.getOrDefault(player.getUniqueId(), 1.0);
+              } else {
+                // A working diuretic fills the bladder faster (not when dehydrated: that protection stays).
+                BladderAdjustedRate *= DiureticMath.bladderMultiplier(durWorking,
+                    cfgDouble("Diuretic_Bladder_Fill_Multiplier", DiureticMath.DEFAULT_BLADDER_MULTIPLIER));
               }
               if (stats.getHyperWetEnabled() && player.hasPermission("accidentprone.perk.hyperwet")) {
                 double mult = (Double) plugin.getGlobalConfig().getOrDefault("HyperWet_Multiplier", 3.0);
@@ -164,6 +175,27 @@ public class UpdateStats {
               }
               if (stats.getLaxEffectDelay() > 0) {
                 stats.setLaxEffectDelay(stats.getLaxEffectDelay() - 1);
+              }
+              // Diuretic: the wait counts down, then the time it works (the onset gets one low-key line).
+              if (durWorking) {
+                stats.decreaseDurEffectDuration(1);
+              } else if (stats.getDurEffectDelay() > 0) {
+                stats.setDurEffectDelay(stats.getDurEffectDelay() - 1);
+                if (stats.getDurEffectDelay() == 0 && stats.getDurEffectDuration() > 0 && !stats.getHardcore()) {
+                  String durMsg = plugin.getRandomMessage("Diuretic");
+                  if (durMsg != null) player.sendMessage(durMsg);
+                }
+              }
+              if (stats.getDurEffectDuration() == 0) stats.setDurEffectDelay(0);
+              // Laxative working: the food bar falls faster (Laxative.Hunger_Drain_Multiplier), as extra vanilla exhaustion.
+              if (DrainMath.working(stats.getLaxEffectDelay(), stats.getLaxEffectDuration())) {
+                org.bukkit.GameMode gm = player.getGameMode();
+                boolean hungerApplies = (gm == org.bukkit.GameMode.SURVIVAL || gm == org.bukkit.GameMode.ADVENTURE)
+                    && player.getWorld().getDifficulty() != org.bukkit.Difficulty.PEACEFUL && !player.isDead();
+                double extra = DrainMath.extraExhaustion(true,
+                    cfgDouble("Laxative_Hunger_Drain_Multiplier", DrainMath.DEFAULT_HUNGER_MULTIPLIER),
+                    activityMultiplier.getOrDefault(player.getUniqueId(), 1.0), player.getFoodLevel(), hungerApplies);
+                if (extra > 0) player.setExhaustion((float) (player.getExhaustion() + extra));
               }
               if (stats.getLaxEffectDelay() == 0 && stats.getLaxEffectDuration() > 0) {
                 Growled.remove(player.getUniqueId());

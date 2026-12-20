@@ -1900,7 +1900,12 @@ public class NannyChatEngine implements Listener {
 
     /** The one line when she scolds a held order and gives a laxative as well (replaces the scolding line). */
     public void speakOrderDosed(NannyEntity nanny, NannyData data, Player little, String facts) {
-        speakOrder(UseDiaperOrderWiring.CATEGORY_DOSED, nanny, data, little, facts);
+        speakOrderDosed(nanny, data, little, facts, UseDiaperOrderWiring.CATEGORY_DOSED);
+    }
+
+    /** As above, with the category of the dose: {@code diaper_order_dosed} (laxative) or {@code diaper_order_dosed_help} (diuretic). */
+    public void speakOrderDosed(NannyEntity nanny, NannyData data, Player little, String facts, String category) {
+        speakOrder(category, nanny, data, little, facts);
     }
 
     private void speakOrder(String category, NannyEntity nanny, NannyData data, Player little, String facts) {
@@ -2886,6 +2891,10 @@ public class NannyChatEngine implements Listener {
             case FORCE_FEED_LAXATIVE:
                 return Boolean.TRUE.equals(gc.get("Messing"))
                     && Boolean.TRUE.equals(gc.get("Diapers"));
+            case FORCE_FEED_DIURETIC:
+                return !Boolean.FALSE.equals(gc.get("Diuretic_Enabled"))
+                    && Boolean.TRUE.equals(gc.get("Accidents"))
+                    && Boolean.TRUE.equals(gc.get("Diapers"));
             case BINDING_LEGGINGS:
             case LOCKING_PANTS:
             case EVIL_CRAFTING:
@@ -3083,6 +3092,10 @@ public class NannyChatEngine implements Listener {
             return " (You told them to use their diaper, and you have just checked it yourself: they held it against your word."
                  + " Scold them only for not listening. Never blame them for wetting or messing. One short sentence.)";
         }
+        if (UseDiaperOrderWiring.CATEGORY_DOSED_HELP.equals(category)) {
+            return " (You told them to use their diaper, they held it against your word, and you have just given them something yourself to help them along."
+                 + " Say that and no more, and do not name it unless your facts say you may. Never blame them for wetting or messing. One short sentence.)";
+        }
         if (UseDiaperOrderWiring.CATEGORY_DOSED.equals(category)) {
             return " (You told them to use their diaper, they held it against your word, and you have just given them something yourself to help them along."
                  + " Say that and no more. Never blame them for wetting or messing. One short sentence.)";
@@ -3110,6 +3123,9 @@ public class NannyChatEngine implements Listener {
             return " (You just locked their diaper on, so they cannot take it off or change themselves."
                  + " This is about the diaper only: they are NOT being held in a place and may walk around freely."
                  + " Do not tell them to stay, to remain here, or that they are contained. One short sentence.)";
+        }
+        if ("force_fed_diuretic".equals(category)) {
+            return " (A punishment you chose: you just gave them something to make them need to pee. One short sentence.)";
         }
         if ("force_fed_lax".equals(category)) {
             return " (A punishment you chose: you just gave them a laxative. One short sentence.)";
@@ -3170,7 +3186,8 @@ public class NannyChatEngine implements Listener {
     private String eventFacts(String category, NannyData data, Player little) {
         if (data == null || little == null || category == null) return "";
         try {
-            if (UseDiaperOrderWiring.CATEGORY.equals(category) || UseDiaperOrderWiring.CATEGORY_DOSED.equals(category)) {
+            if (UseDiaperOrderWiring.CATEGORY.equals(category) || UseDiaperOrderWiring.CATEGORY_DOSED.equals(category)
+                    || UseDiaperOrderWiring.CATEGORY_DOSED_HELP.equals(category)) {
                 String of = orderFacts.remove(data.getNannyUUID() + ":" + little.getUniqueId());
                 return of == null ? "" : of;
             }

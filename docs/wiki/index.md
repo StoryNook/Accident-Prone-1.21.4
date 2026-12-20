@@ -15,6 +15,7 @@ Detailed reference docs that don't need to live in `CLAUDE.md`. Open the relevan
 - [Hypnosis subsystem](hypnosis.md) — Hypnosis Clock crafting, programming, application, triggering, persistence, and config. Includes the related "Cursed" items.
 - [Toilet & Warning system](toilet-warnings.md) — intent-driven toilet relief eligibility (`canRelieveOnToilet`), probability-scaled warnings, session-only Plugin maps, `/pee`/`/poop` context branching, config keys, and the `relieveOnToilet` vs `handleAccident` distinction.
 - [Paci system](paci.md) — cosmetic head-slot pacifier items + optional Curse of Binding.
+- [Laxative and diuretic](laxative-diuretic.md) — what both do, the faster hunger and thirst, stacking and caps, and how the Nanny doses them (order dose, back-to-back burst, punishment ladder).
 - [Rash system](rash.md) — the staged rash meter (irritated → rash → bad rash), how fast it builds, health effects (none/poison/damage/health_reduction), and config keys.
 - [Design Registry](design-registry.md) — adding new visual design variants (e.g. Goodnite Pull-Up Stars). Auto-detect script + `/add-design` skill — drop PNGs in a folder, run two commands, done.
 - [Resource pack — 1.21.4 format](resource-pack-1-21-4.md) — technical reference for the post-migration pack layout: `range_dispatch` items, equipment definitions, and the nested-`select`-on-trim leather_leggings shape.

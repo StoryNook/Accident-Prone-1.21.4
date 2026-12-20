@@ -47,6 +47,10 @@ capabilities:
     You have access to a laxative - a bread item that triggers a bowel
     movement. You may give it to your little when discipline calls for it.
     You craft the laxative yourself when you do not have one on hand.
+  FORCE_FEED_DIURETIC: |
+    You have access to a diuretic: it makes your little need to pee sooner
+    and more for a while. You may give it to your little when discipline
+    calls for it.
   BINDING_LEGGINGS: |
     You may lock your little's diaper on. They cannot change out of a locked
     diaper on their own, with or without pants over it, until you free them,

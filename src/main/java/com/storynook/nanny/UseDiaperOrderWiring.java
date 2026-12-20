@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.entity.Player;
 
 import com.storynook.Plugin;
+import com.storynook.nanny.NannyData.MoodTier;
 import com.storynook.PlayerStatsManagement.PlayerStats;
 
 /**
@@ -21,6 +22,8 @@ public final class UseDiaperOrderWiring {
     public static final String SIGNAL = "diaper_order_ignored";
     /** The one line when she scolds and gives a laxative as well (see {@link DiaperOrderLaxative}). */
     public static final String CATEGORY_DOSED = "diaper_order_dosed";
+    /** The same for a diuretic: lines that say "something to help you along" and never name it. */
+    public static final String CATEGORY_DOSED_HELP = "diaper_order_dosed_help";
 
     private static final UseDiaperOrder ORDERS = new UseDiaperOrder(UseDiaperOrder.Settings.DEFAULTS);
     /** Nanny:little -> when an order ended because the little obeyed (her accident reaction may still be coming). */
@@ -189,15 +192,16 @@ public final class UseDiaperOrderWiring {
             com.storynook.debug.TestEvents.event("diaper_order_ignored", com.storynook.debug.TestNames.of(little),
                     "nanny", data.getName(), "need", r.need().name(), "scold", String.valueOf(r.scolds()));
         }
-        boolean dosed = false;
+        int doses = 0;
         try {
-            dosed = tryDose(plugin, data, little, st, r);
+            doses = tryDose(plugin, data, little, st, r);
         } catch (RuntimeException e) {
             log(plugin, "laxative for the held order failed: " + e);
         }
-        if (dosed) {
+        if (doses > 0) {
             end(plugin, data, little.getName(), k, UseDiaperOrder.ClearReason.DOSED);   // no more scolding for this order
-            if (ce != null) ce.speakOrderDosed(nanny, data, little, DiaperOrderLaxative.facts(r.need(), r.minutesAgo(), mayAdmit(data)));
+            String category = DiaperOrderLaxative.doseFor(r.need()) == DiaperOrderLaxative.Dose.DIURETIC ? CATEGORY_DOSED_HELP : CATEGORY_DOSED;
+            if (ce != null) ce.speakOrderDosed(nanny, data, little, DiaperOrderLaxative.facts(r.need(), r.minutesAgo(), mayAdmit(data), doses), category);
         } else if (ce != null) {
             ce.speakOrderIgnored(nanny, data, little, UseDiaperOrder.facts(r.need(), r.minutesAgo()));
         }
@@ -210,29 +214,54 @@ public final class UseDiaperOrderWiring {
     }
 
     /**
-     * After a scolding: decides ({@link DiaperOrderLaxative}) and, on DOSE, gives the laxative through the same code as
-     * her punishment dose. The ladder's pacing (cooldown, rest, band) does not apply; the gap since her last dose, her
-     * cap and the capability are all checked. True when a dose was given.
+     * After a scolding: decides ({@link DiaperOrderLaxative}) and, on DOSE, gives the dose through the same code as
+     * her punishment dose (a laxative, or a diuretic when the need was to pee). The ladder's pacing does not apply;
+     * the gap since her last dose, her cap and the capability are all checked, except that when she is extra naughty
+     * and the little is trapped the gap is waived and she may give several doses (see {@link DiaperOrderLaxative#burst}).
+     * Returns how many doses were given (0 when none).
      */
-    private static boolean tryDose(Plugin plugin, NannyData data, Player little, PlayerStats st, UseDiaperOrder.Result r) {
+    private static int tryDose(Plugin plugin, NannyData data, Player little, PlayerStats st, UseDiaperOrder.Result r) {
         boolean switchOn = !Boolean.FALSE.equals(plugin.getGlobalConfig().get("Nanny_Behavior_Diaper_Order_Laxative"));
-        boolean messingOn = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Messing")) && st.getMessing();
-        DiaperOrderLaxative.Verdict v = DiaperOrderLaxative.decide(
-                DiaperOrderLaxative.tone(data.getMoodTier(), data.getCustomTone()), r.scolds(), switchOn,
-                NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE), messingOn,
-                LaxWiring.nextDoseBlocker(plugin, data, little));
-        log(plugin, data.getName() + " laxative for " + little.getName() + "'s held order: " + v.decision() + " (" + v.why() + ")");
-        if (!v.dose()) return false;
+        // A named need to pee gets a diuretic, anything else the laxative. Wetting has no per-player switch, so
+        // the diuretic only follows Diuretic.Enabled; the laxative follows the little's messing setting.
+        DiaperOrderLaxative.Dose kind = DiaperOrderLaxative.doseFor(r.need());
+        boolean diuretic = kind == DiaperOrderLaxative.Dose.DIURETIC;
+        boolean effectOn = diuretic ? com.storynook.Event_Listeners.Diuretic.isEnabled(plugin)
+                : Boolean.TRUE.equals(plugin.getGlobalConfig().get("Messing")) && st.getMessing();
         NannyManager mgr = plugin.getNannyManager();
+        com.storynook.nanny.DisciplineDispatcher dd = mgr == null ? null : mgr.getDisciplineDispatcher();
+        MoodTier tone = DiaperOrderLaxative.tone(data.getMoodTier(), data.getCustomTone());
+        boolean naughty = DiaperOrderLaxative.extraNaughty(DisciplineDispatcher.bandOf(plugin, data, little.getUniqueId()));
+        boolean trapped = dd != null && dd.holdingThem(data, little);
+        int herCap = diuretic ? DiuWiring.herCapUnits(plugin) : LaxWiring.herCapUnits(plugin);
+        int stacked = diuretic ? st.getDurEffectDuration() : st.getLaxEffectDuration();
+        DiaperOrderLaxative.Burst burst = DiaperOrderLaxative.burst(tone, cfgInt(plugin, "Nanny_Behavior_Diaper_Order_Burst_Max_Doses",
+                DiaperOrderLaxative.DEFAULT_BURST_CEILING), naughty, trapped, stacked, herCap,
+                com.storynook.PlayerStatsManagement.LaxMath.DOSE_ITEM);
+        String blocker = burst.gapWaived()
+                ? (diuretic ? DiuWiring.blocker(plugin, data, little, true) : LaxWiring.doseBlocker(plugin, data, little))
+                : (diuretic ? DiuWiring.nextDoseBlocker(plugin, data, little) : LaxWiring.nextDoseBlocker(plugin, data, little));
+        if (burst.gapWaived() && burst.doses() == 0 && blocker == null) blocker = "already at her limit";
+        DiaperOrderLaxative.Verdict v = DiaperOrderLaxative.decide(tone, r.scolds(), switchOn,
+                NannyPolicy.allows(data, diuretic ? Capability.FORCE_FEED_DIURETIC : Capability.FORCE_FEED_LAXATIVE), effectOn, blocker);
+        log(plugin, data.getName() + " " + (diuretic ? "diuretic" : "laxative") + " for " + little.getName() + "'s held order: " + v.decision()
+                + " (" + v.why() + (burst.gapWaived() ? "; extra naughty and trapped, up to " + burst.doses() + " doses" : "") + ")");
+        if (!v.dose()) return 0;
         NannyCareEngine care = mgr == null ? null : mgr.getCareEngine();
-        if (care == null || !care.giveOrderLaxative(data, little)) {
-            log(plugin, data.getName() + " could not give the laxative after all");
-            return false;
+        int given = 0;
+        for (int i = 0; care != null && i < Math.max(1, burst.doses()); i++) {
+            if (!care.giveOrderDose(data, little, kind, burst.gapWaived())) break;
+            given++;
+        }
+        if (given == 0) {
+            log(plugin, data.getName() + " could not give the " + (diuretic ? "diuretic" : "laxative") + " after all");
+            return 0;
         }
         if (com.storynook.debug.TestEvents.isEnabled()) {
             com.storynook.debug.TestEvents.event("diaper_order_dosed", com.storynook.debug.TestNames.of(little),
-                    "nanny", data.getName(), "need", r.need().name(), "scold", String.valueOf(r.scolds()));
+                    "nanny", data.getName(), "need", r.need().name(), "scold", String.valueOf(r.scolds()),
+                    "dose", kind.name(), "doses", String.valueOf(given));
         }
-        return true;
+        return given;
     }
 }

@@ -252,14 +252,16 @@ public class Laxative implements Listener{
         NamespacedKey laxativeKey = new NamespacedKey(plugin, "laxative_effect");
         NamespacedKey craftedByKey = new NamespacedKey(plugin, "crafted_by");
 
-        if (meta.getPersistentDataContainer().has(laxativeKey, PersistentDataType.BYTE) &&
+        NamespacedKey diureticKey = new NamespacedKey(plugin, Diuretic.TAG);
+        if ((meta.getPersistentDataContainer().has(laxativeKey, PersistentDataType.BYTE)
+                || meta.getPersistentDataContainer().has(diureticKey, PersistentDataType.BYTE)) &&
                 meta.getPersistentDataContainer().has(craftedByKey, PersistentDataType.STRING)) {
 
             String crafterName = meta.getPersistentDataContainer()
                     .get(craftedByKey, PersistentDataType.STRING);
             PlayerStats stats = plugin.getPlayerStats(player.getUniqueId());
             if (crafterName != null && crafterName.equals(player.getName()) && !stats.getHardcore()) {
-                meta.setLore(Collections.singletonList(ChatColor.RED + "Has Laxative"));
+                meta.setLore(Diuretic.loreLines(plugin, meta));
             } else {
                 meta.setLore(null);
             }

@@ -27,6 +27,7 @@ order:
   - washer
   - diaper_pail
   - laxatives
+  - diuretics
   - caregivers
   - caregiver_carry
   - minfill_toggle
@@ -224,6 +225,15 @@ sections:
       Laxatives speed up bowel filling for a while after eating one. Useful when you don't want to wait, risky when you don't have a toilet nearby.
 
       Treat them as a tool, not a snack.
+
+  diuretics:
+    heading: "Diuretics"
+    requires:
+      - Diapers
+    body: |
+      A diuretic makes the bladder fill faster for a while after eating or drinking one, and makes you thirsty faster too. A laxative also makes you hungry faster while it works.
+
+      Make one from a melon slice, then craft it into a food. Only whoever made it can see what it is.
 
   caregivers:
     heading: "Caregivers"

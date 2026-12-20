@@ -560,6 +560,10 @@ Nanny:
     # The most laxative time she herself will stack on one little (minutes, never above Laxative.Max_Minutes).
     # She gives no dose, first or repeat, that would take it past this. Where the little is does not matter.
     Laxative_Nanny_Max_Minutes: 20
+    # The same for the diuretic she gives (a little who named PEE and held it after "use your diaper"). Her doses
+    # wait Laxative_Redose_Gap_Minutes apart too.
+    Diuretic_Redose_Gap_Minutes: 4
+    Diuretic_Nanny_Max_Minutes: 20
     # Diaper checks: a Nanny walks to a little, checks their diaper the way a caregiver does (same
     # words as /check) and says what she found; she finds out that a change is due by checking
     # (a leaking or stuck little, or a formed rash, she notices without looking). The owner can switch
@@ -590,6 +594,15 @@ Nanny:
     # the first scolding, a Strict or Caring Nanny (a Custom one by her tone) at the second, a Sweet one never.
     # She then drops the order. Set false to keep it to scolding.
     Diaper_Order_Laxative: true
+    # A dose for a held order is a diuretic when the need they named was to PEE, and a laxative for POOP or
+    # either. Normally she gives one dose and waits Laxative_Redose_Gap_Minutes before another. But when she is
+    # extra naughty (the behaviour score is in the Severe band or worse) AND the little is trapped (Locking Pants
+    # on, or she has them in a crib, a trap hold, a high chair or on her leash) AND they ignored the order, the
+    # gap is waived and she may give several at once: up to 3 for a Warden, 2 for a Strict Nanny, 1 for a Caring one
+    # (a Custom one by her tone). This is the most any of them gives in one go; 1 switches it off. She never goes
+    # past her own cap (Laxative_Nanny_Max_Minutes / Diuretic_Nanny_Max_Minutes): one dose adds about a minute,
+    # so even 3 doses are 3 of those 20 minutes. She speaks once for the lot.
+    Diaper_Order_Burst_Max_Doses: 3
     # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
     # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
     # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per
@@ -721,6 +734,27 @@ Laxative:
   # delayed change, diaper punishment, binding mark, or a laxative she gave as punishment), the gain is
   # multiplied by this once more, also for the first mess (so x2, x4, x6 with the defaults). 1 = off.
   Punishment_Mess_Multiplier: 2.0
+  # While a laxative works, the food bar also goes down faster: 1.5 means about half as fast again as
+  # normal (done by adding a little hunger exhaustion every 2 seconds, so vanilla rules still apply: it
+  # does nothing in creative, spectator or peaceful, and never takes a player below 6 food points, so it
+  # cannot starve anyone). 1.0 = off.
+  Hunger_Drain_Multiplier: 1.5
+
+# Diuretics (the Diuretic item, diuretic food and potions, and a Nanny's doses). A Diuretic is made from one
+# melon slice, then crafted into any food (or brewed into a potion, like the laxative). Whoever eats it fills
+# their bladder faster for a while, starting after about 1 to 3 minutes.
+Diuretic:
+  # False switches the whole thing off (existing doses simply stop working).
+  Enabled: true
+  # The most effect time that can be stacked on one player from every source, in minutes. Each dose adds
+  # about a minute (the same as the laxative). A Nanny's own doses stop earlier, at
+  # Nanny.Behavior.Diuretic_Nanny_Max_Minutes.
+  Max_Minutes: 30
+  # How much faster the bladder fills while it works. 1.0 = off. (A laxative speeds the bowels about 5 to 13 times;
+  # the bladder already fills faster to begin with, so this is gentler.)
+  Bladder_Fill_Multiplier: 3.0
+  # While a diuretic works, the plugin's thirst bar also goes down faster. 1.0 = off.
+  Thirst_Drain_Multiplier: 1.5
 
 Secret_Menu:
   Binding_Diapers: true

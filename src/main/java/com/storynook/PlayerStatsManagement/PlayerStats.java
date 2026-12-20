@@ -273,7 +273,7 @@ public class PlayerStats {
     public void setLaxEffectDuration(int amount) { LaxEffectDuration = Math.max(0, amount); }
 
     public int getDurEffectDuration() { return DurEffectDuration; }
-    public void increaseDurEffectDuration(int amount) { DurEffectDuration = Math.min(DurEffectDuration + amount, 1000); }
+    public void increaseDurEffectDuration(int amount) { DurEffectDuration = DiureticMath.add(DurEffectDuration, amount); }
     public void decreaseDurEffectDuration(int amount) { DurEffectDuration = Math.max(DurEffectDuration - amount, 0); }
     public void setDurEffectDuration(int amount) { DurEffectDuration = Math.max(0, amount); }
 
@@ -285,6 +285,7 @@ public class PlayerStats {
     public void setLaxEffectIntensity(int amount) { LaxEffectIntensity = Math.max(0, Math.min(10, amount)); }
 
     public int getLDurEffectDelay() { return DurEffectDelay; }
+    public int getDurEffectDelay() { return DurEffectDelay; }
     public void setDurEffectDelay(int amount) { DurEffectDelay = Math.max(0, amount); }
     
     public float getRashPoints() { return rashPoints; }

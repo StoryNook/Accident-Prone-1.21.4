@@ -40,6 +40,11 @@ public class Give {
                     itemsToAdd.add(ItemManager.Laxative());
                 }
                 break;
+            case "diuretic":
+                for (int i = 0; i < quantity; i++) {
+                    itemsToAdd.add(ItemManager.Diuretic());
+                }
+                break;
             case "diaper_pail":
                 for (int i = 0; i < quantity; i++) {
                     itemsToAdd.add(ItemManager.Diaperpail());
@@ -189,6 +194,11 @@ public class Give {
             case "laxative": {
                 ItemStack stack = ItemManager.Laxative();
                 if (stack == null) return null;
+                stack.setAmount(Math.min(amount, stack.getMaxStackSize()));
+                return stack;
+            }
+            case "diuretic": {
+                ItemStack stack = ItemManager.Diuretic();
                 stack.setAmount(Math.min(amount, stack.getMaxStackSize()));
                 return stack;
             }

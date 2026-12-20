@@ -21,7 +21,7 @@ public class ItemManager {
     private JavaPlugin plugin;
     // public static ItemStack diaperpail;
     public static ItemStack lax;
-    // public static ItemStack dur;
+    public static ItemStack dur;
     
     public ItemManager(JavaPlugin plugin){this.plugin = plugin;}
 
@@ -48,6 +48,8 @@ public class ItemManager {
         createDiaperPailRecipe();
         createWasherRecipe();
         createlaxedItem();
+        createDiureticRecipe();
+        createDiureticFoodRecipe();
         // if(isHypnoEnabled()){createHypnoRecipe();}
         createHypnoRecipe();
         if (isCursedPaciEnabled()) {
@@ -206,23 +208,43 @@ public class ItemManager {
         item.setItemMeta(meta);
         return item;
     }
-    // public void createLDurRecipe() {
-    //     // Define the custom item
-    //     ItemStack item = new ItemStack(Material.SLIME_BALL, 1);
-    //     ItemMeta meta = item.getItemMeta();
-    //     meta.setDisplayName("Diuretic");
-    //     meta.setCustomModelData(626013);
-    //     item.setItemMeta(meta);
-    //     dur = item;
+    /** The Diuretic powder (glowstone dust with model 626013): the bladder's counterpart of the Laxative. */
+    public static ItemStack Diuretic() {
+        ItemStack item = new ItemStack(Material.GLOWSTONE_DUST);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName("Diuretic");
+        meta.setCustomModelData(626013);// Custom Model Data for texture
+        item.setItemMeta(meta);
+        return item;
+    }
 
-    //     // Create the recipe
-    //     ShapelessRecipe recipe = new ShapelessRecipe(new NamespacedKey(plugin, "Diuretic"), dur);
+    /** One melon slice makes one Diuretic. */
+    public void createDiureticRecipe() {
+        dur = Diuretic();
+        ShapelessRecipe recipe = new ShapelessRecipe(new NamespacedKey(plugin, "Diuretic"), dur);
+        recipe.addIngredient(Material.MELON_SLICE);
+        Bukkit.addRecipe(recipe);
+    }
 
-    //     recipe.addIngredient('W', Material.MELON_SLICE);
-
-    //     // Register the recipe
-    //     Bukkit.addRecipe(recipe);
-    // }
+    /** A food plus a Diuretic makes the same food with the diuretic in it (see Event_Listeners/Diuretic). */
+    public void createDiureticFoodRecipe() {
+        List<Material> foods = Arrays.asList(
+            Material.SUSPICIOUS_STEW, Material.APPLE, Material.BAKED_POTATO, Material.COOKED_BEEF, Material.COOKED_CHICKEN,
+            Material.COOKED_COD, Material.COOKED_MUTTON, Material.COOKED_PORKCHOP, Material.COOKED_RABBIT, Material.COOKED_SALMON,
+            Material.GOLDEN_CARROT, Material.COOKIE, Material.GOLDEN_APPLE, Material.PUMPKIN_PIE, Material.RABBIT_STEW, Material.MUSHROOM_STEW,
+            Material.BREAD, Material.BEETROOT_SOUP, Material.ENCHANTED_GOLDEN_APPLE
+        );
+        ItemStack placeholder = new ItemStack(foods.get(0), 1);
+        ItemMeta meta = placeholder.getItemMeta();
+        if (meta != null) {
+            meta.getPersistentDataContainer().set(new NamespacedKey(plugin, "diuretic_effect"), PersistentDataType.BYTE, (byte) 1);
+            placeholder.setItemMeta(meta);
+        }
+        ShapelessRecipe recipe = new ShapelessRecipe(new NamespacedKey(plugin, "DiureticItem"), placeholder);
+        recipe.addIngredient(new RecipeChoice.MaterialChoice(foods));
+        recipe.addIngredient(new RecipeChoice.ExactChoice(Diuretic()));
+        Bukkit.addRecipe(recipe);
+    }
 
     public void createHypnoRecipe() {
         ItemStack item = new ItemStack(Material.CLOCK, 1);

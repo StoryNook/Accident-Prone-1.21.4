@@ -95,6 +95,8 @@ public class CreateDefaultStats {
         stats.setLaxEffectDuration(0);
         stats.setLaxEffectDelay(0);
         stats.setLaxEffectIntensity(0);
+        stats.setDurEffectDuration(0);
+        stats.setDurEffectDelay(0);
         stats.setMinFill(30);
         
         stats.setHardcoreEnabledTime(-1);

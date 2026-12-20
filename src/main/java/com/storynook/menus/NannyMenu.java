@@ -130,6 +130,12 @@ public class NannyMenu implements Listener {
             "bowels stay too low for too long.",
             "Bowels feature must be enabled."
         });
+        CAP_INFO.put(Capability.FORCE_FEED_DIURETIC, new String[] {
+            "Force-Feed Diuretic",
+            "Nanny may give a little a diuretic when their",
+            "behaviour calls for a punishment: their bladder",
+            "fills faster for a while. Accidents must be enabled."
+        });
         CAP_INFO.put(Capability.BINDING_LEGGINGS, new String[] {
             "Binding Leggings (diaper lock)",
             "Nanny can lock a little's diaper on: they cannot",
@@ -1209,6 +1215,7 @@ public class NannyMenu implements Listener {
             Capability.CRIB_PLACEMENT,
             Capability.BLOCK_CAREGIVERS,
             Capability.FORCE_FEED_LAXATIVE,
+            Capability.FORCE_FEED_DIURETIC,
             Capability.BINDING_LEGGINGS,
             Capability.LOCKING_PANTS,
             Capability.LEASH_WARD,

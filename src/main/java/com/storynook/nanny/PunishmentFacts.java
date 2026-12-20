@@ -16,7 +16,7 @@ public final class PunishmentFacts {
     /** Used when no recent reason is known. */
     static final String NO_REASON = "Their behaviour has been poor for a while. Name no specific deed.";
 
-    private static final String[] EVENTS = {"force_fed_lax", "crib_nap_punishment", "bound_in_diaper", "locking_pants_on", "leashed_ward",
+    private static final String[] EVENTS = {"force_fed_lax", "force_fed_diuretic", "crib_nap_punishment", "bound_in_diaper", "locking_pants_on", "leashed_ward",
             "hypnotized_ward", "change_delay_started", "toilet_blocked_punishment", "punishment_gloat", "punishment_sympathy", "discipline"};
 
     /** True for the events of her own punishments. */
@@ -68,6 +68,10 @@ public final class PunishmentFacts {
                 return "You gave them a laxative yourself, on purpose, as a punishment, so that they mess their diaper. It is your doing, never a consequence of being messy."
                      + (mayAdmitLax ? " You may say openly that you gave it."
                                     : " Be coy: do not say what it is or when it works, but never deny it and never blame them for the mess.");
+            case "force_fed_diuretic":
+                return "You gave them something yourself, on purpose, as a punishment, so that they need to pee sooner and more. It is your doing, never a consequence of wetting."
+                     + (mayAdmitLax ? " You may say openly that you gave it."
+                                    : " Be coy: do not say what it is or when it works, but never deny it and never blame them for the wetting.");
             case "crib_nap_punishment":
                 return "You are sending them to the crib for a nap as a punishment. They have not disobeyed a crib order.";
             case "bound_in_diaper":

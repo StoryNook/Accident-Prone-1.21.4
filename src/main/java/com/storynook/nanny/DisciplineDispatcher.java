@@ -38,8 +38,9 @@ public class DisciplineDispatcher {
     /** A nap in a crib as a discipline (Strict and Warden: they may place a little in a crib). */
     private static final String CRIB_NAP_ACTION = "CRIB_NAP";
     private static final String LAXATIVE = "FORCE_FEED_LAXATIVE";
+    private static final String DIURETIC = "FORCE_FEED_DIURETIC";
     private static final List<String> EVENT_ACTIONS =
-            List.of("FORCE_FEED_LAXATIVE", "HYPNOSIS_USE");
+            List.of("FORCE_FEED_LAXATIVE", "FORCE_FEED_DIURETIC", "HYPNOSIS_USE");
 
     private final Plugin plugin;
     private final BehaviorScoreboard scoreboard;
@@ -119,6 +120,7 @@ public class DisciplineDispatcher {
     public static int scoreFloorForCapability(String capName) {
         switch (capName) {
             case "FORCE_FEED_LAXATIVE": return -20;
+            case "FORCE_FEED_DIURETIC": return -20;
             case "HYPNOSIS_USE":        return -20;
             case "LEASH_WARD":          return -40;
             case "BINDING_LEGGINGS":    return -65;
@@ -200,7 +202,12 @@ public class DisciplineDispatcher {
             running = runningNow(data, little);
             // The one punishment she may put on top of itself: another laxative while one works, when the
             // band calls for it (the gap and the cap are checked in preconditionWhy).
-            if (running.contains(LAXATIVE) && LaxDosePlan.bandCalls(band)) redose = java.util.Set.of(LAXATIVE);
+            if (LaxDosePlan.bandCalls(band)) {
+                java.util.Set<String> rd = new java.util.HashSet<>();
+                if (running.contains(LAXATIVE)) rd.add(LAXATIVE);
+                if (running.contains(DIURETIC)) rd.add(DIURETIC);   // the same exception for the diuretic
+                redose = rd;
+            }
         }
         DisciplinePlan.Decision d = DisciplinePlan.decide(band, praise, pacing, running, options, random::nextInt,
                 lastPick.get(key), Math.max(1, configInt("Nanny_Behavior_Discipline_Max_Per_Kind", 1)), redose);
@@ -292,6 +299,7 @@ public class DisciplineDispatcher {
         if (st != null) {
             if (st.getContainedInCribId() != null) r.add(CRIB_NAP_ACTION);
             if (st.getLaxEffectDuration() > 0 || st.getLaxEffectDelay() > 0) r.add("FORCE_FEED_LAXATIVE");
+            if (DiuWiring.running(st)) r.add(DIURETIC);
             if (hypnoRunning(st, data)) r.add("HYPNOSIS_USE");
             if (st.isDiaperPunishment() && !r.contains("DIAPER_PUNISHMENT")) r.add("DIAPER_PUNISHMENT");
         }
@@ -315,8 +323,10 @@ public class DisciplineDispatcher {
      */
     public boolean punishmentRunning(NannyData data, Player little) {
         for (String a : runningNow(data, little)) {
-            if (!"HIGHCHAIR".equals(a) && !"HYPNOSIS_USE".equals(a) && !LAXATIVE.equals(a)) return true;
+            if (!"HIGHCHAIR".equals(a) && !"HYPNOSIS_USE".equals(a) && !LAXATIVE.equals(a) && !DIURETIC.equals(a)) return true;
         }
+        // A diuretic she gave counts too (every diuretic of hers is a punishment dose).
+        if (DiuWiring.punishmentActive(plugin, data, little)) return true;
         LaxRecord rec = data.laxRecordFor(little.getUniqueId());
         return rec != null && rec.active() && rec.why() == LaxRecord.Why.PUNISHMENT
                 && LaxWiring.running(plugin.getPlayerStats(little.getUniqueId()));
@@ -330,6 +340,18 @@ public class DisciplineDispatcher {
         int cap = configInt("Hypno_Nanny_Max_Active", HypnoWords.DEFAULT_MAX_ACTIVE);
         if (cap <= 0) return st.hasActiveHypnoTriggers();
         return HypnoWords.atCap(st.getHypnoTriggers(), String.valueOf(data.getNannyUUID()), java.time.LocalDateTime.now(), cap);
+    }
+
+    private boolean diuRunning(Player little) {
+        return DiuWiring.running(plugin.getPlayerStats(little.getUniqueId()));
+    }
+
+    /**
+     * True when she is holding this little so that they cannot get to a toilet because of her: her Locking Pants are
+     * on, or she has them in a crib, a trap hold, a high chair or on her leash (see {@link DiaperOrderLaxative#trapped}).
+     */
+    public boolean holdingThem(NannyData data, Player little) {
+        return DiaperOrderLaxative.trapped(LockWiring.pantsOn(data, little.getUniqueId()), runningNow(data, little));
     }
 
     private boolean laxRunning(Player little) {
@@ -350,7 +372,8 @@ public class DisciplineDispatcher {
     private String blockedWhy(NannyData data, Player little, String cap) {
         if (!isAllowed(data, cap)) return "not allowed for " + data.getMoodTier();
         // A laxative that still works is governed by the re-dose gap and the cap, not by the cooldown.
-        if (isInCooldown(data, little, cap) && !(LAXATIVE.equals(cap) && laxRunning(little))) return "cooling down";
+        if (isInCooldown(data, little, cap) && !(LAXATIVE.equals(cap) && laxRunning(little))
+                && !(DIURETIC.equals(cap) && diuRunning(little))) return "cooling down";
         String why = preconditionWhy(data, little, cap);
         if (why == null && LockingPants.ACTION.equals(cap)) {
             // The ladder uses the harsher band: below the binding's, at the configured score.
@@ -389,6 +412,9 @@ public class DisciplineDispatcher {
                 return trapAvailable(data, little) ? null : "no trap she knows of";
             case LAXATIVE: {
                 return LaxWiring.nextDoseBlocker(plugin, data, little);   // her cap, and the gap since her last dose
+            }
+            case DIURETIC: {
+                return DiuWiring.ladderBlocker(plugin, data, little);   // wetting off, her cap, and the gap since her last dose
             }
             case "HYPNOSIS_USE": {
                 com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());
@@ -514,7 +540,7 @@ public class DisciplineDispatcher {
             return;
         }
         if (isInCooldown(data, little, capName) && !bypassCooldown(little, capName)
-                && !(LAXATIVE.equals(capName) && laxRunning(little))) {
+                && !(LAXATIVE.equals(capName) && laxRunning(little)) && !(DIURETIC.equals(capName) && diuRunning(little))) {
             plugin.getLogger().info("[Discipline] tag " + tagAction + " on cooldown");
             return;
         }
@@ -559,7 +585,7 @@ public class DisciplineDispatcher {
      */
     private boolean bypassCooldown(Player little, String capName) {
         // Existing rule: laxative + hypno during active diaper-punishment.
-        if ("FORCE_FEED_LAXATIVE".equals(capName) || "HYPNOSIS_USE".equals(capName)) {
+        if ("FORCE_FEED_LAXATIVE".equals(capName) || DIURETIC.equals(capName) || "HYPNOSIS_USE".equals(capName)) {
             com.storynook.PlayerStatsManagement.PlayerStats stats =
                     plugin.getPlayerStats(little.getUniqueId());
             if (stats != null && stats.isDiaperPunishment()) return true;
@@ -603,6 +629,7 @@ public class DisciplineDispatcher {
 
         switch (capName) {
             case "FORCE_FEED_LAXATIVE": careEngine.publicForceFeedLaxative(data, little); break;
+            case "FORCE_FEED_DIURETIC": careEngine.publicForceFeedDiuretic(data, little); break;
             case "LEASH_WARD":          careEngine.publicLeash(data, little); break;
             case "BINDING_LEGGINGS":    careEngine.publicEquipBindingLeggings(data, little); break;
             case "LOCKING_PANTS":       careEngine.publicEquipLockingPants(data, little); break;
@@ -721,6 +748,7 @@ public class DisciplineDispatcher {
     private String mapTagToCapability(String tagAction) {
         switch (tagAction) {
             case "laxative": return "FORCE_FEED_LAXATIVE";
+            case "diuretic": return "FORCE_FEED_DIURETIC";
             case "leash":    return "LEASH_WARD";
             case "binding":  return "BINDING_LEGGINGS";
             case "pants":    return "LOCKING_PANTS";

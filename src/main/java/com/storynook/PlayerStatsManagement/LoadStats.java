@@ -171,6 +171,9 @@ public class LoadStats {
         stats.setLaxEffectDuration(config.getInt("LaxEffectDuration", 0));
         stats.setLaxEffectDelay(config.getInt("LaxEffectDelay", 0));
         stats.setLaxEffectIntensity(config.getInt("LaxEffectIntensity", 0));
+        // Diuretic: old player files have neither key, which means no effect running.
+        stats.setDurEffectDuration(config.getInt("DurEffectDuration", 0));
+        stats.setDurEffectDelay(config.getInt("DurEffectDelay", 0));
 
         stats.setcanhear(config.getInt("CanHear", 0));
         stats.setlethear(config.getInt("LetHear", 0));

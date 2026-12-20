@@ -27,7 +27,7 @@ public final class DisciplinePlan {
 
     private DisciplinePlan() {}
 
-    public enum Kind { WEAR, DOSE, PLACEMENT, DELAY, LOCK }
+    public enum Kind { WEAR, DOSE, DOSE_BLADDER, PLACEMENT, DELAY, LOCK }
 
     /** The kind of a punishment action, or null for an unknown one. */
     public static Kind kindOf(String action) {
@@ -38,6 +38,7 @@ public final class DisciplinePlan {
             case "LOCKING_PANTS":        return Kind.LOCK;   // the second lock goes on top of a wear punishment, so it is its own kind
             case "FORCE_FEED_LAXATIVE":
             case "HYPNOSIS_USE":         return Kind.DOSE;
+            case "FORCE_FEED_DIURETIC":  return Kind.DOSE_BLADDER;   // its own kind: a laxative and a diuretic may work together
             case "LEASH_WARD":
             case "CRIB_NAP":
             case "TRAP_USE":

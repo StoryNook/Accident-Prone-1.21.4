@@ -20,7 +20,7 @@ public final class EventDigest {
 
     /** Log types that say something about care or discipline; chatter and score changes are left out. */
     private static final Set<String> WORDS = Set.of(
-            "CHANGED_WARD", "FED_WARD", "EQUIPPED_WARD", "WARD_HAD_ACCIDENT", "PLACED_IN_CRIB", "FORCE_FED", "LEASHED_WARD",
+            "CHANGED_WARD", "FED_WARD", "EQUIPPED_WARD", "WARD_HAD_ACCIDENT", "PLACED_IN_CRIB", "FORCE_FED", "FORCE_FED_DIURETIC", "LEASHED_WARD",
             "HYPNOTIZED_WARD", "DIAPER_PUNISHMENT_STARTED", "DIAPER_PUNISHMENT_VIOLATED", "DIAPER_PUNISHMENT_ESCALATED",
             "DIAPER_PUNISHMENT_EXPIRED", "DIAPER_PUNISHMENT_FORGIVEN", "WARD_USED_TOILET", "WARD_TOILET_BLOCKED",
             "LOCKING_PANTS_ON", "LOCKING_PANTS_OFF");
@@ -33,6 +33,7 @@ public final class EventDigest {
             case "WARD_HAD_ACCIDENT": return "they had an accident";
             case "PLACED_IN_CRIB": return "put them in the crib";
             case "FORCE_FED": return "gave them a laxative";
+            case "FORCE_FED_DIURETIC": return "gave them a diuretic";
             case "LEASHED_WARD": return "leashed them";
             case "HYPNOTIZED_WARD": return "used their hypnosis trigger";
             case "DIAPER_PUNISHMENT_STARTED": return "started a diaper punishment";

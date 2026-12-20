@@ -60,6 +60,10 @@ Design_Gated_Supporter: "&7That design is supporters-only. Equipped as default f
 Toilet_False_Alarm: §7You sit down... but you didn't actually have to go that badly.
 Laxative:
 - §4It seems like your tummy is upset, was it something you ate?
+Diuretic:
+- §bYou feel a sudden need to pee more than usual.
+- §bYour bladder is filling up much faster than it should.
+- §bSomething you had is making you need to go again and again.
 Rash:
 - §cA rash is forming.
 Rash_Damage:

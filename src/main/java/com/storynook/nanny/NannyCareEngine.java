@@ -279,6 +279,35 @@ public class NannyCareEngine {
         return e != null && doForceFeedLaxative(e, data, little, false);
     }
 
+    /**
+     * The one dose path for the "use your diaper" order: a laxative as before, or a diuretic (her cap and the
+     * capability checked inside, no item needed). {@code ignoreGap} waives the minimum gap between her doses (the
+     * burst, see {@link DiaperOrderLaxative#burst}); the cap is never waived. True when given.
+     */
+    public boolean giveOrderDose(NannyData data, org.bukkit.entity.Player little, DiaperOrderLaxative.Dose kind, boolean ignoreGap) {
+        if (kind == DiaperOrderLaxative.Dose.DIURETIC) {
+            NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
+            return e != null && doForceFeedDiuretic(e, data, little, false, ignoreGap);
+        }
+        return giveOrderLaxative(data, little);
+    }
+
+    public void publicForceFeedDiuretic(NannyData data, org.bukkit.entity.Player little) {
+        NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
+        if (e != null) doForceFeedDiuretic(e, data, little, true, false);
+    }
+
+    /** A diuretic dose of hers: capability, her cap and gap (see {@link DiuWiring}); no item, so no stock is touched. */
+    private boolean doForceFeedDiuretic(NannyEntity entity, NannyData data, Player little, boolean speak, boolean ignoreGap) {
+        if (!NannyPolicy.allows(data, Capability.FORCE_FEED_DIURETIC)) return false;
+        if (DiuWiring.blocker(plugin, data, little, ignoreGap) != null) return false;
+        if (speak) speakDiscipline(little, "force_fed_diuretic");
+        if (!DiuWiring.give(plugin, data, little, ignoreGap)) return false;
+        NannyEventLog log = manager.getEventLog(data.getNannyUUID());
+        if (log != null) log.log(NannyEventLog.NannyEventType.FORCE_FED_DIURETIC, little.getUniqueId(), "diuretic");
+        return true;
+    }
+
     public void publicLeash(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
         if (e != null) doLeash(e, data, little);

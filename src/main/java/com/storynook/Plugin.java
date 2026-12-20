@@ -484,6 +484,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     CustomFurnitureRemoval customFurnitureRemoval = new CustomFurnitureRemoval();
     cribs crib = new cribs(this);
     Laxative lax = new Laxative(this);
+    com.storynook.Event_Listeners.Diuretic diuretic = new com.storynook.Event_Listeners.Diuretic(this);
     BindingDiaper binding = new BindingDiaper(this);
     com.storynook.Event_Listeners.PaciBinding paciBinding =
         new com.storynook.Event_Listeners.PaciBinding(this);
@@ -539,6 +540,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
       toilet, 
       accident, 
       lax, 
+      diuretic, 
       change, 
       placement, 
       pail, 
@@ -1376,6 +1378,14 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Laxative_Rapid_Mess_Multiplier_Third", config.getDouble("Laxative.Rapid_Mess_Multiplier_Third", 3.0));
         globalConfig.put("Laxative_Punishment_Mess_Multiplier", config.getDouble("Laxative.Punishment_Mess_Multiplier", 2.0));
         com.storynook.PlayerStatsManagement.LaxMath.setCapMinutes(config.getInt("Laxative.Max_Minutes", com.storynook.PlayerStatsManagement.LaxMath.DEFAULT_MAX_MINUTES));
+        // Diuretic (see Event_Listeners/Diuretic and PlayerStatsManagement/DiureticMath) and the faster drain while an effect works (DrainMath).
+        globalConfig.put("Diuretic_Enabled", config.getBoolean("Diuretic.Enabled", true));
+        globalConfig.put("Diuretic_Bladder_Fill_Multiplier", config.getDouble("Diuretic.Bladder_Fill_Multiplier", com.storynook.PlayerStatsManagement.DiureticMath.DEFAULT_BLADDER_MULTIPLIER));
+        globalConfig.put("Diuretic_Thirst_Drain_Multiplier", config.getDouble("Diuretic.Thirst_Drain_Multiplier", com.storynook.PlayerStatsManagement.DrainMath.DEFAULT_THIRST_MULTIPLIER));
+        globalConfig.put("Laxative_Hunger_Drain_Multiplier", config.getDouble("Laxative.Hunger_Drain_Multiplier", com.storynook.PlayerStatsManagement.DrainMath.DEFAULT_HUNGER_MULTIPLIER));
+        globalConfig.put("Nanny_Behavior_Diuretic_Redose_Gap_Minutes", config.getInt("Nanny.Behavior.Diuretic_Redose_Gap_Minutes", 4));
+        globalConfig.put("Nanny_Behavior_Diuretic_Nanny_Max_Minutes", config.getInt("Nanny.Behavior.Diuretic_Nanny_Max_Minutes", com.storynook.PlayerStatsManagement.DiureticMath.DEFAULT_NANNY_MAX_MINUTES));
+        com.storynook.PlayerStatsManagement.DiureticMath.setCapMinutes(config.getInt("Diuretic.Max_Minutes", com.storynook.PlayerStatsManagement.DiureticMath.DEFAULT_MAX_MINUTES));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Mild", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Mild", 3));
         globalConfig.put("Nanny_Behavior_Change_Delay_Minutes_Worst", config.getInt("Nanny.Behavior.Change_Delay_Minutes_Worst", 8));
         globalConfig.put("Nanny_Behavior_Change_Delay_Duration_Minutes", config.getInt("Nanny.Behavior.Change_Delay_Duration_Minutes", 20));
@@ -1391,6 +1401,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Diaper_Order_Max_Scolds", config.getInt("Nanny.Behavior.Diaper_Order_Max_Scolds", 2));
         globalConfig.put("Nanny_Behavior_Diaper_Order_Max_Age_Minutes", config.getInt("Nanny.Behavior.Diaper_Order_Max_Age_Minutes", 15));
         globalConfig.put("Nanny_Behavior_Diaper_Order_Score", config.getInt("Nanny.Behavior.Diaper_Order_Score", -3));
+        globalConfig.put("Nanny_Behavior_Diaper_Order_Burst_Max_Doses", config.getInt("Nanny.Behavior.Diaper_Order_Burst_Max_Doses", 3));
         globalConfig.put("Nanny_Behavior_Diaper_Order_Laxative", config.getBoolean("Nanny.Behavior.Diaper_Order_Laxative", true));
         globalConfig.put("Nanny_Behavior_Check_Up_Seconds", config.getInt("Nanny.Behavior.Check_Up_Seconds", 45));
         globalConfig.put("Nanny_Behavior_Check_Up_Escape_Score", config.getInt("Nanny.Behavior.Check_Up_Escape_Score", -3));

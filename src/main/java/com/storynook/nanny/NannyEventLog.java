@@ -35,6 +35,7 @@ public class NannyEventLog {
         LOCKED_WARD,
         PLACED_IN_CRIB,
         FORCE_FED,
+        FORCE_FED_DIURETIC,
         LEASHED_WARD,
         UNLEASHED_WARD,
         HYPNOTIZED_WARD,
