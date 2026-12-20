@@ -1328,6 +1328,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Chat_Min_Words", config.getInt("Nanny.Chat.Min_Words", 3));
         globalConfig.put("Nanny_Chat_Ambient_Chance", config.getInt("Nanny.Chat.Ambient_Chance", 1));
         globalConfig.put("Debug_Nanny_Chat", config.getBoolean("Debug.Nanny_Chat", false));
+        globalConfig.put("Debug_Record_AI_Requests", config.getBoolean("Debug.Record_AI_Requests", false));
         globalConfig.put("Nanny_Chat_VC_Channel_Name", config.getString("Nanny.Chat.VC_Channel_Name", "Local"));
         globalConfig.put("Nanny_Chat_VC_Name_Color", config.getString("Nanny.Chat.VC_Name_Color", "&d"));
         globalConfig.put("Nanny_Chat_Room_VC_Channel_Name", config.getString("Nanny.Chat.Room.VC_Channel_Name", "Nanny"));

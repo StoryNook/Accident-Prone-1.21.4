@@ -44,10 +44,17 @@ final class PromptScenarios {
     }
 
     /** The prose of every capability the live Nanny has, in the order the engine lists them. */
-    static List<String> fragments() {
+    static List<String> fragments() { return fragments(false); }
+
+    /** {@code sweet}: only the caring capabilities (no punishments), as a Sweet Nanny has. */
+    static List<String> fragments(boolean sweet) {
         Map<String, String> p = NannyChatEngine.loadPersonalitiesFromConfig(yaml("nanny_personalities.yml"));
         List<String> out = new ArrayList<>();
         for (String k : new String[]{"BASIC_CARE", "WATER_REFILL", "ORE_SPOTTING"}) if (p.containsKey(k)) out.add(p.get(k));
+        if (sweet) {
+            if (p.containsKey("POTTY_REMINDERS")) out.add(p.get("POTTY_REMINDERS"));
+            return out;
+        }
         for (String k : new String[]{"POTTY_REMINDERS", "ARMOR_LOCK", "CRIB_PLACEMENT", "BLOCK_CAREGIVERS", "FORCE_FEED_LAXATIVE",
                 "BINDING_LEGGINGS", "LEASH_WARD", "HYPNOSIS_USE", "ROOM_LOCKDOWN", "EVIL_CRAFTING", "DIAPER_PUNISHMENT", "TRAP_USE"}) {
             if (p.containsKey(k)) out.add(p.get(k).replace("{hypno_triggers}", "giggle (trigger)"));
@@ -108,7 +115,7 @@ final class PromptScenarios {
         return f;
     }
 
-    private static final String WARDEN_NOT_CHANGING =
+    static final String WARDEN_NOT_CHANGING =
             " You are NOT going to change their diaper now. Never say or hint that you will clean them up, change them or take care of it."
           + " Keep your stern voice: no cooing, no \"sweet baby\", no comforting.";
 

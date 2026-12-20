@@ -840,6 +840,9 @@ Debug:
   Test_Events: false
   # When true, logs several INFO lines per Nanny for every chat message (very noisy with many Nannies).
   Nanny_Chat: false
+  # When true, every request the Nanny sends to the AI model (and its reply) is appended as one line to
+  # plugins/Accident-Prone/ai-requests.jsonl (rotated at 20 MB to ai-requests.1.jsonl). For comparing models; contains chat text, so leave false on a live server.
+  Record_AI_Requests: false
 
 # Minutes between automatic saves of all online players' stats (0 or less turns it off).
 Autosave_Minutes: 5

@@ -2227,6 +2227,7 @@ public class NannyChatEngine implements Listener {
                 return;
             }
             String result = null;
+            final long recordStartMs = System.currentTimeMillis();
             try {
                 // LLMs are slower than typical HTTP — especially Ollama on
                 // modest hardware. Request_Timeout_Seconds is a reasonable
@@ -2334,6 +2335,7 @@ public class NannyChatEngine implements Listener {
                 plugin.getLogger().warning("[Nanny AI] parse failed: " + e.getMessage());
                 result = null;
             }
+            recordAiRequest(data, userMessage, model, body, result, System.currentTimeMillis() - recordStartMs);
             final String finalResult = result;
             Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(finalResult));
         }, () -> {
@@ -2345,6 +2347,37 @@ public class NannyChatEngine implements Listener {
             // Refused (queue full / shut down) — same path as "AI returned no
             // result": deliver null on the main thread so the fallback runs.
             Bukkit.getScheduler().runTask(plugin, () -> callback.onResult(null));
+        }
+    }
+
+    /** Lazily made; only used when config Debug.Record_AI_Requests is true. */
+    private volatile com.storynook.debug.AiRequestRecorder aiRecorder;
+
+    /**
+     * Opt-in recording of one AI request and its reply (config Debug.Record_AI_Requests, off by default).
+     * Runs on the queue worker; never throws.
+     */
+    private void recordAiRequest(NannyData data, String userMessage, String model, String body, String reply, long ms) {
+        try {
+            if (!configBool("Debug_Record_AI_Requests", false)) return;
+            com.storynook.debug.AiRequestRecorder rec = aiRecorder;
+            if (rec == null) {
+                synchronized (this) {
+                    if (aiRecorder == null) {
+                        aiRecorder = new com.storynook.debug.AiRequestRecorder(plugin.getDataFolder(), true,
+                                com.storynook.debug.AiRequestRecorder.DEFAULT_MAX_BYTES, m -> plugin.getLogger().warning(m));
+                    }
+                    rec = aiRecorder;
+                }
+            }
+            if (!rec.isEnabled()) return;
+            String category = isSyntheticPrompt(userMessage) ? AiScoreJudge.eventCategory(userMessage) : "chat";
+            NannyData.MoodTier mood = data == null ? null : data.getMoodTier();
+            rec.record(com.storynook.debug.AiRequestRecorder.line(System.currentTimeMillis(),
+                    data == null ? null : data.getName(), mood == null ? null : mood.name(), category, model, ms,
+                    JsonParser.parseString(body), reply));
+        } catch (RuntimeException e) {
+            // recording is an extra; never fail a reply over it
         }
     }
 
@@ -2448,10 +2481,15 @@ public class NannyChatEngine implements Listener {
     }
 
     private String buildOpenAiRequestBody(String model, PromptAssembler.Result built, String userMessage) {
+        return openAiRequestBody(model, configInt("Nanny_Chat_AI_Max_Tokens", 4000), built, userMessage);
+    }
+
+    /** The exact request body the plugin sends (static so tests can write the same body for a prepared prompt). */
+    static String openAiRequestBody(String model, int maxTokens, PromptAssembler.Result built, String userMessage) {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
         body.addProperty("temperature", 0.5);
-        body.addProperty("max_tokens", configInt("Nanny_Chat_AI_Max_Tokens", 4000));
+        body.addProperty("max_tokens", maxTokens);
 
         JsonArray messages = new JsonArray();
         messages.add(makeMessage("system", built.system));
@@ -2462,7 +2500,7 @@ public class NannyChatEngine implements Listener {
         return body.toString();
     }
 
-    private JsonObject makeMessage(String role, String content) {
+    private static JsonObject makeMessage(String role, String content) {
         JsonObject m = new JsonObject();
         m.addProperty("role", role);
         m.addProperty("content", content == null ? "" : content);
@@ -2755,6 +2793,11 @@ public class NannyChatEngine implements Listener {
     private String triggerWeaveBlock(NannyData data, Player little) {
         String word = dueWeaveWord(data, little);
         if (word == null) return "";
+        return weaveInstruction(word);
+    }
+
+    /** The instruction text for a due trigger word. */
+    static String weaveInstruction(String word) {
         return "Use the word \"" + word + "\" once, as an ordinary word inside what you were going to say anyway. "
              + "Do not change the subject for it. Not as the first or last word, no quotes, no capitals, do not repeat it. "
              + "Never mention words, triggers or hypnosis.";
@@ -3208,6 +3251,11 @@ public class NannyChatEngine implements Listener {
         return "";
     }
 
+    /** The text the model gets for an automatic reaction: the event line, its hint and the facts code adds. */
+    static String eventPrompt(String category, NannyData.MoodTier mood, HintContext ctx, String facts) {
+        return "*event: " + category + " — react briefly in character*" + eventHint(category, mood, ctx) + (facts == null ? "" : facts);
+    }
+
     /** Runs the AI reaction for one Nanny only, so one event never fans out over every Nanny in range. */
     private void fireEventReaction(Player little, UUID nannyUUID, String category) {
         UUID prev = eventOnlyNanny;
@@ -3220,9 +3268,8 @@ public class NannyChatEngine implements Listener {
             }
             NannyEntity hinted = manager.getActiveNannies().get(nannyUUID);
             NannyData hintData = hinted == null ? null : hinted.getData();
-            fireSynthetic(little, "*event: " + category + " — react briefly in character*"
-                    + eventHint(category, hintData == null ? null : hintData.getMoodTier(), hintContext(hintData, little))
-                    + eventFacts(category, hintData, little));
+            fireSynthetic(little, eventPrompt(category, hintData == null ? null : hintData.getMoodTier(),
+                    hintContext(hintData, little), eventFacts(category, hintData, little)));
         } finally {
             eventOnlyNanny = prev;
         }
