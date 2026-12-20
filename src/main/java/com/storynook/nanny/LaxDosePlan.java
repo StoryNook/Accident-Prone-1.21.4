@@ -16,9 +16,9 @@ public final class LaxDosePlan {
     /** Nanny.Behavior.Laxative_Redose_Gap_Minutes: the least time between two of her doses. */
     public static final int DEFAULT_GAP_MINUTES = 4;
 
-    /** The worse bands call for more than one dose; at the mildest band one is enough. */
+    /** Only really poor behaviour (the Serious band or worse) calls for more than one dose; milder bands get one. */
     public static boolean bandCalls(DisciplineDispatcher.Band band) {
-        return band == DisciplineDispatcher.Band.MODERATE || band == DisciplineDispatcher.Band.SERIOUS
+        return band == DisciplineDispatcher.Band.SERIOUS
                 || band == DisciplineDispatcher.Band.SEVERE || band == DisciplineDispatcher.Band.FLOOR;
     }
 

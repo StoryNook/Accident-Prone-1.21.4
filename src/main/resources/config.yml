@@ -553,7 +553,7 @@ Nanny:
     # never put on top of itself while it still runs.
     Discipline_Max_Per_Kind: 1
     # The one punishment that may be put on top of itself: a laxative. While one still works, and the
-    # score is at the moderate band or worse, she may give another; it adds time with the same rule as
+    # score is at the serious band or worse, she may give another; it adds time with the same rule as
     # any dose (never beyond Laxative.Max_Minutes, and she herself stops at Laxative_Nanny_Max_Minutes below). This is the least number of minutes
     # between two of her doses, so she does not empty her stock in a minute.
     Laxative_Redose_Gap_Minutes: 4

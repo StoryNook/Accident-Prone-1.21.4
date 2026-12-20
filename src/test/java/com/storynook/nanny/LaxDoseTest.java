@@ -123,7 +123,8 @@ public class LaxDoseTest {
     public void onlyTheWorseBandsCallForAnotherDose() {
         assertFalse(LaxDosePlan.bandCalls(Band.NONE));
         assertFalse(LaxDosePlan.bandCalls(Band.WARN));
-        assertTrue(LaxDosePlan.bandCalls(Band.MODERATE));
+        assertFalse(LaxDosePlan.bandCalls(Band.MODERATE));
+        assertTrue(LaxDosePlan.bandCalls(Band.SERIOUS));
         assertTrue(LaxDosePlan.bandCalls(Band.FLOOR));
     }
 
