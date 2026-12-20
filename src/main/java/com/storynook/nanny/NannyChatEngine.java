@@ -3019,6 +3019,10 @@ public class NannyChatEngine implements Listener {
         if ("change_delay_started".equals(category)) {
             return " (A punishment you chose: they will wait longer for their diaper changes. One short sentence.)";
         }
+        if ("changed_ward".equals(category) || "equipped_diaper".equals(category)) {
+            return " (You just put a clean diaper on them. Never tell them to keep it clean or dry, or to stay dry:"
+                 + " it is a diaper and it is there to be used.)";
+        }
         if (category != null && category.startsWith("diaper_check")) {
             // The result is in the category name: she just looked at their diaper, in person.
             String found = switch (category) {
@@ -3032,7 +3036,9 @@ public class NannyChatEngine implements Listener {
             };
             return " (You just checked their diaper yourself, and found it " + found + ". Say one short sentence about"
                  + " what you found, in your own voice. Do not promise anything you cannot do right now."
-                 + " Never scold them for wetting or messing; use a fresh angle, and do not say \"again\" unless you know it is.)";
+                 + " Never scold them for wetting or messing; use a fresh angle, and do not say \"again\" unless you know it is."
+                 + ("diaper_check_dry".equals(category) || "diaper_check".equals(category)
+                        ? " Never tell them to keep it clean or dry: it is a diaper and it is there to be used." : "") + ")";
         }
         if (category == null || !category.startsWith("accident_reaction")) return "";
         if (category.contains("encourag")) {
