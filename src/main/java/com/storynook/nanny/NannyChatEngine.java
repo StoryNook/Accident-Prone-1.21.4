@@ -2984,6 +2984,11 @@ public class NannyChatEngine implements Listener {
             return " (They used the toilet, and you allowed it: you took them there or gave permission."
                  + " This is good behaviour: do not scold them; a brief word of approval in your own voice.)";
         }
+        if ("bound_in_diaper".equals(category)) {
+            return " (You just locked their diaper on, so they cannot take it off or change themselves."
+                 + " This is about the diaper only: they are NOT being held in a place and may walk around freely."
+                 + " Do not tell them to stay, to remain here, or that they are contained. One short sentence.)";
+        }
         if (category != null && category.startsWith("diaper_check")) {
             // The result is in the category name: she just looked at their diaper, in person.
             String found = switch (category) {

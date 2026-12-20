@@ -53,6 +53,19 @@ public final class BindingMark {
         return item;
     }
 
+    /** Copies the mark (and its lore line) from one item onto another, when the first carries it (returns the second). */
+    public static ItemStack carry(Plugin plugin, ItemStack from, ItemStack to) {
+        if (to == null || !isMarked(plugin, from)) return to;
+        ItemMeta old = from.getItemMeta();
+        ItemMeta meta = to.getItemMeta();
+        if (meta == null) return to;
+        meta.getPersistentDataContainer().set(key(plugin), PersistentDataType.STRING,
+                old.getPersistentDataContainer().get(key(plugin), PersistentDataType.STRING));
+        meta.setLore(old.getLore());
+        to.setItemMeta(meta);
+        return to;
+    }
+
     /** Takes the mark (and its lore line) off the item in place (returns it). */
     public static ItemStack unmark(Plugin plugin, ItemStack item) {
         if (!isMarked(plugin, item)) return item;
