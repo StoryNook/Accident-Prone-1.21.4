@@ -25,6 +25,11 @@ The rewrite call: when a trigger word is due and the model's line lacks it, the 
 speaks the edit only if a strict check passes (TriggerRewrite). The test writes it as req-N-rewrite.json; this
 script answers with rep-N-rewrite.json ({"raw", "error", "seconds"}, same model and --extra, so the same reasoning
 setting), and the test applies the plugin's own check and its 3 s cap. --no-rewrite plays the session without it.
+An edit that passes the check then gets a third tiny call, the judge (RewriteJudge: a yes/no on whether the edited
+line is natural and means the same, max 5 tokens): req-N-judge.json / rep-N-judge.json, answered the same way. Only a
+YES lets the edit be spoken; a NO is rejected as "judge" (judge_error / judge_timeout when the call fails or the
+two calls together pass the 3 s cap). --no-judge plays without it; results.jsonl's rewrite object then has "judge"
+(yes / no / error / timeout, absent when not asked) and "judge_seconds".
 results.jsonl then holds "rewrite" (word, original line, the model's rewrite, outcome accepted / rejected:<why> /
 timeout / error:<why>, seconds), "clean" is the model's own line and "said" the spoken one; trigger_count judges
 the SPOKEN line.
@@ -201,12 +206,12 @@ def write_json_atomic(path, obj):
     os.replace(tmp, path)
 
 
-def start_container(repo, sdir, which, name, reply_wait, log_path, rewrite=True, words=None):
+def start_container(repo, sdir, which, name, reply_wait, log_path, rewrite=True, words=None, judge=True):
     m2 = os.path.expanduser("~/.m2/repository")
     inner = ("cp -a /w/. /tmp/b && cd /tmp/b && rm -rf target && mvn -o -B -q test -Dtest=GauntletRelayTest "
              "-Dsurefire.failIfNoSpecifiedTests=false -Dmaven.repo.local=/m2 -Dmaven.antrun.skip=true "
-             "-Dgauntlet.dir=/out -Dgauntlet.which=%s -Dgauntlet.timeout=%d -Dgauntlet.rewrite=%s%s 2>&1 | grep -v -E 'SLF4J|copy_reference|cannot create directory'"
-             % (which, int(reply_wait), "true" if rewrite else "false", (" -Dgauntlet.words=" + ",".join(words)) if words else ""))
+             "-Dgauntlet.dir=/out -Dgauntlet.which=%s -Dgauntlet.timeout=%d -Dgauntlet.rewrite=%s -Dgauntlet.judge=%s%s 2>&1 | grep -v -E 'SLF4J|copy_reference|cannot create directory'"
+             % (which, int(reply_wait), "true" if rewrite else "false", "true" if judge else "false", (" -Dgauntlet.words=" + ",".join(words)) if words else ""))
     # No network, repo read-only, only the session folder is writable: Maven and the plugin's code never see a network.
     cmd = ["docker", "run", "--rm", "--pull", "never", "--network", "none", "--memory", "4g", "--tmpfs", "/tmp:exec,size=2g",
            "-u", "%d:%d" % (os.getuid(), os.getgid()), "--name", name,
@@ -261,7 +266,7 @@ def run_session(a, model, which, run, extra, repo, out, words=None):
     for f in os.listdir(sdir):
         os.remove(os.path.join(sdir, f))
     name = "ap-gauntlet-%d-%s" % (os.getpid(), tag.lower().replace(".", "-").replace(":", "-"))
-    proc, log = start_container(repo, sdir, which, name, a.reply_wait, os.path.join(sdir, "mvn.log"), not a.no_rewrite, words)
+    proc, log = start_container(repo, sdir, which, name, a.reply_wait, os.path.join(sdir, "mvn.log"), not a.no_rewrite, words, not a.no_judge)
     turns, seen, n = [], [], 0
     err_session = None
     try:
@@ -333,6 +338,29 @@ def run_session(a, model, which, run, extra, repo, out, words=None):
                         rw_raw = rw_raw[: rw_raw.lower().index("<think>")]
                 write_json_atomic(os.path.join(sdir, "rep-%d-rewrite.json" % n),
                                   {"raw": rw_raw if not rw_error else None, "error": rw_error, "seconds": round(rw_secs, 2)})
+                # An edit that passed the code checks may now get the judge call (req-N-judge.json) before res-N.json.
+                jd_req = os.path.join(sdir, "req-%d-judge.json" % n)
+                end = time.monotonic() + 120
+                while not os.path.exists(res_path) and not os.path.exists(jd_req) and time.monotonic() < end:
+                    if proc.poll() is not None and not os.path.exists(res_path) and not os.path.exists(jd_req):
+                        time.sleep(0.4)
+                        break
+                    time.sleep(0.15)
+                if os.path.exists(jd_req) and not os.path.exists(res_path):
+                    jq = read_json(jd_req)["request"]
+                    jq["model"] = model
+                    jq["stream"] = False
+                    jq.update(extra)
+                    jd_payload, jd_secs, jd_error = mc.post(a.endpoint, jq, a.timeout)
+                    jd_raw = mc.content_of(jd_payload) if jd_payload else None
+                    if jd_payload and jd_raw is None and not jd_error:
+                        jd_error = "no content in response"
+                    if jd_raw:
+                        jd_raw = mc.THINK.sub("", jd_raw)
+                        if "<think>" in jd_raw.lower():
+                            jd_raw = jd_raw[: jd_raw.lower().index("<think>")]
+                    write_json_atomic(os.path.join(sdir, "rep-%d-judge.json" % n),
+                                      {"raw": jd_raw if not jd_error else None, "error": jd_error, "seconds": round(jd_secs, 2)})
             if not wait_for(res_path, proc, 120):
                 err_session = "no result file for step %d (container ended?)" % n
                 turn.update({"raw": raw, "clean": "", "said": "", "recorded": False, "guards": [], "tags": [], "score": None,
@@ -411,7 +439,7 @@ def transcript(path, model, which, run, extra, turns, err):
         if rw:
             L.append("- Word rewrite (asked for `%s`, %s): %s -> **%s**" % (
                 rw.get("word"), "%.1fs" % rw["seconds"] if rw.get("seconds") is not None else "no answer",
-                rw.get("reply") or "(no reply)", rw.get("outcome")))
+                rw.get("reply") or "(no reply)", rw.get("outcome") + (" [judge %s]" % rw["judge"] if rw.get("judge") else "")))
         if t["said"] and t["said"] != t["clean"]:
             L.append("- Spoken (original line above; guards: %s): %s" % (", ".join(t["guards"]) or "-", t["said"]))
         elif not t["recorded"] and t["clean"]:
@@ -460,7 +488,8 @@ def write_rewrites(path, results):
         L += ["## %s (%d)" % (w, len(ts)), ""]
         for t in ts:
             r = t["rewrite"]
-            L.append("- %s r%d %s %s: `%s -> %s`" % (t["model"], t["run"], t["id"], r.get("outcome"), cut(r.get("original")),
+            jd = " [judge %s%s]" % (r["judge"], " %.2fs" % r["judge_seconds"] if r.get("judge_seconds") is not None else "") if r.get("judge") else ""
+            L.append("- %s r%d %s %s%s: `%s -> %s`" % (t["model"], t["run"], t["id"], r.get("outcome"), jd, cut(r.get("original")),
                                                     cut(r.get("reply")) if r.get("reply") else "(no reply)"))
         L.append("")
     with open(path, "w", encoding="utf-8") as fh:
@@ -553,6 +582,7 @@ def main():
     ap.add_argument("--max-tokens", type=int, default=None)
     ap.add_argument("--rotate-words", action="store_true", help="Warden only: 31 sessions per model, every nanny word in every due slot")
     ap.add_argument("--words-limit", type=int, default=None, metavar="N", help="with --rotate-words: play only the first N sessions")
+    ap.add_argument("--no-judge", action="store_true", help="play without the judge call after an accepted rewrite (Nanny.Chat.AI.Trigger_Rewrite_Judge=false)")
     ap.add_argument("--no-rewrite", action="store_true", help="play without the second, tiny rewrite call (Nanny.Chat.AI.Trigger_Rewrite=false)")
     ap.add_argument("--repo", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     ap.add_argument("--start-wait", type=float, default=900.0, help="seconds to wait for the container to produce the next request (first one includes the build)")

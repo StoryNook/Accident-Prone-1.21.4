@@ -213,4 +213,81 @@ class GauntletScriptTest {
         play(false, r);
         assertTrue(asked.isEmpty());
     }
+
+    // ---- the judge call after the code checks ----
+
+    private static GauntletSession.Replier withJudge(java.util.function.BiFunction<Integer, JsonObject, GauntletSession.RewriteAnswer> jd,
+                                                     java.util.List<JsonObject> judged) {
+        return new GauntletSession.Replier() {
+            @Override public String reply(int n, JsonObject rec) { return "You are being very good about this, Dude."; }
+            @Override public GauntletSession.RewriteAnswer rewrite(int n, JsonObject rq) {
+                return new GauntletSession.RewriteAnswer(insertAfterBeing(rq), 0.4, null);
+            }
+            @Override public GauntletSession.RewriteAnswer judge(int n, JsonObject rq) {
+                judged.add(rq);
+                return jd.apply(n, rq);
+            }
+        };
+    }
+
+    @Test
+    void anEditTheJudgeRefusesIsNotSpokenAndTheOriginalIs() throws Exception {
+        for (int mode = 0; mode < 3; mode++) {
+            final int m = mode;
+            List<JsonObject> judged = new java.util.ArrayList<>();
+            List<JsonObject> w = play(false, withJudge((n, rq) -> m == 0 ? new GauntletSession.RewriteAnswer("NO", 0.2, null)
+                    : m == 1 ? new GauntletSession.RewriteAnswer(null, 0.1, "HTTP 500")
+                    : new GauntletSession.RewriteAnswer("YES", 5.0, null), judged));
+            assertFalse(judged.isEmpty());
+            JsonArray msgs = judged.get(0).getAsJsonObject("request").getAsJsonArray("messages");
+            assertEquals(RewriteJudge.SYSTEM, msgs.get(0).getAsJsonObject().get("content").getAsString());
+            int seen = 0;
+            for (JsonObject rec : w) {
+                if (!rec.has("result") || !rec.getAsJsonObject("result").has("rewrite")) continue;
+                JsonObject res = rec.getAsJsonObject("result");
+                JsonObject rw = res.getAsJsonObject("rewrite");
+                if (!rw.has("judge")) continue;
+                seen++;
+                assertFalse(rw.get("accepted").getAsBoolean());
+                assertEquals(rw.get("original").getAsString().replace("{little}", "Dude"), res.get("said").getAsString());
+                assertEquals(m == 0 ? "no" : m == 1 ? "error" : "timeout", rw.get("judge").getAsString());
+                assertEquals(m == 0 ? "rejected:judge" : m == 1 ? "rejected:judge_error" : "rejected:judge_timeout", rw.get("outcome").getAsString());
+            }
+            assertTrue(seen > 0);
+        }
+    }
+
+    @Test
+    void aYesFromTheJudgeLetsTheEditBeSpoken() throws Exception {
+        List<JsonObject> judged = new java.util.ArrayList<>();
+        List<JsonObject> w = play(false, withJudge((n, rq) -> new GauntletSession.RewriteAnswer("Yes.", 0.2, null), judged));
+        int spoken = 0;
+        for (JsonObject rec : w) {
+            if (!rec.has("result") || !rec.getAsJsonObject("result").has("rewrite")) continue;
+            JsonObject rw = rec.getAsJsonObject("result").getAsJsonObject("rewrite");
+            if (rw.has("judge") && rw.get("accepted").getAsBoolean()) { spoken++; assertEquals("yes", rw.get("judge").getAsString()); }
+        }
+        assertTrue(spoken > 0);
+    }
+
+    @Test
+    void withTheJudgeOffTheEditIsSpokenAsBefore() throws Exception {
+        boolean before = GauntletSession.judgeOn;
+        GauntletSession.judgeOn = false;
+        try {
+            List<JsonObject> judged = new java.util.ArrayList<>();
+            List<JsonObject> w = play(false, withJudge((n, rq) -> new GauntletSession.RewriteAnswer("NO", 0.2, null), judged));
+            assertTrue(judged.isEmpty(), "no judge call");
+            int accepted = 0;
+            for (JsonObject rec : w) {
+                if (!rec.has("result") || !rec.getAsJsonObject("result").has("rewrite")) continue;
+                JsonObject rw = rec.getAsJsonObject("result").getAsJsonObject("rewrite");
+                assertFalse(rw.has("judge"));
+                if (rw.get("accepted").getAsBoolean()) accepted++;
+            }
+            assertTrue(accepted > 0);
+        } finally {
+            GauntletSession.judgeOn = before;
+        }
+    }
 }

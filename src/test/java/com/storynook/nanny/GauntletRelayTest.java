@@ -26,7 +26,8 @@ import com.google.gson.JsonParser;
  * and recorded) and goes on. When a due trigger word is missing from a reply and the plugin would ask the model for
  * a tiny rewrite (see {@link TriggerRewrite}), the same exchange happens as {@code req-N-rewrite.json} /
  * {@code rep-N-rewrite.json} ({"raw", "error", "seconds"}) before {@code res-N.json} is written; {@code -Dgauntlet.rewrite=false}
- * plays without it, {@code -Dgauntlet.rewrite.timeout.ms=3000} is the cap. A step the engine would stay silent on (a repeated diaper-check result) gets a
+ * plays without it, an edit that passes the code checks then gets the yes/no judge call ({@link RewriteJudge}) as
+ * {@code req-N-judge.json} / {@code rep-N-judge.json} (same shape; {@code -Dgauntlet.judge=false} plays without), {@code -Dgauntlet.rewrite.timeout.ms=3000} is the cap. A step the engine would stay silent on (a repeated diaper-check result) gets a
  * req file with "silent": true and no wait. The end is {@code done.json}. Create a file named {@code abort}
  * in the directory to stop cleanly. Skipped unless the property is set, so the normal test run never waits.
  * Other properties: {@code gauntlet.which} = warden | sweet, {@code gauntlet.timeout} = seconds to wait for each reply (default 3600).
@@ -74,6 +75,12 @@ class GauntletRelayTest {
 
             @Override public String reply(int n, JsonObject rec) throws Exception {
                 return text(exchange("req-" + n + ".json", "rep-" + n + ".json", rec, n), "raw");
+            }
+
+            /** The third call, the judge of an edit that passed the code checks: req-N-judge.json / rep-N-judge.json. */
+            @Override public GauntletSession.RewriteAnswer judge(int n, JsonObject request) throws Exception {
+                JsonObject r = exchange("req-" + n + "-judge.json", "rep-" + n + "-judge.json", request, n);
+                return new GauntletSession.RewriteAnswer(text(r, "raw"), r.has("seconds") ? r.get("seconds").getAsDouble() : 0.0, text(r, "error"));
             }
 
             /** The second call of a step with a due trigger word: req-N-rewrite.json / rep-N-rewrite.json. */

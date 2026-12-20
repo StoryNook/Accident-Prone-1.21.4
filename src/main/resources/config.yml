@@ -469,6 +469,8 @@ Nanny:
       # written line can carry it, ONE more small call asks the model to edit the word into that single line; the edit
       # is spoken only if it passes a strict check, otherwise her original line is spoken. Costs a few dozen tokens.
       Trigger_Rewrite: true
+      # After the strict check, one more tiny yes/no call asks the model whether the edited line sounds natural and means the same; only a YES lets the edit be spoken (about 0.25 s, within the same time cap below).
+      Trigger_Rewrite_Judge: true
       # The most she waits for that second call (queue wait included); after it her original line is spoken.
       Trigger_Rewrite_Timeout_Ms: 3000
       # OpenAI chat-completions URL. Works with any OpenAI-compatible endpoint:

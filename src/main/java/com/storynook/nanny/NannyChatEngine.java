@@ -2444,11 +2444,15 @@ public class NannyChatEngine implements Listener {
                 effort == null ? "" : effort.toString());
         final String who = com.storynook.debug.TestNames.of(little);
         final java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final boolean judgeOn = configBool("Nanny_Chat_AI_Trigger_Rewrite_Judge", true);
+        final String[] judged = {""};   // "", yes, no, error or timeout: what the judge call said (set on the queue worker before finish runs)
         final java.util.function.BiConsumer<String, String> finish = (line, outcome) -> {   // main thread only
             if (!finished.compareAndSet(false, true)) return;
-            plugin.getLogger().info("[NannyChat] trigger word \"" + word + "\" rewrite: " + outcome);
+            final String j = judged[0].isEmpty() ? "" : " (judge: " + judged[0] + ")";
+            plugin.getLogger().info("[NannyChat] trigger word \"" + word + "\" rewrite: " + outcome + j);
             if (com.storynook.debug.TestEvents.isEnabled()) {
-                com.storynook.debug.TestEvents.event("nanny_trigger_weave_rewrite", who, "word", word, "outcome", outcome);
+                com.storynook.debug.TestEvents.event("nanny_trigger_weave_rewrite", who, "word", word, "outcome", outcome,
+                        "judge", judged[0].isEmpty() ? "none" : judged[0]);
             }
             done.accept(line);
         };
@@ -2487,7 +2491,43 @@ public class NannyChatEngine implements Listener {
                             edited = TriggerRewrite.clean(raw);
                             TriggerRewrite.Verdict v = TriggerRewrite.check(word, original, edited, languageGuard::violates, plugin.getNannyWordPhrases());
                             outcome = v.outcome();
-                            if (!v.accepted()) edited = null;
+                            if (!v.accepted()) {
+                                edited = null;
+                            } else if (judgeOn) {
+                                // The judge gets what is left of the one cap shared with the rewrite call above.
+                                final int judgeLeftMs = capMs - (int) (System.currentTimeMillis() - submittedMs);
+                                if (judgeLeftMs < 200) {
+                                    judged[0] = "timeout";
+                                } else {
+                                    try {
+                                        String judgeBody = withReasoningEffort(RewriteJudge.requestBody(model, original, edited),
+                                                effort == null ? "" : effort.toString());
+                                        if (!provider.model.isEmpty() && !provider.model.equals(model)) {
+                                            JsonObject o = JsonParser.parseString(judgeBody).getAsJsonObject();
+                                            o.addProperty("model", provider.model);
+                                            judgeBody = o.toString();
+                                        }
+                                        AiHttpReply jr = postAiRequest(provider.endpoint, provider.apiKey, judgeBody, judgeLeftMs);
+                                        if (jr.ok()) {
+                                            long[] ju = extractTokenUsage(jr.body);
+                                            aiQueue.recordUsage(ju[0], ju[1], jr.latencyMs);
+                                            String jraw = extractAssistantContent(jr.body);
+                                            recordAiRequest(data, userMessage, model, judgeBody, jraw, jr.latencyMs, "weave_rewrite_judge");
+                                            judged[0] = RewriteJudge.approves(jraw) ? "yes" : "no";
+                                        } else {
+                                            judged[0] = "error";
+                                        }
+                                    } catch (java.net.SocketTimeoutException e) {
+                                        judged[0] = "timeout";
+                                    } catch (IOException | RuntimeException e) {
+                                        judged[0] = "error";
+                                    }
+                                }
+                                if (!judged[0].equals("yes")) {
+                                    edited = null;
+                                    outcome = "rejected:" + (judged[0].equals("no") ? "judge" : "judge_" + judged[0]);
+                                }
+                            }
                         } else {
                             outcome = "error:http_" + reply.code;
                         }

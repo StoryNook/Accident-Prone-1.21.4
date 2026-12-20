@@ -51,6 +51,12 @@ final class GauntletSession {
          * nothing, as a failed call: the original line is then spoken.
          */
         default RewriteAnswer rewrite(int n, JsonObject request) throws Exception { return null; }
+
+        /**
+         * Answers the third, tiny "judge" call of step n (a yes/no check of an edit that passed the code checks, see
+         * {@link RewriteJudge}); the request is {n, original, edited, request}. The default says YES.
+         */
+        default RewriteAnswer judge(int n, JsonObject request) throws Exception { return new RewriteAnswer("YES", 0.0, null); }
     }
 
     /** What came back from a rewrite call: the model's raw text (null when the call failed), seconds it took, an error text or null. */
@@ -75,6 +81,8 @@ final class GauntletSession {
         return bundledPhrases;
     }
 
+    /** Config Nanny.Chat.AI.Trigger_Rewrite_Judge; -Dgauntlet.judge=false plays the session without the judge call. */
+    static volatile boolean judgeOn = !"false".equalsIgnoreCase(System.getProperty("gauntlet.judge"));
     static final boolean REWRITE_ON = !"false".equalsIgnoreCase(System.getProperty("gauntlet.rewrite"));
 
     // ------------------------------------------------------------------ the little's state
@@ -500,6 +508,29 @@ final class GauntletSession {
                     TriggerRewrite.Verdict v = TriggerRewrite.check(step.weave, original, edited, languageGuard::violates, phrases());
                     outcome = v.outcome();
                     if (!v.accepted()) edited = null;
+                }
+            }
+            // The judge: an edit that passed the code checks is spoken only on a YES, within what is left of the one shared cap.
+            if (edited != null && judgeOn) {
+                JsonObject jq = new JsonObject();
+                jq.addProperty("n", n);
+                jq.addProperty("original", original);
+                jq.addProperty("edited", edited);
+                jq.add("request", JsonParser.parseString(RewriteJudge.requestBody(MODEL_PLACEHOLDER, original, edited)));
+                RewriteAnswer j = replier.judge(n, jq);
+                String verdict;
+                if (j == null) verdict = "error";
+                else {
+                    rewrite.addProperty("judge_seconds", j.seconds());
+                    if (j.raw() != null) rewrite.addProperty("judge_reply", j.raw());
+                    if (j.error() != null && !j.error().isEmpty() || j.raw() == null) verdict = "error";
+                    else if ((a.seconds() + j.seconds()) * 1000.0 > REWRITE_TIMEOUT_MS) verdict = "timeout";
+                    else verdict = RewriteJudge.approves(j.raw()) ? "yes" : "no";
+                }
+                rewrite.addProperty("judge", verdict);
+                if (!verdict.equals("yes")) {
+                    edited = null;
+                    outcome = "rejected:" + (verdict.equals("no") ? "judge" : "judge_" + verdict);
                 }
             }
             rewrite.addProperty("outcome", outcome);
