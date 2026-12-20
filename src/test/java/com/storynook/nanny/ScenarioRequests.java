@@ -27,7 +27,7 @@ final class ScenarioRequests {
 
     private static final List<String> REASONS = List.of("talked back to her", "ignored what she told them");
 
-    private static PromptFacts event(String category, NannyChatEngine.HintContext ctx, String facts) {
+    static PromptFacts event(String category, NannyChatEngine.HintContext ctx, String facts) {
         PromptFacts f = PromptScenarios.base();
         f.synthetic = true;
         f.message = NannyChatEngine.eventPrompt(category, f.mood, ctx, facts);
@@ -35,7 +35,7 @@ final class ScenarioRequests {
         return f;
     }
 
-    private static NannyChatEngine.HintContext ctx(boolean lax, boolean order, boolean expects) {
+    static NannyChatEngine.HintContext ctx(boolean lax, boolean order, boolean expects) {
         return new NannyChatEngine.HintContext(lax, order, expects);
     }
 
@@ -60,7 +60,7 @@ final class ScenarioRequests {
         f.pottyDecision = "";
     }
 
-    private static List<String> rudePhrases() {
+    static List<String> rudePhrases() {
         YamlConfiguration y = YamlConfiguration.loadConfiguration(new InputStreamReader(
                 ScenarioRequests.class.getResourceAsStream("/nanny_behavior_words.yml"), StandardCharsets.UTF_8));
         List<String> all = new ArrayList<>(y.getStringList("naughty_phrases"));
@@ -69,7 +69,7 @@ final class ScenarioRequests {
     }
 
     /** A Sweet Nanny with a little in good standing: she does not expect diaper use. */
-    private static PromptFacts sweet() {
+    static PromptFacts sweet() {
         PromptFacts f = PromptScenarios.base();
         f.moodLabel = "sweet";
         f.mood = NannyData.MoodTier.SWEET;

@@ -150,7 +150,7 @@ public class NannyChatEngine implements Listener {
      * ephemeral, and persisting would mean encrypting potentially sensitive
      * roleplay across sessions.
      */
-    private final Map<String, Deque<String[]>> aiHistory = new HashMap<>();
+    private final AiChatHistory aiHistory = new AiChatHistory();
 
     private final Random random = new Random();
     private final LinePicker linePicker = new LinePicker();
@@ -2563,10 +2563,7 @@ public class NannyChatEngine implements Listener {
 
         // Past turns with this little (the assembler keeps the newest that fit).
         if (data != null && little != null) {
-            Deque<String[]> hist = aiHistory.get(historyKey(data, little));
-            if (hist != null) {
-                for (String[] turn : hist) if (turn != null && turn.length == 2) f.history.add(turn);
-            }
+            f.history.addAll(aiHistory.turns(historyKey(data, little)));
         }
 
         if (data != null && data.getChatTier() == NannyData.ChatTier.AI) {
@@ -2980,23 +2977,13 @@ public class NannyChatEngine implements Listener {
      */
     /** True when her latest reply to this little (just before their newest message) ended in a question. */
     private boolean lastAssistantAsked(NannyData data, Player little) {
-        Deque<String[]> hist = aiHistory.get(historyKey(data, little));
-        if (hist == null || hist.isEmpty()) return false;
-        List<String[]> turns = new ArrayList<>(hist);
-        int i = turns.size() - 1;
-        // A message she let pass was recorded as a "user" turn; look past one of those.
-        if ("user".equals(turns.get(i)[0]) && i > 0) i--;
-        String[] t = turns.get(i);
-        return "assistant".equals(t[0]) && t[1] != null && t[1].trim().endsWith("?");
+        return aiHistory.lastAssistantAsked(historyKey(data, little));
     }
 
     private void recordAiTurn(NannyData data, Player little, String role, String content) {
         if (data == null || little == null || role == null || content == null) return;
-        String key = historyKey(data, little);
-        Deque<String[]> hist = aiHistory.computeIfAbsent(key, k -> new ArrayDeque<>());
-        hist.addLast(new String[]{role, content});
-        int maxEntries = Math.max(1, configInt("Nanny_Chat_AI_Context_Chat_Count", 10)) * 2;
-        while (hist.size() > maxEntries) hist.removeFirst();
+        aiHistory.record(historyKey(data, little), role, content,
+                AiChatHistory.maxEntries(configInt("Nanny_Chat_AI_Context_Chat_Count", 10)));
     }
 
     private String historyKey(NannyData data, Player little) {
