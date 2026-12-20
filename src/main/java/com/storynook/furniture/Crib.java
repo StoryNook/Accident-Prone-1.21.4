@@ -111,6 +111,14 @@ public record Crib(
      * another way than the crib was turned (the wall and the "is she still in it" check used to
      * follow the crib's turn and so stood a quarter-turn off). Without a bed, the crib's turn.
      */
+    /** True when the block at x,y,z is one of the two halves of this crib's bed, as the bed really lies. */
+    public boolean isBedCell(int x, int y, int z) {
+        if (y != bedHeadY) return false;
+        if (x == bedHeadX && z == bedHeadZ) return true;
+        int[] o = bedOtherCell();
+        return x == o[0] && z == o[1];
+    }
+
     public int[] bedOtherCell() {
         try {
             World w = world();

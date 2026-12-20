@@ -213,8 +213,7 @@ public class CribListener implements Listener {
     private Crib findCribByBedCell(String worldName, int x, int y, int z) {
         for (Crib c : new java.util.ArrayList<>(allRegisteredCribs())) {
             if (!c.worldName().equals(worldName)) continue;
-            if ((c.bedHeadX() == x && c.bedHeadY() == y && c.bedHeadZ() == z)
-             || (c.bedFootX() == x && c.bedFootY() == y && c.bedFootZ() == z)) {
+            if (c.isBedCell(x, y, z)) {
                 return c;
             }
         }

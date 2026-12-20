@@ -61,8 +61,7 @@ public class CarryDropListener implements Listener {
             targetCrib = registry.findByFloorBlock(world, b.getX(), b.getY(), b.getZ());
             if (targetCrib == null) {
                 for (Crib c : registry.findByChunk(world, b.getX() >> 4, b.getZ() >> 4)) {
-                    if ((c.bedHeadX() == b.getX() && c.bedHeadY() == b.getY() && c.bedHeadZ() == b.getZ())
-                     || (c.bedFootX() == b.getX() && c.bedFootY() == b.getY() && c.bedFootZ() == b.getZ())) {
+                    if (c.isBedCell(b.getX(), b.getY(), b.getZ())) {
                         targetCrib = c;
                         break;
                     }
