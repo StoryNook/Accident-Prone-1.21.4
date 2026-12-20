@@ -12,7 +12,7 @@ import com.storynook.nanny.NannyData.MoodTier;
 /**
  * Decides WHEN a Nanny slips her little's hypnosis trigger word into what she says, and WHICH of
  * their words (pure Java, unit tested). The wording is left to her reply (the AI tier) or to a
- * written carrier line (the written tier); the choice is kept here so it stays rare and hard to
+ * written line that already holds the word ({@link WeaveLines}, the written tiers); the choice is kept here so it stays rare and hard to
  * predict.
  *
  * <ul>

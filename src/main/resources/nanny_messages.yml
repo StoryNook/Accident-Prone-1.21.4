@@ -3158,26 +3158,6 @@ lax_ended:
     - "The laxative has worn off, {little}. Do not make me give you another."
     - "It is done, {little}. For now."
 
-# --- A small remark that carries one of the little's trigger words (see TriggerWeave). {word} is the word, whatever it is,
-# so every line works with any word. Used now and then in place of an idle line, or after a keyword reply. Never any cursing. ---
-weave_carrier:
-  SWEET:
-    - "I keep thinking about {word} today, {little}, for no reason at all."
-    - "Somebody was just talking about {word}, {little}. Isn't that funny?"
-    - "Nanny hummed a little song about {word} earlier, {little}."
-  CARING:
-    - "I was just thinking about {word}, {little}. It came to mind out of nowhere."
-    - "Funny how {word} came up today, {little}. Have you thought about it?"
-    - "I had {word} on my mind this morning, {little}."
-  STRICT:
-    - "I was thinking about {word} just now, {little}. Pay attention."
-    - "{word}. It came to mind, {little}. Remember it."
-    - "Somebody mentioned {word} to me earlier, {little}. Keep it in mind."
-  WARDEN:
-    - "{word}, {little}. That is what is on my mind. Think about it."
-    - "I want you thinking about {word} today, {little}. Do as I say."
-    - "Keep {word} in your head, {little}. I will say it again."
-
 # --- Diaper checks (see DiaperCheckTask): what she says after she has looked, by what she found ---
 # Same seven results for every mood: dry, a little wet, very wet, messy, leaking, underwear or pull-up
 # and dry, underwear or pull-up and had an accident.

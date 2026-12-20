@@ -51,6 +51,31 @@ public final class LinePicker {
         }
     }
 
+    /**
+     * Like {@link #pick}, but only among the lines that carry {@code word} (see {@link WeaveLines}) and
+     * that she has not used lately for this situation. Null when there is no such line: the caller then
+     * takes a normal pick and the word stays due.
+     */
+    public String pickWith(String key, List<String> lines, String word, Random random) {
+        if (lines == null || lines.isEmpty() || word == null) return null;
+        int window = window(lines.size());
+        Deque<String> used = window == 0 ? null : recent.computeIfAbsent(key, k -> new ArrayDeque<>());
+        List<String> options;
+        if (used == null) {
+            options = WeaveLines.candidates(lines, word, null);
+            if (options.isEmpty()) return null;
+            return options.get(random.nextInt(options.size()));
+        }
+        synchronized (used) {
+            options = WeaveLines.candidates(lines, word, used);
+            if (options.isEmpty()) return null;
+            String choice = options.get(random.nextInt(options.size()));
+            used.addLast(choice);
+            while (used.size() > window) used.removeFirst();
+            return choice;
+        }
+    }
+
     /** Forget everything a speaker said (she was removed). */
     public void forget(String keyPrefix) {
         recent.keySet().removeIf(k -> k.startsWith(keyPrefix));

@@ -21,3 +21,40 @@ words:
   - chicken
   - diamond
   - food
+
+# The words a Nanny picks from when she hypnotises her little. Everyday words that fit a sentence about
+# anything (adverbs, common verbs and adjectives, fillers), so she can say one without changing the subject.
+# One word each, letters only. Players' clocks and /hypno use the "words" list above, not this one.
+# If this key is missing the default list built into the plugin is used.
+nanny_words:
+  - now
+  - just
+  - still
+  - right
+  - again
+  - soon
+  - well
+  - good
+  - time
+  - keep
+  - see
+  - need
+  - come
+  - like
+  - stay
+  - hold
+  - back
+  - here
+  - there
+  - look
+  - out
+  - get
+  - some
+  - while
+  - more
+  - away
+  - over
+  - take
+  - something
+  - nothing
+  - make

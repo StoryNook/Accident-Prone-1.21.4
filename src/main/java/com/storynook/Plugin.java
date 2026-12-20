@@ -70,6 +70,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
   private com.storynook.Integrations.IntegrationsBus integrationsBus;
   public com.storynook.Integrations.IntegrationsBus getIntegrationsBus() { return integrationsBus; }
   private List<String> hypnoWords;
+  private List<String> nannyHypnoWords;
   private FileConfiguration messagesConfig;
   public boolean VentureChat;
   public boolean PlaceholderAPI = false;
@@ -1602,7 +1603,22 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
             }
         }
 
-        getLogger().info("Successfully loaded " + hypnoWords.size() + " hyponosis words.");
+        // The Nanny's own list: from the file, or the list bundled in the jar when the file has none (old servers).
+        List<String> bundled = new ArrayList<>();
+        try (java.io.InputStream in = getResource("HyponosisWords.yml")) {
+            if (in != null) {
+                bundled = YamlConfiguration.loadConfiguration(
+                        new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
+                        .getStringList(com.storynook.nanny.NannyWordList.KEY);
+            }
+        } catch (java.io.IOException ignored) {
+            // an unreadable jar entry leaves the list empty; the Nanny then uses the fallback word
+        }
+        nannyHypnoWords = com.storynook.nanny.NannyWordList.resolve(
+                config.getStringList(com.storynook.nanny.NannyWordList.KEY), bundled);
+
+        getLogger().info("Successfully loaded " + hypnoWords.size() + " hyponosis words ("
+                + nannyHypnoWords.size() + " for Nannies).");
 
     } catch (Exception e) {
         getLogger().severe("Error loading HyponosisWords.yml:  " + e.getMessage());
@@ -1615,6 +1631,11 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
     }
     Random random = new Random();
     return hypnoWords.get(random.nextInt(hypnoWords.size()));
+  }
+  /** A word a Nanny may cast (never one of the players' list); null when there is none. */
+  public String getRandomNannyHypnoWord() {
+    if (nannyHypnoWords == null || nannyHypnoWords.isEmpty()) return null;
+    return nannyHypnoWords.get(new Random().nextInt(nannyHypnoWords.size()));
   }
   public List<String> getHypnoWords() {
     return hypnoWords != null ? new ArrayList<>(hypnoWords) : new ArrayList<>();

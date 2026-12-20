@@ -996,13 +996,13 @@ public class NannyCareEngine {
         org.bukkit.persistence.PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(new org.bukkit.NamespacedKey(plugin, "hypnosis"),
                 org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
-        String word = plugin.getRandomHypnoWord();
+        String word = plugin.getRandomNannyHypnoWord();
         // Not a word they already have active (a second cast of the same word added nothing).
         for (int tries = 0; tries < 12 && word != null && target != null
                 && HypnoWords.hasWord(target.getHypnoTriggers(), word, java.time.LocalDateTime.now()); tries++) {
-            word = plugin.getRandomHypnoWord();
+            word = plugin.getRandomNannyHypnoWord();
         }
-        if (word == null || word.isEmpty()) word = "naptime";
+        if (word == null || word.isEmpty()) word = "still";
         pdc.set(new org.bukkit.NamespacedKey(plugin, "HypnoTriggerWord"),
                 org.bukkit.persistence.PersistentDataType.STRING, word);
         // 50/50 wetting vs messing, but only pick messing when the global Messing

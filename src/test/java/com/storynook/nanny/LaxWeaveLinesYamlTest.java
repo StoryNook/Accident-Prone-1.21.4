@@ -10,7 +10,7 @@ import java.util.List;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
-/** The written lines for her laxative and for carrying a trigger word (nanny_messages.yml). */
+/** The written lines for her laxative (nanny_messages.yml). */
 public class LaxWeaveLinesYamlTest {
 
     private static final String[] MOODS = {"SWEET", "CARING", "STRICT", "WARDEN"};
@@ -28,19 +28,6 @@ public class LaxWeaveLinesYamlTest {
                 List<String> lines = y.getStringList(cat + "." + mood);
                 assertTrue(lines.size() >= 2, cat + "." + mood);
                 for (String l : lines) assertFalse(l.contains("{word}"), cat + " has no word placeholder");
-            }
-        }
-    }
-
-    @Test
-    public void everyCarrierLineHoldsTheWordPlaceholderExactlyOnce() {
-        YamlConfiguration y = yaml();
-        for (String mood : MOODS) {
-            List<String> lines = y.getStringList("weave_carrier." + mood);
-            assertTrue(lines.size() >= 3, mood);
-            for (String l : lines) {
-                int first = l.indexOf("{word}");
-                assertTrue(first >= 0 && l.indexOf("{word}", first + 1) < 0, mood + ": " + l);
             }
         }
     }

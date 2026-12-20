@@ -1598,11 +1598,45 @@ public class NannyChatEngine implements Listener {
                 return;
             }
         }
-        String line = pickBasicLine(category, data);
+        String line = pickBasicLine(category, data, speaker);
         if (line != null) {
             broadcast(nanny, data, basicExtras(data, speaker, applyPlaceholders(line, speaker, data), category, false,
                     !isSyntheticPrompt(rawUserMessage) && LaxTalk.asks(userMessage)), speaker);
         }
+    }
+
+    /**
+     * Written tiers: her line for this category to this little. When one of the little's words is due and the
+     * category may carry it, she prefers a line of the category and mood that already holds the word as an
+     * ordinary word (see {@link WeaveLines}); with none she says a normal line and the word stays due.
+     */
+    private String pickBasicLine(String category, NannyData data, Player little) {
+        try {
+            if (little != null && data != null && WeaveLines.eligible(category)
+                    && data.getChatTier() != NannyData.ChatTier.AI
+                    && data.relationshipOf(little.getUniqueId()) == SpeakerRelationship.LITTLE) {
+                String word = dueWeaveWord(data, little);
+                if (word != null) {
+                    String woven = pickBasicLine(category, data, word);
+                    if (woven != null) return woven;
+                }
+            }
+        } catch (RuntimeException e) {
+            // fall through to a normal line
+        }
+        return pickBasicLine(category, data);
+    }
+
+    /** One line of her mood for this category that holds {@code word}; null when none does. */
+    private String pickBasicLine(String category, NannyData data, String word) {
+        Map<String, List<String>> byTier = messages.get(category);
+        if (byTier == null || byTier.isEmpty()) return null;
+        String tierKey = data.getMoodTier() != null ? data.getMoodTier().name() : "CARING";
+        if (tierKey.equals("CUSTOM")) tierKey = "CARING";
+        List<String> lines = byTier.get(tierKey);
+        if (lines == null || lines.isEmpty()) { tierKey = "CARING"; lines = byTier.get("CARING"); }
+        if (lines == null || lines.isEmpty()) return null;
+        return linePicker.pickWith(data.getNannyUUID() + ":" + category + ":" + tierKey, lines, word, random);
     }
 
     private String pickBasicLine(String category, NannyData data) {
@@ -1729,7 +1763,7 @@ public class NannyChatEngine implements Listener {
                 continue;
             }
 
-            String line = pickBasicLine(category, data);
+            String line = pickBasicLine(category, data, little);
             if (line == null) continue;
             line = basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false);
             broadcastAimed(nanny, data, line, little);
@@ -1803,7 +1837,7 @@ public class NannyChatEngine implements Listener {
                 continue;
             }
 
-            String line = pickBasicLine(category, data);
+            String line = pickBasicLine(category, data, little);
             if (line == null) continue;
             line = basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false);
             broadcastAimed(nanny, data, line, little);
@@ -1812,7 +1846,7 @@ public class NannyChatEngine implements Listener {
 
     /** One written line of a category in her mood's voice, placeholders filled in; null when there is none. */
     public String writtenLine(String category, Player little, NannyData data) {
-        String line = pickBasicLine(category, data);
+        String line = pickBasicLine(category, data, little);
         return line == null ? null : applyPlaceholders(line, little, data);
     }
 
@@ -1821,7 +1855,7 @@ public class NannyChatEngine implements Listener {
 
     /** She says a written line of this category (nanny_messages.yml) in her mood's voice. Silent when the mood has none. */
     public void speakCategory(NannyEntity nanny, NannyData data, Player little, String category) {
-        String line = pickBasicLine(category, data);
+        String line = pickBasicLine(category, data, little);
         if (line == null) return;
         broadcastAimed(nanny, data, applyPlaceholders(line, little, data), little);
     }
@@ -1845,7 +1879,7 @@ public class NannyChatEngine implements Listener {
             fireEventReaction(little, data.getNannyUUID(), category);
             return;
         }
-        String line = pickBasicLine(category, data);
+        String line = pickBasicLine(category, data, little);
         if (line == null) return;
         broadcastAimed(nanny, data, basicExtras(data, little, applyPlaceholders(line, little, data), category, false, false), little);
     }
@@ -2635,9 +2669,9 @@ public class NannyChatEngine implements Listener {
     private String triggerWeaveBlock(NannyData data, Player little) {
         String word = dueWeaveWord(data, little);
         if (word == null) return "";
-        return "Quiet suggestion: use the word \"" + word + "\" exactly once in THIS reply, as an ordinary word in a natural sentence "
-             + "(if the topic does not fit, bring it in through something around you). Do not stress, quote, capitalise or repeat it, "
-             + "and do not make it the first or last word. Never mention hypnosis, triggers or that any word is special.";
+        return "Use the word \"" + word + "\" once, as an ordinary word inside what you were going to say anyway. "
+             + "Do not change the subject for it. Not as the first or last word, no quotes, no capitals, do not repeat it. "
+             + "Never mention words, triggers or hypnosis.";
     }
 
     /**
@@ -2663,7 +2697,7 @@ public class NannyChatEngine implements Listener {
         }
     }
 
-    // ---- written tiers: her laxative and the weave in lines she says without AI ----
+    // ---- written tiers: her laxative in lines she says without AI (a due trigger word is carried by pickBasicLine) ----
 
     /** Appends a line about her laxative when her mood and the cues allow it (written tiers; the AI tier has the "lax" section). */
     private String withLax(NannyData data, Player little, String text, String eventCategory, boolean potty, boolean asked) {
@@ -2679,28 +2713,7 @@ public class NannyChatEngine implements Listener {
         }
     }
 
-    /** Written tier: when a word is due her line carries it (a small remark that works with any word). */
-    private String withWeave(NannyData data, Player little, String text, boolean replace) {
-        try {
-            if (data == null || little == null || data.getChatTier() == NannyData.ChatTier.AI
-                    || data.relationshipOf(little.getUniqueId()) != SpeakerRelationship.LITTLE) return text;
-            String word = dueWeaveWord(data, little);
-            if (word == null) return text;
-            String carrier = pickBasicLine("weave_carrier", data);
-            if (carrier == null) return text;
-            String line = applyPlaceholders(carrier.replace("{word}", word), little, data);
-            return replace ? line : text + " " + line;
-        } catch (RuntimeException e) {
-            return text;
-        }
-    }
-
     private String basicExtras(NannyData data, Player little, String text, String category, boolean potty, boolean asked) {
-        boolean idle = category != null && category.startsWith("idle_");
-        if (idle || (category != null && category.startsWith("keyword_"))) {
-            String woven = withWeave(data, little, text, idle);
-            if (!woven.equals(text)) return woven;
-        }
         return withLax(data, little, text, category, potty, asked);
     }
 
