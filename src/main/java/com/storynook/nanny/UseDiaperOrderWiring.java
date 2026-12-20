@@ -19,6 +19,8 @@ public final class UseDiaperOrderWiring {
 
     public static final String CATEGORY = "diaper_order_ignored";
     public static final String SIGNAL = "diaper_order_ignored";
+    /** The one line when she scolds and gives a laxative as well (see {@link DiaperOrderLaxative}). */
+    public static final String CATEGORY_DOSED = "diaper_order_dosed";
 
     private static final UseDiaperOrder ORDERS = new UseDiaperOrder(UseDiaperOrder.Settings.DEFAULTS);
     /** Nanny:little -> when an order ended because the little obeyed (her accident reaction may still be coming). */
@@ -187,7 +189,50 @@ public final class UseDiaperOrderWiring {
             com.storynook.debug.TestEvents.event("diaper_order_ignored", com.storynook.debug.TestNames.of(little),
                     "nanny", data.getName(), "need", r.need().name(), "scold", String.valueOf(r.scolds()));
         }
-        if (ce != null) ce.speakOrderIgnored(nanny, data, little, UseDiaperOrder.facts(r.need(), r.minutesAgo()));
+        boolean dosed = false;
+        try {
+            dosed = tryDose(plugin, data, little, st, r);
+        } catch (RuntimeException e) {
+            log(plugin, "laxative for the held order failed: " + e);
+        }
+        if (dosed) {
+            end(plugin, data, little.getName(), k, UseDiaperOrder.ClearReason.DOSED);   // no more scolding for this order
+            if (ce != null) ce.speakOrderDosed(nanny, data, little, DiaperOrderLaxative.facts(r.need(), r.minutesAgo(), mayAdmit(data)));
+        } else if (ce != null) {
+            ce.speakOrderIgnored(nanny, data, little, UseDiaperOrder.facts(r.need(), r.minutesAgo()));
+        }
+        return true;
+    }
+
+    /** Whether her mood lets her say openly that it is a laxative (a Strict or Warden Nanny stays coy). */
+    private static boolean mayAdmit(NannyData data) {
+        return LaxTalk.mayMention(data.getMoodTier(), LaxTalk.State.PENDING, false);
+    }
+
+    /**
+     * After a scolding: decides ({@link DiaperOrderLaxative}) and, on DOSE, gives the laxative through the same code as
+     * her punishment dose. The ladder's pacing (cooldown, rest, band) does not apply; the gap since her last dose, her
+     * cap and the capability are all checked. True when a dose was given.
+     */
+    private static boolean tryDose(Plugin plugin, NannyData data, Player little, PlayerStats st, UseDiaperOrder.Result r) {
+        boolean switchOn = !Boolean.FALSE.equals(plugin.getGlobalConfig().get("Nanny_Behavior_Diaper_Order_Laxative"));
+        boolean messingOn = Boolean.TRUE.equals(plugin.getGlobalConfig().get("Messing")) && st.getMessing();
+        DiaperOrderLaxative.Verdict v = DiaperOrderLaxative.decide(
+                DiaperOrderLaxative.tone(data.getMoodTier(), data.getCustomTone()), r.scolds(), switchOn,
+                NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE), messingOn,
+                LaxWiring.nextDoseBlocker(plugin, data, little));
+        log(plugin, data.getName() + " laxative for " + little.getName() + "'s held order: " + v.decision() + " (" + v.why() + ")");
+        if (!v.dose()) return false;
+        NannyManager mgr = plugin.getNannyManager();
+        NannyCareEngine care = mgr == null ? null : mgr.getCareEngine();
+        if (care == null || !care.giveOrderLaxative(data, little)) {
+            log(plugin, data.getName() + " could not give the laxative after all");
+            return false;
+        }
+        if (com.storynook.debug.TestEvents.isEnabled()) {
+            com.storynook.debug.TestEvents.event("diaper_order_dosed", com.storynook.debug.TestNames.of(little),
+                    "nanny", data.getName(), "need", r.need().name(), "scold", String.valueOf(r.scolds()));
+        }
         return true;
     }
 }

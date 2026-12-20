@@ -1391,6 +1391,7 @@ public class Plugin extends JavaPlugin implements com.storynook.Integrations.IIn
         globalConfig.put("Nanny_Behavior_Diaper_Order_Max_Scolds", config.getInt("Nanny.Behavior.Diaper_Order_Max_Scolds", 2));
         globalConfig.put("Nanny_Behavior_Diaper_Order_Max_Age_Minutes", config.getInt("Nanny.Behavior.Diaper_Order_Max_Age_Minutes", 15));
         globalConfig.put("Nanny_Behavior_Diaper_Order_Score", config.getInt("Nanny.Behavior.Diaper_Order_Score", -3));
+        globalConfig.put("Nanny_Behavior_Diaper_Order_Laxative", config.getBoolean("Nanny.Behavior.Diaper_Order_Laxative", true));
         globalConfig.put("Nanny_Behavior_Check_Up_Seconds", config.getInt("Nanny.Behavior.Check_Up_Seconds", 45));
         globalConfig.put("Nanny_Behavior_Check_Up_Escape_Score", config.getInt("Nanny.Behavior.Check_Up_Escape_Score", -3));
         globalConfig.put("Nanny_Behavior_Crib_Nap_Seconds", config.getInt("Nanny.Behavior.Crib_Nap_Seconds", 180));

@@ -66,6 +66,16 @@ public final class LaxWiring {
                 + Math.max(1L, LaxMath.remainingMs(st.getLaxEffectDelay(), st.getLaxEffectDuration()) / 60_000L) + " min");
     }
 
+    /**
+     * Why she cannot give a dose right now, or null: her cap, and (when one still works) the gap since her last dose.
+     * The one question the discipline ladder and the "use your diaper" order both ask before a dose.
+     */
+    public static String nextDoseBlocker(Plugin plugin, NannyData data, Player little) {
+        String doseWhy = doseBlocker(plugin, data, little);
+        if (doseWhy != null) return doseWhy;
+        return wasRunning(plugin, little) ? redoseBlocker(plugin, data, little) : null;
+    }
+
     /** Why she cannot add another dose to the one that works now, or null. */
     public static String redoseBlocker(Plugin plugin, NannyData data, Player little) {
         String place = doseBlocker(plugin, data, little);

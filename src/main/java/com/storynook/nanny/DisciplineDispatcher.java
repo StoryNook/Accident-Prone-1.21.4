@@ -388,9 +388,7 @@ public class DisciplineDispatcher {
             case TRAP_ACTION:
                 return trapAvailable(data, little) ? null : "no trap she knows of";
             case LAXATIVE: {
-                String doseWhy = LaxWiring.doseBlocker(plugin, data, little);   // away from home, or at her own cap
-                if (doseWhy != null) return doseWhy;
-                return laxRunning(little) ? LaxWiring.redoseBlocker(plugin, data, little) : null;
+                return LaxWiring.nextDoseBlocker(plugin, data, little);   // her cap, and the gap since her last dose
             }
             case "HYPNOSIS_USE": {
                 com.storynook.PlayerStatsManagement.PlayerStats st = plugin.getPlayerStats(little.getUniqueId());

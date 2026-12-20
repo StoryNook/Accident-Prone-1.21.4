@@ -3082,6 +3082,30 @@ diaper_order_ignored:
     - "Holding it after I told you to go. Your diaper, {little}, right now."
     - "You were told to use your diaper. Disobeying me is a mistake, {little}."
 
+# A held "use your diaper" order that she answers with a laxative (see DiaperOrderLaxative): one line replaces the
+# scolding. A Sweet Nanny never does this. Caring may say openly what it is; Strict and Warden stay coy (LaxTalk).
+# She never blames a wet or messy diaper. No cursing.
+diaper_order_dosed:
+  SWEET: []
+  CARING:
+    - "I told you to use your diaper, {little}, and you held it. Open up, dear, this laxative will help things along."
+    - "Holding it will not do, {little}. Here is a little laxative to encourage you."
+    - "{little}, I asked you to use your diaper. Take this laxative, sweetheart, and let it help you."
+    - "You held it after I told you to use your diaper, {little}, so Nanny is giving you a laxative to help you along."
+    - "Open up, {little}. A laxative will help, since you would not use your diaper when I asked."
+  STRICT:
+    - "You held it after I told you to use your diaper, {little}. Eat this. It will help you along."
+    - "I gave you an instruction, {little}, and you ignored it. Swallow this and let it help you."
+    - "Since you will not listen, {little}, I will give you some help. Open up."
+    - "Holding it was not what I said. Take this, {little}, and let it help you do as you were told."
+    - "Enough waiting, {little}. Down this, and do as you were told."
+  WARDEN:
+    - "You do not get to hold it against my word, {little}. Swallow this. It will help you along."
+    - "I told you to use your diaper, {little}, and you did not. Open up. I will help you."
+    - "Disobeying me has a price, {little}. Eat this, all of it."
+    - "Since you will not do as you are told, {little}, I will give you a push. Swallow."
+    - "I gave an order, {little}. Now open your mouth and let me help you follow it."
+
 # The little used the toilet against her no (hold it / use your diaper). No cursing.
 potty_disobeyed:
   SWEET:

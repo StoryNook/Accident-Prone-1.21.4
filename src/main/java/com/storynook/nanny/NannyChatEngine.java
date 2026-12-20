@@ -1895,18 +1895,27 @@ public class NannyChatEngine implements Listener {
      * given here; written tiers: a line of the {@code diaper_order_ignored} category.
      */
     public void speakOrderIgnored(NannyEntity nanny, NannyData data, Player little, String facts) {
+        speakOrder(UseDiaperOrderWiring.CATEGORY, nanny, data, little, facts);
+    }
+
+    /** The one line when she scolds a held order and gives a laxative as well (replaces the scolding line). */
+    public void speakOrderDosed(NannyEntity nanny, NannyData data, Player little, String facts) {
+        speakOrder(UseDiaperOrderWiring.CATEGORY_DOSED, nanny, data, little, facts);
+    }
+
+    private void speakOrder(String category, NannyEntity nanny, NannyData data, Player little, String facts) {
         if (nanny == null || data == null || little == null) return;
         if (!data.isChatEnabled() || !isAllowedSpeaker(little, data)) return;
         lastResponse.put(data.getNannyUUID(), System.currentTimeMillis());
         if (data.getChatTier() == NannyData.ChatTier.AI) {
             orderFacts.put(data.getNannyUUID() + ":" + little.getUniqueId(), facts == null ? "" : facts);
-            fireEventReaction(little, data.getNannyUUID(), UseDiaperOrderWiring.CATEGORY);
+            fireEventReaction(little, data.getNannyUUID(), category);
             return;
         }
-        String line = pickBasicLine(UseDiaperOrderWiring.CATEGORY, data, little);
+        String line = pickBasicLine(category, data, little);
         if (line == null) return;
         broadcastAimed(nanny, data, basicExtras(data, little, applyPlaceholders(line, little, data),
-                UseDiaperOrderWiring.CATEGORY, false, false), little);
+                category, false, false), little);
     }
 
     /** What the hints need to know about this little right now. */
@@ -3074,6 +3083,10 @@ public class NannyChatEngine implements Listener {
             return " (You told them to use their diaper, and you have just checked it yourself: they held it against your word."
                  + " Scold them only for not listening. Never blame them for wetting or messing. One short sentence.)";
         }
+        if (UseDiaperOrderWiring.CATEGORY_DOSED.equals(category)) {
+            return " (You told them to use their diaper, they held it against your word, and you have just given them something yourself to help them along."
+                 + " Say that and no more. Never blame them for wetting or messing. One short sentence.)";
+        }
         if (category != null && category.startsWith("bedwetting_reaction")) {
             boolean enc = category.contains("encourag");
             // What she may say about accidents is in the prompt's accident section (PromptText), not repeated here.
@@ -3157,7 +3170,7 @@ public class NannyChatEngine implements Listener {
     private String eventFacts(String category, NannyData data, Player little) {
         if (data == null || little == null || category == null) return "";
         try {
-            if (UseDiaperOrderWiring.CATEGORY.equals(category)) {
+            if (UseDiaperOrderWiring.CATEGORY.equals(category) || UseDiaperOrderWiring.CATEGORY_DOSED.equals(category)) {
                 String of = orderFacts.remove(data.getNannyUUID() + ":" + little.getUniqueId());
                 return of == null ? "" : of;
             }

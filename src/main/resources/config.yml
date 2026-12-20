@@ -585,6 +585,11 @@ Nanny:
     Diaper_Order_Max_Scolds: 2
     Diaper_Order_Max_Age_Minutes: 15
     Diaper_Order_Score: -3
+    # A little who held it may also be given a laxative "to encourage them", through the same laxative path
+    # as her punishment dose (the dose gap, her cap and the little's messing setting all apply): a Warden at
+    # the first scolding, a Strict or Caring Nanny (a Custom one by her tone) at the second, a Sweet one never.
+    # She then drops the order. Set false to keep it to scolding.
+    Diaper_Order_Laxative: true
     # The double check: about every this many seconds (plus up to half again, so it is not clockwork)
     # a Nanny checks that what she set up still holds: the protection she put them in, her lock, the
     # punishment gear, binding leggings and the crib she ordered. She puts right at most one thing per

@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
  *       {@link #CAN_GO_ABOVE}, the level at which /pee and /poop work, or the matching diaper stat is
  *       already at the limit and cannot show a rise): it stands, no blame.</li>
  *   <li>Otherwise: SCOLD. The scold count goes up, the timer restarts with the repeat gap; at the
- *       maximum number of scoldings the order is cleared (SCOLDED_OUT).</li>
+ *       maximum number of scoldings the order is cleared (SCOLDED_OUT). When she then gives a laxative
+ *       ({@link DiaperOrderLaxative}) the order is cleared too (DOSED): she has taken it into her own hands.</li>
  * </ol>
  * Events clear without judging: {@link #clear} (toilet used, a yes or a toilet grant, changed, logout,
  * death, sleep, Nanny gone) and {@link #onAccident}.
@@ -36,7 +37,7 @@ public final class UseDiaperOrder {
 
     /** Why an order ended (for the log). */
     public enum ClearReason {
-        OBEYED, CHANGED, NO_DIAPER, GRANTED, TOILET, LEFT, DIED, ASLEEP, NANNY_GONE, EXPIRED, SCOLDED_OUT, SUPERSEDED
+        OBEYED, CHANGED, NO_DIAPER, GRANTED, TOILET, LEFT, DIED, ASLEEP, NANNY_GONE, EXPIRED, SCOLDED_OUT, SUPERSEDED, DOSED
     }
 
     public enum Outcome { NO_ORDER, STANDS, CLEARED, SCOLD }

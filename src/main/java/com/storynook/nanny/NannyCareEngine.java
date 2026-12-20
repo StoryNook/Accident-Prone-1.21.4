@@ -269,6 +269,16 @@ public class NannyCareEngine {
         if (e != null) doForceFeedLaxative(e, data, little, false);
     }
 
+    /**
+     * The dose for a little who held it after she told them to use their diaper (see {@link DiaperOrderLaxative}):
+     * the same code as her punishment dose, without her usual remark (the order's line says it). True when given.
+     * The caller has checked the gap since her last dose; the cap is checked again inside.
+     */
+    public boolean giveOrderLaxative(NannyData data, org.bukkit.entity.Player little) {
+        NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
+        return e != null && doForceFeedLaxative(e, data, little, false);
+    }
+
     public void publicLeash(NannyData data, org.bukkit.entity.Player little) {
         NannyEntity e = manager.getActiveNannies().get(data.getNannyUUID());
         if (e != null) doLeash(e, data, little);
@@ -509,21 +519,22 @@ public class NannyCareEngine {
         doForceFeedLaxative(entity, data, little, true);
     }
 
-    private void doForceFeedLaxative(NannyEntity entity, NannyData data, Player little, boolean speak) {
-        if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return;
+    private boolean doForceFeedLaxative(NannyEntity entity, NannyData data, Player little, boolean speak) {
+        if (!NannyPolicy.allows(data, Capability.FORCE_FEED_LAXATIVE)) return false;
         // Cascade: craft → ephemeral spawn. Punishment items are never warned
         // about ("low on laxative" would tip the player off) and the spawned
         // version never enters the Nanny's persistent inventory, so players
         // can't loot it from her.
         ItemStack lax = inventoryManager.tryCraftLaxative(data);
         if (lax == null) lax = spawnLaxative();
-        if (lax == null) return;
+        if (lax == null) return false;
         // At her own cap, or with the little away from her home, she gives none: she keeps it (and the stock) for later.
-        if (LaxWiring.doseBlocker(plugin, data, little) != null) return;
+        if (LaxWiring.doseBlocker(plugin, data, little) != null) return false;
         if (speak) speakDiscipline(little, "force_fed_lax");
         giveLaxative(data, little, lax, LaxRecord.Why.PUNISHMENT);
         NannyEventLog log = manager.getEventLog(data.getNannyUUID());
         if (log != null) log.log(NannyEventLog.NannyEventType.FORCE_FED, little.getUniqueId(), "laxative");
+        return true;
     }
 
     private void doEquipBindingLeggings(NannyEntity entity, NannyData data, Player little) {
